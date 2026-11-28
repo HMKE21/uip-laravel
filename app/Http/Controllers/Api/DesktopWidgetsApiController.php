@@ -81,6 +81,17 @@ class DesktopWidgetsApiController extends Controller
                 $o['text'] = self::str($it['text'] ?? '', 5000);
             } elseif ($type === 'clock') {
                 $o['h24'] = (bool) ($it['h24'] ?? false);
+                // تصميم الساعة + خيارات العرض (ثواني / تاريخ / منطقة زمنية)
+                $style = (string) ($it['style'] ?? '');
+                if (preg_match('/^[a-z0-9-]{1,16}$/', $style)) {
+                    $o['style'] = $style;
+                }
+                $o['secs'] = (bool) ($it['secs'] ?? false);
+                $o['date'] = (bool) ($it['date'] ?? true);
+                $tz = (string) ($it['tz'] ?? '');
+                if ($tz !== '' && in_array($tz, \DateTimeZone::listIdentifiers(), true)) {
+                    $o['tz'] = $tz;
+                }
             } elseif ($type === 'todo') {
                 $o['title'] = self::str($it['title'] ?? '', 60);
                 $todos = [];
