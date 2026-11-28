@@ -8,6 +8,7 @@ use App\Services\AuditLogService;
 use App\Services\Export\AiInsightsReportExporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
@@ -24,6 +25,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  */
 class DataAnalysisAiInsightsApiController extends Controller
 {
+    /** Set while a generation runs in the background (TTL = safety net if the process dies). */
+    private const RUNNING_KEY = 'ai_insights_running';
+
     public function __construct(
         private AIInsightsService $insights,
         private AuditLogService $auditLog,
@@ -43,6 +47,7 @@ class DataAnalysisAiInsightsApiController extends Controller
 
         return $this->apiSuccess([
             'available'   => $this->insights->isAvailable(),
+            'running'     => Cache::has(self::RUNNING_KEY), // a generation is in progress in the background (see regenerate())
             'latest'      => $latest,
             'result'      => $latest ? $this->decodeResult($latest['result_json'] ?? null) : null,
             'last_failed' => ($latestAny && $latestAny['status'] === 'failed') ? $latestAny : null,
@@ -63,17 +68,28 @@ class DataAnalysisAiInsightsApiController extends Controller
 
         $userId = $request->attributes->get('uip_user_id');
 
-        try {
-            $report = $this->insights->generate((int) $userId);
-            $this->auditLog->record($userId, 'ai_insights.generate', 'ai_insight_report', $report->id, null, ['status' => 'completed']);
-
-            return $this->apiSuccess([
-                'result' => $this->decodeResult($report->result_json ?? null),
-            ], 'AI Insights regenerated.');
-        } catch (\Throwable $e) {
-            $this->auditLog->record($userId, 'ai_insights.generate_failed', 'ai_insight_report', null, null, ['error' => $e->getMessage()]);
-            return $this->apiError($e->getMessage(), null, 500);
+        // Two calls to a slow model can take minutes — longer than the proxy in front of the API waits (that was the 504).
+        // So answer right away and generate AFTER the response is sent; the page polls GET /ai-insights ('running').
+        // The outcome (completed or failed) is always written to the history by AIInsightsService::generate().
+        if (Cache::has(self::RUNNING_KEY)) {
+            return $this->apiSuccess(['status' => 'running'], 'AI Insights generation is already running.', 202);
         }
+        Cache::put(self::RUNNING_KEY, time(), 900);
+
+        dispatch(function () use ($userId): void {
+            try {
+                @set_time_limit(0);
+                @ignore_user_abort(true);
+                $report = $this->insights->generate((int) $userId);
+                $this->auditLog->record($userId, 'ai_insights.generate', 'ai_insight_report', $report->id, null, ['status' => 'completed']);
+            } catch (\Throwable $e) {
+                $this->auditLog->record($userId, 'ai_insights.generate_failed', 'ai_insight_report', null, null, ['error' => $e->getMessage()]);
+            } finally {
+                Cache::forget(self::RUNNING_KEY);
+            }
+        })->afterResponse();
+
+        return $this->apiSuccess(['status' => 'started'], 'AI Insights generation started.', 202);
     }
 
     /**
