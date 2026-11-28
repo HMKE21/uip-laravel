@@ -22,7 +22,13 @@ class AIInsightsDigest
     /** @var string[] أقسام ماقدرناش نجمعها — بتتبعت للموديل كـ data_gaps عشان يذكرها صراحة. */
     private array $gaps = [];
 
-    public function __construct(private AnalyticsService $analytics) {}
+    public function __construct(
+        private AnalyticsService $analytics,
+        private DataAnalysisDashboardExtrasService $extras,
+        private DataAnalysisEngagementService $engagement,
+        private DataAnalysisProjectsDeepService $projectsDeep,
+        private DataAnalysisExamsDeepService $examsDeep
+    ) {}
 
     /** @return array<string,mixed> */
     public function build(): array
@@ -39,10 +45,104 @@ class AIInsightsDigest
             'security'           => $this->section('security', fn () => $this->security()),
             'ai_usage'           => $this->section('ai_usage', fn () => $this->aiUsage()),
             'visitors'           => $this->section('visitors', fn () => $this->visitors()),
+            // باقي أقسام بورتال تحليل البيانات (نفس الأرقام اللي في صفحاتها بالظبط، من نفس السيرفيسات):
+            'faculties_and_departments' => $this->section('faculties_and_departments', fn () => $this->structure()),
+            'courses'            => $this->section('courses', fn () => $this->extrasKpis('courses', ['top_courses'])),
+            'attendance'         => $this->section('attendance', fn () => $this->extrasKpis('attendance')),
+            'fees'               => $this->section('fees', fn () => $this->extrasKpis('fees')),
+            'graduation'         => $this->section('graduation', fn () => $this->extrasKpis('graduation')),
+            'platform_activity_14d' => $this->section('platform_activity_14d', fn () => $this->extrasKpis('activity', ['top_pages'])),
+            'engagement_30d'     => $this->section('engagement_30d', fn () => $this->deepSections(DataAnalysisEngagementService::SECTIONS, fn ($k, $f) => $this->engagement->section($k, $f))),
+            'project_workflow_30d' => $this->section('project_workflow_30d', fn () => $this->deepSections(DataAnalysisProjectsDeepService::SECTIONS, fn ($k, $f) => $this->projectsDeep->section($k, $f))),
+            'exam_operations_30d' => $this->section('exam_operations_30d', fn () => $this->deepSections(DataAnalysisExamsDeepService::SECTIONS, fn ($k, $f) => $this->examsDeep->section($k, $f))),
         ];
+        $digest['kpi_note'] = 'Inside the sections above, every value is a real aggregate already computed by the platform. Keys ending in _rate/_pct (or named rate/share/coverage) are percentages; null means unavailable. *_30d sections cover the last 30 days only.';
         $digest['data_gaps'] = $this->gaps;
 
         return $digest;
+    }
+
+    // ------------------------------------------------- باقي أقسام البورتال
+
+    /** كلّيات/أقسام: الأكبر مشاريعًا (أسماء مؤسسات بس، مفيش بيانات أشخاص). */
+    private function structure(): array
+    {
+        return [
+            'top_faculties'   => array_map(fn ($r) => ['faculty' => $r['name']['en'], 'university' => $r['university']['en'] ?? null, 'projects' => $r['projects']], $this->analytics->facultyLeaderboard(5)),
+            'top_departments' => array_map(fn ($r) => ['department' => $r['name']['en'], 'faculty' => $r['faculty']['en'] ?? null, 'projects' => $r['projects']], $this->analytics->departmentLeaderboard(5)),
+        ];
+    }
+
+    /** kpis (قيم بسيطة بس) لقسم من DataAnalysisDashboardExtrasService، + مفاتيح إضافية اختيارية. */
+    private function extrasKpis(string $key, array $extraKeys = []): array
+    {
+        $sec = $this->extras->section($key);
+        if (!is_array($sec)) {
+            throw new \RuntimeException("extras section {$key} unavailable");
+        }
+        $out = $this->scalars($sec['kpis'] ?? []);
+        foreach ($extraKeys as $k) {
+            if (!empty($sec[$k]) && is_array($sec[$k])) {
+                $out[$k] = array_map(fn ($row) => $this->flatRow($row), array_slice($sec[$k], 0, 5));
+            }
+        }
+        // by_status / by_kind: توزيعات صغيرة مفيدة (حضور، رسوم)
+        foreach (['by_status', 'by_kind'] as $k) {
+            if (!empty($sec[$k]) && is_array($sec[$k])) {
+                $out[$k] = array_values(array_map(fn ($r) => ['label' => $r['label']['en'] ?? ($r['label'] ?? null), 'value' => $r['value'] ?? null], $sec[$k]));
+            }
+        }
+        return $out;
+    }
+
+    /** يجمّع kpis كل قسم فرعي لآخر 30 يوم؛ القسم الغير متاح بيتعلّم available=false. */
+    private function deepSections(array $keys, callable $load): array
+    {
+        $f = ['university_id' => null, 'from' => now()->subDays(29)->toDateString(), 'to' => now()->toDateString()];
+        $out = [];
+        foreach ($keys as $k) {
+            try {
+                $d = $load($k, $f);
+            } catch (\Throwable $e) {
+                report($e);
+                $out[$k] = ['available' => false];
+                continue;
+            }
+            if (!is_array($d) || !($d['available'] ?? true)) {
+                $out[$k] = ['available' => false];
+                continue;
+            }
+            $kpis = $this->scalars($d['kpis'] ?? []);
+            $out[$k] = $kpis ?: ['available' => false];
+        }
+        return $out;
+    }
+
+    /** بيسيب القيم البسيطة بس (أرقام/نصوص قصيرة/null)، ويشيل أي بنية متداخلة. */
+    private function scalars(array $kpis): array
+    {
+        $out = [];
+        foreach ($kpis as $k => $v) {
+            if ($v === null || is_int($v) || is_float($v) || is_bool($v) || (is_string($v) && mb_strlen($v) <= 80)) {
+                $out[$k] = $v;
+            }
+        }
+        return $out;
+    }
+
+    private function flatRow($row): array
+    {
+        $row = (array) $row;
+        $o = [];
+        foreach ($row as $k => $v) {
+            if (is_array($v)) {
+                $v = $v['en'] ?? null; // {en, ar} -> en
+            }
+            if ($v === null || is_scalar($v)) {
+                $o[$k] = $v;
+            }
+        }
+        return $o;
     }
 
     private function section(string $name, callable $fn)

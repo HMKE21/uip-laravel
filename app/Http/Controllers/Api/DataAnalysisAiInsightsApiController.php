@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\GenerateAiInsightsJob;
 use App\Services\AIInsightsService;
 use App\Services\AuditLogService;
 use App\Services\Export\AiInsightsReportExporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
+use App\Support\AiInsightsRun;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
@@ -25,9 +26,6 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  */
 class DataAnalysisAiInsightsApiController extends Controller
 {
-    /** Set while a generation runs in the background (TTL = safety net if the process dies). */
-    private const RUNNING_KEY = 'ai_insights_running';
-
     public function __construct(
         private AIInsightsService $insights,
         private AuditLogService $auditLog,
@@ -44,10 +42,12 @@ class DataAnalysisAiInsightsApiController extends Controller
 
         $latest = $this->insights->latestCompleted();
         $latestAny = $this->insights->latestAny();
+        $run = AiInsightsRun::forApi();
 
         return $this->apiSuccess([
             'available'   => $this->insights->isAvailable(),
-            'running'     => Cache::has(self::RUNNING_KEY), // a generation is in progress in the background (see regenerate())
+            'running'     => $run !== null, // a generation is queued/running in the background (see regenerate())
+            'run'         => $run,          // {state: queued|running, seconds} — "queued" for a long time = no queue worker is running
             'latest'      => $latest,
             'result'      => $latest ? $this->decodeResult($latest['result_json'] ?? null) : null,
             'last_failed' => ($latestAny && $latestAny['status'] === 'failed') ? $latestAny : null,
@@ -66,30 +66,64 @@ class DataAnalysisAiInsightsApiController extends Controller
             return $this->apiError('AI provider is not configured yet — ask an admin to add an API key under Settings → AI.', null, 422);
         }
 
-        $userId = $request->attributes->get('uip_user_id');
+        $userId = (int) $request->attributes->get('uip_user_id');
 
         // Two calls to a slow model can take minutes — longer than the proxy in front of the API waits (that was the 504).
-        // So answer right away and generate AFTER the response is sent; the page polls GET /ai-insights ('running').
+        // So answer right away and generate in a queue worker (`php artisan queue:work`); the page polls GET /ai-insights ('running').
         // The outcome (completed or failed) is always written to the history by AIInsightsService::generate().
-        if (Cache::has(self::RUNNING_KEY)) {
+        $runId = AiInsightsRun::begin($userId);
+        if ($runId === null) {
             return $this->apiSuccess(['status' => 'running'], 'AI Insights generation is already running.', 202);
         }
-        Cache::put(self::RUNNING_KEY, time(), 900);
 
-        dispatch(function () use ($userId): void {
-            try {
-                @set_time_limit(0);
-                @ignore_user_abort(true);
-                $report = $this->insights->generate((int) $userId);
-                $this->auditLog->record($userId, 'ai_insights.generate', 'ai_insight_report', $report->id, null, ['status' => 'completed']);
-            } catch (\Throwable $e) {
-                $this->auditLog->record($userId, 'ai_insights.generate_failed', 'ai_insight_report', null, null, ['error' => $e->getMessage()]);
-            } finally {
-                Cache::forget(self::RUNNING_KEY);
+        try {
+            $job = new GenerateAiInsightsJob($userId, app()->getLocale(), $runId);
+            if (config('ai.insights.run', 'queue') === 'after_response') {
+                // fallback بدون worker (مش مضمون على Railway/proxy — الأفضل queue).
+                dispatch($job)->afterResponse();
+            } else {
+                dispatch($job);
             }
-        })->afterResponse();
+        } catch (\Throwable $e) {
+            AiInsightsRun::clear();
+            return $this->apiError('Could not start AI Insights generation: ' . $e->getMessage(), null, 500);
+        }
 
         return $this->apiSuccess(['status' => 'started'], 'AI Insights generation started.', 202);
+    }
+
+    /**
+     * POST /api/v1/data-analysis/ai-insights/cancel — بيوقف التوليد الجاري.
+     * بيمسح حالة التشغيلة فورًا (الواجهة تتحرر)، وبيشيل الـ job من الطابور لو لسه ماتاخدتش. لو الـ worker في نص نداء للموديل،
+     * النداء بيخلص في الخلفية بس النتيجة بتتجاهل ومابتتسجلش (مفيش تقرير ولا صف فشل).
+     */
+    public function cancel(Request $request): JsonResponse
+    {
+        if (!$this->isDataAnalyst($request)) {
+            return $this->apiError('Only Data Analysis Portal accounts can stop AI Insights generation.', null, 403);
+        }
+
+        $was = AiInsightsRun::get();
+        AiInsightsRun::clear();
+
+        $removed = 0;
+        try {
+            if (config('queue.default') === 'database') {
+                $removed = \Illuminate\Support\Facades\DB::connection(config('queue.connections.database.connection'))
+                    ->table(config('queue.connections.database.table', 'jobs'))
+                    ->whereNull('reserved_at')
+                    ->where('payload', 'like', '%GenerateAiInsightsJob%')
+                    ->delete();
+            }
+        } catch (\Throwable $e) {
+            // مش مهم: الـ job لو اتنفّذت هتلاقي الحالة اتمسحت وتخرج من غير ما تعمل حاجة.
+        }
+
+        if ($was) {
+            $this->auditLog->record($request->attributes->get('uip_user_id'), 'ai_insights.cancel', 'ai_insight_report', null, null, ['was' => $was['state'] ?? null, 'removed_from_queue' => $removed]);
+        }
+
+        return $this->apiSuccess(['cancelled' => $was !== null], $was ? 'AI Insights generation stopped.' : 'No generation is running.');
     }
 
     /**

@@ -26,6 +26,11 @@ return [
     // زوّد AI_TIMEOUT في .env حسب المزوّد بتاعك لو احتجت.
     'timeout'  => (int) env('AI_TIMEOUT', 30),
 
+    // AI Insights (Data Analysis): queue = بيتولّد في `php artisan queue:work` (الموصى به) | after_response = جوه عملية الويب بعد الرد (من غير worker، مش مضمون).
+    'insights' => [
+        'run' => env('AI_INSIGHTS_RUN', 'queue'),
+    ],
+
     // توليد الصور داخل شات المساعد (أمر /image أو /صورة). base_url/api_key فاضيين = نفس مزوّد الشات (OpenRouter مثلًا).
     // model: لازم موديل بيطلّع صور (OpenRouter: Output modalities = image). الأدمن يغيّره من Settings -> AI (ai_image_model).
     // api: 'auto' (الافتراضي: OpenRouter => /images، غيره => /images/generations) | 'images' (نفس auto) | 'chat' = /chat/completions مع modalities.

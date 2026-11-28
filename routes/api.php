@@ -2185,6 +2185,7 @@ Route::prefix('v1')->group(function () {
         Route::prefix('ai-insights')->middleware('uip.can:data_analysis.trends.view')->group(function () {
             Route::get('/', [DataAnalysisAiInsightsApiController::class, 'index']);
             Route::post('/regenerate', [DataAnalysisAiInsightsApiController::class, 'regenerate']);
+            Route::post('/cancel', [DataAnalysisAiInsightsApiController::class, 'cancel']);
             // تصدير تقرير + إدارة سجل التوليد. المسارات الحرفية قبل {id}.
             Route::get('/export', [DataAnalysisAiInsightsApiController::class, 'export']);
             Route::post('/delete-selected', [DataAnalysisAiInsightsApiController::class, 'destroySelected']);

@@ -40,7 +40,10 @@ class AIInsightsService
     ];
 
     /** المجالات اللي لازم health_overview يغطيها (area بالـ slug ده بالظبط، الواجهة بتترجمه). */
-    private const HEALTH_AREAS = ['users', 'projects', 'universities', 'exams', 'integrity', 'security', 'ai_usage', 'visitors', 'data_quality'];
+    private const HEALTH_AREAS = [
+        'users', 'projects', 'universities', 'exams', 'integrity', 'security', 'ai_usage', 'visitors', 'data_quality',
+        'faculties', 'courses', 'attendance', 'fees', 'graduation', 'engagement', 'project_workflow', 'exam_operations',
+    ];
 
     private AIClient $client;
 
@@ -102,15 +105,22 @@ class AIInsightsService
      * بتكتب صف history، حتى لو فشلت.
      * @throws \RuntimeException لو مش مُعدّ أو نداء/فك الـ AI فشل (بعد تسجيل الفشل)
      */
-    public function generate(int $userId): AIInsightReport
+    public function generate(int $userId, ?callable $shouldContinue = null): AIInsightReport
     {
         // نداءين لموديل بطيء ممكن ياخدوا دقايق: ماننفعش PHP يقطع، ولو المتصفح قطع الاتصال التوليد يكمّل ويتسجّل في السجل.
         @set_time_limit(0);
         @ignore_user_abort(true);
 
+        $check = static function () use ($shouldContinue): void {
+            if ($shouldContinue !== null && !$shouldContinue()) {
+                throw new \App\Support\AiInsightsCancelled('Generation was stopped by the user.');
+            }
+        };
+        $check();
         $snapshot = $this->buildSnapshot();
 
         try {
+            $check();
             $language = app()->getLocale() === 'ar'
                 ? 'Write the ENTIRE report in Modern Standard Arabic (Fusha) — every human-readable string value must be Arabic prose. Keep JSON keys and the fixed enum values ("up"/"down"/"flat", "strong"/"moderate"/"weak", "low"/"medium"/"high", "good"/"watch"/"critical", and the health "area" slugs) in English exactly as specified. Copy numbers, category names, KPI names and university names from the digest as given, without translating them.'
                 : 'Write the entire report in English.';
@@ -121,7 +131,10 @@ class AIInsightsService
             $rules = 'You are a senior business-intelligence analyst for a university innovation & startup platform. '
                 . 'You receive a JSON digest of REAL, live platform metrics covering: users (roles, status, activity, 2FA), user_growth, projects, universities, '
                 . 'exams_and_academic (results, pass rate, score bands, at-risk students, integrity/appeals, doctor activity), security, ai_usage, visitors, KPIs, '
-                . 'category growth and data quality. '
+                . 'category growth and data quality, plus the rest of the Data Analysis portal: faculties_and_departments, courses (enrollment, final grades, fail rate, materials), attendance, fees, graduation, '
+                . 'platform_activity_14d (events, page views, errors, logins), engagement_30d (feed, announcements, notifications, activity, logins, visits, meetings, calls, forms, ai), '
+                . 'project_workflow_30d (approvals, grading, team, deadlines, supervisors, readiness, ip) and exam_operations_30d (targeting, grading, ai grading, proctoring, pools, overrides). '
+                . 'Cover EVERY area that has data — do not focus only on users, projects and universities. '
                 . 'ACCURACY RULES (strict): '
                 . '(1) Every claim must be backed by a number that is literally in the digest. Never invent, estimate or round a figure differently from the digest. '
                 . '(2) Never compute new percentages or differences yourself — use the *_pct / *_change_pct fields provided. If a value is null, no comparison is possible: do not state one. '
@@ -137,23 +150,25 @@ class AIInsightsService
                 . 'Reply with ONLY one JSON object with exactly these keys: '
                 . '"executive_summary" (string, 2-3 sentences: overall state + the single most important thing needing attention), '
                 . '"health_overview" (array of {"area":"' . $areas . '","status":"good"|"watch"|"critical","summary":string} — one entry per area that has data in the digest, a short statement with its key number; skip areas with no data), '
-                . '"insights" (array, up to 5 strings — notable facts NOT already covered as a risk, anomaly or trend), '
-                . '"trends" (array, up to 5 of {"label":string,"description":string,"direction":"up"|"down"|"flat"} — only real movements between comparable periods), '
-                . '"anomalies" (array, up to 4 of {"description":string,"severity":"low"|"medium"|"high"} — values that clearly break from the rest of the data).';
+                . '"insights" (array, up to 8 strings — notable facts NOT already covered as a risk, anomaly or trend), '
+                . '"trends" (array, up to 6 of {"label":string,"description":string,"direction":"up"|"down"|"flat"} — only real movements between comparable periods), '
+                . '"anomalies" (array, up to 5 of {"description":string,"severity":"low"|"medium"|"high"} — values that clearly break from the rest of the data).';
 
             $partB = $rules
                 . 'Reply with ONLY one JSON object with exactly these keys: '
                 . '"correlations" (array, up to 3 of {"description":string,"strength":"strong"|"moderate"|"weak"} — only if two metrics in the digest genuinely move together; otherwise empty), '
-                . '"risks" (array, up to 4 of {"description":string,"severity":"low"|"medium"|"high"} — forward-looking threats, not restated anomalies), '
-                . '"opportunities" (array, up to 3 of {"description":string,"potential_impact":"low"|"medium"|"high"}), '
+                . '"risks" (array, up to 6 of {"description":string,"severity":"low"|"medium"|"high"} — forward-looking threats, not restated anomalies), '
+                . '"opportunities" (array, up to 4 of {"description":string,"potential_impact":"low"|"medium"|"high"}), '
                 . '"root_cause_analysis" (array, up to 3 of {"issue":string,"likely_cause":string} — only for high/medium problems, cause stated as possible), '
-                . '"recommendations" (array, up to 6 of {"action":string,"priority":"low"|"medium"|"high","reason":string} — each tied to a specific number; order by priority; no overlap with the other sections\' wording), '
+                . '"recommendations" (array, up to 8 of {"action":string,"priority":"low"|"medium"|"high","reason":string} — each tied to a specific number; order by priority; no overlap with the other sections\' wording), '
                 . '"kpi_analysis" (array, one entry per KPI in the digest of {"kpi":string,"analysis":string}; empty array if the digest has no KPIs), '
                 . '"data_limitations" (array of short strings — digest sections listed in data_gaps, null values, tiny samples or missing data that limit what can be concluded).';
 
             // نداءين بدل واحد: كل رد أصغر وأسرع وأقل عرضة لتخطي AI_TIMEOUT، والبرومبتين بياخدوا نفس الـ digest.
             $rawA = $this->completeJson($this->client, $partA, $user);
+            $check(); // اتلغت أثناء النداء الأول؟ ماننادّيش التاني
             $rawB = $this->completeJson($this->client, $partB, $user);
+            $check(); // اتلغت أثناء النداء التاني؟ النتيجة بتتجاهل ومابتتسجلش
 
             $result = $this->normalize(array_merge($rawA, $rawB));
             $result['language'] = app()->getLocale() === 'ar' ? 'ar' : 'en'; // لغة التقرير، عشان الواجهة تعرف لو مختلفة عن لغة العرض
@@ -165,6 +180,8 @@ class AIInsightsService
                 'model_used'         => 'configured-provider',
                 'generated_by'       => $userId,
             ]);
+        } catch (\App\Support\AiInsightsCancelled $e) {
+            throw $e; // إلغاء مقصود: مفيش صف failed
         } catch (\Throwable $e) {
             $this->repo->record([
                 'status'             => 'failed',
@@ -176,6 +193,19 @@ class AIInsightsService
             ]);
             throw new \RuntimeException('AI Insights generation failed: ' . $e->getMessage(), 0, $e);
         }
+    }
+
+    /** تسجيل فشل من برّه generate() (مثلًا الـ worker اتقتل بالـ timeout قبل ما generate() تخلّص). */
+    public function recordFailure(int $userId, string $message): void
+    {
+        $this->repo->record([
+            'status'             => 'failed',
+            'result_json'        => null,
+            'data_snapshot_json' => null,
+            'error_message'      => mb_substr('AI Insights generation failed: ' . $message, 0, 500),
+            'model_used'         => null,
+            'generated_by'       => $userId,
+        ]);
     }
 
     /** بيتأكد كل مفتاح schema موجود بالشكل الصح، عشان الواجهة أبدًا ماتخمنش. */
