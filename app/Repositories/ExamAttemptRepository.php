@@ -7,6 +7,7 @@ use App\Models\ExamAttempt;
 use App\Models\ExamAttemptQuestion;
 use App\Models\ExamQuestion;
 use App\Models\ExamStudentOverride;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -196,6 +197,27 @@ class ExamAttemptRepository
             ->all();
     }
 
+    /**
+     * Same attempts as allExpiredInProgress(), but handed over in chunks of `$chunk` (keyset-paged by id) instead of one
+     * array: when a big exam ends, thousands of attempts expire in the same minute and loading them all at once (with their
+     * exam) is what used to exhaust memory in the sweep.
+     *
+     * @param  callable(ExamAttempt):void  $each
+     */
+    public function eachExpiredInProgress(callable $each, int $chunk = 200): void
+    {
+        ExamAttempt::with('exam')
+            ->whereIn('status', ExamAttempt::ACTIVE_STATUSES)
+            ->where('expires_at', '<=', now())
+            ->chunkById($chunk, function ($attempts) use ($each) {
+                foreach ($attempts as $attempt) {
+                    if ($attempt->isHardExpired()) {
+                        $each($attempt);
+                    }
+                }
+            });
+    }
+
     // -----------------------------------------------------------------
     // Answers
     // -----------------------------------------------------------------
@@ -223,10 +245,24 @@ class ExamAttemptRepository
             return $answer;
         }
 
-        return ExamAnswer::create(array_merge($data, [
-            'exam_attempt_id'  => $attemptId,
-            'exam_question_id' => $examQuestionId,
-        ]));
+        // Two saves of the same answer can arrive at the same moment (double click, an auto-save racing a retry, a slow
+        // network re-sending). Both see "no row yet" and both insert: the unique (attempt, question) key rejects the second.
+        // That is not an error for the student — the row exists now, so update it instead of answering 500.
+        try {
+            return ExamAnswer::create(array_merge($data, [
+                'exam_attempt_id'  => $attemptId,
+                'exam_question_id' => $examQuestionId,
+            ]));
+        } catch (QueryException $e) {
+            $existing = $this->findAnswer($attemptId, $examQuestionId);
+            if (!$existing) {
+                throw $e; // not a duplicate-key race: a real failure
+            }
+            $existing->fill($data);
+            $existing->save();
+
+            return $existing;
+        }
     }
 
     /** Phase 12 "Answer Deleted" — بيرجع true لو فيه إجابة كانت موجودة فعلاً واتمسحت. */

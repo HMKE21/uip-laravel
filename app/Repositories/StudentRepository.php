@@ -102,6 +102,81 @@ class StudentRepository
         return $this->withStatsQuery()->where('s.faculty_id', $facultyId)->get()->map(fn ($r) => (array) $r)->all();
     }
 
+    /**
+     * One PAGE of the roster, filtered + sorted + counted in SQL (index() used to load every student of the university with
+     * their project counts, then search / filter / sort / slice them in PHP on every request — a 20k-student university paid
+     * for 20k rows each time somebody opened the list).
+     *
+     * @param  'university'|'faculty'  $scope
+     * @param  array{search?:string,faculty?:mixed,group_id?:mixed,department?:mixed,status?:mixed,sort?:string,order?:string}  $f
+     * @return array{rows: array<int,array<string,mixed>>, total: int}
+     */
+    public function paginateWithStats(string $scope, $scopeId, array $f, int $page, int $perPage): array
+    {
+        $col = $scope === 'faculty' ? 's.faculty_id' : 's.university_id';
+        $base = DB::table('students as s')
+            ->join('users as u', 'u.id', '=', 's.user_id')
+            ->where($col, $scopeId);
+
+        $search = trim((string) ($f['search'] ?? ''));
+        if ($search !== '') {
+            $like = '%' . addcslashes($search, '\\%_') . '%';
+            $base->where(function ($w) use ($like) {
+                $w->where('u.full_name', 'like', $like)
+                    ->orWhere('u.name_ar', 'like', $like)
+                    ->orWhere('u.name_en', 'like', $like)
+                    ->orWhere('s.student_number', 'like', $like)
+                    ->orWhere('u.email', 'like', $like);
+            });
+        }
+        // University scope only: the display name of the faculty (a faculty account is already fixed to one faculty).
+        if ($scope !== 'faculty' && isset($f['faculty']) && $f['faculty'] !== '') {
+            $base->where('s.faculty', (string) $f['faculty']);
+        }
+        if (isset($f['group_id']) && $f['group_id'] !== '') {
+            $base->where('s.group_id', (int) $f['group_id']);
+        }
+        if (isset($f['department']) && $f['department'] !== '') {
+            // numeric -> department_id, otherwise the department's display name (same convention the roster filters always had)
+            if (is_numeric($f['department'])) {
+                $base->where('s.department_id', (int) $f['department']);
+            } else {
+                $base->where('s.department', (string) $f['department']);
+            }
+        }
+        if (isset($f['status']) && $f['status'] !== '') {
+            $base->where('u.status', (string) $f['status']);
+        }
+
+        $total = (int) (clone $base)->count();
+
+        $sorts = [
+            'full_name' => 'u.full_name', 'email' => 'u.email', 'student_number' => 's.student_number',
+            'academic_year' => 's.academic_year', 'created_at' => 's.created_at', 'projects_count' => 'projects_count',
+        ];
+        $sortCol = $sorts[(string) ($f['sort'] ?? 'full_name')] ?? 'u.full_name';
+        $dir = strtolower((string) ($f['order'] ?? 'asc')) === 'desc' ? 'desc' : 'asc';
+
+        $rows = (clone $base)
+            ->leftJoin('student_groups as g', 'g.id', '=', 's.group_id')
+            ->select('s.*', 'u.full_name', 'u.name_ar', 'u.name_en', 'u.email', 'u.status as account_status', 'g.name as group_name')
+            ->selectSub(function ($q) {
+                $q->selectRaw('COUNT(*)')->from('projects as p')->whereColumn('p.owner_id', 's.user_id');
+            }, 'projects_count')
+            ->selectSub(function ($q) {
+                $q->selectRaw('COUNT(*)')->from('projects as p')->whereColumn('p.owner_id', 's.user_id')->where('p.status', 'published');
+            }, 'published_count')
+            ->orderBy($sortCol, $dir)
+            ->orderBy('s.id') // stable order: the same student can never appear on two pages
+            ->limit($perPage)
+            ->offset(max(0, $page - 1) * $perPage)
+            ->get()
+            ->map(fn ($r) => (array) $r)
+            ->all();
+
+        return ['rows' => $rows, 'total' => $total];
+    }
+
     private function withStatsQuery()
     {
         return DB::table('students as s')

@@ -211,74 +211,32 @@ class StudentsApiController extends Controller
             return $this->apiError('Only university or faculty accounts can list students.', null, 403);
         }
 
-        $rows = $scope['role'] === 'faculty'
-            ? $this->students->forFacultyWithStats($scope['facultyId'])
-            : $this->students->forUniversityWithStats($scope['universityId']);
+        // Everything (search, filters, sort, count, page) is done by the database: only the requested page is loaded.
+        $page = max(1, (int) $request->input('page', 1));
+        $perPage = max(1, min(100, (int) $request->input('per_page', 20)));
 
-        foreach ($rows as &$row) {
+        $result = $this->students->paginateWithStats(
+            $scope['role'] === 'faculty' ? 'faculty' : 'university',
+            $scope['role'] === 'faculty' ? $scope['facultyId'] : $scope['universityId'],
+            [
+                'search'     => trim((string) $request->input('search', (string) $request->input('q', ''))),
+                'faculty'    => $request->input('faculty'),
+                'group_id'   => $request->input('group_id'),
+                'department' => $request->input('department'),
+                'status'     => $request->input('status'),
+                'sort'       => (string) $request->input('sort', 'full_name'),
+                'order'      => (string) $request->input('order', 'asc'),
+            ],
+            $page,
+            $perPage
+        );
+
+        $items = $result['rows'];
+        foreach ($items as &$row) {
             $row['effective_invitation_status'] = StudentManagementService::effectiveInvitationStatus($row);
         }
         unset($row);
-
-        $search = trim((string) $request->input('search', (string) $request->input('q', '')));
-        if ($search !== '') {
-            $needle = mb_strtolower($search);
-            $rows = array_values(array_filter($rows, function ($s) use ($needle) {
-                return str_contains(mb_strtolower((string) $s['full_name']), $needle)
-                    || str_contains(mb_strtolower((string) ($s['name_ar'] ?? '')), $needle)
-                    || str_contains(mb_strtolower((string) ($s['name_en'] ?? '')), $needle)
-                    || str_contains(mb_strtolower((string) $s['student_number']), $needle)
-                    || str_contains(mb_strtolower((string) $s['email']), $needle);
-            }));
-        }
-
-        // University-only filter (faculty is redundant once scoped to one faculty).
-        $facultyFilter = $request->input('faculty');
-        if ($scope['role'] === 'university' && $facultyFilter !== null && $facultyFilter !== '') {
-            $rows = array_values(array_filter($rows, fn ($s) => (string) $s['faculty'] === (string) $facultyFilter));
-        }
-
-        $groupFilter = $request->input('group_id');
-        if ($groupFilter !== null && $groupFilter !== '') {
-            $rows = array_values(array_filter($rows, fn ($s) => (string) $s['group_id'] === (string) $groupFilter));
-        }
-
-        // Department filter — mainly for the Faculty portal roster (its
-        // own faculty is already fixed by resolveScope(), so Department is
-        // the meaningful narrowing filter there instead of Faculty).
-        // Matched by department_id when numeric, falling back to the
-        // display name for the "All Departments" <select> built from
-        // FacultyApiController::myTree(), same convention as $facultyFilter
-        // above.
-        $departmentFilter = $request->input('department');
-        if ($departmentFilter !== null && $departmentFilter !== '') {
-            $rows = array_values(array_filter($rows, function ($s) use ($departmentFilter) {
-                if (is_numeric($departmentFilter)) {
-                    return (int) ($s['department_id'] ?? 0) === (int) $departmentFilter;
-                }
-                return (string) $s['department'] === (string) $departmentFilter;
-            }));
-        }
-
-        $statusFilter = $request->input('status');
-        if ($statusFilter !== null && $statusFilter !== '') {
-            $rows = array_values(array_filter($rows, fn ($s) => $s['account_status'] === $statusFilter));
-        }
-
-        $sort = (string) $request->input('sort', 'full_name');
-        $allowedSorts = ['full_name', 'email', 'student_number', 'academic_year', 'created_at', 'projects_count'];
-        if (!in_array($sort, $allowedSorts, true)) {
-            $sort = 'full_name';
-        }
-        $order = strtolower((string) $request->input('order', 'asc')) === 'desc' ? -1 : 1;
-        usort($rows, function ($a, $b) use ($sort, $order) {
-            return $order * ($a[$sort] <=> $b[$sort]);
-        });
-
-        $page = max(1, (int) $request->input('page', 1));
-        $perPage = max(1, min(100, (int) $request->input('per_page', 20)));
-        $total = count($rows);
-        $items = array_slice($rows, ($page - 1) * $perPage, $perPage);
+        $total = $result['total'];
 
         return $this->apiSuccess(array_map([$this, 'toRow'], $items), 'Students retrieved successfully.', 200, [
             'page'       => $page,

@@ -513,10 +513,11 @@ class ExamAttemptService
     public function autoSubmitAllExpired(): int
     {
         $count = 0;
-        foreach ($this->attempts->allExpiredInProgress() as $attempt) {
+        // chunked: thousands of attempts can expire in the same minute when a big exam ends
+        $this->attempts->eachExpiredInProgress(function (ExamAttempt $attempt) use (&$count) {
             $this->enforceTimer($attempt);
             $count++;
-        }
+        });
         return $count;
     }
 }
