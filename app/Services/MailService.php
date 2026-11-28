@@ -63,7 +63,7 @@ class MailService
         $this->lastError = null;
 
         // نسخة في وارد UIPE Mail جوه المنصة (لو صاحب العنوان عنده حساب) — الـ SMTP لوحده بيوصّل برا بس. شوف MailSystemInbox.
-        \App\Services\Mail\MailSystemInbox::deposit($toEmail, $subject, $heading, $lines, $button, $fileLinks, $attachments, $locale, $variant);
+        \App\Services\Mail\MailSystemInbox::deposit($toEmail, $subject, $heading, $lines, $button, $fileLinks, $attachments, $locale, $variant, $meta);
 
         try {
             app(MailConfigService::class)->apply();

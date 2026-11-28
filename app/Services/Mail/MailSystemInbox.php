@@ -34,7 +34,7 @@ final class MailSystemInbox
      * @param array<int,array{name:string,format:string,view:string,download:string}> $fileLinks
      * @param array<int,array{path:string,name:string,mime?:?string}> $attachments
      */
-    public static function deposit(string $toEmail, string $subject, string $heading, array $lines, ?array $button, array $fileLinks, array $attachments, string $locale, string $variant): bool
+    public static function deposit(string $toEmail, string $subject, string $heading, array $lines, ?array $button, array $fileLinks, array $attachments, string $locale, string $variant, array $meta = []): bool
     {
         if (!self::enabled($variant)) {
             return false;
@@ -45,21 +45,7 @@ final class MailSystemInbox
                 return false;
             }
 
-            $ar = $locale === 'ar';
-            $html = '<div dir="' . ($ar ? 'rtl' : 'ltr') . '"><h2>' . e($heading) . '</h2>';
-            foreach ($lines as $l) {
-                $html .= '<p>' . e((string) $l) . '</p>';
-            }
-            foreach ($fileLinks as $f) {
-                $html .= '<p><strong>' . e($f['name']) . '</strong> (' . e($f['format']) . ')<br>'
-                    . '<a href="' . e($f['view']) . '">' . ($ar ? 'عرض' : 'View') . '</a> &nbsp;|&nbsp; '
-                    . '<a href="' . e($f['download']) . '">' . ($ar ? 'تحميل' : 'Download') . '</a></p>';
-            }
-            if ($button && !empty($button['url'])) {
-                $html .= '<p><a href="' . e($button['url']) . '">' . e((string) ($button['label'] ?? $button['url'])) . '</a></p>';
-            }
-            $html .= '</div>';
-            $html = MailHtmlSanitizer::clean($html);
+            $html = self::renderBranded($subject, $heading, $lines, $button, $fileLinks, $locale, $variant, $meta);
             $text = trim(preg_replace('/\s+/u', ' ', $heading . ' ' . implode(' ', array_map('strval', $lines))));
 
             $appName = (string) \App\Support\PlatformPolicy::value('platform_name');
@@ -100,6 +86,41 @@ final class MailSystemInbox
 
             return false;
         }
+    }
+
+    /**
+     * نفس قالب الإيميل اللي بيوصل على Gmail (emails.generic) متحفوظ كما هو جوه الوارد — بالألوان والهيدر والأزرار.
+     * ده HTML بنبنيه إحنا (كل القيم متعمل لها escape في الـ Blade) فمش بنمرّره على MailHtmlSanitizer لأنه كان بيشيل
+     * التصميم كله. الأمان على طبقتين: الفرونت بيعرضه جوه iframe sandbox + CSP (من غير سكريبتات). لو الرندر فشل
+     * بنرجع للنسخة البسيطة المتنضّفة.
+     */
+    private static function renderBranded(string $subject, string $heading, array $lines, ?array $button, array $fileLinks, string $locale, string $variant, array $meta): string
+    {
+        try {
+            $html = (new \App\Mail\GenericMail($subject, $heading, $lines, $button, $locale, $meta ?: null, $variant, null, null, [], $fileLinks))->render();
+            if (trim($html) !== '') {
+                return $html;
+            }
+        } catch (\Throwable $e) {
+            Log::warning('UIPE Mail: branded render failed, using simple layout', ['error' => $e->getMessage()]);
+        }
+
+        $ar = $locale === 'ar';
+        $html = '<div dir="' . ($ar ? 'rtl' : 'ltr') . '"><h2>' . e($heading) . '</h2>';
+        foreach ($lines as $l) {
+            $html .= '<p>' . e((string) $l) . '</p>';
+        }
+        foreach ($fileLinks as $f) {
+            $html .= '<p><strong>' . e($f['name']) . '</strong> (' . e($f['format']) . ')<br>'
+                . '<a href="' . e($f['view']) . '">' . ($ar ? 'عرض' : 'View') . '</a> &nbsp;|&nbsp; '
+                . '<a href="' . e($f['download']) . '">' . ($ar ? 'تحميل' : 'Download') . '</a></p>';
+        }
+        if ($button && !empty($button['url'])) {
+            $html .= '<p><a href="' . e($button['url']) . '">' . e((string) ($button['label'] ?? $button['url'])) . '</a></p>';
+        }
+        $html .= '</div>';
+
+        return MailHtmlSanitizer::clean($html);
     }
 
     /** صندوق العنوان نفسه، أو صندوق المستخدم اللي إيميل دخوله هو العنوان (بيتعمله صندوق لو لسه ماعندوش). */
