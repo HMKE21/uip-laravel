@@ -169,6 +169,48 @@ class MeetingsHostControlApiController extends Controller
         });
     }
 
+    /** Remove everyone currently in the meeting (the host stays; the meeting is NOT ended). */
+    public function removeAll(Request $request, string $uuid)
+    {
+        $meeting = $this->findMeeting($uuid);
+        if (!$meeting) {
+            return $this->apiError('Meeting not found.', null, 404);
+        }
+
+        return $this->handle(function () use ($request, $meeting) {
+            $count = $this->hostControl->removeAll($meeting, $this->userId($request));
+            $this->auditLog->record($this->userId($request), 'meetings.all_removed', 'Meeting', $meeting->id);
+
+            return $this->apiSuccess(['removed' => $count], 'Everyone has been removed from the meeting.');
+        });
+    }
+
+    /** Disable / re-enable the join link: { disabled: bool, minutes?: int|null } — no minutes = until the host re-enables it. */
+    public function link(Request $request, string $uuid)
+    {
+        $meeting = $this->findMeeting($uuid);
+        if (!$meeting) {
+            return $this->apiError('Meeting not found.', null, 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'disabled' => 'required|boolean',
+            'minutes'  => 'nullable|integer|min:1|max:525600',
+        ]);
+        if ($validator->fails()) {
+            return $this->apiError($validator->errors()->first(), $validator->errors()->toArray(), 422);
+        }
+
+        return $this->handle(function () use ($request, $meeting) {
+            $disabled = (bool) $request->input('disabled');
+            $minutes = $request->filled('minutes') ? (int) $request->input('minutes') : null;
+            $state = $this->hostControl->setLinkDisabled($meeting, $this->userId($request), $disabled, $minutes);
+            $this->auditLog->record($this->userId($request), $disabled ? 'meetings.link_disabled' : 'meetings.link_enabled', 'Meeting', $meeting->id);
+
+            return $this->apiSuccess($state, $disabled ? 'Meeting link disabled.' : 'Meeting link enabled.');
+        });
+    }
+
     /** بند 5/10 — "Mute participant". */
     public function mute(Request $request, string $uuid)
     {

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Events\Meetings\ChatSettingsChanged;
 use App\Events\Meetings\MeetingHostTransferred;
 use App\Events\Meetings\MeetingMuteAll;
+use App\Events\Meetings\MeetingLinkChanged;
 use App\Events\Meetings\MeetingLockChanged;
 use App\Events\Meetings\ParticipantCameraDisabledByHost;
 use App\Events\Meetings\ParticipantMediaStateChanged;
@@ -12,6 +13,7 @@ use App\Events\Meetings\ParticipantMutedByHost;
 use App\Events\Meetings\ParticipantRemovedFromMeeting;
 use App\Events\Meetings\ParticipantRoleChanged;
 use App\Models\Meeting;
+use App\Models\MeetingJoinRequest;
 use App\Models\MeetingParticipant;
 use App\Repositories\MeetingRepository;
 
@@ -133,6 +135,100 @@ class MeetingHostControlService
         );
 
         return $locked;
+    }
+
+    // -----------------------------------------------------------------
+    // "Disable meeting link" — يقفل اللينك/الكود لحد معين أو لحد ما الهوست يفعّله تاني
+    // -----------------------------------------------------------------
+
+    /**
+     * @param int|null $minutes لو disabled=true: عدد الدقايق اللي اللينك يفضل فيها متعطّل (بعدها يرجع لوحده)، null = لحد ما الهوست يفعّله.
+     * @return array{link_disabled:bool, link_disabled_until:?string}
+     */
+    public function setLinkDisabled(Meeting $meeting, int $actorUserId, bool $disabled, ?int $minutes = null): array
+    {
+        $this->requireManager($meeting, $actorUserId);
+
+        $meeting->link_disabled = $disabled;
+        $meeting->link_disabled_until = ($disabled && $minutes !== null && $minutes > 0) ? now()->addMinutes($minutes) : null;
+        $meeting->save();
+
+        $until = $meeting->link_disabled_until?->toIso8601String();
+        event(new MeetingLinkChanged($meeting->uuid, $disabled, $until));
+
+        return ['link_disabled' => $disabled, 'link_disabled_until' => $until];
+    }
+
+    // -----------------------------------------------------------------
+    // "Remove everyone" — إخراج كل الحاضرين (الهوست بيفضل) من غير ما الاجتماع يتنهي
+    // -----------------------------------------------------------------
+
+    /**
+     * بيشيل كل المشاركين والضيوف الحاليين. الهوست مابيتشالش أبدًا؛ الـ co-hosts بيتشالوا بس لو اللي نفّذ هو الهوست الأساسي (نفس قاعدة remove()).
+     * مفيش حاجة بتمنعهم يدخلوا تاني بنفس اللينك — لو عايز كده عطّل اللينك (setLinkDisabled).
+     *
+     * @return int عدد اللي اتشالوا
+     */
+    public function removeAll(Meeting $meeting, int $actorUserId): int
+    {
+        $this->requireManager($meeting, $actorUserId);
+        $actor = $this->actorIdentity($meeting, $actorUserId);
+        $canRemoveModerators = $this->adminMode || $this->policy->isHost($meeting, $actorUserId);
+        $now = now();
+        $count = 0;
+
+        $participants = MeetingParticipant::with('user')
+            ->where('meeting_id', $meeting->id)
+            ->where('status', 'joined')
+            ->where('user_id', '!=', (int) $meeting->host_user_id)
+            ->get();
+
+        foreach ($participants as $p) {
+            if ($p->role === 'host' || (int) $p->user_id === $actorUserId) {
+                continue;
+            }
+            if ($p->role === 'co_host' && !$canRemoveModerators) {
+                continue;
+            }
+
+            $p->status = 'removed';
+            $p->left_at = $now;
+            $p->connection_state = 'disconnected';
+            $p->hand_raised = false;
+            $p->screen_sharing = false;
+            $p->removed_by_user_id = $actorUserId;
+            $p->removed_at = $now;
+            $p->save();
+
+            event(new ParticipantRemovedFromMeeting(
+                $meeting->uuid, 'user:' . $p->user_id, $p->user->full_name ?? ('User #' . $p->user_id), $actor['key'], $actor['display_name']
+            ));
+            $count++;
+        }
+
+        // ضيوف (وطلبات دخول مستنية): admitted بيتطرد فورًا، pending بيترفض بصمت.
+        $requests = MeetingJoinRequest::where('meeting_id', $meeting->id)->whereIn('status', ['admitted', 'pending'])->get();
+        foreach ($requests as $r) {
+            $wasAdmitted = $r->status === 'admitted';
+            $r->status = 'rejected';
+            $r->left_at = $now;
+            $r->connection_state = 'disconnected';
+            $r->hand_raised = false;
+            $r->screen_sharing = false;
+            $r->removed_by_user_id = $actorUserId;
+            $r->removed_at = $now;
+            $r->save();
+
+            // مستخدم مسجّل admitted عنده صف participant فوق واتشال هناك بالفعل — الحدث بتاعه اتبعت.
+            if ($wasAdmitted && $r->user_id === null) {
+                event(new ParticipantRemovedFromMeeting(
+                    $meeting->uuid, 'guest:' . $r->id, (string) $r->guest_name, $actor['key'], $actor['display_name']
+                ));
+                $count++;
+            }
+        }
+
+        return $count;
     }
 
     // -----------------------------------------------------------------

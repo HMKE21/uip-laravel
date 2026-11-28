@@ -835,6 +835,8 @@ Route::prefix('v1')->group(function () {
         Route::post('{uuid}/host-controls/chat-mute', [MeetingsHostControlApiController::class, 'chatMute']);
         Route::post('{uuid}/host-controls/chat-clear', [MeetingsHostControlApiController::class, 'chatClear']);
         Route::post('{uuid}/host-controls/mute-all', [MeetingsHostControlApiController::class, 'muteAll']);
+        Route::post('{uuid}/host-controls/remove-all', [MeetingsHostControlApiController::class, 'removeAll']);
+        Route::post('{uuid}/host-controls/link', [MeetingsHostControlApiController::class, 'link']);
 
         // Round 7 (Collaboration Extras، بند 17 — Attendance Tracking).
         // uip.auth العادي (زي host-controls) — "authorized users"

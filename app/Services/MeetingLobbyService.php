@@ -59,7 +59,14 @@ class MeetingLobbyService
             return false;
         }
 
-        if ($meeting->locked && !($authUserId !== null && $this->policy->canManage($meeting, $authUserId, $this->meetings))) {
+        $isManager = $authUserId !== null && $this->policy->canManage($meeting, $authUserId, $this->meetings);
+
+        if ($meeting->locked && !$isManager) {
+            return false;
+        }
+
+        // "Disable meeting link": بنفس استثناء القفل — الهوست/co-host بس يقدروا يدخلوا.
+        if ($meeting->isLinkDisabled() && !$isManager) {
             return false;
         }
 
@@ -100,6 +107,8 @@ class MeetingLobbyService
             'waiting_room_enabled'  => (bool) $meeting->waiting_room_enabled,
             'allow_guests'          => (bool) $meeting->allow_guests && \App\Services\MeetingAdminSettings::on('guests'),
             'joinable'              => $this->isJoinable($meeting, $authUserId),
+            'link_disabled'         => $meeting->isLinkDisabled(),
+            'link_disabled_until'   => $meeting->isLinkDisabled() ? $meeting->link_disabled_until : null,
             'is_authenticated'      => $authUserId !== null,
             'already_participant'   => $isParticipant,
             'bypasses_waiting_room' => $bypassesWaitingRoom,
@@ -127,6 +136,12 @@ class MeetingLobbyService
         }
 
         if (!$this->isJoinable($meeting, $authUserId)) {
+            if (in_array($meeting->status, ['ended', 'cancelled'], true)) {
+                throw new \RuntimeException('This meeting is no longer available to join.');
+            }
+            if ($meeting->isLinkDisabled()) {
+                throw new \RuntimeException('This meeting link is currently disabled by the host.');
+            }
             throw new \RuntimeException($meeting->locked ? 'This meeting is locked by the host.' : 'This meeting is no longer available to join.');
         }
 

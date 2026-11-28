@@ -24,6 +24,8 @@ class Meeting extends Model
         'screen_sharing_locked',
         // Round 6 (Host Controls، بند 5 — "Lock meeting").
         'locked',
+        // Host control — "Disable meeting link" (راجع migration 2028_04_02_100000).
+        'link_disabled', 'link_disabled_until',
         // Round 8 (Invitations & Calendar، بند 26 — Project Integration).
         'attachable_type', 'attachable_id',
     ];
@@ -43,6 +45,8 @@ class Meeting extends Model
         'starting_soon_reminder_sent_at'  => 'datetime',
         'screen_sharing_locked'           => 'boolean',
         'locked'                          => 'boolean',
+        'link_disabled'                   => 'boolean',
+        'link_disabled_until'             => 'datetime',
     ];
 
     public function host()
@@ -63,6 +67,16 @@ class Meeting extends Model
     public function chatMessages()
     {
         return $this->hasMany(MeetingChatMessage::class);
+    }
+
+    /** اللينك متعطّل دلوقتي؟ (مفعّل ومفيش وقت انتهاء، أو وقت الانتهاء لسه ماجاش). بيرجع شغّال لوحده بعد link_disabled_until. */
+    public function isLinkDisabled(): bool
+    {
+        if (!$this->link_disabled) {
+            return false;
+        }
+
+        return $this->link_disabled_until === null || $this->link_disabled_until->isFuture();
     }
 
     public function hasPassword(): bool
