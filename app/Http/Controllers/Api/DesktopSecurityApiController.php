@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\Schema;
  *  POST security/devices/{id}/lock    قفل شاشة جهاز تاني عن بُعد (بيتلقط في أول pulse)
  *  POST security/devices/logout-others  خروج من كل الأجهزة التانية
  *  POST security/devices/lock-others    قفل كل الأجهزة التانية
+ *  POST security/device-info          معلومات الجهاز الحالي من المتصفح (موديل/نظام/متصفح) + تفاصيل الموقع (مدينة، ISP)
+ *  PUT  security/devices/{id}/name    اسم يسمّيه صاحب الحساب للجهاز (فاضي = يرجع للاسم التلقائي)
  *  GET  security/pulse                نبضة الجهاز (كل ~20 ث): أمر قفل عن بُعد + الإعدادات الحالية
  *
  * "الأشد يكسب": اختيار المستخدم بيشدّد سياسة المنصة بس، مبيفتحش أكتر منها.
@@ -75,6 +77,29 @@ class DesktopSecurityApiController extends Controller
         return $has;
     }
 
+    private function hasDetailCols(): bool
+    {
+        return $this->sessions->hasDetailColumns();
+    }
+
+    /** يبني عنصر الجهاز/السجل بالأسماء الجديدة (title = اسم الجهاز، subtitle = المتصفح · النظام). */
+    private function describe(object $r): array
+    {
+        $name = $this->hasDetailCols() ? ($r->device_name ?? null) : null;
+        $model = $this->hasDetailCols() ? ($r->device_model ?? null) : null;
+        $os = $this->hasDetailCols() ? ($r->os_label ?? null) : null;
+        $br = $this->hasDetailCols() ? ($r->browser_label ?? null) : null;
+
+        return [
+            'device_name'   => $name,
+            'device_title'  => UserSessionService::deviceTitle($name, $model, $os, $r->user_agent ?? null, $r->device_label ?? null),
+            'device_model'  => $model,
+            'os_label'      => $os,
+            'browser_label' => $br,
+            'network_label' => $this->hasDetailCols() ? ($r->network_label ?? null) : null,
+        ];
+    }
+
     private static function kind(?string $ua): string
     {
         $ua = (string) $ua;
@@ -112,7 +137,7 @@ class DesktopSecurityApiController extends Controller
             $key = $hash ? 'd:' . $hash : 's:' . $r->id;
             if (!isset($out[$key])) {
                 $last = $r->last_activity_at ? strtotime((string) $r->last_activity_at) : false;
-                $out[$key] = [
+                $out[$key] = $this->describe($r) + [
                     'id'               => (int) $r->id, // أي جلسة من الجهاز كافية كمرجع
                     'device_label'     => $r->device_label,
                     'kind'             => self::kind($r->user_agent),
@@ -147,8 +172,9 @@ class DesktopSecurityApiController extends Controller
             ->where('user_id', $uid)
             ->orderByDesc('created_at')
             ->limit($limit)
-            ->get(['id', 'device_label', 'location_label', 'ip_address', 'is_active', 'created_at', 'last_activity_at', 'revoked_at', 'revoke_reason', 'user_agent'])
-            ->map(fn ($r) => [
+            ->get(array_merge(['id', 'device_label', 'location_label', 'ip_address', 'is_active', 'created_at', 'last_activity_at', 'revoked_at', 'revoke_reason', 'user_agent'],
+                $this->hasDetailCols() ? ['device_name', 'device_model', 'os_label', 'browser_label', 'network_label'] : []))
+            ->map(fn ($r) => $this->describe($r) + [
                 'id'             => (int) $r->id,
                 'device_label'   => $r->device_label,
                 'kind'           => self::kind($r->user_agent),
@@ -196,7 +222,70 @@ class DesktopSecurityApiController extends Controller
 
     public function show(Request $request): JsonResponse
     {
+        $this->enrichMissingGeo($this->uid($request));
+
         return $this->apiSuccess($this->payload($request), 'Security settings retrieved successfully.');
+    }
+
+    /**
+     * جلسات (الأجهزة المفتوحة) لسه من غير مدينة/ISP — بتتكمّل هنا مرة واحدة (حد أقصى 3 جلسات في الطلب)
+     * والنتيجة بتتحفظ على الصف، فالطلبات اللي بعد كده مبتعملش أي lookup.
+     */
+    private function enrichMissingGeo(int $uid): void
+    {
+        if (!$this->hasDetailCols()) {
+            return;
+        }
+        try {
+            $rows = DB::table('user_sessions')->where('user_id', $uid)->where('is_active', 1)->whereNull('geo_at')
+                ->whereNotNull('ip_address')->orderByDesc('last_activity_at')->limit(3)->get(['id', 'ip_address']);
+            foreach ($rows as $r) {
+                $this->sessions->enrichGeo((int) $r->id, (string) $r->ip_address);
+            }
+        } catch (\Throwable) {
+            // عرض القايمة مينفعش يقع بسبب خدمة الموقع
+        }
+    }
+
+    /** POST security/device-info — الجهاز الحالي بيبعت اللي المتصفح عارفه عنه (مرة لكل جلسة/تغيير). */
+    public function deviceInfo(Request $request): JsonResponse
+    {
+        $sid = $this->sid($request);
+        if ($sid <= 0 || !$this->hasDetailCols()) {
+            return $this->apiSuccess(['saved' => false], 'ok');
+        }
+        $in = $request->validate([
+            'model'           => 'nullable|string|max:80',
+            'platform'        => 'nullable|string|max:30',
+            'platformVersion' => 'nullable|string|max:30',
+            'browser'         => 'nullable|string|max:30',
+            'browserVersion'  => 'nullable|string|max:20',
+        ]);
+        $uid = $this->uid($request);
+        $this->sessions->applyClientInfo($uid, $sid, $in);
+        $ip = DB::table('user_sessions')->where('id', $sid)->value('ip_address');
+        $this->sessions->enrichGeo($sid, $ip ? (string) $ip : null);
+
+        return $this->apiSuccess(['saved' => true], 'ok')->header('Cache-Control', 'no-store');
+    }
+
+    /** PUT security/devices/{id}/name — اسم للجهاز (كل جلسات نفس المتصفح). فاضي = يرجع للاسم التلقائي. */
+    public function renameDevice(Request $request, int $id): JsonResponse
+    {
+        if (!$this->hasDetailCols()) {
+            return $this->apiError($this->ar($request) ? 'الميزة دي محتاجة تحديث قاعدة البيانات.' : 'This needs a database update.', null, 503);
+        }
+        $request->validate(['name' => 'nullable|string|max:60']);
+        $uid = $this->uid($request);
+        $ids = $this->deviceSessionIds($uid, $id);
+        if (!$ids) {
+            return $this->apiError($this->ar($request) ? 'الجهاز مش موجود أو خرج بالفعل.' : 'Device not found or already signed out.', null, 404);
+        }
+        $name = trim(preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string) $request->input('name', '')));
+        $name = $name === '' ? null : mb_substr($name, 0, 60);
+        DB::table('user_sessions')->whereIn('id', $ids)->update(['device_name' => $name]);
+
+        return $this->apiSuccess(['name' => $name], 'Device renamed.');
     }
 
     public function update(Request $request): JsonResponse
@@ -356,11 +445,14 @@ class DesktopSecurityApiController extends Controller
             // atomic: أمر القفل بيتسلّم مرة واحدة بس
             $lock = DB::table('user_sessions')->where('id', $sid)->whereNotNull('remote_lock_at')->update(['remote_lock_at' => null]) > 0;
         }
+        $settings = $this->security->cached($uid);
+        $v = substr(md5(json_encode($settings)), 0, 10);
+        $out = ['lock' => $lock, 'v' => $v];
+        // الفرونت بيبعت v بتاع آخر إعدادات عنده: لو لسه زي ما هي مبنبعتهاش تاني (الرد بقى ~40 بايت بدل الإعدادات كلها)
+        if ((string) $request->query('v', '') !== $v) {
+            $out['settings'] = $settings;
+        }
 
-        return $this->apiSuccess([
-            'lock'     => $lock,
-            'settings' => $this->security->cached($uid),
-            'devices'  => count($this->devices($uid, $sid)),
-        ], 'ok')->header('Cache-Control', 'no-store');
+        return $this->apiSuccess($out, 'ok')->header('Cache-Control', 'no-store');
     }
 }

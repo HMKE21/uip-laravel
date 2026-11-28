@@ -69,6 +69,22 @@ class UserSessionService
         if ($request && $this->hasDeviceColumn()) {
             $row['device_hash'] = hash('sha256', AuthCookies::deviceId($request, true));
         }
+        // نفس المتصفح رجع يدخل: الاسم اللي سمّاه صاحب الحساب وتفاصيل الجهاز بتفضل زي ما هي (مش بتتصفّر مع كل جلسة جديدة).
+        try {
+            if (!empty($row['device_hash']) && $this->hasDetailColumns()) {
+                $prev = DB::table('user_sessions')->where('user_id', $userId)->where('device_hash', $row['device_hash'])
+                    ->orderByDesc('id')->first(['device_name', 'device_model', 'os_label', 'browser_label']);
+                if ($prev) {
+                    foreach (['device_name', 'device_model', 'os_label', 'browser_label'] as $c) {
+                        if (!empty($prev->{$c})) {
+                            $row[$c] = $prev->{$c};
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // مش مهم: الدخول لازم يكمّل
+        }
         // "جهاز جديد" = بصمة المتصفح دي عمرها ما ظهرت على الحساب قبل كده (لازم يكون فيه سجل سابق، عشان أول دخول مايتحسبش).
         $newDevice = false;
         try {
@@ -453,6 +469,7 @@ class UserSessionService
         ]);
     }
 
+    /** "مدينة، محافظة، دولة" لو المزوّدين عرفوا المدينة، وإلا الدولة بس. */
     private function locationLabel(?string $ip): ?string
     {
         if (!$ip) {
@@ -464,9 +481,204 @@ class UserSessionService
             return null;
         }
         if ($r['status'] === 'ok') {
-            return $r['name'] ?: $r['code'];
+            return self::placeLabel($r) ?: ($r['name'] ?: $r['code']);
         }
         return $r['status'] === 'local' ? 'Local network' : null;
+    }
+
+    /** @param array<string,mixed> $r نتيجة GeoIpService */
+    private static function placeLabel(array $r): ?string
+    {
+        $parts = [];
+        foreach ([$r['city'] ?? null, $r['region'] ?? null, ($r['name'] ?? null) ?: ($r['code'] ?? null)] as $p) {
+            $p = trim((string) $p);
+            if ($p !== '' && !in_array(mb_strtolower($p), array_map('mb_strtolower', $parts), true)) {
+                $parts[] = $p;
+            }
+        }
+
+        return $parts ? mb_substr(implode(', ', $parts), 0, 150) : null;
+    }
+
+    /** مزوّد الإنترنت + نوع الاتصال ("Vodafone Egypt · Mobile data"). */
+    private static function networkLabel(array $r): ?string
+    {
+        $isp = trim((string) ($r['isp'] ?? ''));
+        if ($isp === '') {
+            return null;
+        }
+        $extra = !empty($r['proxy']) ? ' · VPN/Proxy' : (!empty($r['hosting']) ? ' · Hosting' : (!empty($r['mobile']) ? ' · Mobile data' : ''));
+
+        return mb_substr($isp . $extra, 0, 120);
+    }
+
+    /** أعمدة تفاصيل الجهاز (migration 2028_04_01) ممكن تتأخر عن الكود. */
+    public function hasDetailColumns(): bool
+    {
+        static $has = null;
+        if ($has === null) {
+            try {
+                $has = Schema::hasColumn('user_sessions', 'network_label');
+            } catch (\Throwable) {
+                $has = false;
+            }
+        }
+
+        return $has;
+    }
+
+    /**
+     * تفاصيل الموقع للجلسة (مدينة/محافظة/دولة + ISP). بتتنادى بعيد عن مسار الدخول (من طلب device-info أو من قايمة الأجهزة)،
+     * ونتيجة الـ IP متخزّنة 30 يوم في ip_geo_cache فالجلسات اللي بعد كده من نفس الشبكة مبتكلّفش اتصال خارجي.
+     */
+    public function enrichGeo(int $sessionId, ?string $ip): void
+    {
+        if (!$ip || !$this->hasDetailColumns() || !Cache::add('sess:geo:' . $sessionId, 1, 600)) {
+            return;
+        }
+        try {
+            $r = $this->geo->resolve($ip, true);
+        } catch (\Throwable) {
+            return;
+        }
+        $upd = null;
+        if ($r['status'] === 'ok') {
+            $upd = ['location_label' => self::placeLabel($r) ?: null, 'network_label' => self::networkLabel($r), 'geo_at' => now()];
+            if ($upd['location_label'] === null) {
+                unset($upd['location_label']);
+            }
+        } elseif ($r['status'] === 'local') {
+            $upd = ['location_label' => 'Local network', 'geo_at' => now()];
+        } elseif ($r['status'] === 'unknown') {
+            $upd = ['geo_at' => now()]; // مفيش بيانات للـ IP ده: متسألش تاني على الجلسة دي
+        }
+        if ($upd) {
+            DB::table('user_sessions')->where('id', $sessionId)->update($upd);
+        }
+    }
+
+    /**
+     * معلومات الجهاز اللي المتصفح نفسه بيطلّعها (Client Hints: الموديل، إصدار النظام، إصدار المتصفح) — اسم الكمبيوتر الحقيقي
+     * (hostname) المتصفح مبيديهوش لأي موقع، فالاسم اللي بيظهر = الموديل/النظام + اسم يسمّيه صاحب الحساب.
+     * بيتحدّث على كل جلسات نفس المتصفح (بصمة الجهاز) عشان القايمة تفضل موحّدة.
+     *
+     * @param array<string,mixed> $info model, platform, platformVersion, browser, browserVersion, mobile
+     */
+    public function applyClientInfo(int $userId, int $sessionId, array $info): void
+    {
+        if (!$this->hasDetailColumns()) {
+            return;
+        }
+        $clean = fn ($v, int $n) => ($v = trim(preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string) $v))) === '' ? null : mb_substr($v, 0, $n);
+        $model = $clean($info['model'] ?? null, 80);
+        $platform = $clean($info['platform'] ?? null, 30);
+        $pv = $clean($info['platformVersion'] ?? null, 30);
+        $browser = $clean($info['browser'] ?? null, 30);
+        $bv = $clean($info['browserVersion'] ?? null, 20);
+
+        $os = self::osLabel($platform, $pv);
+        $browserLabel = $browser ? trim($browser . ($bv ? ' ' . preg_replace('/^(\d+).*$/', '$1', $bv) : '')) : null;
+
+        $upd = array_filter([
+            'device_model'  => $model,
+            'os_label'      => $os,
+            'browser_label' => $browserLabel,
+        ], fn ($v) => $v !== null);
+        if ($browserLabel && $os) {
+            $upd['device_label'] = mb_substr($browserLabel . ' on ' . $os, 0, 120);
+        }
+        if (!$upd) {
+            return;
+        }
+        $row = DB::table('user_sessions')->where('id', $sessionId)->where('user_id', $userId)->first(['id', 'device_hash']);
+        if (!$row) {
+            return;
+        }
+        $q = DB::table('user_sessions')->where('user_id', $userId)->where('is_active', 1);
+        if ($this->hasDeviceColumn() && !empty($row->device_hash)) {
+            $q->where('device_hash', $row->device_hash);
+        } else {
+            $q->where('id', $sessionId);
+        }
+        $q->update($upd);
+    }
+
+    private static function osLabel(?string $platform, ?string $version): ?string
+    {
+        if (!$platform) {
+            return null;
+        }
+        $major = $version !== null ? (int) explode('.', $version)[0] : 0;
+        switch (strtolower($platform)) {
+            case 'windows':
+                // Chrome بيقول platformVersion >= 13 على Windows 11
+                return $major >= 13 ? 'Windows 11' : ($major > 0 ? 'Windows 10' : 'Windows');
+            case 'android':
+                return $major > 0 ? 'Android ' . $major : 'Android';
+            case 'macos':
+                return $major > 0 ? 'macOS ' . $major : 'macOS';
+            case 'ios':
+                return $major > 0 ? 'iOS ' . $major : 'iOS';
+            case 'chrome os':
+            case 'chromeos':
+                return 'ChromeOS';
+            default:
+                return mb_substr($platform, 0, 30);
+        }
+    }
+
+    /** الاسم اللي بيظهر للجهاز: اسم صاحب الحساب، وإلا موديل الموبايل / "Windows 11 PC" / "Mac" … */
+    public static function deviceTitle(?string $name, ?string $model, ?string $os, ?string $ua, ?string $fallback): string
+    {
+        $name = trim((string) $name);
+        if ($name !== '') {
+            return $name;
+        }
+        $ua = (string) $ua;
+        $model = trim((string) $model);
+        if ($model === '' && preg_match('/Android [\d.]+; ([^;)]+?)(?: Build|[;)])/i', $ua, $m) && !preg_match('/^(K|Linux|Mobile)$/i', trim($m[1]))) {
+            $model = trim($m[1]);
+        }
+        if ($model !== '') {
+            if (preg_match('/^SM-/i', $model)) {
+                return 'Samsung ' . $model;
+            }
+            if (preg_match('/^Pixel/i', $model)) {
+                return 'Google ' . $model;
+            }
+            if (preg_match('/^(CPH|PH[A-Z]\d)/i', $model)) {
+                return 'OPPO ' . $model;
+            }
+            if (preg_match('/^RMX/i', $model)) {
+                return 'realme ' . $model;
+            }
+
+            return $model;
+        }
+        $os = (string) $os;
+        if (stripos($os, 'Windows') === 0 || stripos($ua, 'Windows') !== false) {
+            return ($os !== '' ? $os : 'Windows') . ' PC';
+        }
+        if (preg_match('/iPhone/i', $ua)) {
+            return 'iPhone';
+        }
+        if (preg_match('/iPad/i', $ua)) {
+            return 'iPad';
+        }
+        if (stripos($os, 'macOS') === 0 || stripos($ua, 'Macintosh') !== false) {
+            return 'Mac';
+        }
+        if (stripos($os, 'Android') === 0 || stripos($ua, 'Android') !== false) {
+            return preg_match('/Mobile/i', $ua) ? 'Android phone' : 'Android tablet';
+        }
+        if (stripos($os, 'ChromeOS') === 0 || stripos($ua, 'CrOS') !== false) {
+            return 'Chromebook';
+        }
+        if (stripos($ua, 'Linux') !== false) {
+            return 'Linux PC';
+        }
+
+        return $fallback ?: 'Unknown device';
     }
 
     private function deviceLabel(string $ua): ?string

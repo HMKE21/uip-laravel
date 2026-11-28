@@ -2341,6 +2341,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/devices/lock-others', [\App\Http\Controllers\Api\DesktopSecurityApiController::class, 'lockOthers'])->middleware('throttle:20,1');
             Route::post('/devices/{id}/logout', [\App\Http\Controllers\Api\DesktopSecurityApiController::class, 'logoutDevice'])->where('id', '[0-9]+')->middleware('throttle:30,1');
             Route::post('/devices/{id}/lock', [\App\Http\Controllers\Api\DesktopSecurityApiController::class, 'lockDevice'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+            Route::post('/device-info', [\App\Http\Controllers\Api\DesktopSecurityApiController::class, 'deviceInfo'])->middleware('throttle:30,1');
+            Route::put('/devices/{id}/name', [\App\Http\Controllers\Api\DesktopSecurityApiController::class, 'renameDevice'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         });
         });
     });
