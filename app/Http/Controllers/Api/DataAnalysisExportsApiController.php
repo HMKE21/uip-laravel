@@ -26,8 +26,8 @@ use Illuminate\Http\Request;
  * نمط "اكتب على الديسك ثم سجّل" المتزامن اللي DataExportService بتعمله
  * (مفيش queue worker في المشروع ده).
  *
- * الكنترولر ده محتفظ بـ generateOne() بتاعته الخاصة (منقولة كمان من
- * القديمة بالظبط) لمسار "Export Now" التزامني، بدل ما ينادي
+ * الكنترولر ده محتفظ بـ generateFile() بتاعته الخاصة (متطورة عن generateOne()
+ * القديمة: بتدعم ملف مجمّع من أكتر من نوع) لمسار "Export Now" التزامني، بدل ما ينادي
  * DataExportService::generate() — نفس قرار DataExportService's docblock
  * بالظبط (السيرفيس إضافي لـ ExportSchedulerService، مش بديل لمنطق
  * الكنترولر). النتيجتين بيكتبوا نفس شكل الملفات وبيسجلوا في نفس الجدول.
@@ -91,17 +91,25 @@ class DataAnalysisExportsApiController extends Controller
         }
         unset($schedule);
 
+        // كل صف بيرجع معاه types = الأنواع اللي جوه الملف (ملف مجمّع ممكن يحتوي أكتر من نوع).
+        $rows = array_map(function ($row) {
+            $row['types'] = $this->typesOfRow($row);
+            return $row;
+        }, $this->exports->forUser($userId, 50));
+
         return $this->apiSuccess([
-            'exports'   => $this->exports->forUser($userId, 50),
+            'exports'   => $rows,
             'schedules' => $schedules,
         ], 'Exports retrieved successfully.', 200, ['allowed_types' => self::ALLOWED_TYPES, 'allowed_formats' => self::ALLOWED_FORMATS, 'exam_types' => DataAnalysisExamsService::EXPORT_TYPES, 'section_types' => DataAnalysisSectionExportService::TYPE_KEYS]);
     }
 
     /**
-     * POST /api/v1/data-analysis/exports — بتغطي تصدير واحد وBatch Export
-     * سوا (export_type ممكن تيجي سطر واحد أو array). كل نوع بياخد صف
-     * data_exports خاص بيه وملف خاص بيه، مربوطين بـ batch_id مشترك. لو
-     * recipient_email موجودة، كل ملف اتولد بيتبعت لكل مستلم.
+     * POST /api/v1/data-analysis/exports — تصدير واحد أو أكتر.
+     *
+     *  - groups: [[type, type], [type], ...] — كل مجموعة = ملف واحد (ملف مجمّع لو فيها أكتر من نوع).
+     *    من غيرها (export_type قديم) كل نوع بياخد ملف لوحده.
+     *  - email_groups: [[0, 1], [2]] — أرقام الملفات (بترتيب groups) اللي تتبعت مع بعض في إيميل واحد.
+     *    من غيرها كل الملفات في إيميل واحد لكل مستلم. الإيميل فيه رابط صفحة التصدير في الفرونت.
      */
     public function store(Request $request): JsonResponse
     {
@@ -111,12 +119,10 @@ class DataAnalysisExportsApiController extends Controller
 
         $userId = $request->attributes->get('uip_user_id');
 
-        $rawTypes = $request->input('export_type', []);
-        $types = is_array($rawTypes) ? $rawTypes : [$rawTypes];
-        $types = array_values(array_unique(array_filter($types, fn ($t) => in_array($t, self::ALLOWED_TYPES, true))));
+        $groups = $this->groupsFrom($request);
 
         $format = (string) $request->input('format', 'csv');
-        if (!$types || !in_array($format, self::ALLOWED_FORMATS, true)) {
+        if (!$groups || !in_array($format, self::ALLOWED_FORMATS, true)) {
             return $this->apiError('Unknown export type or format.', null, 422);
         }
 
@@ -130,32 +136,65 @@ class DataAnalysisExportsApiController extends Controller
             }
         }
 
+        $emailGroups = $recipients ? $this->emailGroupsFrom($request, count($groups)) : [];
+        $emailedIdx = array_flip(array_merge([], ...$emailGroups));
+
         $filters = $this->examFiltersFrom($request);
 
-        $batchId = count($types) > 1 ? bin2hex(random_bytes(8)) : null;
-        $successCount = 0;
+        $batchId = count($groups) > 1 ? bin2hex(random_bytes(8)) : null;
+        $emailTo = $recipients ? implode(', ', $recipients) : null;
+        $made = [];      // file index => ['id','label','format']
         $failCount = 0;
         $lastError = null;
 
-        foreach ($types as $type) {
+        foreach ($groups as $i => $types) {
             try {
-                $this->generateOne($type, $format, $userId, $recipients, $batchId, $filters);
-                $successCount++;
+                $made[$i] = $this->generateFile($types, $format, $userId, isset($emailedIdx[$i]) ? $emailTo : null, $batchId, $filters);
             } catch (\Throwable $e) {
                 $failCount++;
                 $lastError = $e->getMessage();
             }
         }
+        $successCount = count($made);
+
+        // إيميل لكل مجموعة إيميل × مستلم، فيه الملفات اللي اتولّدت بنجاح بس.
+        $emailsSent = 0;
+        if ($recipients && $made) {
+            $locale = ExportLocalizer::isArabic() ? 'ar' : 'en';
+            foreach ($emailGroups as $fileIdxs) {
+                $files = [];
+                foreach ($fileIdxs as $idx) {
+                    if (isset($made[$idx])) {
+                        $files[] = $made[$idx];
+                    }
+                }
+                if (!$files) {
+                    continue;
+                }
+                $url = $this->mail->dataExportsPageUrl(array_column($files, 'id'));
+                $payload = array_map(fn ($f) => ['label' => $f['label'], 'format' => $f['format']], $files);
+                foreach ($recipients as $address) {
+                    try {
+                        $this->mail->sendDataExportBundleReady($address, $payload, $url, $locale);
+                        $emailsSent++;
+                    } catch (\Throwable $e) {
+                        $lastError = $e->getMessage();
+                    }
+                }
+            }
+        }
+
+        $data = ['success_count' => $successCount, 'batch_id' => $batchId, 'ids' => array_column($made, 'id'), 'emails_sent' => $emailsSent];
 
         if ($failCount === 0) {
-            return $this->apiSuccess(['success_count' => $successCount, 'batch_id' => $batchId], $successCount > 1
+            return $this->apiSuccess($data, $successCount > 1
                 ? "{$successCount} exports ready for download."
                 : 'Export ready for download.', 201);
         }
 
         if ($successCount > 0) {
             return $this->apiSuccess(
-                ['success_count' => $successCount, 'fail_count' => $failCount, 'batch_id' => $batchId],
+                $data + ['fail_count' => $failCount],
                 "{$successCount} export(s) succeeded, {$failCount} failed. Check the history for details.",
                 207
             );
@@ -164,63 +203,176 @@ class DataAnalysisExportsApiController extends Controller
         return $this->apiError('Export failed.' . ($lastError ? ' ' . $lastError : ''), null, 422);
     }
 
-    /** بتولّد نوع تصدير واحد، تسجله، وتبعت إيميل لكل مستلم. بترمي استثناء عند الفشل. */
-    private function generateOne(string $type, string $format, $userId, array $recipients, ?string $batchId, array $filters = []): void
+    /**
+     * بتولّد ملف واحد (جدول واحد أو أكتر في نفس الملف)، تسجله في data_exports.
+     * الإيميلات بتتبعت بعد كده من store() حسب تجميع الإيميلات. بترمي استثناء عند الفشل.
+     *
+     * @param string[] $types
+     * @return array{id:int,label:string,format:string,path:string}
+     */
+    private function generateFile(array $types, string $format, $userId, ?string $emailTo, ?string $batchId, array $filters = []): array
     {
-        $emailTo = $recipients ? implode(', ', $recipients) : null;
-        $isExam = in_array($type, DataAnalysisExamsService::EXPORT_TYPES, true);
-        $isSection = DataAnalysisSectionExportService::handles($type);
-        $typeFilters = ($isExam || $isSection) ? $filters : []; // الفلاتر بتخص تصديرات الامتحانات والأقسام العميقة بس
+        $combined = count($types) > 1;
+        $anySensitive = false;
+        $anyExam = false;
+        foreach ($types as $t) {
+            $isExam = in_array($t, DataAnalysisExamsService::EXPORT_TYPES, true);
+            $anyExam = $anyExam || $isExam;
+            $anySensitive = $anySensitive || $isExam || DataAnalysisSectionExportService::handles($t);
+        }
+
+        $storedFilters = $anySensitive ? $filters : [];
+        if ($combined) {
+            $storedFilters['_types'] = $types;
+        }
 
         $export = $this->exports->create([
             'user_id'     => $userId,
-            'export_type' => $type,
+            'export_type' => $combined ? 'combined' : $types[0],
             'format'      => $format,
-            'filters'     => $typeFilters,
+            'filters'     => $storedFilters,
             'status'      => 'pending',
             'email_to'    => $emailTo,
             'batch_id'    => $batchId,
         ]);
 
-        [$header, $rows] = $this->buildRows($type, $typeFilters);
         // لغة الملف جاية من اختيار المستخدم (lang في الريكوست) — بتترجم العنوان وأسماء الأعمدة فقط.
         $ar = ExportLocalizer::isArabic();
-        $header = ExportLocalizer::headers($header);
-        $title = ExportLocalizer::text(self::TYPE_LABELS[$type] ?? $type);
+        $tables = $this->buildTables($types, $filters);
+        $title = $combined ? ExportLocalizer::text('Combined Export') : $tables[0]['title'];
 
         $dir = public_path(config('upload.paths.reports', 'uploads/reports'));
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
             throw new \RuntimeException('Could not prepare the exports folder.');
         }
 
-        $filename = 'export_' . $type . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(($isExam || $isSection) ? 16 : 4)) . '.' . $format;
+        $filename = 'export_' . ($combined ? 'combined' : $types[0]) . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes($anySensitive || $combined ? 16 : 4)) . '.' . $format;
         $fullPath = $dir . '/' . $filename;
 
-        ExportFileBuilder::write($format, $fullPath, $title, $header, $rows, $ar);
+        ExportFileBuilder::writeMulti($format, $fullPath, $title, $tables, $ar);
 
         $relativePath = rtrim(config('upload.paths.reports', 'uploads/reports'), '/') . '/' . $filename;
         $this->exports->markCompleted($export->id, $relativePath);
 
-        if ($isExam || $isSection) {
+        if ($anySensitive) {
             // بيانات طلاب (أسماء/إيميلات/درجات) — بنسجّل كل تصدير في الـ audit log.
-            $this->auditLog->record($userId, $isExam ? 'data_analysis.exam_exported' : 'data_analysis.section_exported', 'data_export', $export->id, null, [
-                'export_type' => $type,
+            $this->auditLog->record($userId, $anyExam ? 'data_analysis.exam_exported' : 'data_analysis.section_exported', 'data_export', $export->id, null, [
+                'export_type' => $combined ? 'combined' : $types[0],
+                'types'       => $types,
                 'format'      => $format,
-                'filters'     => $typeFilters,
+                'filters'     => $filters,
                 'emailed_to'  => $emailTo,
             ]);
         }
 
-        if ($recipients) {
-            $label = self::TYPE_LABELS[$type] ?? $type;
-            // رابط تحميل مطلق حقيقي من APP_URL — نفس اللي DataExportService
-            // بتعملها بالظبط، لأن الرابط ده بيروح جوّه إيميل مفيهوش
-            // request context.
-            $downloadUrl = rtrim((string) config('app.url', ''), '/') . '/' . ltrim($relativePath, '/');
-            foreach ($recipients as $address) {
-                $this->mail->sendDataExportReady($address, $label, $format, $downloadUrl);
+        return ['id' => (int) $export->id, 'label' => $combined ? $title . ' (' . count($types) . ')' : $title, 'format' => $format, 'path' => $relativePath];
+    }
+
+    /**
+     * جداول الملف: لكل نوع [title(مترجم), header(مترجم), rows]. الفلاتر بتتطبق على تصديرات الامتحانات
+     * والأقسام العميقة بس.
+     *
+     * @param string[] $types
+     * @return array<int,array{title:string,header:array,rows:array}>
+     */
+    private function buildTables(array $types, array $filters): array
+    {
+        $tables = [];
+        foreach ($types as $type) {
+            $isFiltered = in_array($type, DataAnalysisExamsService::EXPORT_TYPES, true) || DataAnalysisSectionExportService::handles($type);
+            [$header, $rows] = $this->buildRows($type, $isFiltered ? $filters : []);
+            $tables[] = [
+                'title'  => ExportLocalizer::text(self::TYPE_LABELS[$type] ?? $type),
+                'header' => ExportLocalizer::headers($header),
+                'rows'   => $rows,
+            ];
+        }
+        return $tables;
+    }
+
+    /**
+     * مجموعات الملفات من الريكوست: groups (array أو JSON string) أو export_type القديم (كل نوع لوحده).
+     * أنواع غير معروفة بتتشال، والنوع ما بيتكررش بين الملفات، والمجموعات الفاضية بتتشال.
+     *
+     * @return array<int,string[]>
+     */
+    private function groupsFrom(Request $request): array
+    {
+        $raw = $request->input('groups');
+        if (is_string($raw)) {
+            $raw = json_decode($raw, true);
+        }
+
+        if (!is_array($raw) || !$raw) {
+            $legacy = $request->input('export_type', []);
+            $legacy = is_array($legacy) ? $legacy : [$legacy];
+            $raw = array_map(fn ($t) => [$t], $legacy);
+        }
+
+        $seen = [];
+        $groups = [];
+        foreach ($raw as $group) {
+            $group = is_array($group) ? $group : [$group];
+            $clean = [];
+            foreach ($group as $type) {
+                if (is_string($type) && in_array($type, self::ALLOWED_TYPES, true) && !isset($seen[$type])) {
+                    $seen[$type] = true;
+                    $clean[] = $type;
+                }
+            }
+            if ($clean) {
+                $groups[] = $clean;
             }
         }
+
+        return array_slice($groups, 0, 40);
+    }
+
+    /**
+     * تجميع الإيميلات: email_groups = [[fileIdx,...], ...]. مفيش تجميع = إيميل واحد فيه كل الملفات.
+     *
+     * @return array<int,int[]>
+     */
+    private function emailGroupsFrom(Request $request, int $fileCount): array
+    {
+        $all = range(0, $fileCount - 1);
+        $raw = $request->input('email_groups');
+        if (is_string($raw)) {
+            $raw = json_decode($raw, true);
+        }
+        if (!is_array($raw) || !$raw) {
+            return [$all];
+        }
+
+        $seen = [];
+        $out = [];
+        foreach ($raw as $group) {
+            $clean = [];
+            foreach ((array) $group as $idx) {
+                if (is_numeric($idx) && (int) $idx >= 0 && (int) $idx < $fileCount && !isset($seen[(int) $idx])) {
+                    $seen[(int) $idx] = true;
+                    $clean[] = (int) $idx;
+                }
+            }
+            if ($clean) {
+                $out[] = $clean;
+            }
+        }
+
+        return $out ?: [$all];
+    }
+
+    /** @return string[] الأنواع جوه ملف مسجّل (ملف مجمّع بيخزنها في filters._types). */
+    private function typesOfRow(array $row): array
+    {
+        $filters = $row['filters'] ?? null;
+        if (is_string($filters)) {
+            $filters = json_decode($filters, true);
+        }
+        if (is_array($filters) && !empty($filters['_types']) && is_array($filters['_types'])) {
+            return array_values(array_filter($filters['_types'], 'is_string'));
+        }
+        return [(string) ($row['export_type'] ?? '')];
     }
 
     /**
@@ -231,7 +383,7 @@ class DataAnalysisExportsApiController extends Controller
      */
     private function validateRecipients(string $recipientEmail): array
     {
-        $addresses = array_values(array_filter(array_map('trim', explode(',', $recipientEmail))));
+        $addresses = array_values(array_unique(array_filter(array_map('trim', explode(',', $recipientEmail)))));
         if (!$addresses) {
             throw new \InvalidArgumentException('Please provide at least one recipient email.');
         }
@@ -266,32 +418,44 @@ class DataAnalysisExportsApiController extends Controller
             return $this->apiError('Export not found.', null, 404);
         }
 
-        $type = (string) $export->export_type;
-        if (!in_array($type, self::ALLOWED_TYPES, true)) {
+        $types = array_values(array_filter($this->typesOfRow($export->getAttributes()), fn ($t) => in_array($t, self::ALLOWED_TYPES, true)));
+        if (!$types) {
             return $this->apiError('Unknown export type.', null, 422);
         }
 
         $savedFilters = is_string($export->filters) ? (json_decode($export->filters, true) ?: []) : (is_array($export->filters) ? $export->filters : []);
-        [$header, $rows] = $this->buildRows($type, $this->sanitizeExamFilters($savedFilters));
-        $total = count($rows);
+        $tables = $this->buildTables($types, $this->sanitizeExamFilters($savedFilters));
+        $first = $tables[0];
+        $total = count($first['rows']);
 
         return $this->apiSuccess([
             'id'        => $export->id,
-            'type'      => $type,
-            'label'     => ExportLocalizer::text(self::TYPE_LABELS[$type] ?? $type),
+            'type'      => $types[0],
+            'types'     => $types,
+            'label'     => count($types) > 1 ? ExportLocalizer::text('Combined Export') : $first['title'],
             'format'    => $export->format,
-            'header'    => array_values(ExportLocalizer::headers($header)),
-            'rows'      => array_map('array_values', array_slice($rows, 0, self::PREVIEW_ROWS)),
+            'header'    => array_values($first['header']),
+            'rows'      => array_map('array_values', array_slice($first['rows'], 0, self::PREVIEW_ROWS)),
             'total'     => $total,
             'truncated' => $total > self::PREVIEW_ROWS,
+            'tables'    => array_map(fn ($t) => [
+                'title'     => $t['title'],
+                'header'    => array_values($t['header']),
+                'rows'      => array_map('array_values', array_slice($t['rows'], 0, self::PREVIEW_ROWS)),
+                'total'     => count($t['rows']),
+                'truncated' => count($t['rows']) > self::PREVIEW_ROWS,
+            ], $tables),
         ], 'Preview retrieved successfully.');
     }
 
     /**
      * GET /api/v1/data-analysis/exports/preview-file — معاينة *قبل* الإنشاء: بتكتب
-     * نفس الملف (نفس النوع/الصيغة/اللغة/الفلاتر) في مسار مؤقت وتبعته،
+     * نفس الملف (نفس الأنواع/الصيغة/اللغة/الفلاتر) في مسار مؤقت وتبعته،
      * من غير ما تسجّل صف في data_exports ولا تبعت إيميل. الفرونت بيعرضه
      * في نفس نافذة المعاينة المستخدمة في باقي المنصة.
+     *
+     * groups (JSON) + index = معاينة الملف رقم index من الخطة (ملف مجمّع لو فيه أكتر من نوع).
+     * export_type (نوع واحد) لسه مدعوم.
      */
     public function previewFile(Request $request): \Symfony\Component\HttpFoundation\Response
     {
@@ -299,31 +463,31 @@ class DataAnalysisExportsApiController extends Controller
             return $this->apiError('Only Data Analysis Portal staff can preview an export.', null, 403);
         }
 
-        $type = (string) $request->input('export_type', '');
         $format = (string) $request->input('format', 'csv');
-        if (!in_array($type, self::ALLOWED_TYPES, true) || !in_array($format, self::ALLOWED_FORMATS, true)) {
+        $groups = $this->groupsFrom($request);
+        $index = max(0, (int) $request->input('index', 0));
+        if (!$groups || !isset($groups[$index]) || !in_array($format, self::ALLOWED_FORMATS, true)) {
             return $this->apiError('Unknown export type or format.', null, 422);
         }
+        $types = $groups[$index];
 
         $rawFilters = $request->input('filters', []);
         if (is_string($rawFilters)) {
             $rawFilters = json_decode($rawFilters, true) ?: [];
         }
-        $isExam = in_array($type, DataAnalysisExamsService::EXPORT_TYPES, true) || DataAnalysisSectionExportService::handles($type);
-        $filters = $isExam ? $this->sanitizeExamFilters(is_array($rawFilters) ? $rawFilters : []) : [];
+        $filters = $this->sanitizeExamFilters(is_array($rawFilters) ? $rawFilters : []);
 
         try {
-            [$header, $rows] = $this->buildRows($type, $filters);
             $ar = ExportLocalizer::isArabic();
-            $header = ExportLocalizer::headers($header);
-            $title = ExportLocalizer::text(self::TYPE_LABELS[$type] ?? $type);
+            $tables = $this->buildTables($types, $filters);
+            $title = count($types) > 1 ? ExportLocalizer::text('Combined Export') : $tables[0]['title'];
 
             $dir = storage_path('app/tmp-reports');
             if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
                 throw new \RuntimeException('Could not prepare the preview folder.');
             }
-            $path = $dir . '/preview_' . $type . '_' . bin2hex(random_bytes(6)) . '.' . $format;
-            ExportFileBuilder::write($format, $path, $title, $header, $rows, $ar);
+            $path = $dir . '/preview_' . (count($types) > 1 ? 'combined' : $types[0]) . '_' . bin2hex(random_bytes(6)) . '.' . $format;
+            ExportFileBuilder::writeMulti($format, $path, $title, $tables, $ar);
         } catch (\Throwable $e) {
             return $this->apiError('Could not build the preview.', null, 422);
         }

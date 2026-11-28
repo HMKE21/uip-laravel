@@ -22,6 +22,7 @@ final class ExportLocalizer
         'Student Exam Performance' => 'أداء الطلاب في الامتحانات',
         'Exams Summary (per exam)' => 'ملخص كل امتحان',
         'Doctors Exam Performance' => 'أداء الدكاترة في الامتحانات',
+        'Combined Export' => 'تصدير مجمّع',
         // أعمدة
         'metric' => 'المؤشر', 'value' => 'القيمة', 'month' => 'الشهر', 'new_users' => 'مستخدمون جدد',
         'category' => 'الفئة', 'projects' => 'المشاريع', 'university' => 'الجامعة',

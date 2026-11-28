@@ -374,6 +374,67 @@ class MailService
         return true;
     }
 
+    /**
+     * رابط صفحة التصدير في الفرونت (مش رابط ملف السيرفر) — المستخدم بيدخل بحسابه وينزّل الملفات من هناك.
+     * $ids = أرقام صفوف data_exports اللي تتعلّم في الصفحة.
+     *
+     * @param int[] $ids
+     */
+    public function dataExportsPageUrl(array $ids = []): string
+    {
+        $base = rtrim((string) (config('app.frontend_url') ?: config('app.url', 'http://localhost')), '/');
+        $ids = array_values(array_filter(array_map('intval', $ids)));
+
+        return $base . '/data-analysis/exports' . ($ids ? '?highlight=' . implode(',', $ids) : '');
+    }
+
+    /**
+     * إيميل واحد فيه كل الملفات الجاهزة المحدّدة (واحد أو أكتر). الزر بيفتح صفحة التصدير في الفرونت.
+     *
+     * @param array<int,array{label:string,format:string}> $files
+     */
+    public function sendDataExportBundleReady(string $toEmail, array $files, ?string $pageUrl, string $locale = 'ar'): bool
+    {
+        $ar = $locale === 'ar';
+        $count = count($files);
+        if ($count === 0) {
+            return false;
+        }
+
+        $names = array_map(fn ($f) => '• "' . $f['label'] . '" (' . strtoupper((string) $f['format']) . ')', $files);
+        $first = $files[0]['label'];
+
+        if ($count === 1) {
+            $subject = $ar ? "تصدير {$first} جاهز" : "Your {$first} export is ready";
+            $lines = [$ar
+                ? "تصدير \"{$first}\" بصيغة " . strtoupper((string) $files[0]['format']) . ' أصبح جاهزًا للتحميل.'
+                : "Your \"{$first}\" export in " . strtoupper((string) $files[0]['format']) . ' format is ready to download.'];
+        } else {
+            $subject = $ar ? "{$count} ملفات تصدير جاهزة" : "{$count} export files are ready";
+            $lines = array_merge(
+                [$ar ? "{$count} ملفات تصدير أصبحت جاهزة للتحميل:" : "{$count} export files are ready to download:"],
+                $names
+            );
+        }
+        $lines[] = $ar
+            ? 'افتح صفحة التصدير في المنصة (بحسابك) لمعاينة الملفات وتحميلها.'
+            : 'Open the Exports page on the platform (signed in) to preview and download the files.';
+
+        $this->deliver(
+            $toEmail,
+            $subject,
+            $ar ? 'تصديرك جاهز' : 'Your export is ready',
+            $lines,
+            $pageUrl ? ['label' => $ar ? 'فتح صفحة التصدير' : 'Open exports page', 'url' => $pageUrl] : null,
+            $locale,
+            [],
+            'sendDataExportBundleReady',
+            'success'
+        );
+
+        return true;
+    }
+
     public function sendAccountLockedNotice(
         string $toEmail,
         string $fullName,

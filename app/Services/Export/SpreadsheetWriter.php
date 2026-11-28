@@ -22,8 +22,23 @@ class SpreadsheetWriter
      */
     public static function write(string $path, array $header, array $rows, bool $rtl = false): void
     {
+        self::writeSheets($path, [['name' => 'Export', 'header' => $header, 'rows' => $rows]], $rtl);
+    }
+
+    /**
+     * ملف Excel واحد بعدة شيتات (تصدير مجمّع): كل شيت = جدول (اسم + header + rows).
+     * أسماء الشيتات بتتنضف (حد 31 حرف، من غير \ / ? * [ ] :) وبتتفرّد لو اتكررت.
+     *
+     * @param string $path absolute path to write the .xlsx file to
+     * @param array<int,array{name:string,header:string[],rows:array<int,array<int,mixed>>}> $sheets
+     */
+    public static function writeSheets(string $path, array $sheets, bool $rtl = false): void
+    {
         if (!class_exists(\ZipArchive::class)) {
             throw new \RuntimeException('The PHP zip extension is required for Excel exports.');
+        }
+        if (!$sheets) {
+            $sheets = [['name' => 'Export', 'header' => [], 'rows' => []]];
         }
 
         $zip = new \ZipArchive();
@@ -31,22 +46,54 @@ class SpreadsheetWriter
             throw new \RuntimeException('Could not create the Excel file.');
         }
 
-        $zip->addFromString('[Content_Types].xml', self::contentTypes());
+        $names = self::uniqueSheetNames(array_map(fn ($sh) => (string) ($sh['name'] ?? ''), $sheets));
+        $count = count($sheets);
+
+        $zip->addFromString('[Content_Types].xml', self::contentTypes($count));
         $zip->addFromString('_rels/.rels', self::rootRels());
-        $zip->addFromString('xl/workbook.xml', self::workbook());
-        $zip->addFromString('xl/_rels/workbook.xml.rels', self::workbookRels());
-        $zip->addFromString('xl/worksheets/sheet1.xml', self::sheet($header, $rows, $rtl));
+        $zip->addFromString('xl/workbook.xml', self::workbook($names));
+        $zip->addFromString('xl/_rels/workbook.xml.rels', self::workbookRels($count));
+        foreach (array_values($sheets) as $i => $sh) {
+            $zip->addFromString('xl/worksheets/sheet' . ($i + 1) . '.xml', self::sheet(array_values($sh['header'] ?? []), $sh['rows'] ?? [], $rtl));
+        }
         $zip->close();
     }
 
-    private static function contentTypes(): string
+    /** @param string[] $names @return string[] */
+    private static function uniqueSheetNames(array $names): array
     {
+        $out = [];
+        $used = [];
+        foreach ($names as $i => $name) {
+            $clean = trim((string) preg_replace('~[\\\\/?*\[\]:]~u', ' ', $name));
+            $clean = trim(mb_substr($clean, 0, 31));
+            if ($clean === '') {
+                $clean = 'Sheet' . ($i + 1);
+            }
+            $candidate = $clean;
+            $n = 2;
+            while (isset($used[mb_strtolower($candidate)])) {
+                $suffix = ' (' . $n++ . ')';
+                $candidate = mb_substr($clean, 0, 31 - mb_strlen($suffix)) . $suffix;
+            }
+            $used[mb_strtolower($candidate)] = true;
+            $out[] = $candidate;
+        }
+        return $out;
+    }
+
+    private static function contentTypes(int $sheets = 1): string
+    {
+        $overrides = '';
+        for ($i = 1; $i <= $sheets; $i++) {
+            $overrides .= '<Override PartName="/xl/worksheets/sheet' . $i . '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+        }
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
             . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             . '<Default Extension="xml" ContentType="application/xml"/>'
             . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-            . '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            . $overrides
             . '</Types>';
     }
 
@@ -58,19 +105,28 @@ class SpreadsheetWriter
             . '</Relationships>';
     }
 
-    private static function workbook(): string
+    /** @param string[] $names */
+    private static function workbook(array $names): string
     {
+        $sheets = '';
+        foreach ($names as $i => $name) {
+            $sheets .= '<sheet name="' . self::escape($name) . '" sheetId="' . ($i + 1) . '" r:id="rId' . ($i + 1) . '"/>';
+        }
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            . '<sheets><sheet name="Export" sheetId="1" r:id="rId1"/></sheets>'
+            . '<sheets>' . $sheets . '</sheets>'
             . '</workbook>';
     }
 
-    private static function workbookRels(): string
+    private static function workbookRels(int $sheets = 1): string
     {
+        $rels = '';
+        for ($i = 1; $i <= $sheets; $i++) {
+            $rels .= '<Relationship Id="rId' . $i . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' . $i . '.xml"/>';
+        }
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+            . $rels
             . '</Relationships>';
     }
 

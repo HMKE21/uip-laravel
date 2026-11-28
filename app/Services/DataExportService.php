@@ -112,14 +112,12 @@ class DataExportService
         $export->fill(['status' => 'completed', 'file_path' => $relativePath, 'completed_at' => now()]);
 
         if ($recipients) {
+            // الإيميل فيه رابط صفحة التصدير في الفرونت (مش رابط ملف السيرفر)، وبعدها المستخدم ينزّل من هناك.
             $label = self::TYPE_LABELS[$type] ?? $type;
-            // رابط تحميل مطلق حقيقي من APP_URL (زي app_url() القديمة) —
-            // ده رابط بيروح جوّه إيميل، ومفيش request context خاص بيه
-            // (ولا أي context خالص لما التصدير يجي من جدولة/cron)، فلازم
-            // يكون absolute URL حقيقي مش relative path.
-            $downloadUrl = rtrim((string) config('app.url', ''), '/') . '/' . ltrim($relativePath, '/');
+            $locale = 'ar'; // نفس الافتراضي القديم للجدولة (مفيش request context بيحدد اللغة)
+            $pageUrl = $this->mail->dataExportsPageUrl([$export->id]);
             foreach ($recipients as $address) {
-                $this->mail->sendDataExportReady($address, $label, $format, $downloadUrl);
+                $this->mail->sendDataExportBundleReady($address, [['label' => $label, 'format' => $format]], $pageUrl, $locale);
             }
         }
 

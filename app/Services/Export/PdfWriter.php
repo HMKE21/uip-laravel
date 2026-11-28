@@ -65,13 +65,16 @@ class PdfWriter
      * @param array<int,array{title:string,header:string[],rows:array<int,array<int,mixed>>}> $sections
      * @param ?array{labels:string[],values:array<int,?int>} $chart 0-100 scale bar values, drawn on page 1 only
      */
-    public static function writeReport(string $path, string $title, array $meta, array $sections, ?array $chart = null): void
+    public static function writeReport(string $path, string $title, array $meta, array $sections, ?array $chart = null, bool $rtl = false): void
     {
         if (self::mpdfAvailable()) {
             try {
+                self::$rtlTable = $rtl;
                 self::writeReportMpdf($path, $title, $meta, $sections, $chart);
+                self::$rtlTable = false;
                 return;
             } catch (\Throwable $e) {
+                self::$rtlTable = false;
                 self::warn('mPDF report export failed, using the basic PDF writer: ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
             }
         }

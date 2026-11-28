@@ -84,4 +84,72 @@ final class ExportFileBuilder
 
         throw new \InvalidArgumentException("Unsupported export format [{$format}].");
     }
+
+    /**
+     * ملف واحد فيه أكتر من جدول (تصدير مجمّع): $tables = [['title','header','rows'], ...].
+     * csv = أقسام ورا بعض، xlsx = شيت لكل جدول، pdf/docx/html/md/txt/xml = قسم لكل جدول،
+     * json = كائن مفاتيحه عناوين الجداول. جدول واحد بس = نفس write() بالظبط.
+     *
+     * @param array<int,array{title:string,header:array,rows:array}> $tables
+     */
+    public static function writeMulti(string $format, string $path, string $title, array $tables, bool $rtl = false): void
+    {
+        $tables = array_values(array_map(fn ($t) => [
+            'title'  => (string) ($t['title'] ?? ''),
+            'header' => array_values($t['header'] ?? []),
+            'rows'   => array_map('array_values', array_values($t['rows'] ?? [])),
+        ], $tables));
+
+        if (count($tables) === 1) {
+            self::write($format, $path, $tables[0]['title'] ?: $title, $tables[0]['header'], $tables[0]['rows'], $rtl);
+            return;
+        }
+
+        switch ($format) {
+            case 'csv':
+                CsvWriter::writeSections($path, $tables);
+                return;
+
+            case 'xlsx':
+                SpreadsheetWriter::writeSheets($path, array_map(fn ($t) => [
+                    'name' => $t['title'], 'header' => $t['header'], 'rows' => $t['rows'],
+                ], $tables), $rtl);
+                return;
+
+            case 'pdf':
+                PdfWriter::writeReport($path, $title, [ExportLocalizer::text('Generated At') => date('Y-m-d H:i')], $tables, null, $rtl);
+                return;
+
+            case 'json':
+                $out = [];
+                foreach ($tables as $i => $t) {
+                    $objects = [];
+                    foreach ($t['rows'] as $row) {
+                        $obj = [];
+                        foreach ($t['header'] as $c => $label) {
+                            $key = trim((string) $label) !== '' ? (string) $label : 'column_' . ($c + 1);
+                            $obj[$key] = $row[$c] ?? null;
+                        }
+                        $objects[] = $obj;
+                    }
+                    $key = $t['title'] !== '' ? $t['title'] : 'table_' . ($i + 1);
+                    while (array_key_exists($key, $out)) {
+                        $key .= ' (' . ($i + 1) . ')';
+                    }
+                    $out[$key] = $objects;
+                }
+                JsonWriter::write($path, $out);
+                return;
+
+            case 'docx':
+            case 'html':
+            case 'md':
+            case 'txt':
+            case 'xml':
+                ReportDocumentWriter::write($format, $path, $title, [ExportLocalizer::text('Generated At') => date('Y-m-d H:i')], $tables, $rtl);
+                return;
+        }
+
+        throw new \InvalidArgumentException("Unsupported export format [{$format}].");
+    }
 }
