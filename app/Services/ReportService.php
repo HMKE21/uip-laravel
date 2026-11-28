@@ -70,7 +70,7 @@ class ReportService
         $this->assertValid($type, $scopeId, $format);
 
         $relativeDir = rtrim((string) config('upload.paths.reports', 'uploads/reports'), '/'); // معزول لكل عميل (TenantStorage)
-        $dir = public_path($relativeDir);
+        $dir = \App\Services\FileUploadService::diskDir($relativeDir); // خاص: خارج public/
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
             throw new \RuntimeException('Could not prepare the reports folder.');
         }
@@ -165,10 +165,7 @@ class ReportService
         }
 
         if ($report->file_path) {
-            $fullPath = \App\Support\SafePath::publicPath($report->file_path);
-            if (is_file($fullPath)) {
-                \App\Support\SafePath::delete($fullPath);
-            }
+            app(\App\Services\FileUploadService::class)->delete((string) $report->file_path); // خاص + أي نسخة قديمة في public/
         }
 
         return $this->reports->delete($reportId, $userId);

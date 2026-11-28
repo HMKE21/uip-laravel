@@ -234,7 +234,7 @@ return [
     | الـ stored_path في الداتابيز بيفضل نسبي بنفس الشكل (uploads/messages/conv_N/xxx) — القديم لسه بيتقرأ من public/ لحد
     | ما `php artisan messages:privatize-attachments` ينقله.
     */
-    'private_categories' => ['messages', 'posts', 'avatar_originals', 'forms', 'course_videos'],
+    'private_categories' => ['messages', 'posts', 'avatar_originals', 'forms', 'course_videos', 'reports'],
 
     /*
     |--------------------------------------------------------------------------

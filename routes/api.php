@@ -287,6 +287,8 @@ Route::prefix('v1')->group(function () {
     // One call for the shell's permissions + heartbeat + notification counters + unread-messages badge (replaces 4 polled requests).
     Route::get('/app/summary', [\App\Http\Controllers\Api\AppSummaryApiController::class, 'show'])->middleware(['uip.auth', 'throttle:120,1']);
 
+    // ملفات التقارير/التصديرات (تخزين خاص): تحميل بعد تسجيل الدخول وللمالك بس — مفيش رابط مباشر للملف.
+    Route::get('/stored-files/reports/{name}', [\App\Http\Controllers\Api\StoredReportFileApiController::class, 'show'])->middleware(['uip.auth', 'throttle:120,1']);
     // Per-user activity timeline: the browser tracker's batches (page views, clicks, errors). User = the token's own user.
     Route::post('/activity/track', [\App\Http\Controllers\Api\ActivityTrackApiController::class, 'track'])->middleware(['uip.auth', 'throttle:90,1']);
 

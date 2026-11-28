@@ -47,7 +47,26 @@ class GenericMail extends Mailable
         // Reply-To مخصّص (مثلاً: إيميل الزائر في فورم التواصل مع فريق المشروع)
         public ?string $replyToEmail = null,
         public ?string $replyToName = null,
+        // مرفقات من الديسك: [['path' => مسار مطلق, 'name' => اسم الملف, 'mime' => ?string], ...]
+        public array $fileAttachments = [],
     ) {
+    }
+
+    /** @return array<int,\Illuminate\Mail\Mailables\Attachment> */
+    public function attachments(): array
+    {
+        $out = [];
+        foreach ($this->fileAttachments as $a) {
+            if (empty($a['path']) || !is_file($a['path'])) {
+                continue;
+            }
+            $att = \Illuminate\Mail\Mailables\Attachment::fromPath($a['path'])->as((string) ($a['name'] ?? basename($a['path'])));
+            if (!empty($a['mime'])) {
+                $att = $att->withMime((string) $a['mime']);
+            }
+            $out[] = $att;
+        }
+        return $out;
     }
 
     public function envelope(): Envelope

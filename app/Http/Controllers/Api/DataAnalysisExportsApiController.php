@@ -172,7 +172,7 @@ class DataAnalysisExportsApiController extends Controller
                     continue;
                 }
                 $url = $this->mail->dataExportsPageUrl(array_column($files, 'id'));
-                $payload = array_map(fn ($f) => ['label' => $f['label'], 'format' => $f['format']], $files);
+                $payload = array_map(fn ($f) => ['label' => $f['label'], 'format' => $f['format'], 'file' => \App\Services\FileUploadService::absolutePath($f['path'])], $files);
                 foreach ($recipients as $address) {
                     try {
                         $this->mail->sendDataExportBundleReady($address, $payload, $url, $locale);
@@ -241,7 +241,7 @@ class DataAnalysisExportsApiController extends Controller
         $tables = $this->buildTables($types, $filters);
         $title = $combined ? ExportLocalizer::text('Combined Export') : $tables[0]['title'];
 
-        $dir = public_path(config('upload.paths.reports', 'uploads/reports'));
+        $dir = \App\Services\FileUploadService::diskDir(rtrim((string) config('upload.paths.reports', 'uploads/reports'), '/')); // خاص: خارج public/
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
             throw new \RuntimeException('Could not prepare the exports folder.');
         }
@@ -678,10 +678,7 @@ class DataAnalysisExportsApiController extends Controller
         if (!$relativePath) {
             return;
         }
-        $fullPath = \App\Support\SafePath::publicPath($relativePath);
-        if (is_file($fullPath)) {
-            \App\Support\SafePath::delete($fullPath);
-        }
+        app(\App\Services\FileUploadService::class)->delete($relativePath); // خاص + أي نسخة قديمة في public/
     }
 
     /** @return array{0:string[],1:array<int,array<int,mixed>>} */

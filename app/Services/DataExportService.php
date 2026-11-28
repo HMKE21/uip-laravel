@@ -97,7 +97,7 @@ class DataExportService
         $header = ExportLocalizer::headers($header);
         $title = ExportLocalizer::text(self::TYPE_LABELS[$type] ?? $type);
 
-        $dir = public_path(config('upload.paths.reports', 'uploads/reports'));
+        $dir = \App\Services\FileUploadService::diskDir(rtrim((string) config('upload.paths.reports', 'uploads/reports'), '/')); // خاص: خارج public/
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
             throw new \RuntimeException('Could not prepare the exports folder.');
         }
@@ -117,7 +117,7 @@ class DataExportService
             $locale = 'ar'; // نفس الافتراضي القديم للجدولة (مفيش request context بيحدد اللغة)
             $pageUrl = $this->mail->dataExportsPageUrl([$export->id]);
             foreach ($recipients as $address) {
-                $this->mail->sendDataExportBundleReady($address, [['label' => $label, 'format' => $format]], $pageUrl, $locale);
+                $this->mail->sendDataExportBundleReady($address, [['label' => $label, 'format' => $format, 'file' => $fullPath]], $pageUrl, $locale);
             }
         }
 

@@ -56,7 +56,8 @@ class MailService
         array $meta,
         string $logContext,
         string $variant = 'info',
-        ?array $replyTo = null
+        ?array $replyTo = null,
+        array $attachments = []
     ): bool {
         $this->lastError = null;
 
@@ -73,7 +74,7 @@ class MailService
                 return false;
             }
 
-            Mail::to($toEmail)->send(new GenericMail($subject, $heading, $lines, $button, $locale, $meta, $variant, $replyTo['email'] ?? null, $replyTo['name'] ?? null));
+            Mail::to($toEmail)->send(new GenericMail($subject, $heading, $lines, $button, $locale, $meta, $variant, $replyTo['email'] ?? null, $replyTo['name'] ?? null, $attachments));
 
             return true;
         } catch (Throwable $e) {
@@ -391,8 +392,11 @@ class MailService
     /**
      * إيميل واحد فيه كل الملفات الجاهزة المحدّدة (واحد أو أكتر). الزر بيفتح صفحة التصدير في الفرونت.
      *
-     * @param array<int,array{label:string,format:string}> $files
+     * @param array<int,array{label:string,format:string,file?:string}> $files `file` (مسار مطلق على الديسك) = الملف نفسه
+     *        بيتشبك في الإيميل (إجمالي المرفقات لحد EXPORT_ATTACH_MAX_BYTES؛ الباقي بيتحمّل من صفحة التصدير).
      */
+    public const EXPORT_ATTACH_MAX_BYTES = 15 * 1024 * 1024;
+
     public function sendDataExportBundleReady(string $toEmail, array $files, ?string $pageUrl, string $locale = 'ar'): bool
     {
         $ar = $locale === 'ar';
@@ -416,9 +420,47 @@ class MailService
                 $names
             );
         }
-        $lines[] = $ar
-            ? 'افتح صفحة التصدير في المنصة (بحسابك) لمعاينة الملفات وتحميلها.'
-            : 'Open the Exports page on the platform (signed in) to preview and download the files.';
+        // الملفات نفسها مرفقة في الإيميل (لحد الحد الأقصى للحجم) — مفيش رابط مباشر لملف على السيرفر.
+        $attachments = [];
+        $budget = self::EXPORT_ATTACH_MAX_BYTES;
+        $skipped = 0;
+        $usedNames = [];
+        foreach ($files as $f) {
+            $path = $f['file'] ?? null;
+            if (!$path || !is_file($path)) {
+                continue;
+            }
+            $size = (int) @filesize($path);
+            if ($size > $budget) {
+                $skipped++;
+                continue;
+            }
+            $budget -= $size;
+            $ext = strtolower((string) ($f['format'] ?? pathinfo($path, PATHINFO_EXTENSION)));
+            $base = trim((string) preg_replace('~[\\\\/:*?"<>|\x00-\x1f]+~u', ' ', (string) $f['label'])) ?: 'export';
+            $name = $base . '.' . $ext;
+            for ($n = 2; isset($usedNames[$name]); $n++) {
+                $name = $base . ' (' . $n . ').' . $ext;
+            }
+            $usedNames[$name] = true;
+            try {
+                $mime = \App\Services\Export\ExportFileBuilder::mime($ext);
+            } catch (\Throwable $e) {
+                $mime = 'application/octet-stream';
+            }
+            $attachments[] = ['path' => $path, 'name' => $name, 'mime' => $mime];
+        }
+
+        if ($attachments) {
+            $lines[] = $ar
+                ? (count($attachments) > 1 ? 'الملفات مرفقة في هذا الإيميل.' : 'الملف مرفق في هذا الإيميل.')
+                : (count($attachments) > 1 ? 'The files are attached to this email.' : 'The file is attached to this email.');
+        }
+        if ($skipped || !$attachments) {
+            $lines[] = $ar
+                ? ($attachments ? 'بعض الملفات حجمها كبير على الإرفاق — حمّلها من صفحة التصدير في المنصة (بحسابك).' : 'افتح صفحة التصدير في المنصة (بحسابك) لمعاينة الملفات وتحميلها.')
+                : ($attachments ? 'Some files are too large to attach — download them from the Exports page on the platform (signed in).' : 'Open the Exports page on the platform (signed in) to preview and download the files.');
+        }
 
         $this->deliver(
             $toEmail,
@@ -429,7 +471,9 @@ class MailService
             $locale,
             [],
             'sendDataExportBundleReady',
-            'success'
+            'success',
+            null,
+            $attachments
         );
 
         return true;
