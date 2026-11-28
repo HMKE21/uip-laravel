@@ -104,6 +104,10 @@ class AIInsightsService
      */
     public function generate(int $userId): AIInsightReport
     {
+        // نداءين لموديل بطيء ممكن ياخدوا دقايق: ماننفعش PHP يقطع، ولو المتصفح قطع الاتصال التوليد يكمّل ويتسجّل في السجل.
+        @set_time_limit(0);
+        @ignore_user_abort(true);
+
         $snapshot = $this->buildSnapshot();
 
         try {

@@ -160,55 +160,15 @@ class AIClient
      */
     public function complete(string $systemPrompt, string $userPrompt, float $temperature = 0.6): string
     {
-        if (!$this->isConfigured()) {
-            throw new \RuntimeException('AI client is not configured (feature flag, base URL, API key, or model missing).');
-        }
-        if (!function_exists('curl_init')) {
-            throw new \RuntimeException('cURL extension is not available.');
-        }
-
-        $payload = [
-            'model'       => $this->model,
-            'messages'    => [
-                ['role' => 'system', 'content' => $systemPrompt],
-                ['role' => 'user', 'content' => $userPrompt],
-            ],
-            'temperature' => $temperature,
-        ];
-
-        $ch = curl_init($this->baseUrl . '/chat/completions');
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_HTTPHEADER     => [
-                'Content-Type: application/json',
-                'Authorization: Bearer ' . $this->apiKey,
-            ],
-            CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
-            CURLOPT_TIMEOUT        => $this->timeout,
-            CURLOPT_CONNECTTIMEOUT => min(5, $this->timeout),
-        ]);
-
-        $raw = curl_exec($ch);
-        $errno = curl_errno($ch);
-        $error = curl_error($ch);
-        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if ($errno !== 0) {
-            throw new \RuntimeException('AI request failed: ' . $error);
-        }
-        if ($status < 200 || $status >= 300) {
-            throw self::providerError($status, (string) $raw);
-        }
-
-        $decoded = json_decode((string) $raw, true);
-        $text = $decoded['choices'][0]['message']['content'] ?? null;
-        if (!is_string($text) || trim($text) === '') {
-            throw new \RuntimeException('AI provider returned an empty completion.');
-        }
-
-        return trim($text);
+        // كان طلب عادي (non-streaming) بمهلة AI_TIMEOUT (30 ثانية) — الموديلات البطيئة / اللي بتفكّر (reasoning) مابتبعتش
+        // ولا بايت قبل ما تخلّص، فكان الطلب بيتقطع بـ "Operation timed out after 30002 milliseconds with 0 bytes received".
+        // دلوقتي بيمشي على نفس الـ streaming بتاع الشات (البايتات بتوصل أول بأول، والمهلة الكلية 240 ثانية على الأقل).
+        // لو المزوّد تجاهل stream:true بيرجّع JSON عادي ويتفك زي الأول (شوف streamChat).
+        return trim($this->streamChat([
+            ['role' => 'system', 'content' => $systemPrompt],
+            ['role' => 'user', 'content' => $userPrompt],
+        ], $temperature, null, static function (string $delta): void {
+        }));
     }
 
     /**
