@@ -185,7 +185,7 @@ class MeetingsHostControlApiController extends Controller
         });
     }
 
-    /** Disable / re-enable the join link: { disabled: bool, minutes?: int|null } — no minutes = until the host re-enables it. */
+    /** Disable / re-enable the join link: { disabled: bool, minutes?: int|null, until?: datetime|null } — neither = until the host re-enables it. */
     public function link(Request $request, string $uuid)
     {
         $meeting = $this->findMeeting($uuid);
@@ -196,6 +196,7 @@ class MeetingsHostControlApiController extends Controller
         $validator = Validator::make($request->all(), [
             'disabled' => 'required|boolean',
             'minutes'  => 'nullable|integer|min:1|max:525600',
+            'until'    => 'nullable|date',
         ]);
         if ($validator->fails()) {
             return $this->apiError($validator->errors()->first(), $validator->errors()->toArray(), 422);
@@ -204,7 +205,11 @@ class MeetingsHostControlApiController extends Controller
         return $this->handle(function () use ($request, $meeting) {
             $disabled = (bool) $request->input('disabled');
             $minutes = $request->filled('minutes') ? (int) $request->input('minutes') : null;
-            $state = $this->hostControl->setLinkDisabled($meeting, $this->userId($request), $disabled, $minutes);
+            $until = ($disabled && $request->filled('until')) ? \Carbon\Carbon::parse((string) $request->input('until')) : null;
+            if ($until !== null && $until->lte(now())) {
+                return $this->apiError('The re-enable time must be in the future.', null, 422);
+            }
+            $state = $this->hostControl->setLinkDisabled($meeting, $this->userId($request), $disabled, $minutes, $until);
             $this->auditLog->record($this->userId($request), $disabled ? 'meetings.link_disabled' : 'meetings.link_enabled', 'Meeting', $meeting->id);
 
             return $this->apiSuccess($state, $disabled ? 'Meeting link disabled.' : 'Meeting link enabled.');

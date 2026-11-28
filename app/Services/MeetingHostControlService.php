@@ -142,15 +142,22 @@ class MeetingHostControlService
     // -----------------------------------------------------------------
 
     /**
-     * @param int|null $minutes لو disabled=true: عدد الدقايق اللي اللينك يفضل فيها متعطّل (بعدها يرجع لوحده)، null = لحد ما الهوست يفعّله.
+     * @param int|null $minutes لو disabled=true: عدد الدقايق اللي اللينك يفضل فيها متعطّل (بعدها يرجع لوحده).
+     * @param \Carbon\Carbon|null $until أو وقت محدد يرجع فيه (بياخد الأولوية على $minutes). الاتنين null = لحد ما الهوست يفعّله.
      * @return array{link_disabled:bool, link_disabled_until:?string}
      */
-    public function setLinkDisabled(Meeting $meeting, int $actorUserId, bool $disabled, ?int $minutes = null): array
+    public function setLinkDisabled(Meeting $meeting, int $actorUserId, bool $disabled, ?int $minutes = null, $until = null): array
     {
         $this->requireManager($meeting, $actorUserId);
 
         $meeting->link_disabled = $disabled;
-        $meeting->link_disabled_until = ($disabled && $minutes !== null && $minutes > 0) ? now()->addMinutes($minutes) : null;
+        if (!$disabled) {
+            $meeting->link_disabled_until = null;
+        } elseif ($until !== null) {
+            $meeting->link_disabled_until = $until->copy()->setTimezone(config('app.timezone'));
+        } else {
+            $meeting->link_disabled_until = ($minutes !== null && $minutes > 0) ? now()->addMinutes($minutes) : null;
+        }
         $meeting->save();
 
         $until = $meeting->link_disabled_until?->toIso8601String();
