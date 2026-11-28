@@ -86,6 +86,13 @@ class DesktopWidgetsApiController extends Controller
                 if (preg_match('/^[a-z0-9-]{1,16}$/', $style)) {
                     $o['style'] = $style;
                 }
+                // الساعة ذات العقارب: شكل الميناء (face) + لوحة الألوان (tone)
+                foreach (['face', 'tone'] as $k) {
+                    $v = (string) ($it[$k] ?? '');
+                    if (preg_match('/^[a-z0-9-]{1,16}$/', $v)) {
+                        $o[$k] = $v;
+                    }
+                }
                 $o['secs'] = (bool) ($it['secs'] ?? false);
                 $o['date'] = (bool) ($it['date'] ?? true);
                 $tz = (string) ($it['tz'] ?? '');
