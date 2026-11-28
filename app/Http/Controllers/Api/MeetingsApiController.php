@@ -462,6 +462,7 @@ class MeetingsApiController extends Controller
                 'id'            => $r->id,
                 'display_label' => $r->displayLabel(),
                 'is_guest'      => $r->isGuest(),
+                'guest_info'    => $r->isGuest() ? $r->guest_info : null,
                 'requested_at'  => $r->requested_at,
             ];
         }, $this->meetings->pendingJoinRequestsFor($meeting->id));

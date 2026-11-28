@@ -20,6 +20,9 @@ class AIClient
     private string $model;
     private ?string $finishReason = null;
     private int $timeout;
+    /** Optional per-instance limits for streamed calls (background jobs): total seconds, and max seconds with NO bytes at all. */
+    private ?int $streamTotalTimeout = null;
+    private int $streamIdleTimeout = 0;
 
     public function __construct()
     {
@@ -150,6 +153,19 @@ class AIClient
         return $this->finishReason;
     }
 
+    /**
+     * Background callers (AI Insights job) stream slow / reasoning models for minutes. A fixed 240s total cap cut a reply that was
+     * still arriving ("Operation timed out after 240002 milliseconds with 2533092 bytes received"), so they raise the total cap
+     * and add an idle cap: the call is only abandoned when the provider stops sending bytes for $idleSeconds.
+     */
+    public function withStreamTimeouts(int $totalSeconds, int $idleSeconds = 0): static
+    {
+        $this->streamTotalTimeout = max(30, $totalSeconds);
+        $this->streamIdleTimeout = max(0, $idleSeconds);
+
+        return $this;
+    }
+
     public function model(): string
     {
         return $this->model;
@@ -243,7 +259,9 @@ class AIClient
                 'Accept: text/event-stream',
             ],
             CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
-            CURLOPT_TIMEOUT        => max($this->timeout, 240), // total time of a streamed reply (long files / zips take minutes)
+            CURLOPT_TIMEOUT        => $this->streamTotalTimeout ?? max($this->timeout, 240), // total time of a streamed reply (long files / zips take minutes)
+            CURLOPT_LOW_SPEED_LIMIT => $this->streamIdleTimeout > 0 ? 1 : 0,   // abort only when NO bytes arrive for this long
+            CURLOPT_LOW_SPEED_TIME  => $this->streamIdleTimeout,
             CURLOPT_CONNECTTIMEOUT => min(5, $this->timeout),
             CURLOPT_WRITEFUNCTION  => function ($curlHandle, string $chunk) use (&$fullText, &$buffer, &$rawHead, &$sawSseLine, $onToken) {
                 if (strlen($rawHead) < 2000) {

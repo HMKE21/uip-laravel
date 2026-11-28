@@ -34,11 +34,14 @@ class MeetingJoinRequest extends Model
         'hand_raised', 'hand_raised_at', 'screen_share_allowed',
         // Round 6 (Host Controls، بند 10) — راجع docblock migration 2026_08_31_070000.
         'removed_by_user_id', 'removed_at',
+        // Details the guest gave to enter (mobile / email / national ID) — see migration 2028_04_02_110000.
+        'guest_info',
     ];
 
     protected $casts = [
         'password_verified'     => 'boolean',
         'device_preferences'    => 'array',
+        'guest_info'            => 'array',
         'requested_at'          => 'datetime',
         'decided_at'            => 'datetime',
         'left_at'               => 'datetime',

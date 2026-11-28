@@ -445,6 +445,14 @@ class MeetingService
     private static function cleanSettings(array $settings): array
     {
         $settings['chat_history'] = ($settings['chat_history'] ?? 'keep') === 'hide' ? 'hide' : 'keep';
+        if (isset($settings['guest_fields'])) {
+            $clean = [];
+            foreach (['phone', 'email', 'national_id'] as $f) {
+                $m = is_array($settings['guest_fields']) ? ($settings['guest_fields'][$f] ?? 'off') : 'off';
+                $clean[$f] = in_array($m, ['required', 'optional'], true) ? $m : 'off';
+            }
+            $settings['guest_fields'] = $clean;
+        }
         if (isset($settings['chat_muted_keys']) && !is_array($settings['chat_muted_keys'])) {
             unset($settings['chat_muted_keys']);
         }

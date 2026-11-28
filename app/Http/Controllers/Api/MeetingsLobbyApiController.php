@@ -81,6 +81,9 @@ class MeetingsLobbyApiController extends Controller
         $validator = Validator::make($request->all(), [
             'password'                           => 'nullable|string|max:100',
             'display_name'                        => 'nullable|string|max:100',
+            'phone'                               => 'nullable|string|max:40',
+            'email'                               => 'nullable|string|max:190',
+            'national_id'                         => 'nullable|string|max:40',
             'device_preferences'                  => 'nullable|array',
             'device_preferences.mic_enabled'      => 'nullable|boolean',
             'device_preferences.camera_enabled'   => 'nullable|boolean',

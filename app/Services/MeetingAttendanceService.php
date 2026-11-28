@@ -253,7 +253,18 @@ class MeetingAttendanceService
             unset($row);
         }
 
-        return array_values(array_map(function ($row) use ($meetingDurationSeconds) {
+        // Details a guest gave to enter (mobile / email / national ID), when the host asked for them.
+        $guestIds = [];
+        foreach (array_keys($byParticipant) as $k) {
+            if (str_starts_with((string) $k, 'guest:')) {
+                $guestIds[] = (int) substr((string) $k, 6);
+            }
+        }
+        $guestInfo = $guestIds
+            ? \App\Models\MeetingJoinRequest::where('meeting_id', $meeting->id)->whereIn('id', $guestIds)->get()->keyBy('id')
+            : collect();
+
+        return array_values(array_map(function ($row) use ($meetingDurationSeconds, $guestInfo) {
             $percentage = $meetingDurationSeconds > 0
                 ? round(min(100, ($row['duration_seconds'] / $meetingDurationSeconds) * 100), 1)
                 : 0.0;
@@ -267,6 +278,9 @@ class MeetingAttendanceService
                 'joins'                  => $row['joins'],
                 'leaves'                 => $row['leaves'],
                 'attendance_percentage'  => $percentage,
+                'guest_info'             => str_starts_with((string) $row['participant_key'], 'guest:')
+                    ? ($guestInfo->get((int) substr((string) $row['participant_key'], 6))?->guest_info)
+                    : null,
             ];
         }, $byParticipant));
     }
@@ -301,7 +315,11 @@ class MeetingAttendanceService
         $rows = $this->report($meeting);
 
         $handle = fopen('php://temp', 'r+');
-        fputcsv($handle, ['Participant', 'Joined', 'Left', 'Duration (min)', 'Joins', 'Leaves', 'Attendance %']);
+        $withInfo = count(array_filter($rows, fn ($r) => !empty($r['guest_info']))) > 0;
+        fputcsv($handle, array_merge(
+            ['Participant', 'Joined', 'Left', 'Duration (min)', 'Joins', 'Leaves', 'Attendance %'],
+            $withInfo ? ['Phone', 'Email', 'National ID', 'Birth date', 'Governorate'] : []
+        ));
 
         foreach ($rows as $row) {
             fputcsv($handle, [
@@ -312,6 +330,13 @@ class MeetingAttendanceService
                 $row['joins'],
                 $row['leaves'],
                 $row['attendance_percentage'],
+                ...($withInfo ? [
+                    $row['guest_info']['phone'] ?? '',
+                    $row['guest_info']['email'] ?? '',
+                    $row['guest_info']['national_id'] ?? '',
+                    $row['guest_info']['birth_date'] ?? '',
+                    $row['guest_info']['governorate_ar'] ?? ($row['guest_info']['governorate'] ?? ''),
+                ] : []),
             ]);
         }
 

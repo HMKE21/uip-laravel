@@ -79,6 +79,19 @@ class Meeting extends Model
         return $this->link_disabled_until === null || $this->link_disabled_until->isFuture();
     }
 
+    /** What the host wants from a guest before they can enter: ['phone'|'email'|'national_id' => 'off'|'optional'|'required']. */
+    public function guestFields(): array
+    {
+        $raw = (array) (($this->settings ?? [])['guest_fields'] ?? []);
+        $out = [];
+        foreach (['phone', 'email', 'national_id'] as $f) {
+            $m = $raw[$f] ?? 'off';
+            $out[$f] = in_array($m, ['required', 'optional'], true) ? $m : 'off';
+        }
+
+        return $out;
+    }
+
     public function hasPassword(): bool
     {
         return !empty($this->password_hash);

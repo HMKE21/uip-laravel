@@ -164,6 +164,13 @@ class AIInsightsService
                 . '"kpi_analysis" (array, one entry per KPI in the digest of {"kpi":string,"analysis":string}; empty array if the digest has no KPIs), '
                 . '"data_limitations" (array of short strings — digest sections listed in data_gaps, null values, tiny samples or missing data that limit what can be concluded).';
 
+            // كل نداء ليه سقف كلي (config ai.insights.call_timeout) وسقف سكوت (idle). النداءين مع بعض لازم يفضلوا أقل من
+            // GenerateAiInsightsJob::$timeout (720) — الافتراضي 340 × 2 = 680.
+            $this->client->withStreamTimeouts(
+                (int) config('ai.insights.call_timeout', 340),
+                (int) config('ai.insights.idle_timeout', 120)
+            );
+
             // نداءين بدل واحد: كل رد أصغر وأسرع وأقل عرضة لتخطي AI_TIMEOUT، والبرومبتين بياخدوا نفس الـ digest.
             $rawA = $this->completeJson($this->client, $partA, $user);
             $check(); // اتلغت أثناء النداء الأول؟ ماننادّيش التاني

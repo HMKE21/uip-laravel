@@ -29,6 +29,9 @@ return [
     // AI Insights (Data Analysis): queue = بيتولّد في `php artisan queue:work` (الموصى به) | after_response = جوه عملية الويب بعد الرد (من غير worker، مش مضمون).
     'insights' => [
         'run' => env('AI_INSIGHTS_RUN', 'queue'),
+        // per model call: total seconds, and seconds without receiving any byte before giving up. 2 calls per report: keep 2 × call_timeout < 720 (job timeout).
+        'call_timeout' => (int) env('AI_INSIGHTS_CALL_TIMEOUT', 340),
+        'idle_timeout' => (int) env('AI_INSIGHTS_IDLE_TIMEOUT', 120),
     ],
 
     // توليد الصور داخل شات المساعد (أمر /image أو /صورة). base_url/api_key فاضيين = نفس مزوّد الشات (OpenRouter مثلًا).

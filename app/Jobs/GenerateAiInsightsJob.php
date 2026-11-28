@@ -62,8 +62,13 @@ class GenerateAiInsightsJob implements ShouldQueue
     public function failed(\Throwable $e): void
     {
         if (AiInsightsRun::isCurrent($this->runId)) { // لو اتلغت مانسجّلش فشل
+            $message = $e->getMessage();
+            if ($e instanceof \Illuminate\Queue\MaxAttemptsExceededException) {
+                // الـ job اتسلّمت لـ worker تاني بعد retry_after: الـ worker الأول اتقتل في النص (redeploy / restart / --timeout أقل من 720).
+                $message = 'the queue worker stopped before the report finished (restart or a too-short --timeout). Run the worker with --timeout=780 and try again.';
+            }
             try {
-                app(AIInsightsService::class)->recordFailure($this->userId, $e->getMessage());
+                app(AIInsightsService::class)->recordFailure($this->userId, $message);
             } catch (\Throwable) {
                 // مفيش حاجة تانية نعملها هنا
             }

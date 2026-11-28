@@ -6,6 +6,9 @@ use App\Models\Meeting;
 use App\Models\MeetingJoinRequest;
 use App\Models\MeetingParticipant;
 use App\Repositories\MeetingRepository;
+use App\Support\Forms\EgyptianNationalId;
+use App\Support\Forms\EgyptianPhone;
+use App\Support\Forms\RespondentIdentity;
 use Illuminate\Support\Facades\Hash;
 
 /**
@@ -107,6 +110,7 @@ class MeetingLobbyService
             'waiting_room_enabled'  => (bool) $meeting->waiting_room_enabled,
             'allow_guests'          => (bool) $meeting->allow_guests && \App\Services\MeetingAdminSettings::on('guests'),
             'joinable'              => $this->isJoinable($meeting, $authUserId),
+            'guest_fields'          => $meeting->guestFields(),
             'link_disabled'         => $meeting->isLinkDisabled(),
             'link_disabled_until'   => $meeting->isLinkDisabled() ? $meeting->link_disabled_until : null,
             'is_authenticated'      => $authUserId !== null,
@@ -178,11 +182,9 @@ class MeetingLobbyService
         }
 
         $guestName = null;
+        $guestInfo = null;
         if ($isGuest) {
-            $guestName = trim((string) ($data['display_name'] ?? ''));
-            if ($guestName === '') {
-                throw new \InvalidArgumentException('A display name is required to join as a guest.');
-            }
+            [$guestName, $guestInfo] = $this->validateGuestIdentity($meeting, $data);
         }
 
         if ($meeting->max_participants !== null
@@ -214,6 +216,7 @@ class MeetingLobbyService
                 'meeting_id'         => $meeting->id,
                 'user_id'            => null,
                 'guest_name'         => $guestName,
+                'guest_info'         => $guestInfo,
                 'status'             => 'admitted',
                 'password_verified'  => true,
                 'device_preferences' => $devicePreferences,
@@ -234,6 +237,7 @@ class MeetingLobbyService
                 'meeting_id'         => $meeting->id,
                 'user_id'            => $authUserId,
                 'guest_name'         => $guestName,
+                'guest_info'         => $guestInfo,
                 'status'             => 'pending',
                 'password_verified'  => true,
                 'device_preferences' => $devicePreferences,
@@ -247,6 +251,68 @@ class MeetingLobbyService
         }
 
         return $result;
+    }
+
+    /**
+     * Guests must give a REAL name (letters only, at least two names — "." or "123" are rejected), plus whatever extra
+     * details the host asked for in the meeting settings (mobile / email / national ID). The national ID also gives the
+     * birth date, gender and governorate, so those are read from it and never typed.
+     *
+     * @return array{0:string,1:?array} [clean name, guest_info|null]
+     * @throws \InvalidArgumentException
+     */
+    private function validateGuestIdentity(Meeting $meeting, array $data): array
+    {
+        $ar = app()->getLocale() === 'ar';
+
+        $raw = trim((string) ($data['display_name'] ?? ''));
+        if ($raw === '') {
+            throw new \InvalidArgumentException(RespondentIdentity::message('name_required', $ar));
+        }
+        [$name, $err] = RespondentIdentity::name($raw, 2);
+        if ($name === null) {
+            throw new \InvalidArgumentException(RespondentIdentity::message($err ?? 'name_invalid', $ar, 2));
+        }
+
+        $info = [];
+        foreach ($meeting->guestFields() as $field => $mode) {
+            if ($mode === 'off') {
+                continue;
+            }
+            $value = trim((string) ($data[$field] ?? ''));
+            if ($value === '') {
+                if ($mode === 'required') {
+                    throw new \InvalidArgumentException(RespondentIdentity::message($field . '_required', $ar));
+                }
+                continue;
+            }
+
+            if ($field === 'phone') {
+                $phone = EgyptianPhone::normalize($value);
+                if ($phone === null) {
+                    throw new \InvalidArgumentException(RespondentIdentity::message('phone_invalid', $ar));
+                }
+                $info['phone'] = $phone;
+            } elseif ($field === 'email') {
+                $email = RespondentIdentity::email($value);
+                if ($email === null) {
+                    throw new \InvalidArgumentException(RespondentIdentity::message('email_invalid', $ar));
+                }
+                $info['email'] = $email;
+            } else {
+                $parsed = EgyptianNationalId::parse($value);
+                if ($parsed === null) {
+                    throw new \InvalidArgumentException(RespondentIdentity::message('national_id_invalid', $ar));
+                }
+                $info['national_id'] = EgyptianNationalId::normalize($value);
+                $info['birth_date'] = $parsed['birth_date'];
+                $info['gender'] = $parsed['gender'];
+                $info['governorate'] = $parsed['governorate'];
+                $info['governorate_ar'] = $parsed['governorate_ar'];
+            }
+        }
+
+        return [$name, $info ?: null];
     }
 
     private function admitAuthenticatedUser(Meeting $meeting, int $userId, ?array $devicePreferences): MeetingParticipant
