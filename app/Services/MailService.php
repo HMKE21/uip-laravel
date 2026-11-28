@@ -57,9 +57,13 @@ class MailService
         string $logContext,
         string $variant = 'info',
         ?array $replyTo = null,
-        array $attachments = []
+        array $attachments = [],
+        array $fileLinks = []
     ): bool {
         $this->lastError = null;
+
+        // نسخة في وارد UIPE Mail جوه المنصة (لو صاحب العنوان عنده حساب) — الـ SMTP لوحده بيوصّل برا بس. شوف MailSystemInbox.
+        \App\Services\Mail\MailSystemInbox::deposit($toEmail, $subject, $heading, $lines, $button, $fileLinks, $attachments, $locale, $variant);
 
         try {
             app(MailConfigService::class)->apply();
@@ -74,7 +78,7 @@ class MailService
                 return false;
             }
 
-            Mail::to($toEmail)->send(new GenericMail($subject, $heading, $lines, $button, $locale, $meta, $variant, $replyTo['email'] ?? null, $replyTo['name'] ?? null, $attachments));
+            Mail::to($toEmail)->send(new GenericMail($subject, $heading, $lines, $button, $locale, $meta, $variant, $replyTo['email'] ?? null, $replyTo['name'] ?? null, $attachments, $fileLinks));
 
             return true;
         } catch (Throwable $e) {
@@ -376,28 +380,16 @@ class MailService
     }
 
     /**
-     * رابط صفحة التصدير في الفرونت (مش رابط ملف السيرفر) — المستخدم بيدخل بحسابه وينزّل الملفات من هناك.
-     * $ids = أرقام صفوف data_exports اللي تتعلّم في الصفحة.
+     * إيميل واحد فيه كل الملفات الجاهزة المحدّدة (واحد أو أكتر). كل ملف: مرفق في الإيميل (لحد EXPORT_ATTACH_MAX_BYTES)
+     * + رابط "عرض" ورابط "تحميل" على دومين الفرونت. الرابطين عامّين (من غير تسجيل دخول — المستلم ممكن ميكونش عنده حساب)
+     * لكن موقّعين وبينتهوا بعد EXPORT_LINK_TTL_DAYS (شوف DataExportShareLink)، ومفيهمش أي أثر للباك إند أو السيرفر.
      *
-     * @param int[] $ids
-     */
-    public function dataExportsPageUrl(array $ids = []): string
-    {
-        $base = rtrim((string) (config('app.frontend_url') ?: config('app.url', 'http://localhost')), '/');
-        $ids = array_values(array_filter(array_map('intval', $ids)));
-
-        return $base . '/data-analysis/exports' . ($ids ? '?highlight=' . implode(',', $ids) : '');
-    }
-
-    /**
-     * إيميل واحد فيه كل الملفات الجاهزة المحدّدة (واحد أو أكتر). الزر بيفتح صفحة التصدير في الفرونت.
-     *
-     * @param array<int,array{label:string,format:string,file?:string}> $files `file` (مسار مطلق على الديسك) = الملف نفسه
-     *        بيتشبك في الإيميل (إجمالي المرفقات لحد EXPORT_ATTACH_MAX_BYTES؛ الباقي بيتحمّل من صفحة التصدير).
+     * @param array<int,array{id?:int,label:string,format:string,file?:string}> $files `file` (مسار مطلق على الديسك) = الملف نفسه
+     *        بيتشبك في الإيميل؛ `id` (صف data_exports) = بيتبني منه رابط العرض/التحميل.
      */
     public const EXPORT_ATTACH_MAX_BYTES = 15 * 1024 * 1024;
 
-    public function sendDataExportBundleReady(string $toEmail, array $files, ?string $pageUrl, string $locale = 'ar'): bool
+    public function sendDataExportBundleReady(string $toEmail, array $files, string $locale = 'ar'): bool
     {
         $ar = $locale === 'ar';
         $count = count($files);
@@ -456,10 +448,27 @@ class MailService
                 ? (count($attachments) > 1 ? 'الملفات مرفقة في هذا الإيميل.' : 'الملف مرفق في هذا الإيميل.')
                 : (count($attachments) > 1 ? 'The files are attached to this email.' : 'The file is attached to this email.');
         }
-        if ($skipped || !$attachments) {
+        // روابط العرض/التحميل لكل ملف (توكن موقّع، بينتهي).
+        $fileLinks = [];
+        foreach ($files as $f) {
+            if (!empty($f['id'])) {
+                $fileLinks[] = [
+                    'name'     => (string) $f['label'],
+                    'format'   => strtoupper((string) $f['format']),
+                    'view'     => DataExportShareLink::url((int) $f['id']),
+                    'download' => DataExportShareLink::url((int) $f['id'], true),
+                ];
+            }
+        }
+        if ($fileLinks) {
+            $days = DataExportShareLink::ttlDays();
             $lines[] = $ar
-                ? ($attachments ? 'بعض الملفات حجمها كبير على الإرفاق — حمّلها من صفحة التصدير في المنصة (بحسابك).' : 'افتح صفحة التصدير في المنصة (بحسابك) لمعاينة الملفات وتحميلها.')
-                : ($attachments ? 'Some files are too large to attach — download them from the Exports page on the platform (signed in).' : 'Open the Exports page on the platform (signed in) to preview and download the files.');
+                ? ($skipped || !$attachments
+                    ? "الملفات متاحة للعرض والتحميل من الروابط أدناه لمدة {$days} أيام (من غير ما تحتاج تسجيل دخول)."
+                    : "تقدر كمان تعرض الملف أو تحمّله من الروابط أدناه (من غير تسجيل دخول) — الروابط صالحة لمدة {$days} أيام.")
+                : ($skipped || !$attachments
+                    ? "You can view and download the files from the links below for {$days} days (no sign-in needed)."
+                    : "You can also view or download the file from the links below (no sign-in needed) — the links are valid for {$days} days.");
         }
 
         $this->deliver(
@@ -467,13 +476,14 @@ class MailService
             $subject,
             $ar ? 'تصديرك جاهز' : 'Your export is ready',
             $lines,
-            $pageUrl ? ['label' => $ar ? 'فتح صفحة التصدير' : 'Open exports page', 'url' => $pageUrl] : null,
+            null,
             $locale,
             [],
             'sendDataExportBundleReady',
             'success',
             null,
-            $attachments
+            $attachments,
+            $fileLinks
         );
 
         return true;

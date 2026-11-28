@@ -112,12 +112,11 @@ class DataExportService
         $export->fill(['status' => 'completed', 'file_path' => $relativePath, 'completed_at' => now()]);
 
         if ($recipients) {
-            // الإيميل فيه رابط صفحة التصدير في الفرونت (مش رابط ملف السيرفر)، وبعدها المستخدم ينزّل من هناك.
+            // الإيميل فيه الملف مرفق + رابطين (عرض/تحميل) موقّعين وبينتهوا (DataExportShareLink) على دومين الفرونت — من غير تسجيل دخول.
             $label = self::TYPE_LABELS[$type] ?? $type;
             $locale = 'ar'; // نفس الافتراضي القديم للجدولة (مفيش request context بيحدد اللغة)
-            $pageUrl = $this->mail->dataExportsPageUrl([$export->id]);
             foreach ($recipients as $address) {
-                $this->mail->sendDataExportBundleReady($address, [['label' => $label, 'format' => $format, 'file' => $fullPath]], $pageUrl, $locale);
+                $this->mail->sendDataExportBundleReady($address, [['id' => (int) $export->id, 'label' => $label, 'format' => $format, 'file' => $fullPath]], $locale);
             }
         }
 

@@ -194,6 +194,10 @@ Route::prefix('v1')->group(function () {
     Route::post('/app/client-report', [\App\Http\Controllers\Api\AppClientReportController::class, 'store'])->middleware(['uip.auth.optional', 'throttle:30,1']);
     Route::get('/platform/status', [\App\Http\Controllers\Api\AdminPlatformPolicyApiController::class, 'publicStatus'])->middleware('throttle:60,1');
 
+    // ملف تصدير مبعوت بالإيميل: رابط عام موقّع بتوكن (من غير تسجيل دخول) — شوف DataExportShareLink. صفحة الفرونت: /shared/export/<token>.
+    Route::get('/shared-exports/{token}', [\App\Http\Controllers\Api\SharedExportApiController::class, 'show'])->where('token', '[A-Za-z0-9_.-]{20,200}')->middleware('throttle:60,1');
+    Route::get('/shared-exports/{token}/file', [\App\Http\Controllers\Api\SharedExportApiController::class, 'file'])->where('token', '[A-Za-z0-9_.-]{20,200}')->middleware('throttle:30,1');
+
     Route::prefix('auth')->group(function () {
         // بدون Middleware — يطابق القديم بالظبط
         Route::get('/staff-gate', [\App\Http\Controllers\Api\Auth\StaffGateController::class, 'status'])->middleware('throttle:60,1');

@@ -72,7 +72,7 @@ return [
         ],
         'analytics' => [
             'label_ar' => 'التحليلات والتقارير', 'label_en' => 'Analytics & reports',
-            'prefixes' => ['analytics', 'advanced-analytics', 'dashboards', 'kpis', 'reports', 'report-files', 'forecasting', 'data-explorer', 'data-quality', 'data-analysis', 'segments', 'queries', 'exports', 'items', 'admin/reports', 'admin/visitors', 'admin/dashboard'],
+            'prefixes' => ['analytics', 'advanced-analytics', 'dashboards', 'kpis', 'reports', 'report-files', 'forecasting', 'data-explorer', 'data-quality', 'data-analysis', 'segments', 'queries', 'exports', 'shared-exports', 'items', 'admin/reports', 'admin/visitors', 'admin/dashboard'],
         ],
         'security_portal' => [
             'label_ar' => 'بوابة الأمان', 'label_en' => 'Security portal',

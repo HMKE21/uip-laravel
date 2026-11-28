@@ -49,6 +49,8 @@ class GenericMail extends Mailable
         public ?string $replyToName = null,
         // مرفقات من الديسك: [['path' => مسار مطلق, 'name' => اسم الملف, 'mime' => ?string], ...]
         public array $fileAttachments = [],
+        // كروت ملفات برابط عرض/تحميل: [['name','format','view','download'], ...]
+        public array $fileLinks = [],
     ) {
     }
 
@@ -221,6 +223,7 @@ class GenericMail extends Mailable
                 'heading'   => $this->tenantText($this->heading, $tb),
                 'lines'     => array_map(fn ($l) => is_string($l) ? $this->tenantText($l, $tb) : $l, $this->lines),
                 'button'    => $this->button,
+                'fileLinks' => $this->fileLinks,
                 'locale'    => $this->mailLocale,
                 'meta'      => $this->meta ?? [],
                 'dir'       => $ar ? 'rtl' : 'ltr',
@@ -236,6 +239,8 @@ class GenericMail extends Mailable
                 'logoUrl'   => $logo,
                 't'         => [
                     'arrow'    => $ar ? '←' : '→',
+                    'view'     => $ar ? 'عرض' : 'View',
+                    'download' => $ar ? 'تحميل' : 'Download',
                     'copyLink' => $ar ? 'لو الزرار مش شغال، انسخ الرابط ده وافتحه في المتصفح:' : 'If the button doesn\'t work, copy and paste this link into your browser:',
                     'auto'     => $ar ? 'هذه رسالة تلقائية، من فضلك لا ترد عليها.' : 'This is an automated message — please do not reply to it.',
                     'rights'   => $ar ? 'جميع الحقوق محفوظة.' : 'All rights reserved.',

@@ -17,7 +17,18 @@ run composer install --no-dev --optimize-autoloader --no-interaction
 # 3) migrations + caches
 run php artisan migrate --force
 run php artisan config:clear
-run php artisan route:cache
+# Every artisan command boots the app, and a booted app that finds routes-v7.php listed but gone crashes with
+# "require(.../routes-v7.php): Failed to open stream". So: event cache first, route cache LAST, then verify the file really exists.
+run php artisan event:cache
+for i in 1 2 3; do
+  run php artisan route:cache
+  [ -s bootstrap/cache/routes-v7.php ] && break
+  echo "routes-v7.php missing after route:cache (try $i) - retrying"; sleep 2
+done
+if [ ! -s bootstrap/cache/routes-v7.php ]; then
+  run php artisan route:clear   # run uncached rather than crash
+  echo "WARNING: route cache could not be kept - running without it. Check: systemctl cat <your worker/scheduler units> | grep -n 'bootstrap/cache'"
+fi
 
 # 4) pick up the new PHP files
 sudo systemctl reload php-fpm

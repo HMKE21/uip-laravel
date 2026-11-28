@@ -166,6 +166,30 @@
                                 </table>
                             @endif
 
+                            {{-- ملفات برابط عرض/تحميل (روابط الفرونت الموقّعة) --}}
+                            @foreach ($fileLinks as $fl)
+                                <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                                       style="margin:14px 0 4px; background:{{ $theme['soft'] }}; border:1px solid {{ $theme['softBorder'] }}; border-radius:14px;">
+                                    <tr>
+                                        <td style="padding:14px 18px 6px; font-size:14.5px; font-weight:700; color:#0f172a; text-align:{{ $align }};">
+                                            📄&nbsp; {{ $fl['name'] }} <span style="color:#64748b; font-weight:600;">({{ $fl['format'] }})</span>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:6px 18px 16px; text-align:{{ $align }};">
+                                            <a href="{{ $fl['view'] }}" target="_blank"
+                                               style="display:inline-block; margin:4px 0 4px 8px; padding:10px 24px; font-size:14px; font-weight:800; color:#ffffff; background-color:{{ $theme['accent'] }}; border-radius:10px; text-decoration:none;">
+                                                👁&nbsp; {{ $t['view'] }}
+                                            </a>
+                                            <a href="{{ $fl['download'] }}" target="_blank"
+                                               style="display:inline-block; margin:4px 0; padding:9px 24px; font-size:14px; font-weight:800; color:{{ $theme['accent'] }}; background-color:#ffffff; border:1px solid {{ $theme['accent'] }}; border-radius:10px; text-decoration:none;">
+                                                ⬇&nbsp; {{ $t['download'] }}
+                                            </a>
+                                        </td>
+                                    </tr>
+                                </table>
+                            @endforeach
+
                             @if ($button)
                                 <table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:28px auto 8px;">
                                     <tr>

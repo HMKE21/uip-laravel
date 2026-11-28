@@ -49,7 +49,7 @@ class DataAnalysisExportsApiController extends Controller
 
     private const ALLOWED_FORMATS = ExportFileBuilder::FORMATS;
 
-    private const TYPE_LABELS = [
+    public const TYPE_LABELS = [
         'platform_kpis'           => 'Platform KPIs',
         'user_growth'             => 'User Growth (12 months)',
         'category_distribution'   => 'Category Distribution',
@@ -171,11 +171,10 @@ class DataAnalysisExportsApiController extends Controller
                 if (!$files) {
                     continue;
                 }
-                $url = $this->mail->dataExportsPageUrl(array_column($files, 'id'));
-                $payload = array_map(fn ($f) => ['label' => $f['label'], 'format' => $f['format'], 'file' => \App\Services\FileUploadService::absolutePath($f['path'])], $files);
+                $payload = array_map(fn ($f) => ['id' => $f['id'], 'label' => $f['label'], 'format' => $f['format'], 'file' => \App\Services\FileUploadService::absolutePath($f['path'])], $files);
                 foreach ($recipients as $address) {
                     try {
-                        $this->mail->sendDataExportBundleReady($address, $payload, $url, $locale);
+                        $this->mail->sendDataExportBundleReady($address, $payload, $locale);
                         $emailsSent++;
                     } catch (\Throwable $e) {
                         $lastError = $e->getMessage();
