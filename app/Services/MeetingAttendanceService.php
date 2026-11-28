@@ -154,7 +154,9 @@ class MeetingAttendanceService
 
         foreach ($this->meetings->participantsFor($meeting->id) as $p) {
             $key = 'user:' . $p->user_id;
-            if (isset($known[$key]) || !$p->joined_at || !in_array($p->status, ['joined', 'left'], true)) {
+            // status='joined' + joined_at بيتحطوا من غير ما الشخص يدخل الغرفة (الهوست لحظة إنشاء الاجتماع، والمدعو لما يقبل الدعوة
+            // أو يتقبل من الـ lobby). الدخول الفعلي بس هو اللي بيعدّي last_seen_at (presence/heartbeat) — من غيره مفيش حضور.
+            if (isset($known[$key]) || !$p->joined_at || $p->last_seen_at === null || !in_array($p->status, ['joined', 'left'], true)) {
                 continue;
             }
             $out[] = new \App\Models\MeetingAttendanceSession([

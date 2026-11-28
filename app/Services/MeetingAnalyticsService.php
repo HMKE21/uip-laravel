@@ -46,7 +46,8 @@ class MeetingAnalyticsService
     {
         $participants = MeetingParticipant::where('meeting_id', $meeting->id)->get();
         $guestsEntered = \App\Models\MeetingJoinRequest::where('meeting_id', $meeting->id)->whereNull('user_id')->whereIn('status', ['admitted', 'left'])->count();
-        $joinCount = $participants->whereIn('status', ['joined', 'left'])->count() + $guestsEntered;
+        // دخل الغرفة فعلًا = last_seen_at اتسجّل (الهوست والمقبولين بيبقوا status=joined قبل ما يدخلوا).
+        $joinCount = $participants->whereIn('status', ['joined', 'left'])->filter(fn ($p) => $p->last_seen_at !== null)->count() + $guestsEntered;
         $currentlyConnected = $participants->where('connection_state', 'connected')->count();
 
         $recordings = MeetingRecording::where('meeting_id', $meeting->id)->get();
