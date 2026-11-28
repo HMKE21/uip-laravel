@@ -427,7 +427,7 @@ class FileUploadService
     {
         $mtime = @filemtime($path) ?: 0;
         $size = @filesize($path) ?: 0;
-        $cacheKey = 'file_inspect:' . md5($path . '|' . $mtime . '|' . $size);
+        $cacheKey = 'file_inspect:v2:' . md5($path . '|' . $mtime . '|' . $size);
 
         return \Illuminate\Support\Facades\Cache::remember($cacheKey, now()->addHours(12), function () use ($path, $displayName) {
             $findings = [];

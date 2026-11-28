@@ -27,16 +27,49 @@ class PdfActiveContentScanner
             return [];
         }
 
-        $found = self::scanText($raw);
-
-        if (preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $raw, $m)) {
-            foreach (array_slice($m[1], 0, self::MAX_STREAMS) as $chunk) {
-                $inflated = self::inflate($chunk);
-                if ($inflated !== null) {
-                    $found = array_merge($found, self::scanText($inflated));
-                }
+        // بنفحص الأماكن اللي قارئ الـ PDF فعلًا بيدوّر فيها عن أكشنز: الـ dictionaries بتاعة الأوبجكتس + الـ ObjStm (اللي بيخبّي
+        // الـ dictionaries مضغوطة). باقي الـ streams (صور / فونتات / محتوى الصفحة) بيانات عشوائية الشكل: فحصها كان بيطلّع
+        // "/JS" أو "/GoToE" بالصدفة في الملفات الكبيرة النضيفة. والنصوص اللي بين أقواس "( … )" مش أكشنز كمان.
+        $found = [];
+        $outside = '';
+        $cursor = 0;
+        $pos = 0;
+        $n = 0;
+        $len = strlen($raw);
+        while ($pos < $len && preg_match('/>>\s*stream\r?\n/', $raw, $m, PREG_OFFSET_CAPTURE, $pos) === 1) {
+            $mStart = $m[0][1];
+            $start = $mStart + strlen($m[0][0]);
+            $outside .= substr($raw, $cursor, $mStart + 2 - $cursor) . "\n";
+            $end = strpos($raw, 'endstream', $start);
+            if ($end === false) {
+                $cursor = $len;
+                break;
+            }
+            $cursor = $end;
+            $pos = $end + 9;
+            $from = max(0, $mStart - 4000);
+            $head = substr($raw, $from, $mStart + 2 - $from);
+            $at = strrpos($head, ' obj');
+            $dict = $at === false ? $head : substr($head, $at);
+            $dict = preg_replace_callback('/#([0-9a-fA-F]{2})/', fn ($x) => chr(hexdec($x[1])), $dict) ?? $dict;
+            if (!preg_match('/\/ObjStm(?![A-Za-z0-9])/', $dict) || $n >= self::MAX_STREAMS) {
+                continue; // الـ ObjStm بس هو اللي ممكن يحتوي dictionaries
+            }
+            $n++;
+            $chunk = rtrim(substr($raw, $start, $end - $start), "\r\n");
+            $hasFilter = str_contains($dict, '/Filter');
+            $body = self::inflate($chunk);
+            if ($body === null && !$hasFilter) {
+                $body = $chunk;
+            }
+            if ($body !== null) {
+                $found = array_merge($found, self::scanText(self::stripStrings($body)));
+            } elseif ($hasFilter && !preg_match('/\/(FlateDecode|Fl)(?![A-Za-z0-9])/', $dict)) {
+                $found[] = 'unreadable_object_stream'; // فلتر مش Flate: مينفعش نفحصه فبنعتبره مشبوه
             }
         }
+        $outside .= substr($raw, $cursor);
+        $found = array_merge($found, self::scanText(self::stripStrings($outside)));
 
         return array_values(array_unique($found));
     }
@@ -44,6 +77,58 @@ class PdfActiveContentScanner
     public static function isRisky(string $path): bool
     {
         return self::findings($path) !== [];
+    }
+
+    /**
+     * بيشيل الـ literal strings بتاعة PDF "( … )" (أقواس متداخلة و \ متعامل معاهم). الكومنتات (% لآخر السطر) بتتخطّى زي القارئ
+     * بالظبط علشان "(" جوّا كومنت متخبّيش أكشن حقيقي. string مش مقفول = بنفحص الباقي زي ما هو (أشد).
+     */
+    private static function stripStrings(string $t): string
+    {
+        if (!str_contains($t, '(')) {
+            return $t;
+        }
+        $out = '';
+        $n = strlen($t);
+        $i = 0;
+        $from = 0;
+        $depth = 0;
+        while ($i < $n) {
+            if ($depth === 0) {
+                $i += strcspn($t, '(%', $i);
+                if ($i >= $n) {
+                    break;
+                }
+                if ($t[$i] === '%') {
+                    $i += strcspn($t, "\r\n", $i);
+                    continue;
+                }
+                $out .= substr($t, $from, $i - $from) . ' ';
+                $from = $i + 1;
+                $depth = 1;
+                $i++;
+            } else {
+                $i += strcspn($t, '()\\', $i);
+                if ($i >= $n) {
+                    break;
+                }
+                $c = $t[$i];
+                if ($c === '\\') {
+                    $i += 2;
+                } elseif ($c === '(') {
+                    $depth++;
+                    $i++;
+                } else {
+                    $depth--;
+                    $i++;
+                    if ($depth === 0) {
+                        $from = $i;
+                    }
+                }
+            }
+        }
+
+        return $out . substr($t, $from);
     }
 
     /** @return array<int,string> */
