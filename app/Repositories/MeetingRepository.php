@@ -64,22 +64,36 @@ class MeetingRepository
         return $meeting;
     }
 
-    /** @return Meeting[] كل الاجتماعات اللي المستخدم ده مضيفها أو مشارك مدعو فيها. */
-    public function forUser($userId): array
+    /**
+     * الاجتماعات اللي المستخدم ده مضيفها أو مشارك مدعو فيها (الأحدث الأول) — الـ LIMIT/OFFSET وعدّ الإجمالي في SQL.
+     * $limit افتراضيًا 300 (سقف أمان بدل تحميل كل التاريخ).
+     * @return array{rows: Meeting[], total: int}
+     */
+    public function forUserPaged($userId, int $limit = 300, int $offset = 0, string $search = ''): array
     {
-        return Meeting::where(function ($q) use ($userId) {
+        $q = Meeting::where(function ($q) use ($userId) {
                 $q->where('host_user_id', $userId)
-                    ->orWhereHas('participants', function ($q2) use ($userId) {
-                        $q2->where('user_id', $userId);
+                    ->orWhereIn('id', function ($sub) use ($userId) {
+                        $sub->select('meeting_id')->from('meeting_participants')->where('user_id', $userId);
                     });
             })
             // مكالمات الجروبات (اجتماع فوري مربوط بالشات) ليها مكانها في الشات، مش في قائمة الاجتماعات
             ->where(function ($q) {
                 $q->whereNull('attachable_type')->orWhere('attachable_type', '!=', 'conversation');
-            })
-            ->orderByDesc('id')
-            ->get()
-            ->all();
+            });
+        if ($search !== '') {
+            \App\Support\SearchLike::apply($q, ['title', 'meeting_code'], $search);
+        }
+        $total = (int) (clone $q)->count();
+        $rows = $q->orderByDesc('id')->limit($limit)->offset($offset)->get()->all();
+
+        return ['rows' => $rows, 'total' => $total];
+    }
+
+    /** @return Meeting[] كل الاجتماعات اللي المستخدم ده مضيفها أو مشارك مدعو فيها (حد أقصى 300). */
+    public function forUser($userId): array
+    {
+        return $this->forUserPaged($userId)['rows'];
     }
 
     public function create(array $data): Meeting

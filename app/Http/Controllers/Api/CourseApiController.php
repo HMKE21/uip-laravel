@@ -96,12 +96,20 @@ class CourseApiController extends Controller
         if (!$scope) {
             return $this->denied();
         }
-        $rows = $this->courses->list($scope, [
-            'q' => $request->input('q'), 'status' => $request->input('status'), 'faculty_id' => $request->input('faculty_id'),
+        $res = $this->courses->listPaged($scope, [
+            'q' => $request->input('q') ?? $request->input('search'), 'status' => $request->input('status'), 'faculty_id' => $request->input('faculty_id'),
             'mine' => $request->boolean('mine'), 'enrolled_only' => $request->boolean('enrolled'),
+            'page' => $request->input('page'), 'per_page' => $request->input('per_page'),
         ], $this->locale($request));
 
-        return $this->apiSuccess($rows);
+        if ($res['total'] === null) {
+            return $this->apiSuccess($res['rows']); // no page asked: same shape as always
+        }
+        $perPage = (int) $res['per_page'];
+        return $this->apiSuccess($res['rows'], 'OK', 200, [
+            'page' => (int) $res['page'], 'perPage' => $perPage, 'total' => (int) $res['total'],
+            'totalPages' => (int) ceil($res['total'] / max(1, $perPage)),
+        ]);
     }
 
     /** GET /courses/meta — what the course form needs: faculties (university only) + departments in scope. */

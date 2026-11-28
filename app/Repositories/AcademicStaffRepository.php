@@ -169,6 +169,40 @@ class AcademicStaffRepository
         ));
     }
 
+    /**
+     * روستر الأكاديميين (جامعة كاملة أو كلية) — بحث/عدّ/ترتيب/صفحة في SQL. نفس الأعمدة بتاعة
+     * forUniversityWithDetails()/forFacultyWithDetails() (من غير password_encrypted).
+     * @return array{rows: array<int,array<string,mixed>>, total: int}
+     */
+    public function paginateWithDetails(string $scope, $scopeId, string $search, int $page, int $perPage): array
+    {
+        $base = DB::table('academic_staff as s')
+            ->join('users as u', 'u.id', '=', 's.user_id')
+            ->where($scope === 'faculty' ? 's.faculty_id' : 's.university_id', $scopeId);
+        if ($search !== '') {
+            \App\Support\SearchLike::apply($base, ['u.full_name', 'u.name_ar', 'u.name_en', 'u.email'], $search);
+        }
+        $total = (int) (clone $base)->count();
+
+        $q = (clone $base)
+            ->leftJoin('academic_ranks as r', 'r.id', '=', 's.academic_rank_id')
+            ->leftJoin('departments as d', 'd.id', '=', 's.department_id')
+            ->select('s.id', 's.user_id', 's.university_id', 's.faculty_id', 's.department_id', 's.academic_rank_id', 's.staff_number', 's.bio', 's.status',
+                's.invitation_status', 's.invited_at', 's.accepted_at', 's.expires_at', 's.created_at', 's.updated_at',
+                'u.full_name', 'u.name_ar', 'u.name_en', 'u.email',
+                'r.name_en as rank_name_en', 'r.name_ar as rank_name_ar',
+                'd.name_en as department_name_en', 'd.name_ar as department_name_ar');
+        if ($scope !== 'faculty') {
+            $q->leftJoin('faculties as f', 'f.id', '=', 's.faculty_id')
+              ->addSelect('f.name_en as faculty_name_en', 'f.name_ar as faculty_name_ar');
+        }
+        $rows = $q->orderBy('u.full_name')->orderBy('s.id')
+            ->limit($perPage)->offset(max(0, $page - 1) * $perPage)
+            ->get()->map(fn ($r) => (array) $r)->all();
+
+        return ['rows' => $rows, 'total' => $total];
+    }
+
     public function countByStatusForFaculty($facultyId, string $status): int
     {
         return AcademicStaff::where('faculty_id', $facultyId)->where('status', $status)->count();

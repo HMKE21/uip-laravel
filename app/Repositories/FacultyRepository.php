@@ -71,6 +71,36 @@ class FacultyRepository
         return $query->orderBy('f.name_en')->get()->map(fn ($r) => (array) $r)->all();
     }
 
+    /**
+     * نفس forUniversityWithCounts() بس البحث/الحالة/العدّ/الصفحة في SQL.
+     * $status فاضي = كل حاجة ما عدا الأرشيف.
+     * @return array{rows: array<int,array<string,mixed>>, total: int}
+     */
+    public function paginateForUniversity($universityId, string $status, string $search, int $page, int $perPage): array
+    {
+        $base = DB::table('faculties as f')->where('f.university_id', $universityId);
+        if ($status !== '') {
+            $base->where('f.status', $status);
+        } else {
+            $base->where(function ($w) {
+                $w->whereNull('f.status')->orWhere('f.status', '!=', 'archived');
+            });
+        }
+        if ($search !== '') {
+            \App\Support\SearchLike::apply($base, ['f.name_en', 'f.name_ar'], $search);
+        }
+        $total = (int) (clone $base)->count();
+        $rows = (clone $base)->select('f.*')
+            ->selectSub(function ($q) {
+                $q->selectRaw('COUNT(*)')->from('departments as d')->whereNull('d.deleted_at')->whereColumn('d.faculty_id', 'f.id');
+            }, 'departments_count')
+            ->orderBy('f.name_en')->orderBy('f.id')
+            ->limit($perPage)->offset(max(0, $page - 1) * $perPage)
+            ->get()->map(fn ($r) => (array) $r)->all();
+
+        return ['rows' => $rows, 'total' => $total];
+    }
+
     public function create(array $data): Faculty
     {
         return Faculty::create($data);

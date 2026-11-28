@@ -64,17 +64,10 @@ class FacultyApiController extends Controller
         $university = $this->universities->getOrCreate($userId);
 
         $status = trim((string) $request->input('status', ''));
-        if ($status !== '') {
-            $rows = $this->faculties->forUniversityWithCounts($university->id, $status);
-        } else {
-            $rows = array_values(array_filter(
-                $this->faculties->forUniversityWithCounts($university->id),
-                fn ($f) => ($f['status'] ?? 'active') !== 'archived'
-            ));
-        }
-
-        $rows = $this->filterBySearch($request, $rows, ['name_en', 'name_ar']);
-        [$page, $perPage, $total, $items] = $this->paginateArray($request, $rows);
+        [$page, $perPage] = $this->pageParams($request);
+        $res = $this->faculties->paginateForUniversity($university->id, $status, $this->searchTerm($request), $page, $perPage);
+        $total = $res['total'];
+        $items = $res['rows'];
 
         return $this->apiSuccess($items, 'Faculties retrieved successfully.', 200, $this->meta($page, $perPage, $total));
     }

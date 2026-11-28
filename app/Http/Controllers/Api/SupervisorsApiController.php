@@ -65,16 +65,17 @@ class SupervisorsApiController extends Controller
 
         $university = $this->universities->getOrCreate((int) $request->attributes->get('uip_user_id'));
 
-        $rows = array_map(function ($s) {
+        [$page, $perPage] = $this->pageParams($request);
+        $res = $this->supervisors->paginateForUniversity($university->id, $this->searchTerm($request), $page, $perPage);
+        $total = $res['total'];
+
+        $items = array_map(function ($s) {
             $row = $s->toArray();
             $row['effective_invitation_status'] = SupervisorManagementService::effectiveInvitationStatus($row);
             $row['permissions_list'] = $row['permissions'] !== '' && $row['permissions'] !== null ? explode(',', $row['permissions']) : [];
             $row['assignments'] = $this->assignments->forSupervisorWithLabels($s->id);
             return $row;
-        }, $this->supervisors->forUniversity($university->id));
-
-        $rows = $this->filterBySearch($request, $rows, ['full_name', 'name_ar', 'name_en', 'email']);
-        [$page, $perPage, $total, $items] = $this->paginateArray($request, $rows);
+        }, $res['rows']);
 
         return $this->apiSuccess($items, 'Supervisors retrieved successfully.', 200, $this->meta($page, $perPage, $total));
     }

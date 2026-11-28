@@ -115,29 +115,20 @@ class ProjectsApiController extends Controller
     public function index(Request $request)
     {
         $userId = (int) $request->attributes->get('uip_user_id');
-        $rows = $this->projects->listForUser($userId);
-
-        $search = trim((string) $request->input('search', (string) $request->input('q', '')));
-        if ($search !== '') {
-            $needle = mb_strtolower($search);
-            $rows = array_values(array_filter($rows, function (Project $p) use ($needle) {
-                return str_contains(mb_strtolower((string) $p->title_en), $needle)
-                    || str_contains(mb_strtolower((string) $p->title_ar), $needle);
-            }));
-        }
-
-        $statusFilter = $request->input('status');
-        if ($statusFilter !== null && $statusFilter !== '') {
-            $rows = array_values(array_filter($rows, fn (Project $p) => $p->status === $statusFilter));
-        }
-
-        $order = strtolower((string) $request->input('order', 'desc')) === 'asc' ? 1 : -1;
-        usort($rows, fn (Project $a, Project $b) => $order * (strcmp((string) $a->created_at, (string) $b->created_at)));
-
-        [$page, $perPage, $total, $items] = $this->paginateArray($request, $rows);
+        // بحث/فلتر/ترتيب/صفحة كلها في SQL (قبل كده كل مشاريع المستخدم كانت بتتحمّل وتتفلتر في PHP)
+        [$page, $perPage] = $this->pageParams($request);
+        $result = $this->projectRepo->paginateForUser(
+            $userId,
+            $this->searchTerm($request),
+            trim((string) $request->input('status', '')),
+            strtolower((string) $request->input('order', 'desc')) === 'asc',
+            $page,
+            $perPage
+        );
+        $total = $result['total'];
 
         return $this->apiSuccess(
-            array_map(fn (Project $p) => $p->toResearchCardArray(), $items),
+            array_map(fn (Project $p) => $p->toResearchCardArray(), $result['rows']),
             'Projects retrieved successfully.',
             200,
             $this->meta($page, $perPage, $total)

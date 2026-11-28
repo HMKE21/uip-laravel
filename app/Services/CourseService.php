@@ -127,6 +127,16 @@ class CourseService
 
     public function list(array $scope, array $f, string $locale): array
     {
+        return $this->listPaged($scope, $f, $locale)['rows'];
+    }
+
+    /**
+     * Same as list(), but when $f['page'] / $f['per_page'] are given the page is cut in SQL and the real total is returned
+     * (so the UI can paginate). Without them the old behaviour (first 500 by code) is kept.
+     * @return array{rows: array<int,array<string,mixed>>, total: int|null, page: int|null, per_page: int|null}
+     */
+    public function listPaged(array $scope, array $f, string $locale): array
+    {
         $q = $this->baseQuery($scope);
 
         if (($f['status'] ?? '') !== '') {
@@ -147,7 +157,19 @@ class CourseService
             SearchLike::apply($q, ['c.code', 'c.name_en', 'c.name_ar'], $needle);
         }
 
-        $rows = $q->orderBy('c.code')->limit(500)->get();
+        // "my courses" for a student is filtered in SQL (was: build every row, then drop the non-enrolled ones in PHP)
+        if (!empty($f['enrolled_only']) && $scope['role'] === 'student') {
+            $q->whereExists(fn ($s) => $s->select(DB::raw(1))->from('course_enrollments as ce')
+                ->whereColumn('ce.course_id', 'c.id')->where('ce.student_id', $scope['studentId']));
+        }
+
+        $paged = isset($f['page']) || isset($f['per_page']);
+        $page = max(1, (int) ($f['page'] ?? 1));
+        $perPage = max(1, min(100, (int) ($f['per_page'] ?? 20)));
+        $total = $paged ? (int) (clone $q)->count() : null;
+
+        $q->orderBy('c.code')->orderBy('c.id');
+        $rows = $paged ? $q->limit($perPage)->offset(($page - 1) * $perPage)->get() : $q->limit(500)->get();
         $ids = $rows->pluck('id')->all();
         $staff = $this->staffRows($ids);
         $enrolled = [];
@@ -162,10 +184,10 @@ class CourseService
             $row['pending_request'] = $pending[(int) $c->id] ?? null;
             $out[] = $row;
         }
-        if (!empty($f['enrolled_only'])) {
+        if (!empty($f['enrolled_only']) && $scope['role'] !== 'student') {
             $out = array_values(array_filter($out, fn ($r) => $r['enrolled']));
         }
-        return $out;
+        return ['rows' => $out, 'total' => $total, 'page' => $paged ? $page : null, 'per_page' => $paged ? $perPage : null];
     }
 
     public function find(array $scope, $id, string $locale): ?array

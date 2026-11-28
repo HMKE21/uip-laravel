@@ -38,6 +38,34 @@ class ProjectRepository
             ->map(fn ($r) => (array) $r)->all();
     }
 
+    /**
+     * "مشاريعي" (المالك + عضو الفريق المقبول) — بحث/فلتر حالة/ترتيب/عدّ/صفحة كلها في SQL.
+     * قبل كده كانت بتحمّل كل مشاريع المستخدم وتفلتر وتقص في PHP.
+     * @return array{rows: Project[], total: int}
+     */
+    public function paginateForUser(int $userId, string $search, string $status, bool $asc, int $page, int $perPage): array
+    {
+        $q = Project::query()->where(function ($w) use ($userId) {
+            $w->where('owner_id', $userId)
+              ->orWhereIn('id', function ($sub) use ($userId) {
+                  $sub->select('project_id')->from('project_team_members')
+                      ->where('user_id', $userId)->where('status', 'accepted');
+              });
+        });
+        if ($search !== '') {
+            SearchLike::apply($q, ['title_en', 'title_ar'], $search);
+        }
+        if ($status !== '') {
+            $q->where('status', $status);
+        }
+        $total = (int) (clone $q)->count();
+        $dir = $asc ? 'asc' : 'desc';
+        $rows = $q->orderBy('created_at', $dir)->orderBy('id', $dir)
+            ->limit($perPage)->offset(max(0, $page - 1) * $perPage)->get()->all();
+
+        return ['rows' => $rows, 'total' => $total];
+    }
+
     /** @return Project[] */
     public function forOwner($ownerId): array
     {

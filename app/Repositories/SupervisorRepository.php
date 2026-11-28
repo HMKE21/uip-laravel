@@ -21,6 +21,20 @@ class SupervisorRepository
             ->all();
     }
 
+    /** @return array{rows: Supervisor[], total: int} بحث/عدّ/صفحة في SQL. */
+    public function paginateForUniversity($universityId, string $search, int $page, int $perPage): array
+    {
+        $q = Supervisor::where('university_id', $universityId);
+        if ($search !== '') {
+            \App\Support\SearchLike::apply($q, ['full_name', 'name_ar', 'name_en', 'email'], $search);
+        }
+        $total = (int) (clone $q)->count();
+        $rows = $q->orderByDesc('created_at')->orderByDesc('id')
+            ->limit($perPage)->offset(max(0, $page - 1) * $perPage)->get()->all();
+
+        return ['rows' => $rows, 'total' => $total];
+    }
+
     public function findOwned($id, $universityId): ?Supervisor
     {
         $supervisor = Supervisor::find($id);

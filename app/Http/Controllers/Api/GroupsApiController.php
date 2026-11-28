@@ -61,8 +61,10 @@ class GroupsApiController extends Controller
 
         if ($role === 'university') {
             $university = $this->universities->getOrCreate($userId);
-            $rows = $this->filterBySearch($request, $this->groups->forUniversityWithCounts((int) $university->id), ['name']);
-            [$page, $perPage, $total, $items] = $this->paginateArray($request, $rows);
+            [$page, $perPage] = $this->pageParams($request);
+            $res = $this->groups->paginateForUniversity((int) $university->id, $this->searchTerm($request), $page, $perPage);
+            $total = $res['total'];
+            $items = $res['rows'];
             return $this->apiSuccess($items, 'Groups retrieved successfully.', 200, $this->meta($page, $perPage, $total));
         }
 
@@ -71,8 +73,10 @@ class GroupsApiController extends Controller
             if (!$faculty) {
                 return $this->apiSuccess([], 'Groups retrieved successfully.', 200, $this->meta(1, $this->paginatesDefault, 0));
             }
-            $rows = $this->filterBySearch($request, $this->groups->forUniversityWithCounts((int) $faculty->university_id), ['name']);
-            [$page, $perPage, $total, $items] = $this->paginateArray($request, $rows);
+            [$page, $perPage] = $this->pageParams($request);
+            $res = $this->groups->paginateForUniversity((int) $faculty->university_id, $this->searchTerm($request), $page, $perPage);
+            $total = $res['total'];
+            $items = $res['rows'];
             return $this->apiSuccess($items, 'Groups retrieved successfully.', 200, $this->meta($page, $perPage, $total));
         }
 

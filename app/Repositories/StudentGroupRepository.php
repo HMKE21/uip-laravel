@@ -52,6 +52,28 @@ class StudentGroupRepository
             ->all();
     }
 
+    /**
+     * نفس forUniversityWithCounts() بس البحث/العدّ/الصفحة في SQL.
+     * @return array{rows: array<int,array<string,mixed>>, total: int}
+     */
+    public function paginateForUniversity($universityId, string $search, int $page, int $perPage): array
+    {
+        $base = DB::table('student_groups as g')->where('g.university_id', $universityId);
+        if ($search !== '') {
+            \App\Support\SearchLike::apply($base, ['g.name'], $search);
+        }
+        $total = (int) (clone $base)->count();
+        $rows = (clone $base)->select('g.*')
+            ->selectSub(function ($q) {
+                $q->selectRaw('COUNT(*)')->from('students as s')->whereColumn('s.group_id', 'g.id');
+            }, 'members_count')
+            ->orderBy('g.name')->orderBy('g.id')
+            ->limit($perPage)->offset(max(0, $page - 1) * $perPage)
+            ->get()->map(fn ($r) => (array) $r)->all();
+
+        return ['rows' => $rows, 'total' => $total];
+    }
+
     public function create(array $data): StudentGroup
     {
         return StudentGroup::create($data);

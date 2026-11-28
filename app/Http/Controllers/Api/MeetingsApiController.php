@@ -92,9 +92,22 @@ class MeetingsApiController extends Controller
 
     public function index(Request $request)
     {
-        $meetings = $this->meetings->forUser($this->userId($request));
+        $search = trim((string) $request->input('search', (string) $request->input('q', '')));
 
-        return $this->apiSuccess(array_map(fn ($m) => $this->present($m), $meetings), 'Meetings retrieved successfully.');
+        // مفيش page/per_page = نفس الشكل القديم (آخر 300 اجتماع). مع page/per_page = صفحة SQL + meta.
+        if ($request->has('page') || $request->has('per_page')) {
+            $page = max(1, (int) $request->input('page', 1));
+            $perPage = max(1, min(100, (int) $request->input('per_page', 20)));
+            $res = $this->meetings->forUserPaged($this->userId($request), $perPage, ($page - 1) * $perPage, $search);
+
+            return $this->apiSuccess(array_map(fn ($m) => $this->present($m), $res['rows']), 'Meetings retrieved successfully.', 200, [
+                'page' => $page, 'perPage' => $perPage, 'total' => $res['total'], 'totalPages' => (int) ceil($res['total'] / $perPage),
+            ]);
+        }
+
+        $res = $this->meetings->forUserPaged($this->userId($request), 300, 0, $search);
+
+        return $this->apiSuccess(array_map(fn ($m) => $this->present($m), $res['rows']), 'Meetings retrieved successfully.');
     }
 
     public function store(Request $request)

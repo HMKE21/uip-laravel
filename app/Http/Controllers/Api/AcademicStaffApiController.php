@@ -148,8 +148,10 @@ class AcademicStaffApiController extends Controller
     {
         if ($request->attributes->get('uip_role') === 'university') {
             $university = $this->universities->getOrCreate((int) $request->attributes->get('uip_user_id'));
-            $rows = $this->filterBySearch($request, $this->withStatus($this->staff->forUniversityWithDetails($university->id)), ['full_name', 'name_ar', 'name_en', 'email']);
-            [$page, $perPage, $total, $items] = $this->paginateArray($request, $rows);
+            [$page, $perPage] = $this->pageParams($request);
+            $res = $this->staff->paginateWithDetails('university', $university->id, $this->searchTerm($request), $page, $perPage);
+            $total = $res['total'];
+            $items = $this->withStatus($res['rows']);
             return $this->apiSuccess($items, 'Academic staff retrieved successfully.', 200, $this->meta($page, $perPage, $total));
         }
 
@@ -158,8 +160,10 @@ class AcademicStaffApiController extends Controller
             if (!$faculty) {
                 return $this->apiSuccess([], 'Academic staff retrieved successfully.', 200, $this->meta(1, 20, 0));
             }
-            $rows = $this->filterBySearch($request, $this->withStatus($this->staff->forFacultyWithDetails($faculty->id)), ['full_name', 'name_ar', 'name_en', 'email']);
-            [$page, $perPage, $total, $items] = $this->paginateArray($request, $rows);
+            [$page, $perPage] = $this->pageParams($request);
+            $res = $this->staff->paginateWithDetails('faculty', $faculty->id, $this->searchTerm($request), $page, $perPage);
+            $total = $res['total'];
+            $items = $this->withStatus($res['rows']);
             return $this->apiSuccess($items, 'Academic staff retrieved successfully.', 200, $this->meta($page, $perPage, $total));
         }
 

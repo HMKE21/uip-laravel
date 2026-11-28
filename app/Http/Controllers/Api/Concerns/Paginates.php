@@ -78,6 +78,20 @@ trait Paginates
         return trim(preg_replace('/\s+/u', ' ', $s) ?? $s);
     }
 
+    /** @return array{0:int,1:int} [page, perPage] — للـ endpoints اللي بتصفّح في SQL (LIMIT/OFFSET) بدل array_slice. */
+    private function pageParams(\Illuminate\Http\Request $request): array
+    {
+        $page = max(1, (int) $request->input('page', 1));
+        $perPage = max(1, min($this->paginatesMax, (int) $request->input('per_page', $this->paginatesDefault)));
+        return [$page, $perPage];
+    }
+
+    /** نص البحث الخام (`search` أو `q`) — بيتمرّر لـ SearchLike في الـ repository. */
+    private function searchTerm(\Illuminate\Http\Request $request): string
+    {
+        return trim((string) $request->input('search', (string) $request->input('q', '')));
+    }
+
     private function meta(int $page, int $perPage, int $total): array
     {
         return [
