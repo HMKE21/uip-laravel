@@ -77,6 +77,11 @@ class DesktopWidgetsApiController extends Controller
             if (preg_match('/^[a-z]{1,12}$/', $color)) {
                 $o['color'] = $color;
             }
+            // تصميم الملاحظة / القائمة / التقويم (look)
+            $look = (string) ($it['look'] ?? '');
+            if (preg_match('/^[a-z0-9-]{1,16}$/', $look)) {
+                $o['look'] = $look;
+            }
             if ($type === 'note') {
                 $o['text'] = self::str($it['text'] ?? '', 5000);
             } elseif ($type === 'clock') {
