@@ -68,7 +68,7 @@ class SubtitlesApiController extends Controller
      */
     public function translate(Request $request)
     {
-        if (!$this->subtitles->available()) {
+        if (!$this->subtitles->canTranslate()) {
             return $this->apiError('Automatic subtitles are not enabled on this server.', ['code' => 'ai_unavailable'], 503);
         }
         $v = Validator::make($request->all(), [

@@ -82,6 +82,12 @@ class SubtitleService
         return $this->sttConfig() !== null;
     }
 
+    /** ترجمة النصوص (قايمة الكليك يمين: ترجمة الصفحة / النص المحدد) مش محتاجة تفريغ صوت: يكفي المترجم الآلي أو مزوّد الـ LLM. */
+    public function canTranslate(): bool
+    {
+        return $this->mtEnabled() || $this->client->isConfigured();
+    }
+
     /** أقصى طول قطعة (ثواني) يقدر السيرفر يستقبله: min(إعداد المشروع، حد Whisper، حدود PHP) — WAV 16k mono = 32000 بايت/ث. */
     public function maxChunkSeconds(): int
     {
