@@ -48,15 +48,18 @@ class SecurityVulnerabilitiesApiController extends Controller
         }
 
         $status = $request->input('status') ?: null;
-        $all = $this->vulnerabilities->allWithAssignee(500, $status);
-
-        if ($request->boolean('overdue')) {
-            $all = array_values(array_filter($all, fn ($v) => $this->vulnerabilities->slaInfo($v)['state'] === 'breached'));
+        // overdue (SLA breached) محسوب في PHP من التواريخ — بس لو اتطلب. من غيره: بحث/عدّ/صفحة في SQL.
+        if (!$request->boolean('overdue')) {
+            [$page, $perPage] = $this->pageParams($request);
+            $res = $this->vulnerabilities->paginateWithAssignee($status, $this->searchTerm($request), $page, $perPage);
+            $total = $res['total'];
+            $items = array_map(fn ($v) => $this->decorate($v), $res['rows']);
+        } else {
+            $all = array_values(array_filter($this->vulnerabilities->allWithAssignee(500, $status), fn ($v) => $this->vulnerabilities->slaInfo($v)['state'] === 'breached'));
+            $all = array_map(fn ($v) => $this->decorate($v), $all);
+            $rows = $this->filterBySearch($request, $all, ['title', 'description', 'reference_code', 'affected_component', 'asset_identifier', 'cve_id', 'assignee_name']);
+            [$page, $perPage, $total, $items] = $this->paginateArray($request, $rows);
         }
-        $all = array_map(fn ($v) => $this->decorate($v), $all);
-
-        $rows = $this->filterBySearch($request, $all, ['title', 'description', 'reference_code', 'affected_component', 'asset_identifier', 'cve_id', 'assignee_name']);
-        [$page, $perPage, $total, $items] = $this->paginateArray($request, $rows);
 
         return $this->apiSuccess(
             $items,

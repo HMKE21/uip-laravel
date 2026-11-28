@@ -59,6 +59,31 @@ class SecurityIncidentRepository
             ->map(fn ($r) => (array) $r)->all();
     }
 
+    /**
+     * نفس allWithAssignee() بس البحث/العدّ/الصفحة في SQL (بدل تحميل 500 صف وفلترتها في PHP).
+     * @return array{rows: array<int,array<string,mixed>>, total: int}
+     */
+    public function paginateWithAssignee(?string $status, ?string $severity, string $search, int $page, int $perPage): array
+    {
+        $base = DB::table('security_incidents as i')->leftJoin('users as u', 'u.id', '=', 'i.assigned_to');
+        if ($status) {
+            $base->where('i.status', $status);
+        }
+        if ($severity) {
+            $base->where('i.severity', $severity);
+        }
+        if ($search !== '') {
+            \App\Support\SearchLike::apply($base, ['i.title', 'i.description', 'i.reference_code', 'i.category', 'i.source_ip', 'u.full_name', 'i.severity', 'i.status'], $search);
+        }
+        $total = (int) (clone $base)->count();
+        $rows = $base->select('i.*', 'u.full_name as assignee_name')
+            ->orderByDesc('i.detected_at')->orderByDesc('i.id')
+            ->limit($perPage)->offset(max(0, $page - 1) * $perPage)
+            ->get()->map(fn ($r) => (array) $r)->all();
+
+        return ['rows' => $rows, 'total' => $total];
+    }
+
     public function countByStatus(string $status): int
     {
         return SecurityIncident::where('status', $status)->count();

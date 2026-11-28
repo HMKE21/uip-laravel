@@ -54,19 +54,25 @@ class SecurityIncidentsApiController extends Controller
         $status = $request->input('status') ?: null;
         $severity = $request->input('severity') ?: null;
 
-        $rows = $this->filterBySearch($request, $this->incidents->allWithAssignee(500, $status, $severity), ['title', 'description', 'reference_code', 'category', 'source_ip', 'assignee_name', 'severity', 'status']);
-
-        // SLA لكل حادثة + فلتر ?sla=breached|at_risk|on_track|met|missed
-        $rows = array_map(function ($r) {
-            $r['sla'] = $this->incidents->slaInfo($r);
-            return $r;
-        }, $rows);
+        // فلتر ?sla=breached|at_risk|on_track|met|missed محسوب في PHP (من التواريخ) — بس لو اتطلب. من غيره: SQL كامل.
         $slaFilter = (string) $request->input('sla', '');
-        if ($slaFilter !== '') {
+        if ($slaFilter === '') {
+            [$page, $perPage] = $this->pageParams($request);
+            $res = $this->incidents->paginateWithAssignee($status, $severity, $this->searchTerm($request), $page, $perPage);
+            $total = $res['total'];
+            $items = array_map(function ($r) {
+                $r['sla'] = $this->incidents->slaInfo($r);
+                return $r;
+            }, $res['rows']);
+        } else {
+            $rows = $this->filterBySearch($request, $this->incidents->allWithAssignee(500, $status, $severity), ['title', 'description', 'reference_code', 'category', 'source_ip', 'assignee_name', 'severity', 'status']);
+            $rows = array_map(function ($r) {
+                $r['sla'] = $this->incidents->slaInfo($r);
+                return $r;
+            }, $rows);
             $rows = array_values(array_filter($rows, fn ($r) => $r['sla']['state'] === $slaFilter));
+            [$page, $perPage, $total, $items] = $this->paginateArray($request, $rows);
         }
-
-        [$page, $perPage, $total, $items] = $this->paginateArray($request, $rows);
         $counts = $this->incidents->linkCounts(array_map(fn ($r) => (int) $r['id'], $items));
         $items = array_map(function ($r) use ($counts) {
             $r['links_count'] = $counts[(int) $r['id']] ?? 0;

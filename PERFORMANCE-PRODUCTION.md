@@ -10,3 +10,17 @@
 Not changed yet (needs a worker first, otherwise data would be lost):
 - UipActivityLogMiddleware already writes after the response (terminating); moving it to a queue is optional.
 - RealtimePing uses ShouldBroadcastNow; switch to ShouldBroadcast only once a queue worker is running.
+
+## Services to run (one process each, same code + same .env on all of them)
+| Service | Command | Replicas |
+|---|---|---|
+| API | your web server / `php artisan serve` equivalent | 2-3+ |
+| Queue worker | `php artisan queue:work redis --sleep=1 --tries=3 --max-time=3600 --queue=default` | 1+ (more under load) |
+| Scheduler | `php artisan schedule:work` | exactly 1 |
+| Reverb (websockets) | `php artisan reverb:start --host=0.0.0.0 --port=8081` | 1 |
+
+Set the variables in `.env.production.example` on all of them. With `QUEUE_CONNECTION=redis` and no worker running, queued jobs
+(mail, notifications) pile up and are never sent, so start the worker first, then switch the variable.
+The worker must be restarted on every deploy (`php artisan queue:restart`).
+Report / export files are private (storage/app/private/uploads/reports): with more than one API replica put that folder on a
+shared volume (or the S3 mirror), otherwise a download can land on a replica that does not have the file.
