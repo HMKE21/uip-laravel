@@ -278,7 +278,7 @@ class DriveApiController extends Controller
         }
 
         $headers = [
-            'Content-Type'            => $node->mime_type ?: 'application/octet-stream',
+            'Content-Type'            => (!$download ? \App\Support\MediaMime::forPlayback($name, $node->mime_type) : null) ?: ($node->mime_type ?: 'application/octet-stream'),
             'Content-Length'          => (string) $length,
             'Accept-Ranges'           => 'bytes',
             'Content-Disposition'     => ($download ? 'attachment' : 'inline') . '; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name),

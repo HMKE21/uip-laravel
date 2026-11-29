@@ -673,7 +673,8 @@ class DriveService
         $ascii = preg_replace('/[^\x20-\x7E]/', '_', str_replace(['"', '\\'], '_', $name));
         $dispo = ($download ? 'attachment' : 'inline') . '; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name);
         $url = $this->disk()->temporaryUrl((string) $n->storage_path, $this->directTtl(), [
-            'ResponseContentType'        => $download ? 'application/octet-stream' : ($n->mime_type ?: 'application/octet-stream'),
+            // للعرض: النوع اللي المتصفح يقبله فعلًا (video/quicktime و application/octet-stream كانت بتخلّي <video> يفشل أحيانًا)
+            'ResponseContentType'        => $download ? 'application/octet-stream' : (\App\Support\MediaMime::forPlayback($name, $n->mime_type) ?: ($n->mime_type ?: 'application/octet-stream')),
             'ResponseContentDisposition' => $dispo,
         ]);
         $etag = '"' . substr(sha1($n->id . '|' . ($n->sha1 ?: '') . '|' . (int) $n->size_bytes . '|' . (string) $n->updated_at), 0, 32) . '"';
