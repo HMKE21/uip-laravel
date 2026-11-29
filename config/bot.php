@@ -15,10 +15,24 @@ return [
     'context_min_score'   => (float) env('BOT_CONTEXT_MIN', 0.22),  // أقل منها: الـ entry مش بتتبعت كسياق للـ LLM
     'offline_min_score'   => (float) env('BOT_OFFLINE_MIN', 0.45),  // لو مفيش LLM: أقل ثقة نرد بيها من القاعدة
 
-    'history_turns'  => (int) env('BOT_HISTORY_TURNS', 8),    // آخر كام رسالة تتبعت للـ LLM كسياق محادثة
-    'context_items'  => (int) env('BOT_CONTEXT_ITEMS', 5),    // أقصى عدد entries من القاعدة في برومبت الـ LLM
+    'history_turns'  => (int) env('BOT_HISTORY_TURNS', 4),    // آخر كام رسالة تتبعت للـ LLM كسياق محادثة (أقل = أسرع)
+    'context_items'  => (int) env('BOT_CONTEXT_ITEMS', 4),    // أقصى عدد entries من القاعدة في برومبت الـ LLM
+    'context_chars'  => (int) env('BOT_CONTEXT_CHARS', 1100), // أقصى حروف من إجابة كل entry في البرومبت
     'max_input_chars' => (int) env('BOT_MAX_INPUT', 1200),
-    'max_tokens'     => (int) env('BOT_MAX_TOKENS', 700),
+    'max_tokens'     => (int) env('BOT_MAX_TOKENS', 520),
+
+    // ── سرعة ──
+    // مهلة الـ LLM (ثواني) — بعدها بنرد من القاعدة. الستريمينج: مهلة كلية + أقصى صمت بين أجزاء الرد.
+    'llm_timeout'      => (int) env('BOT_LLM_TIMEOUT', 20),
+    'llm_stream_total' => (int) env('BOT_LLM_STREAM_TOTAL', 45),
+    'llm_idle'         => (int) env('BOT_LLM_IDLE', 12),
+    // كاش نتايج البحث وإجابات الـ LLM لأول سؤال في الجلسة (ثواني، 0 = مقفول). بيتمسحوا تلقائيًا لما القاعدة تتعدّل.
+    'search_cache_ttl' => (int) env('BOT_SEARCH_CACHE_TTL', 600),
+    'answer_cache_ttl' => (int) env('BOT_ANSWER_CACHE_TTL', 1800),
+    // لو أحسن نتيجة من المرشّحين أقل من كده نعمل مسح كامل للقاعدة (بيمسك الأخطاء الإملائية).
+    'full_scan_below'  => (float) env('BOT_FULL_SCAN_BELOW', 0.5),
+    // سؤال توضيحي (من غير LLM): لو أول موضوعين فرقهم أقل من ده نسأل المستخدم يقصد أنهي.
+    'clarify_gap'      => (float) env('BOT_CLARIFY_GAP', 0.05),
     'temperature'    => (float) env('BOT_TEMPERATURE', 0.3),
     'index_ttl'      => (int) env('BOT_INDEX_TTL', 300),      // ثواني كاش فهرس القاعدة
 
@@ -84,6 +98,7 @@ return [
     'nlu' => [
         'synonyms'         => (bool) env('BOT_NLU_SYNONYMS', true),
         'followup'         => (bool) env('BOT_NLU_FOLLOWUP', true),
+        'franco'           => (bool) env('BOT_NLU_FRANCO', true),   // قاموس فرانكو-آراب (mashro3 / arfa3…)
         'followup_max_tokens' => (int) env('BOT_NLU_FOLLOWUP_MAX_TOKENS', 3),
     ],
 ];

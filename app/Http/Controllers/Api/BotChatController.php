@@ -23,25 +23,55 @@ class BotChatController extends Controller
     {
     }
 
-    /** POST /api/v1/bot/chat  { message, session_id?, language? } */
-    public function chat(Request $request)
+    /**
+     * فحوصات مشتركة بين /chat و /chat/stream: البوت شغّال، الرسالة صالحة، الجلسة، حد الاستخدام.
+     *
+     * @return array{0:?\Symfony\Component\HttpFoundation\Response,1:?BotSession,2:string} [ردّ خطأ جاهز | null, الجلسة, الرسالة]
+     */
+    private function prepare(Request $request): array
     {
         if (!config('bot.enabled', true)) {
-            return $this->apiError('The assistant is currently unavailable.', null, 503);
+            return [$this->apiError('The assistant is currently unavailable.', null, 503), null, ''];
         }
         $message = trim((string) $request->input('message', ''));
         if ($message === '' || mb_strlen($message) > 4000) {
-            return $this->apiError('message is required (max 4000 characters).', null, 422);
+            return [$this->apiError('message is required (max 4000 characters).', null, 422), null, ''];
         }
 
         $session = $this->resolveSession($request, true);
         $key = 'bot-web:' . $session->id . '|' . $request->ip();
         $limit = (int) config('bot.rate_limit_web', 20);
         if (!RateLimiter::attempt($key, $limit, fn () => true, 60)) {
-            return $this->apiError('Too many messages. Please wait a moment.', ['retry_after' => RateLimiter::availableIn($key)], 429);
+            return [$this->apiError('Too many messages. Please wait a moment.', ['retry_after' => RateLimiter::availableIn($key)], 429), null, ''];
         }
         if (in_array($request->input('language'), ['ar', 'en'], true) && !$session->wasRecentlyCreated) {
             $session->language = (string) $request->input('language');
+        }
+
+        return [null, $session, $message];
+    }
+
+    /** @param array<string,mixed> $res @return array<string,mixed> */
+    private function payload(BotSession $session, array $res): array
+    {
+        return [
+            'session_id'  => $session->uuid,
+            'reply'       => $res['text'],
+            'language'    => $res['language'],
+            'source'      => $res['source'],
+            'confidence'  => $res['confidence'],
+            'message_id'  => $res['message_id'],
+            'suggestions' => $res['suggestions'],
+            'links'       => $res['links'],
+        ];
+    }
+
+    /** POST /api/v1/bot/chat  { message, session_id?, language? } */
+    public function chat(Request $request)
+    {
+        [$err, $session, $message] = $this->prepare($request);
+        if ($err !== null) {
+            return $err;
         }
 
         try {
@@ -52,16 +82,46 @@ class BotChatController extends Controller
             return $this->apiError('The assistant had a problem. Please try again.', null, 500);
         }
 
-        return $this->apiSuccess([
-            'session_id'  => $session->uuid,
-            'reply'       => $res['text'],
-            'language'    => $res['language'],
-            'source'      => $res['source'],
-            'confidence'  => $res['confidence'],
-            'message_id'  => $res['message_id'],
-            'suggestions' => $res['suggestions'],
-            'links'       => $res['links'],
-        ], 'OK');
+        return $this->apiSuccess($this->payload($session, $res), 'OK');
+    }
+
+    /**
+     * POST /api/v1/bot/chat/stream — نفس /chat بس SSE (data: {json}\n\n):
+     *   {type:"token", delta}  أجزاء رد الـ LLM أول بأول (مش بتتبعت لو الرد جاهز من القاعدة)
+     *   {type:"done", data}    نفس data بتاعة /chat بالظبط (الرد النهائي المنضّف)
+     *   {type:"error", message}
+     * فحوصات الخطأ قبل البدء بترجّع JSON عادي بنفس أكواد /chat.
+     */
+    public function chatStream(Request $request)
+    {
+        [$err, $session, $message] = $this->prepare($request);
+        if ($err !== null) {
+            return $err;
+        }
+        $brain = $this->brain;
+
+        return response()->stream(function () use ($brain, $session, $message) {
+            @set_time_limit(0);
+            while (ob_get_level() > 0) {
+                @ob_end_flush(); // أي output buffering بيمنع الـ flush لحظة بلحظة
+            }
+            $send = function (array $payload): void {
+                echo 'data: ' . json_encode($payload, JSON_UNESCAPED_UNICODE) . "\n\n";
+                @flush();
+            };
+            try {
+                $res = $brain->reply($message, $session, fn (string $delta) => $send(['type' => 'token', 'delta' => $delta]));
+                $send(['type' => 'done', 'data' => $this->payload($session, $res)]);
+            } catch (\Throwable $e) {
+                report($e);
+                $send(['type' => 'error', 'message' => 'The assistant had a problem. Please try again.']);
+            }
+        }, 200, [
+            'Content-Type'      => 'text/event-stream; charset=UTF-8',
+            'Cache-Control'     => 'no-cache',
+            'X-Accel-Buffering' => 'no',
+            'Connection'        => 'keep-alive',
+        ]);
     }
 
     /** GET /api/v1/bot/welcome?lang=ar|en */

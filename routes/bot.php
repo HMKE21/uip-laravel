@@ -18,6 +18,7 @@ Route::prefix('v1')->group(function () {
     Route::prefix('bot')->middleware('uip.auth.optional')->group(function () {
         Route::get('/welcome', [BotChatController::class, 'welcome']);
         Route::post('/chat', [BotChatController::class, 'chat']);
+        Route::post('/chat/stream', [BotChatController::class, 'chatStream']); // نفس /chat بس SSE: الرد يظهر أول بأول
         Route::get('/history', [BotChatController::class, 'history']);
         Route::post('/feedback', [BotChatController::class, 'feedback']);
         Route::post('/reset', [BotChatController::class, 'reset']);

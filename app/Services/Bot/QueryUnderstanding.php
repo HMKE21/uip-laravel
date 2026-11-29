@@ -75,7 +75,117 @@ class QueryUnderstanding
         'share'     => ['مشاركه', 'share', 'sharing', 'شاشه', 'screen'],
         'mypc'      => ['mypc', 'جهازي', 'سطح', 'desktop'],
         'ai'        => ['ذكاء', 'ai', 'اصطناعي', 'gemini'],
+        'report'    => ['تقرير', 'تقارير', 'report', 'reports'],
+        'analysis'  => ['تحليل', 'تحليلات', 'analysis', 'analytics', 'analyze'],
+        'image'     => ['صوره', 'صور', 'image', 'images', 'photo', 'picture', 'pic'],
+        'dashboard' => ['داشبورد', 'dashboard', 'لوحه'],
+        'search'    => ['بحث', 'ابحث', 'search', 'find', 'دور'],
+        'publish'   => ['نشر', 'انشر', 'publish', 'post', 'بوست'],
+        'approve'   => ['اعتماد', 'اعتمد', 'موافقه', 'approve', 'approval', 'accept', 'قبول'],
+        'reject'    => ['رفض', 'ارفض', 'reject', 'decline', 'مرفوض', 'rejected'],
+        'settings'  => ['اعدادات', 'settings', 'setting', 'ضبط', 'خيارات', 'options', 'preferences', 'تفضيلات'],
+        'permission' => ['صلاحيه', 'صلاحيات', 'permission', 'permissions', 'access', 'وصول', 'اذن'],
+        'phone'     => ['موبايل', 'رقم', 'تليفون', 'phone', 'number', 'mobile', 'هاتف'],
     ];
+
+    /**
+     * فرانكو-آراب (عربي بحروف لاتينية): الشكل اللاتيني الشائع => الكلمة العربية المكافئة.
+     * الهدف: "ezay arfa3 mashro3 el tkharog" تتفهم زي "ازاي ارفع مشروع التخرج".
+     * الكلمات الإنجليزية الأصلية (upload/project/login…) مش هنا لأنها بتتطابق لوحدها؛ وكلمات اللغة العامة (ازاي/عايز/ده) stopwords.
+     */
+    private const FRANCO = [
+        'arfa3' => 'ارفع', 'arfaa' => 'ارفع', 'raf3' => 'رفع', 'rf3' => 'رفع',
+        'a3mel' => 'اعمل', 'a3ml' => 'اعمل', 'a3mal' => 'اعمل', 'amel' => 'اعمل',
+        'mashro3' => 'مشروع', 'mashroa' => 'مشروع', 'mashrou3' => 'مشروع', 'mashrooa' => 'مشروع',
+        'mashari3' => 'مشروع', 'tkharog' => 'تخرج', 'takharog' => 'تخرج', 'tkharrog' => 'تخرج',
+        'takharoj' => 'تخرج', 'tkhrg' => 'تخرج', 'nasit' => 'نسيت', 'nesit' => 'نسيت',
+        'nseet' => 'نسيت', 'nesyt' => 'نسيت', 'nsyt' => 'نسيت', 'nsit' => 'نسيت',
+        'bassword' => 'باسورد', 'basword' => 'باسورد', 'bassord' => 'باسورد', 'emtehan' => 'امتحان',
+        'imtihan' => 'امتحان', 'emtihan' => 'امتحان', 'emtehanat' => 'امتحانات', 'imtihanat' => 'امتحانات',
+        'darga' => 'درجه', 'daraga' => 'درجه', 'dargat' => 'درجات', 'daragat' => 'درجات',
+        'natega' => 'نتيجه', 'nateega' => 'نتيجه', 'shahada' => 'شهاده', 'shehada' => 'شهاده',
+        'sahada' => 'شهاده', 'shahadat' => 'شهادات', 'moshrf' => 'مشرف', 'moshref' => 'مشرف',
+        'mushrif' => 'مشرف', 'doktor' => 'دكتور', 'dktor' => 'دكتور', 'taleb' => 'طالب',
+        'talib' => 'طالب', 'talab' => 'طلاب', 'tolab' => 'طلاب', 'gam3a' => 'جامعه',
+        'gam3ah' => 'جامعه', 'game3a' => 'جامعه', 'gamea' => 'جامعه', 'gam3ya' => 'جامعه',
+        'gamaa' => 'جامعه', 'koleya' => 'كليه', 'kolia' => 'كليه', 'kolya' => 'كليه',
+        'koliya' => 'كليه', 'mohadra' => 'محاضره', 'mohadara' => 'محاضره', 'mohadrat' => 'محاضرات',
+        'gadwal' => 'جدول', 'gedwel' => 'جدول', 'gadual' => 'جدول', 'maw3ed' => 'موعد',
+        'maawed' => 'موعد', 'mi3ad' => 'ميعاد', 'mee3ad' => 'ميعاد', 'taslim' => 'تسليم',
+        'taslem' => 'تسليم', 'tasleem' => 'تسليم', 'hesab' => 'حساب', 'hisab' => 'حساب',
+        'hesabi' => 'حساب', 'daf3' => 'دفع', 'dafa' => 'دفع', 'masrofat' => 'مصاريف',
+        'masareef' => 'مصاريف', 'masarif' => 'مصاريف', 'mosa3da' => 'مساعده', 'mosaada' => 'مساعده',
+        'musa3ada' => 'مساعده', 'sa3edny' => 'ساعدني', 'sa3dny' => 'ساعدني', 'eshtrak' => 'اشتراك',
+        'ishtirak' => 'اشتراك', 'tasgeel' => 'تسجيل', 'tasjeel' => 'تسجيل', 'tasgil' => 'تسجيل',
+        'sagel' => 'سجل', 'saggel' => 'سجل', 'dokhool' => 'دخول', 'dokhol' => 'دخول',
+        'dukhool' => 'دخول', 'khorog' => 'خروج', 'khoroj' => 'خروج', 'moshkela' => 'مشكله',
+        'mushkila' => 'مشكله', 'moshkla' => 'مشكله', 'mashakel' => 'مشكله', 'ghalat' => 'خطا',
+        'ghlt' => 'خطا', 'sha8al' => 'شغال', 'shaghal' => 'شغال', 'ft7' => 'فتح',
+        'efta7' => 'افتح', 'tahmeel' => 'تحميل', 'tahmil' => 'تحميل', 'nazzel' => 'نزل',
+        'tanzeel' => 'تنزيل', 'e3dadat' => 'اعدادات', 'i3dadat' => 'اعدادات', 'lo8a' => 'لغه',
+        'logha' => 'لغه', 'lugha' => 'لغه', 'ra2m' => 'رقم', 'raqm' => 'رقم',
+        'telefon' => 'تليفون', 'ersal' => 'ارسال', 'ib3at' => 'ابعت', 'ab3at' => 'ابعت',
+        'b3at' => 'ابعت', 'ba3at' => 'ابعت', 'rasayel' => 'رسائل', 'resala' => 'رساله',
+        'resalah' => 'رساله', 'shat' => 'شات', 'e3lan' => 'اعلان', 'eshaar' => 'اشعار',
+        'ish3ar' => 'اشعار', 'eshaarat' => 'اشعارات', 'ta3del' => 'تعديل', 'ta3deel' => 'تعديل',
+        'eddel' => 'عدل', 'a3del' => 'عدل', 'ghayar' => 'غير', 'ghyr' => 'غير',
+        'ems7' => 'امسح', 'emsa7' => 'امسح', 'ams7' => 'امسح', 'mas7' => 'مسح',
+        'hazf' => 'حذف', 'ahzef' => 'احذف', 'amaan' => 'امان', 'aman' => 'امان',
+        'ekhtraq' => 'اختراق', 'ikhtiraq' => 'اختراق', 'ektrak' => 'اختراق', 'ma7zoor' => 'محظور',
+        'mahzoor' => 'محظور', 'bloked' => 'محظور', 'ha4r' => 'حظر', 'hazr' => 'حظر',
+        'tafeel' => 'تفعيل', 'taf3eel' => 'تفعيل', 'tafeal' => 'تفعيل', 'ta2keed' => 'تاكيد',
+        'takeed' => 'تاكيد', 'kod' => 'كود', 'ostaz' => 'استاذ', 'ostaaz' => 'استاذ',
+        'm3eed' => 'معيد', 'ma3eed' => 'معيد', 'ajtema3' => 'اجتماع', 'egtema3' => 'اجتماع',
+        'igtimaa' => 'اجتماع', 'mekalma' => 'مكالمه', 'mokalma' => 'مكالمه', 'sora' => 'صوره',
+        'sorah' => 'صوره', 'suwar' => 'صور', 'malaf' => 'ملف', 'malafat' => 'ملفات',
+        'fidyo' => 'فيديو', 'ta2deem' => 'تقديم', 'taqdeem' => 'تقديم', 'ba2dem' => 'قدم',
+        'a2dem' => 'قدم', 'qadem' => 'قدم', 'e3tmad' => 'اعتماد', 'i3timad' => 'اعتماد',
+        'mwafaqa' => 'موافقه', 'mowafa2a' => 'موافقه', 'rafd' => 'رفض', 'marfood' => 'مرفوض',
+        'taqrir' => 'تقرير', 'ta2rir' => 'تقرير', 'taqarir' => 'تقارير', 'ta2areer' => 'تقارير',
+        'tahlil' => 'تحليل', 'ta7lil' => 'تحليل', 'sal7ya' => 'صلاحيه', 'salahiya' => 'صلاحيه',
+        'salahyat' => 'صلاحيات', 'sla7yat' => 'صلاحيات', 'sal7yat' => 'صلاحيات', 'bayanat' => 'بيانات',
+        'khososeya' => 'خصوصيه', 'khususiya' => 'خصوصيه', 'jehaz' => 'جهاز', 'gehaz' => 'جهاز',
+        'agheza' => 'اجهزه', 'ta6bee2' => 'تطبيق', 'tatbeeq' => 'تطبيق', 'tatbiq' => 'تطبيق',
+        'mawqe3' => 'موقع', 'mow2e3' => 'موقع', 'talab3' => 'طلب', 'gdid' => 'جديد',
+        'gedeed' => 'جديد', 'gdeed' => 'جديد', 'tawasol' => 'تواصل', 'tawasal' => 'تواصل',
+        'twasl' => 'تواصل', 'dawra' => 'دوره', 'kors' => 'كورس', 'mada' => 'ماده',
+        'mawad' => 'مواد', 'maqarrar' => 'مقرر', 'hodor' => 'حضور', 'hudoor' => 'حضور',
+        'ghiab' => 'غياب', 'ghyab' => 'غياب', 'ghesh' => 'غش', 'gheshsh' => 'غش',
+        'maktaba' => 'مكتبه', 'maktabty' => 'مكتبه', 'nemoza' => 'نموذج', 'namozag' => 'نموذج',
+        'bost' => 'بوست',
+    ];
+
+    /** @var array<string,string>|null شكل لاتيني مطبّع => عربي */
+    private ?array $francoMap = null;
+
+    /**
+     * كلمات الاستعلام اللاتينية (فرانكو) => توكنز عربية مكافئة (مطبّعة ومجذّعة) عشان تتطابق مع فهرس القاعدة.
+     *
+     * @return list<string>
+     */
+    public function francoTokens(string $norm): array
+    {
+        if (!config('bot.nlu.franco', true) || $norm === '' || !preg_match('/[a-z]/', $norm)) {
+            return [];
+        }
+        if ($this->francoMap === null) {
+            $this->francoMap = [];
+            foreach (self::FRANCO as $k => $v) {
+                $this->francoMap[$this->text->normalize((string) $k)] = (string) $v;
+            }
+        }
+        $out = [];
+        foreach (preg_split('/\s+/u', $norm, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $w) {
+            if (!isset($this->francoMap[$w])) {
+                continue;
+            }
+            foreach ($this->text->tokens($this->francoMap[$w], false) as $t) {
+                $out[$t] = true;
+            }
+        }
+
+        return array_keys($out);
+    }
 
     /** @var array<string,list<string>>|null token => مرادفاته (مطبّعة ومجذّعة) */
     private ?array $map = null;
@@ -167,6 +277,11 @@ class QueryUnderstanding
         // اشرح أكتر
         if ($has(['اكتر', 'تفاصيل اكتر', 'اشرح اكتر', 'وضح اكتر', 'كمل', 'كمّل', 'وبعدين', 'اشرحلي اكتر', 'more', 'more details', 'tell me more', 'explain more', 'elaborate', 'go on', 'continue', 'details'])) {
             return ['kind' => 'more'];
+        }
+        // "مش ده" / "غلط" / "مفهمتش": الإجابة اللي فاتت ماكانتش المقصودة
+        if (in_array($norm, ['مش ده', 'مش دي', 'مش كده', 'غلط', 'لا غلط', 'wrong', 'no', 'nope', 'مش فاهم', 'مفهمتش', 'مش واضح', 'i dont understand', 'not clear'], true)
+            || ($words <= 6 && $has(['مش ده قصدي', 'مش اللي قصدته', 'مش اللي عايزه', 'اجابه غلط', 'مش قصدي', 'not what i asked', 'wrong answer', 'thats wrong', 'not what i meant', 'no not that']))) {
+            return ['kind' => 'wrong'];
         }
         // شتيمة / إحباط من البوت
         if ($has(['غبي', 'انت غبي', 'مش بتفهم', 'مبتفهمش', 'بتفهم ايه', 'استغفر الله', 'تافه', 'اسوا بوت', 'you are stupid', 'stupid bot', 'useless', 'you suck', 'dumb bot', 'you dont understand', 'worst bot', 'idiot'])) {
