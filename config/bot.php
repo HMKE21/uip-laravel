@@ -1,6 +1,6 @@
 <?php
 /**
- * UIPE Bot — بوت المحادثة (موقع + Telegram). كل القيم تتغيّر من .env من غير تعديل كود.
+ * UIPE Bot — بوت المحادثة (موقع + Telegram) + بوت التنبيهات الأمنية (UIPE Security Alerts Bot). كل القيم تتغيّر من .env من غير تعديل كود.
  * شوف BOT-README.md.
  */
 return [
@@ -39,11 +39,20 @@ return [
         'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET', ''),
         // chat ids (مفصولة بفاصلة) مسموح لها بأوامر الأمان فورًا. غير كده لازم /link <code> من بورتال الأمان.
         'admin_chat_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('TELEGRAM_ADMIN_CHAT_IDS', ''))))),
-        // التنبيهات التلقائية: أقل خطورة تتبعت (info|warning|high|critical).
-        'push_min_severity' => env('TELEGRAM_PUSH_MIN_SEVERITY', 'high'),
+        // التنبيهات التلقائية: أقل خطورة تتبعت (low|medium|high|critical — info=low و warning=medium). الافتراضي medium = نشاط مشبوه فأعلى.
+        'push_min_severity' => env('TELEGRAM_PUSH_MIN_SEVERITY', 'medium'),
+        // أقل خطورة لحادثة جديدة تتبعت (محتاجة تدخل).
+        'push_incident_min_severity' => env('TELEGRAM_PUSH_INCIDENT_MIN_SEVERITY', 'high'),
+        // إشعار عند حظر عنوان IP جديد (يدوي أو تلقائي).
+        'push_ip_blocks' => (bool) env('TELEGRAM_PUSH_IP_BLOCKS', true),
+        // تنبيهات صحة السيرفر (health_*) مش تنبيهات أمنية — مستبعدة افتراضيًا.
+        'push_include_health' => (bool) env('TELEGRAM_PUSH_INCLUDE_HEALTH', false),
         'push_dedupe_minutes' => (int) env('TELEGRAM_PUSH_DEDUPE_MIN', 10),
         'push_incident_resolved' => (bool) env('TELEGRAM_PUSH_RESOLVED', true),
         'daily_summary_time' => env('TELEGRAM_DAILY_SUMMARY_AT', '08:00'),
+        // التقرير الأسبوعي: اليوم (0=الأحد … 6=السبت) والوقت.
+        'weekly_report_day'  => (int) env('TELEGRAM_WEEKLY_REPORT_DAY', 6),
+        'weekly_report_time' => env('TELEGRAM_WEEKLY_REPORT_AT', '09:00'),
         'link_code_ttl_minutes' => (int) env('TELEGRAM_LINK_TTL_MIN', 10),
     ],
 

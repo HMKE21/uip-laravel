@@ -57,6 +57,8 @@ class BotTelegramSetup extends Command
         BotAdminController::registerCommands($api, $chat ? \App\Services\Bot\TelegramChatBotService::COMMANDS : null);
         if ($chat) {
             BotAdminController::registerChatProfile($api);
+        } else {
+            BotAdminController::registerSecurityProfile($api);
         }
         $this->info('Command list registered (en + ar).');
 

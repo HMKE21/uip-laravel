@@ -7,12 +7,23 @@
 | | بوت الأمان (`UIPE Security`) | بوت المحادثة (`UIPE Assistant`) |
 |---|---|---|
 | للمين | فريق الأمان والأدمن المصرّح لهم | أي حد (زائر أو مربوط بحساب) |
-| بيعمل إيه | تنبيهات وتقارير وأوامر أمنية (/status /threats ...) | بيجاوب عن المنصة بعربي/إنجليزي/فرانكو من قاعدة المعرفة + LLM |
+| بيعمل إيه | **قناة إشعارات فقط (مش شات)**: تنبيهات فورية، حظر IP، حوادث محتاجة تدخل، ملخص يومي + تقرير أسبوعي، وأوامر تقارير للمصرّح لهم (/status /alerts /threats /blocked ...) | بيجاوب عن المنصة بعربي/إنجليزي/فرانكو من قاعدة المعرفة + LLM |
 | الربط بالحساب | كود من بورتال الأمان (`purpose=security`) | كود من إعدادات الحساب (`purpose=chat`) فيرد حسب دور المستخدم |
 | الجلسات | `channel=telegram` | `channel=telegram_chat` |
 | الـ webhook | `/api/v1/bot/telegram/webhook` | `/api/v1/bot/telegram/chat-webhook` |
 
 شات الموقع (الويدجت) بيستخدم نفس العقل (`BotBrainService`) ونفس قاعدة المعرفة.
+
+## UIPE Security Alerts Bot = قناة إشعارات أمنية فقط
+- **مفيش شات**: أي كلام حر بيتجاهله البوت (بيرد بتنبيه قصير مرة كل 10 دقايق إنه للتنبيهات بس). اتشالت الـ LLM وقاعدة المعرفة وأزرار الأسئلة و`/ask /about /contact` من البوت ده. الأسئلة العامة لبوت `UIPE Assistant` بس.
+- **اللي بيتبعت تلقائي** (لكل أدمن أمان مربوط + `TELEGRAM_ADMIN_CHAT_IDS`)، بمستويات خطورة **منخفض / متوسط / مرتفع / حرج** وتفاصيل (الوقت، نوع التهديد، المصدر + الدولة، الإجراء المتخذ، ومتى محتاج تدخل):
+  - تنبيهات أمنية من `security_alerts` (محاولات اختراق/Injection، فحص مسارات، brute force، رفع صلاحيات ...). تنبيهات صحة السيرفر `health_*` مستبعدة.
+  - حظر عنوان IP جديد (`blocked_ips`) يدوي أو تلقائي.
+  - حادثة جديدة مرتفعة/حرجة (محتاجة تدخل) + حادثة عدّت موعد الـ SLA + إشعار "تم الحل".
+  - ملخص يومي وتقرير أسبوعي (أعداد حسب الخطورة، أكتر التهديدات، أكتر مصادر الهجمات، الحوادث، الحظر).
+- قبل كل إرسال بيتأكد إن الحساب المربوط لسه فعّال وعنده دور أمان؛ لو اتسحبت صلاحيته الإرسال بيقف عنه.
+- إعدادات `.env` اختيارية: `TELEGRAM_PUSH_MIN_SEVERITY` (الافتراضي `medium`)، `TELEGRAM_PUSH_INCIDENT_MIN_SEVERITY` (`high`)، `TELEGRAM_PUSH_IP_BLOCKS` (`true`)، `TELEGRAM_PUSH_INCLUDE_HEALTH` (`false`)، `TELEGRAM_WEEKLY_REPORT_DAY` / `TELEGRAM_WEEKLY_REPORT_AT`.
+- بعد النشر: `php artisan config:clear` ثم `php artisan bot:telegram-setup` (بيحدّث قايمة الأوامر ووصف البوت)، و`php artisan bot:kb-sync` لتحديث إجابات المساعد عن بوت الأمان.
 
 ## الجديد في الجزء 3
 - `TelegramChatBotService` — بوت المحادثة: أوامر `/start /help /ask /topics /language /link /me /unlink /reset /privacy /contact /about`، أزرار سريعة، تصفّح مواضيع بتصنيفات وصفحات، 👍/👎 على الإجابات، دعم الجروبات (بالمنشن بس)، حد معدل لكل محادثة.
@@ -66,12 +77,12 @@ Telegram: `POST /bot/telegram/webhook` و`/bot/telegram/chat-webhook` (بالس�
    php artisan bot:telegram-setup --url=https://<api-domain> --bot=chat    # بوت المحادثة
    ```
    (الأمرين الأخيرين بيسجّلوا الـ webhook والأوامر والوصف. لو الـ secret فاضي الأمر بيطبعلك سطر `.env` جاهز.)
-5. الجدولة (في `routes/console.php`، وبعدها لازم cron السيرفر `schedule:run` كل دقيقة):
+5. الجدولة (متضافة في `routes/console.php`، ولازم cron السيرفر `schedule:run` كل دقيقة):
    ```php
-   Schedule::command('bot:telegram-push')->everyMinute()->withoutOverlapping();
-   Schedule::command('bot:telegram-daily-summary')->dailyAt(config('bot.telegram.daily_summary_time', '08:00'));
+   Schedule::command('bot:telegram-push')->everyMinute()->withoutOverlapping();          // تنبيهات + حظر IP + حوادث
+   Schedule::command('bot:telegram-daily-summary')->dailyAt(...);                        // TELEGRAM_DAILY_SUMMARY_AT (08:00)
+   Schedule::command('bot:telegram-weekly-report')->weeklyOn(...);                       // TELEGRAM_WEEKLY_REPORT_DAY (6=السبت) / _AT (09:00)
    ```
-   (وقت الملخص اليومي من `TELEGRAM_DAILY_SUMMARY_AT` في `.env`.)
 
 ## قاعدة المعرفة
 - `bot:kb-sync --only-new` يضيف الجديد بس ويحافظ على تعديلات الأدمن. `--prune` يمسح مواضيع الأدلة المحذوفة. `--no-guides` من غير الأدلة.

@@ -243,6 +243,8 @@ class BotAdminController extends Controller
         $this->registerCommands($api, $chat ? TelegramChatBotService::COMMANDS : null);
         if ($chat) {
             self::registerChatProfile($api);
+        } else {
+            self::registerSecurityProfile($api);
         }
         $this->audit->record($this->uid($request), 'bot.telegram_webhook_set', 'bot', null, null, ['url' => $url, 'bot' => $chat ? 'chat' : 'security'], $request->ip());
 
@@ -264,6 +266,17 @@ class BotAdminController extends Controller
             }
             $api->call('setMyCommands', $payload);
         }
+    }
+
+    /** وصف بوت UIPE Security Alerts Bot (الوصف الطويل والقصير) بالإنجليزي (افتراضي) والعربي: قناة تنبيهات مش شات. */
+    public static function registerSecurityProfile(TelegramApi $api): void
+    {
+        $en = ['d' => "UIPE Security Alerts Bot — security notifications and reports from the UIPE protection system, for the security team and authorized admins: instant threat alerts, intrusion attempts, IP blocks, incidents that need intervention, and daily/weekly summaries. This is not a chat bot.", 's' => 'UIPE security alerts & reports (notifications only)'];
+        $ar = ['d' => 'UIPE Security Alerts Bot — إشعارات وتقارير أمنية من نظام الحماية في UIPE لفريق الأمان والأدمن المصرّح لهم: تنبيهات فورية بالتهديدات، محاولات الاختراق، حظر عناوين IP، الحوادث اللي تحتاج تدخل، وملخصات يومية وأسبوعية. ده مش بوت محادثة.', 's' => 'تنبيهات وتقارير UIPE الأمنية (إشعارات فقط)'];
+        $api->call('setMyDescription', ['description' => mb_substr($en['d'], 0, 512)]);
+        $api->call('setMyShortDescription', ['short_description' => mb_substr($en['s'], 0, 120)]);
+        $api->call('setMyDescription', ['description' => mb_substr($ar['d'], 0, 512), 'language_code' => 'ar']);
+        $api->call('setMyShortDescription', ['short_description' => mb_substr($ar['s'], 0, 120), 'language_code' => 'ar']);
     }
 
     /** وصف بوت المحادثة العام (الوصف الطويل والقصير) بالإنجليزي (افتراضي) والعربي. */

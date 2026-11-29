@@ -13,7 +13,7 @@ class BotTelegramDailySummary extends Command
 
     public function handle(BotAlertBroadcaster $b): int
     {
-        $this->line('messages_sent=' . $b->sendDailySummary());
+        $this->line('messages_sent=' . $b->sendPeriodicSummary(1));
 
         return self::SUCCESS;
     }

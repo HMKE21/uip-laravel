@@ -112,6 +112,11 @@ Schedule::command('audit:retention')->dailyAt('02:40')->withoutOverlapping();
 
 // قنوات التصعيد (بند 7): كل دقيقة نصعّد التنبيهات/الحوادث اللي محدش استلمها للمستوى التاني ونبعت الملخصات المستحقة.
 Schedule::command('escalation:tick')->everyMinute()->withoutOverlapping();
+// UIPE Security Alerts Bot (تليجرام): تنبيهات فورية (كل دقيقة) + ملخص يومي + تقرير أسبوعي. الأوقات من TELEGRAM_DAILY_SUMMARY_AT / TELEGRAM_WEEKLY_REPORT_DAY / TELEGRAM_WEEKLY_REPORT_AT.
+Schedule::command('bot:telegram-push')->everyMinute()->withoutOverlapping();
+Schedule::command('bot:telegram-daily-summary')->dailyAt((string) config('bot.telegram.daily_summary_time', '08:00'))->withoutOverlapping();
+Schedule::command('bot:telegram-weekly-report')->weeklyOn((int) config('bot.telegram.weekly_report_day', 6), (string) config('bot.telegram.weekly_report_time', '09:00'))->withoutOverlapping();
+
 // التقارير المجدولة (report_schedules) كانت من غير أي مُشغّل — دلوقتي بتتبعت تلقائي كل 15 دقيقة.
 Schedule::command('reports:run-due')->everyFifteenMinutes()->withoutOverlapping();
 

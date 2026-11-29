@@ -38,7 +38,50 @@ class BotAlertFormatter
 
     private function sevIcon(?string $s): string
     {
-        return match (strtolower((string) $s)) {'critical' => '🔴', 'high' => '🟠', 'medium', 'warning' => '🟡', default => '🔵'};
+        return match (SecurityBotData::level($s)) {'critical' => '🔴', 'high' => '🟠', 'medium' => '🟡', default => '🔵'};
+    }
+
+    /** منخفض / متوسط / مرتفع / حرج */
+    private function sevLabel(?string $s, string $l): string
+    {
+        return match (SecurityBotData::level($s)) {
+            'critical' => $this->tr($l, 'حرج', 'Critical'),
+            'high'     => $this->tr($l, 'مرتفع', 'High'),
+            'medium'   => $this->tr($l, 'متوسط', 'Medium'),
+            default    => $this->tr($l, 'منخفض', 'Low'),
+        };
+    }
+
+    private const TYPES = [
+        'failed_login'              => ['محاولة دخول فاشلة', 'Failed login'],
+        'account_lockout'           => ['قفل حساب', 'Account lockout'],
+        'privilege_escalation'      => ['رفع صلاحيات', 'Privilege escalation'],
+        'suspicious_login_location' => ['دخول من موقع مشبوه', 'Suspicious login location'],
+        'brute_force'               => ['هجوم تخمين كلمات المرور (Brute force)', 'Brute-force attack'],
+        'multiple_session_detection' => ['جلسات متعددة مشبوهة', 'Multiple suspicious sessions'],
+        'unauthorized_file_access'  => ['وصول غير مصرّح لملفات', 'Unauthorized file access'],
+        'security_policy_violation' => ['مخالفة سياسة أمنية', 'Security policy violation'],
+        'password_spray'            => ['هجوم Password Spray', 'Password spraying'],
+        'account_under_attack'      => ['حساب تحت هجوم', 'Account under attack'],
+        'mass_download'             => ['تنزيل جماعي مشبوه', 'Mass download'],
+        'new_device_login'          => ['دخول من جهاز جديد', 'New-device login'],
+        'injection_attempt'         => ['محاولة اختراق/حقن (Injection)', 'Intrusion / injection attempt'],
+        'path_scanning'             => ['فحص مسارات غير معتاد (Path scanning)', 'Unusual path scanning'],
+        'credential_stuffing'       => ['هجوم Credential Stuffing', 'Credential stuffing'],
+        'mass_export'               => ['تصدير بيانات جماعي', 'Mass data export'],
+        'mass_delete'               => ['حذف بيانات جماعي', 'Mass deletion'],
+        'mass_modify'               => ['تعديل بيانات جماعي', 'Mass modification'],
+        'sensitive_change'          => ['تغيير حساس في الصلاحيات/الإعدادات', 'Sensitive permission / configuration change'],
+    ];
+
+    private function typeLabel(?string $type, string $l): string
+    {
+        $t = (string) $type;
+        if (isset(self::TYPES[$t])) {
+            return $this->e(self::TYPES[$t][$l === 'ar' ? 0 : 1]);
+        }
+
+        return $this->e(str_replace('_', ' ', $t));
     }
 
     private function action(string $key, string $l): string
@@ -48,61 +91,123 @@ class BotAlertFormatter
             'acknowledged'    => $this->tr($l, 'تم استلام التنبيه (قيد المراجعة)', 'Alert acknowledged (under review)'),
             'resolved'        => $this->tr($l, 'تم الحل', 'Resolved'),
             'escalated'       => $this->tr($l, 'تم التصعيد', 'Escalated'),
-            default           => $this->tr($l, 'في انتظار المراجعة', 'Awaiting review'),
+            default           => $this->tr($l, 'مسجّل — في انتظار المراجعة', 'Logged — awaiting review'),
         };
+    }
+
+    /** زر "افتح في بوابة الأمان" (https بس — تليجرام بيرفض غير كده). */
+    public function portalButton(string $path, string $l): ?array
+    {
+        $base = rtrim((string) config('bot.site_url'), '/');
+        if (!str_starts_with($base, 'https://')) {
+            return null;
+        }
+
+        return ['inline_keyboard' => [[['text' => $this->tr($l, '🔗 فتح في بوابة الأمان', '🔗 Open in Security Portal'), 'url' => $base . $path]]]];
     }
 
     // ───────────── تنبيهات تلقائية ─────────────
 
+    /** تنبيه أمني فوري: نفس القالب لكل المستويات (منخفض / متوسط / مرتفع / حرج) بتفاصيل الحادث. */
     public function alert(object $a, string $l): string
     {
-        $country = $this->sec->country($a->source_ip ?? null);
-        $ip = $a->source_ip ? '<code>' . $this->e($a->source_ip) . '</code>' : $this->tr($l, 'غير معروف', 'Unknown');
-        $country = $country ?: $this->tr($l, 'غير متاح', 'Unknown');
-        $type = $this->e(str_replace('_', ' ', (string) $a->type));
-        $act = $this->action($this->sec->actionFor($a), $l);
+        $sev = SecurityBotData::level($a->severity ?? null);
+        $country = $this->sec->country($a->source_ip ?? null) ?: $this->tr($l, 'غير متاح', 'Unknown');
+        $ip = !empty($a->source_ip) ? '<code>' . $this->e((string) $a->source_ip) . '</code>' : $this->tr($l, 'غير معروف', 'Unknown');
         $meta = is_string($a->meta ?? null) ? (json_decode($a->meta, true) ?: []) : (array) ($a->meta ?? []);
-        $sev = strtolower((string) $a->severity);
 
-        if (in_array($sev, ['critical', 'high'], true)) {
-            $head = $sev === 'critical'
-                ? $this->tr($l, '🚨 <b>تنبيه أمني حرج</b>', '🚨 <b>CRITICAL SECURITY ALERT</b>')
-                : $this->tr($l, '🚨 <b>تنبيه أمني عالي الخطورة</b>', '🚨 <b>HIGH-RISK SECURITY ALERT</b>');
-            $intro = $sev === 'critical' ? $this->tr($l, 'تم اكتشاف تهديد عالي الخطورة.', 'A high-risk security threat has been detected.') : $this->tr($l, 'تم اكتشاف نشاط أمني عالي الخطورة.', 'A high-severity security event has been detected.');
+        $head = match ($sev) {
+            'critical' => $this->tr($l, '🚨 <b>تنبيه أمني حرج</b>', '🚨 <b>CRITICAL SECURITY ALERT</b>'),
+            'high'     => $this->tr($l, '🚨 <b>تنبيه أمني مرتفع الخطورة</b>', '🚨 <b>HIGH-SEVERITY SECURITY ALERT</b>'),
+            'medium'   => $this->tr($l, '⚠️ <b>تم رصد نشاط مشبوه</b>', '⚠️ <b>SUSPICIOUS ACTIVITY DETECTED</b>'),
+            default    => $this->tr($l, 'ℹ️ <b>ملاحظة أمنية</b>', 'ℹ️ <b>SECURITY NOTICE</b>'),
+        };
 
-            return "{$head}\n\n{$intro}\n\n"
-                . '📍 ' . $this->tr($l, 'عنوان المصدر', 'Source IP') . ": {$ip}\n"
-                . '🌐 ' . $this->tr($l, 'الدولة', 'Country') . ': ' . $this->e($country) . "\n"
-                . '⚠️ ' . $this->tr($l, 'نوع التهديد', 'Threat Type') . ": {$type}\n"
-                . '📝 ' . $this->e((string) $a->title) . "\n"
-                . $this->sevIcon($sev) . ' ' . $this->tr($l, 'مستوى الخطورة', 'Risk Level') . ': <b>' . strtoupper($sev) . "</b>\n"
-                . '🕒 ' . $this->tr($l, 'الوقت', 'Time') . ': ' . $this->time($a->created_at ?? null) . "\n\n"
-                . '🛡️ ' . $this->tr($l, 'الإجراء', 'Action Taken') . ": {$act}\n\n"
-                . $this->tr($l, "UIPE Security بتتابع الحادثة دي.\n<b>يُنصح بالتحقيق الفوري.</b>", "UIPE Security is monitoring this incident.\n<b>Immediate investigation is recommended.</b>")
-                . '  #' . (int) $a->id;
+        $out = $head . "\n\n"
+            . '📝 ' . $this->e((string) $a->title) . "\n\n"
+            . '⚠️ ' . $this->tr($l, 'نوع التهديد', 'Threat type') . ': ' . $this->typeLabel($a->type ?? null, $l) . "\n"
+            . $this->sevIcon($sev) . ' ' . $this->tr($l, 'مستوى الخطورة', 'Severity') . ': <b>' . $this->sevLabel($sev, $l) . "</b>\n"
+            . '📍 ' . $this->tr($l, 'المصدر', 'Source') . ": {$ip}\n"
+            . '🌐 ' . $this->tr($l, 'الدولة', 'Country') . ': ' . $this->e($country) . "\n";
+        if (!empty($a->user_id)) {
+            $out .= '👤 ' . $this->tr($l, 'الحساب المرتبط', 'Related account') . ': #' . (int) $a->user_id . "\n";
+        }
+        if (isset($meta['risk_score'])) {
+            $out .= '📊 ' . $this->tr($l, 'درجة الخطر', 'Risk score') . ': ' . (int) $meta['risk_score'] . "\n";
+        }
+        $out .= '🕒 ' . $this->tr($l, 'الوقت', 'Time') . ': ' . $this->time($a->created_at ?? null) . "\n"
+            . '🛡️ ' . $this->tr($l, 'الإجراء المتخذ', 'Action taken') . ': ' . $this->action($this->sec->actionFor($a), $l) . "\n";
+
+        if ($this->sec->alertNeedsIntervention($a)) {
+            $out .= "\n🔔 <b>" . $this->tr($l, 'الحادث ده محتاج تدخل منك — يُنصح بالتحقيق الفوري.', 'This needs your intervention — immediate investigation is recommended.') . '</b>';
         }
 
-        $score = isset($meta['risk_score']) ? (string) (int) $meta['risk_score'] : null;
+        return $out . "\n\nUIPE Security  #A" . (int) $a->id;
+    }
 
-        return $this->tr($l, '⚠️ <b>تم رصد نشاط مشبوه</b>', '⚠️ <b>SUSPICIOUS ACTIVITY DETECTED</b>') . "\n\n"
-            . $this->tr($l, 'تم رصد نشاط غير معتاد.', 'Unusual activity has been identified.') . "\n\n"
-            . '📍 ' . $this->tr($l, 'عنوان المصدر', 'Source IP') . ": {$ip}\n"
-            . '🌐 ' . $this->tr($l, 'الدولة', 'Country') . ': ' . $this->e($country) . "\n"
-            . '🔎 ' . $this->tr($l, 'النشاط', 'Activity') . ": {$type} — " . $this->e((string) $a->title) . "\n"
-            . ($score !== null ? '⚠️ ' . $this->tr($l, 'درجة الخطورة', 'Risk Score') . ": {$score}\n" : '⚠️ ' . $this->tr($l, 'الخطورة', 'Severity') . ': ' . strtoupper($sev) . "\n")
-            . '🕒 ' . $this->tr($l, 'الوقت', 'Time') . ': ' . $this->time($a->created_at ?? null) . "\n\n"
-            . $this->tr($l, 'الإجراء', 'Action') . ": {$act}\n\nUIPE Security Monitoring System.  #" . (int) $a->id;
+    /** إشعار حظر عنوان IP (يدوي أو تلقائي). */
+    public function ipBlocked(object $b, string $l): string
+    {
+        $ip = (string) ($b->ip_address ?? '');
+        $country = str_contains($ip, '/') ? null : $this->sec->country($ip);
+        $source = strtolower((string) ($b->source ?? 'manual'));
+        $by = match ($source) {
+            'auto', 'rate' => $this->tr($l, 'تلقائي (نظام الحماية)', 'Automatic (protection system)'),
+            'import'       => $this->tr($l, 'استيراد قائمة', 'List import'),
+            default        => $this->tr($l, 'يدوي (أدمن)', 'Manual (admin)'),
+        };
+
+        return $this->tr($l, '🚫 <b>تم حظر عنوان IP</b>', '🚫 <b>IP ADDRESS BLOCKED</b>') . "\n\n"
+            . '📍 ' . $this->tr($l, 'العنوان', 'Address') . ': <code>' . $this->e($ip) . "</code>\n"
+            . '🌐 ' . $this->tr($l, 'الدولة', 'Country') . ': ' . $this->e($country ?: $this->tr($l, 'غير متاح', 'Unknown')) . "\n"
+            . '📝 ' . $this->tr($l, 'السبب', 'Reason') . ': ' . $this->e((string) ($b->reason ?: $this->tr($l, 'غير مذكور', 'Not specified'))) . "\n"
+            . '⚙️ ' . $this->tr($l, 'نوع الحظر', 'Block type') . ": {$by}\n"
+            . '⏳ ' . $this->tr($l, 'المدة', 'Duration') . ': ' . (!empty($b->expires_at) ? $this->tr($l, 'حتى ', 'Until ') . $this->time($b->expires_at) : $this->tr($l, 'دائم', 'Permanent')) . "\n"
+            . '🕒 ' . $this->tr($l, 'الوقت', 'Time') . ': ' . $this->time($b->created_at ?? null) . "\n\n"
+            . 'UIPE Security  #B' . (int) $b->id;
+    }
+
+    /** حادثة جديدة (high/critical): فيها تفاصيل + تنبيه إنها محتاجة تدخل. */
+    public function incidentNew(object $i, string $l): string
+    {
+        $sev = SecurityBotData::level($i->severity ?? null);
+        $country = $this->sec->country($i->source_ip ?? null) ?: $this->tr($l, 'غير متاح', 'Unknown');
+        $ip = !empty($i->source_ip) ? '<code>' . $this->e((string) $i->source_ip) . '</code>' : $this->tr($l, 'غير معروف', 'Unknown');
+
+        return $this->tr($l, '🧯 <b>حادثة أمنية جديدة</b>', '🧯 <b>NEW SECURITY INCIDENT</b>') . "\n\n"
+            . '📝 ' . $this->e((string) $i->title) . "\n\n"
+            . '🔎 ' . $this->tr($l, 'رقم الحادثة', 'Incident ID') . ': <code>' . $this->e((string) $i->reference_code) . "</code>\n"
+            . '⚠️ ' . $this->tr($l, 'نوع التهديد', 'Threat type') . ': ' . $this->e(str_replace('_', ' ', (string) $i->category)) . "\n"
+            . $this->sevIcon($sev) . ' ' . $this->tr($l, 'مستوى الخطورة', 'Severity') . ': <b>' . $this->sevLabel($sev, $l) . "</b>\n"
+            . '📍 ' . $this->tr($l, 'المصدر', 'Source') . ": {$ip} — " . $this->e($country) . "\n"
+            . '🕒 ' . $this->tr($l, 'وقت الاكتشاف', 'Detected') . ': ' . $this->time($i->detected_at ?? null) . "\n"
+            . '🛡️ ' . $this->tr($l, 'الحالة', 'Status') . ': ' . $this->e((string) $i->status) . ($i->assigned_to ? '' : ' — ' . $this->tr($l, 'غير مُسندة لأحد', 'unassigned')) . "\n"
+            . "\n🔔 <b>" . $this->tr($l, 'الحادثة دي محتاجة تدخل منك.', 'This incident needs your intervention.') . '</b>'
+            . "\n\nUIPE Security  #I" . (int) $i->id;
+    }
+
+    /** حادثة عدّت موعد الـ SLA ولسه مفتوحة. */
+    public function incidentOverdue(object $i, string $l): string
+    {
+        $sev = SecurityBotData::level($i->severity ?? null);
+
+        return $this->tr($l, '⏰ <b>حادثة تجاوزت موعد الحل (SLA)</b>', '⏰ <b>INCIDENT PAST ITS SLA DEADLINE</b>') . "\n\n"
+            . '📝 ' . $this->e((string) $i->title) . "\n"
+            . '🔎 ' . $this->tr($l, 'رقم الحادثة', 'Incident ID') . ': <code>' . $this->e((string) $i->reference_code) . "</code>\n"
+            . $this->sevIcon($sev) . ' ' . $this->tr($l, 'مستوى الخطورة', 'Severity') . ': <b>' . $this->sevLabel($sev, $l) . "</b>\n"
+            . '🛡️ ' . $this->tr($l, 'الحالة', 'Status') . ': ' . $this->e((string) $i->status) . "\n"
+            . '🕒 ' . $this->tr($l, 'كان مفروض يتحل قبل', 'Was due by') . ': ' . $this->time($i->sla_due_at ?? null) . "\n\n"
+            . '🔔 <b>' . $this->tr($l, 'محتاجة تدخل فوري.', 'Immediate intervention needed.') . "</b>\n\nUIPE Security  #I" . (int) $i->id;
     }
 
     public function incidentResolved(object $i, string $l): string
     {
         return $this->tr($l, '✅ <b>تم حل الحادثة الأمنية</b>', '✅ <b>SECURITY INCIDENT RESOLVED</b>') . "\n\n"
-            . $this->tr($l, 'تم حل حادثة أمنية اتكشفت قبل كده.', 'A previously detected security incident has been resolved.') . "\n\n"
             . '🔎 ' . $this->tr($l, 'رقم الحادثة', 'Incident ID') . ': <code>' . $this->e((string) $i->reference_code) . "</code>\n"
-            . '⚠️ ' . $this->tr($l, 'نوع التهديد', 'Threat Type') . ': ' . $this->e((string) ($i->category ?: $i->title)) . "\n"
+            . '⚠️ ' . $this->tr($l, 'نوع التهديد', 'Threat type') . ': ' . $this->e(str_replace('_', ' ', (string) ($i->category ?: $i->title))) . "\n"
             . '🛡️ ' . $this->tr($l, 'الحالة', 'Resolution') . ': ' . $this->e((string) $i->status) . "\n"
-            . '🕒 ' . $this->tr($l, 'وقت الحل', 'Resolved At') . ': ' . $this->time($i->resolved_at ?? null) . "\n\n"
-            . $this->tr($l, "الحادثة لم تعد نشطة.\nUIPE Security Center.", "The incident is no longer active.\nUIPE Security Center.");
+            . '🕒 ' . $this->tr($l, 'وقت الحل', 'Resolved at') . ': ' . $this->time($i->resolved_at ?? null) . "\n\n"
+            . $this->tr($l, "الحادثة لم تعد نشطة.\nUIPE Security.", "The incident is no longer active.\nUIPE Security.");
     }
 
     // ───────────── ردود الأوامر ─────────────
@@ -139,7 +244,7 @@ class BotAlertFormatter
         $out = $this->tr($l, "🚨 <b>التهديدات النشطة</b> (" . count($rows) . ")\n", "🚨 <b>Active threats</b> (" . count($rows) . ")\n");
         foreach ($rows as $r) {
             $out .= "\n" . $this->sevIcon($r->severity) . ' <b>' . $this->e((string) $r->title) . "</b>\n"
-                . '   ' . $this->e((string) $r->reference_code) . ' • ' . strtoupper((string) $r->severity) . ' • ' . $this->e((string) $r->status)
+                . '   ' . $this->e((string) $r->reference_code) . ' • ' . $this->sevLabel($r->severity, $l) . ' • ' . $this->e((string) $r->status)
                 . ($r->source_ip ? ' • <code>' . $this->e($r->source_ip) . '</code>' : '') . "\n"
                 . '   🕒 ' . $this->time($r->detected_at);
         }
@@ -159,8 +264,28 @@ class BotAlertFormatter
         $out = $this->tr($l, "🔔 <b>آخر تنبيهات الأمان</b>\n", "🔔 <b>Recent security alerts</b>\n");
         foreach ($rows as $r) {
             $out .= "\n" . $this->sevIcon($r->severity) . ' <b>' . $this->e((string) $r->title) . "</b>\n"
-                . '   ' . $this->e(str_replace('_', ' ', (string) $r->type)) . ' • ' . $this->e((string) $r->status)
+                . '   ' . $this->typeLabel($r->type, $l) . ' • ' . $this->sevLabel($r->severity, $l) . ' • ' . $this->e((string) $r->status)
                 . ($r->source_ip ? ' • <code>' . $this->e($r->source_ip) . '</code>' : '') . "\n   🕒 " . $this->time($r->created_at);
+        }
+
+        return $out;
+    }
+
+    /** @param list<object>|null $rows */
+    public function blockedList(?array $rows, string $l): string
+    {
+        if ($rows === null) {
+            return $this->tr($l, '⚠️ تعذّر قراءة قايمة الحظر دلوقتي.', '⚠️ Could not read the block list right now.');
+        }
+        if (!$rows) {
+            return '🟢 ' . $this->tr($l, 'مفيش عناوين IP محظورة.', 'No blocked IP addresses.');
+        }
+        $out = $this->tr($l, "🚫 <b>آخر عناوين IP المحظورة</b>\n", "🚫 <b>Recently blocked IP addresses</b>\n");
+        foreach ($rows as $r) {
+            $auto = in_array(strtolower((string) ($r->source ?? 'manual')), ['auto', 'rate'], true);
+            $out .= "\n• <code>" . $this->e((string) $r->ip_address) . '</code> — ' . $this->e((string) ($r->reason ?: $this->tr($l, 'بدون سبب', 'no reason')))
+                . "\n   " . ($auto ? $this->tr($l, 'تلقائي', 'auto') : $this->tr($l, 'يدوي', 'manual')) . ' • 🕒 ' . $this->time($r->created_at ?? null)
+                . (!empty($r->expires_at) ? ' • ⏳ ' . $this->time($r->expires_at) : '');
         }
 
         return $out;
@@ -256,16 +381,42 @@ class BotAlertFormatter
             . '🕒 ' . $this->time();
     }
 
-    /** @param array<string,mixed> $d */
-    public function dailySummary(array $d, string $l): string
+    /** @param array<string,mixed> $d نتيجة SecurityBotData::periodSummary() */
+    public function periodSummary(array $d, string $l): string
     {
-        return $this->tr($l, "📅 <b>الملخص الأمني اليومي</b>\n<i>آخر 24 ساعة</i>\n\n", "📅 <b>Daily security summary</b>\n<i>Last 24 hours</i>\n\n")
-            . '🔔 ' . $this->tr($l, 'تنبيهات', 'Alerts') . ': ' . $this->n($d['alerts_total'], $l) . ' (' . $this->tr($l, 'حرجة', 'critical') . ' ' . $this->n($d['alerts_critical'], $l) . ' • ' . $this->tr($l, 'عالية', 'high') . ' ' . $this->n($d['alerts_high'], $l) . ")\n"
+        $days = (int) ($d['days'] ?? 1);
+        $head = $days <= 1
+            ? $this->tr($l, "📅 <b>الملخص الأمني اليومي</b>\n<i>آخر 24 ساعة</i>\n\n", "📅 <b>Daily security summary</b>\n<i>Last 24 hours</i>\n\n")
+            : $this->tr($l, "📅 <b>التقرير الأمني الدوري</b>\n<i>آخر {$days} أيام</i>\n\n", "📅 <b>Security report</b>\n<i>Last {$days} days</i>\n\n");
+
+        $out = $head
+            . '🔔 ' . $this->tr($l, 'التنبيهات', 'Alerts') . ': <b>' . $this->n($d['alerts_total'], $l) . "</b>\n"
+            . '   🔴 ' . $this->tr($l, 'حرج', 'Critical') . ' ' . $this->n($d['alerts_critical'], $l)
+            . ' • 🟠 ' . $this->tr($l, 'مرتفع', 'High') . ' ' . $this->n($d['alerts_high'], $l)
+            . ' • 🟡 ' . $this->tr($l, 'متوسط', 'Medium') . ' ' . $this->n($d['alerts_medium'], $l)
+            . ' • 🔵 ' . $this->tr($l, 'منخفض', 'Low') . ' ' . $this->n($d['alerts_low'], $l) . "\n";
+
+        if (!empty($d['top_types'])) {
+            $parts = [];
+            foreach ($d['top_types'] as $t => $c) {
+                $parts[] = $this->typeLabel((string) $t, $l) . " ×{$c}";
+            }
+            $out .= '⚠️ ' . $this->tr($l, 'أكتر التهديدات', 'Top threats') . ': ' . implode(' • ', $parts) . "\n";
+        }
+        if (!empty($d['top_sources'])) {
+            $parts = [];
+            foreach ($d['top_sources'] as $ip => $c) {
+                $parts[] = '<code>' . $this->e((string) $ip) . "</code> ×{$c}";
+            }
+            $out .= '📍 ' . $this->tr($l, 'أكتر مصادر الهجمات', 'Top attack sources') . ': ' . implode(' • ', $parts) . "\n";
+        }
+
+        return $out . "\n"
             . '🚨 ' . $this->tr($l, 'حوادث جديدة', 'New incidents') . ': ' . $this->n($d['incidents_new'], $l) . ' • ' . $this->tr($l, 'اتحلّت', 'resolved') . ': ' . $this->n($d['incidents_resolved'], $l) . ' • ' . $this->tr($l, 'مفتوحة الآن', 'open now') . ': ' . $this->n($d['incidents_open'], $l) . "\n"
             . '🚫 ' . $this->tr($l, 'عناوين IP اتحظرت', 'IPs blocked') . ': ' . $this->n($d['blocked_new'], $l) . "\n"
             . '🔑 ' . $this->tr($l, 'محاولات دخول فاشلة', 'Failed logins') . ': ' . $this->n($d['failed_logins'], $l) . "\n"
             . '🐞 ' . $this->tr($l, 'ثغرات مفتوحة', 'Open vulnerabilities') . ': ' . $this->n($d['vulns_open'], $l) . "\n"
             . '🧾 ' . $this->tr($l, 'سلامة سجل التدقيق', 'Audit log integrity') . ': ' . ($d['audit_chain'] === null ? $this->tr($l, 'غير متاح', 'N/A') : ($d['audit_chain']['ok'] === true ? '🟢' : ($d['audit_chain']['ok'] === false ? '🔴' : '⚪'))) . "\n\n"
-            . '🕒 ' . $this->time() . "\nUIPE Security Center.";
+            . '🕒 ' . $this->time() . "\nUIPE Security.";
     }
 }

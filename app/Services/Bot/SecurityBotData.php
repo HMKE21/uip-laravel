@@ -151,24 +151,79 @@ class SecurityBotData
         ];
     }
 
-    /** @return array<string,mixed> */
+    /** @return array<string,mixed> ملخص يومي (24 ساعة) — نفس periodSummary(1). */
     public function dailySummary(): array
     {
-        $since = now()->subDay();
+        return $this->periodSummary(1);
+    }
+
+    /** تنبيهات الأمان الحقيقية (من غير تنبيهات صحة السيرفر health_*). */
+    private function secAlerts(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('security_alerts')->where('type', 'not like', \App\Services\SecurityHealthService::ALERT_PREFIX . '%');
+    }
+
+    /**
+     * ملخص/تقرير دوري لآخر $days يوم (1 = يومي، 7 = أسبوعي): أعداد حسب مستوى الخطورة، أكتر أنواع التهديد وأكتر مصادر الهجمات، الحوادث، الحظر.
+     *
+     * @return array<string,mixed>
+     */
+    public function periodSummary(int $days = 1): array
+    {
+        $days = max(1, min(31, $days));
+        $since = now()->subDays($days);
+        $bySev = $this->safe(fn () => $this->secAlerts()->where('created_at', '>=', $since)->selectRaw('severity, count(*) as c')->groupBy('severity')->pluck('c', 'severity')->all());
+        $level = ['critical' => null, 'high' => null, 'medium' => null, 'low' => null];
+        if (is_array($bySev)) {
+            $level = ['critical' => 0, 'high' => 0, 'medium' => 0, 'low' => 0];
+            foreach ($bySev as $sev => $c) {
+                $level[self::level((string) $sev)] += (int) $c;
+            }
+        }
 
         return [
+            'days'            => $days,
             'since'           => $since,
-            'alerts_total'    => $this->safe(fn () => DB::table('security_alerts')->where('created_at', '>=', $since)->count()),
-            'alerts_critical' => $this->safe(fn () => DB::table('security_alerts')->where('created_at', '>=', $since)->where('severity', 'critical')->count()),
-            'alerts_high'     => $this->safe(fn () => DB::table('security_alerts')->where('created_at', '>=', $since)->where('severity', 'high')->count()),
+            'alerts_total'    => $this->safe(fn () => $this->secAlerts()->where('created_at', '>=', $since)->count()),
+            'alerts_critical' => $level['critical'],
+            'alerts_high'     => $level['high'],
+            'alerts_medium'   => $level['medium'],
+            'alerts_low'      => $level['low'],
+            'top_types'       => $this->safe(fn () => $this->secAlerts()->where('created_at', '>=', $since)->selectRaw('type, count(*) as c')->groupBy('type')->orderByDesc('c')->limit(3)->pluck('c', 'type')->all()),
+            'top_sources'     => $this->safe(fn () => $this->secAlerts()->where('created_at', '>=', $since)->whereNotNull('source_ip')->selectRaw('source_ip, count(*) as c')->groupBy('source_ip')->orderByDesc('c')->limit(3)->pluck('c', 'source_ip')->all()),
             'incidents_new'   => $this->safe(fn () => DB::table('security_incidents')->where('detected_at', '>=', $since)->count()),
             'incidents_resolved' => $this->safe(fn () => DB::table('security_incidents')->where('resolved_at', '>=', $since)->count()),
             'incidents_open'  => $this->safe(fn () => DB::table('security_incidents')->whereNotIn('status', ['resolved', 'closed'])->count()),
             'blocked_new'     => $this->safe(fn () => DB::table('blocked_ips')->where('created_at', '>=', $since)->count()),
-            'failed_logins'   => $this->safe(fn () => DB::table('security_alerts')->where('created_at', '>=', $since)->where('type', 'failed_login')->count()),
+            'failed_logins'   => $this->safe(fn () => $this->secAlerts()->where('created_at', '>=', $since)->where('type', 'failed_login')->count()),
             'vulns_open'      => $this->safe(fn () => DB::table('vulnerabilities')->whereNull('resolved_at')->whereNull('fixed_at')->count()),
             'audit_chain'     => $this->auditChain(),
         ];
+    }
+
+    /** أحدث عناوين IP اتحظرت. @return list<object>|null */
+    public function recentBlocks(int $limit = 8): ?array
+    {
+        return $this->safe(fn () => DB::table('blocked_ips')->orderByDesc('id')->limit($limit)->get()->all());
+    }
+
+    /** مستوى الخطورة المبسّط اللي بيظهر في البوت: low | medium | high | critical. */
+    public static function level(?string $sev): string
+    {
+        return match (strtolower((string) $sev)) {
+            'critical' => 'critical',
+            'high' => 'high',
+            'medium', 'warning' => 'medium',
+            default => 'low',
+        };
+    }
+
+    /** التنبيه محتاج تدخل المسؤول: خطورة مرتفعة/حرجة ولسه مفتوح/متصعّد ومفيش حظر تلقائي للمصدر. */
+    public function alertNeedsIntervention(object $alert): bool
+    {
+        return self::rank($alert->severity ?? null) >= 3
+            && in_array((string) ($alert->status ?? 'open'), ['open', 'escalated'], true)
+            && $this->actionFor($alert) !== 'ip_blocked';
     }
 
     /** إجراء حقيقي اتاخد على الـ IP/التنبيه (مش نص مخترع). */
