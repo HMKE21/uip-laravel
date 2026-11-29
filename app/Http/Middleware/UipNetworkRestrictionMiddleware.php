@@ -33,7 +33,7 @@ class UipNetworkRestrictionMiddleware
 
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->isMethod('OPTIONS') || $request->is('api/v1/device-status', 'api/v1/mail/webhooks/*')) { // webhooks (Brevo): سيرفر مش متصفح، ومحمي بتوكن
+        if ($request->isMethod('OPTIONS') || $request->is('api/v1/device-status', 'api/v1/mail/webhooks/*', 'api/v1/bot/telegram/webhook', 'api/v1/bot/telegram/chat-webhook')) { // webhooks (Brevo): سيرفر مش متصفح، ومحمي بتوكن
             return $next($request);
         }
 

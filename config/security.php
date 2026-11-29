@@ -133,6 +133,8 @@ return [
             'api/v1/network-status',
             'api/v1/secure/*',
             'api/v1/mail/webhooks/*',
+            'api/v1/bot/telegram/webhook',       // Telegram -> سيرفرنا (من داتا سنتر)، محمي بسر الـ webhook
+            'api/v1/bot/telegram/chat-webhook',
             'api/dev/*',
             'api/oauth/*',
         ],
