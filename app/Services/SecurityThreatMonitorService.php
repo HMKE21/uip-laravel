@@ -402,6 +402,34 @@ class SecurityThreatMonitorService
      */
     private function fetch(\DateTimeInterface $from, int $cap, bool $full, ?array $kinds = null): array
     {
+        $rows = $this->fetchRaw($from, $cap, $full, $kinds);
+        // العناوين الموثوقة (Network Control → Trusted) مش تهديدات: بتختفي من التدفّق والأرقام والخريطة.
+        $trusted = app(NetworkControlService::class)->trustedEntries();
+        if (!$trusted) {
+            return $rows;
+        }
+        $memo = [];
+        return array_values(array_filter($rows, function (array $r) use ($trusted, &$memo) {
+            $ip = (string) ($r['ip'] ?? '');
+            if ($ip === '') {
+                return true;
+            }
+            if (!array_key_exists($ip, $memo)) {
+                $memo[$ip] = false;
+                foreach ($trusted as $e) {
+                    if (NetworkControlService::matches($ip, (string) $e)) {
+                        $memo[$ip] = true;
+                        break;
+                    }
+                }
+            }
+            return !$memo[$ip];
+        }));
+    }
+
+    /** نفس fetch() من غير استبعاد الموثوقين (تفاصيل عنوان واحد لسه بتعرض نشاطه). */
+    private function fetchRaw(\DateTimeInterface $from, int $cap, bool $full, ?array $kinds = null): array
+    {
         // $kinds = null => كل الأنواع؛ غير كده بنتخطّى المصادر اللي مالهاش نوع مطلوب (وبنفلتر detection_events في الـ SQL).
         $want = fn (array $k) => $kinds === null || array_intersect($k, $kinds) !== [];
 
@@ -422,9 +450,18 @@ class SecurityThreatMonitorService
         }
         try {
             $out = [];
-            $rows = DB::table('security_detection_events')
+            // العناوين الموثوقة المفردة بتتستبعد من العدّ الدقيق (نطاقات CIDR بتتستبعد من الصفوف بس).
+            $trustedIps = array_values(array_filter(
+                app(NetworkControlService::class)->trustedEntries(),
+                fn ($e) => !NetworkControlService::isCidr((string) $e)
+            ));
+            $q = DB::table('security_detection_events')
                 ->where('created_at', '>=', date('Y-m-d H:i:s', $fromTs))
-                ->whereIn('event_type', self::DETECTION_EVENT_TYPES)
+                ->whereIn('event_type', self::DETECTION_EVENT_TYPES);
+            if ($trustedIps) {
+                $q->where(fn ($w) => $w->whereNull('ip_address')->orWhereNotIn('ip_address', array_slice($trustedIps, 0, 1000)));
+            }
+            $rows = $q
                 ->select('event_type', DB::raw('COUNT(*) as c'))->groupBy('event_type')->get();
             foreach ($rows as $r) {
                 $out[(string) $r->event_type] = (int) $r->c;
@@ -767,7 +804,7 @@ class SecurityThreatMonitorService
         $kinds = [];
         $recent = [];
         // full = true: نفس الصفوف بتفاصيلها (المسار، الحالة، العيّنة…) عشان المحقق يشوف العنوان ده عمل إيه بالظبط.
-        foreach ($this->fetch(now()->subDay(), self::ROW_CAP, true) as $r) {
+        foreach ($this->fetchRaw(now()->subDay(), self::ROW_CAP, true) as $r) {
             if (($r['ip'] ?? null) === $ip) {
                 $events++;
                 $kinds[$r['kind']] = ($kinds[$r['kind']] ?? 0) + 1;
@@ -778,12 +815,24 @@ class SecurityThreatMonitorService
         usort($recent, fn ($a, $b) => $b['ts'] <=> $a['ts']);
         $recent = array_slice($recent, 0, 12);
         $ua = $this->deviceMap([$ip]);
+        $trustRow = app(NetworkControlService::class)->trustedRowFor($ip);
+        // صف الحظر النشط اللي بيغطّي العنوان (لو موجود) عشان زرار "فك الحظر" في المودال.
+        $blockRow = null;
+        foreach ($this->blocked->all() as $b) {
+            $e = (string) ($b['ip_address'] ?? '');
+            if ($e !== '' && ($e === $ip || (str_contains($e, '/') && NetworkControlService::matches($ip, $e)))) {
+                $blockRow = ['id' => (int) $b['id'], 'ip_address' => $e, 'reason' => $b['reason'] ?? null, 'expires_at' => $b['expires_at'] ?? null];
+                break;
+            }
+        }
 
         return [
             'ip'      => $ip,
             'geo'     => $geo,
             'device'  => $ua[$ip] ?? null,
-            'blocked' => $this->isBlocked($ip, $this->activeBlocks()),
+            'blocked' => $blockRow !== null && !$trustRow,
+            'block'   => $blockRow,
+            'trusted' => $trustRow,
             'last_24h' => ['events' => $events, 'last_ts' => $lastTs, 'kinds' => $kinds],
             'recent'  => $recent,
         ] + $this->accountsForIp($ip);

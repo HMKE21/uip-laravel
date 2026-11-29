@@ -206,6 +206,7 @@ class SecurityNetworkApiController extends Controller
         }
         $ip = (string) $row->ip_address;
         $this->blocked->unblock($id);
+        NetworkControlService::forgetCaches();
         $this->audit($request, 'network.block_removed', 'blocked_ip', $id, ['ip' => $ip]);
 
         return $this->apiSuccess(null, 'Address unblocked.');
@@ -268,10 +269,20 @@ class SecurityNetworkApiController extends Controller
             'expires_at' => $minutes ? now()->addMinutes($minutes) : null,
             'created_at' => now(),
         ]);
+        // الوثوق بيلغي أي حظر نشط على العنوان (أو على العناوين اللي جوه النطاق) — الثقة والحظر مايتجمعوش.
+        $unblocked = 0;
+        foreach ($this->blocked->all() as $b) {
+            $be = (string) ($b['ip_address'] ?? '');
+            if ($be === $entry || (!NetworkControlService::isCidr($be) && NetworkControlService::matches($be, $entry))) {
+                if ($this->blocked->unblock((int) $b['id'])) {
+                    $unblocked++;
+                }
+            }
+        }
         NetworkControlService::forgetCaches();
-        $this->audit($request, 'network.trusted_added', 'network_trusted_ip', $id, ['ip' => $entry, 'minutes' => $minutes]);
+        $this->audit($request, 'network.trusted_added', 'network_trusted_ip', $id, ['ip' => $entry, 'minutes' => $minutes, 'unblocked' => $unblocked]);
 
-        return $this->apiSuccess(null, 'Address added to the trusted list.', 201);
+        return $this->apiSuccess(['unblocked' => $unblocked], 'Address added to the trusted list.', 201);
     }
 
     /** DELETE /trusted/{id} */

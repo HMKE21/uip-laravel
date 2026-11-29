@@ -30,6 +30,10 @@ class NetworkControlService
             Cache::forget('netctl:trusted:' . self::ns());
             Cache::forget('netctl:rules:' . self::ns());
             Cache::forget('netctl:cidrblocks:' . self::ns());
+            // لوحة التهديدات بتكاشي الملخّص 8 ثواني — الوثوق/الفك لازم يظهر فورًا.
+            foreach (array_keys(SecurityThreatMonitorService::WINDOWS) as $win) {
+                Cache::forget('thrmon:sum:' . self::ns() . $win);
+            }
         } catch (\Throwable) {
         }
     }
@@ -142,6 +146,30 @@ class NetworkControlService
         } catch (\Throwable) {
             return [];
         }
+    }
+
+    /**
+     * صف الوثوق النشط اللي بيغطّي الـ IP (مفرد أو CIDR) — للعرض في تفاصيل التهديد. null لو مش موثوق.
+     *
+     * @return array{id:int,ip_address:string,label:?string,expires_at:?string}|null
+     */
+    public function trustedRowFor(string $ip): ?array
+    {
+        if ($ip === '' || !$this->hasTable('network_trusted_ips')) {
+            return null;
+        }
+        try {
+            $rows = DB::table('network_trusted_ips')
+                ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                ->get();
+            foreach ($rows as $r) {
+                if (self::matches($ip, (string) $r->ip_address)) {
+                    return ['id' => (int) $r->id, 'ip_address' => (string) $r->ip_address, 'label' => $r->label, 'expires_at' => $r->expires_at];
+                }
+            }
+        } catch (\Throwable) {
+        }
+        return null;
     }
 
     /** مفيش استثناء بيطلع من هنا أبدًا — الـ middleware ما يوقعش الطلب. */

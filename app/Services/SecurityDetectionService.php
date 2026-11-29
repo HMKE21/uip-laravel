@@ -1034,6 +1034,13 @@ class SecurityDetectionService
     /** معفي من الحظر التلقائي (و$fully=false معناها معفي من الكشف نفسه: القايمة بس). */
     private function isExempt(string $ip, bool $forBlock): bool
     {
+        // القائمة الموثوقة (Network Control) = لا كشف ولا حظر تلقائي على العنوان ده.
+        try {
+            if (app(NetworkControlService::class)->isTrusted($ip)) {
+                return true;
+            }
+        } catch (\Throwable) {
+        }
         $s = $this->settings();
         foreach ($s['exempt_ips'] as $entry) {
             if ($this->ipMatches($ip, $entry)) {
