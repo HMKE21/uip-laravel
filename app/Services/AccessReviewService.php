@@ -100,7 +100,7 @@ class AccessReviewService
             ->orderByDesc('r.id')->limit($limit)->get(['r.*', 'u.full_name as created_by_name']);
         $counts = DB::table('access_review_items')->whereIn('review_id', $rows->pluck('id'))
             ->select('review_id', DB::raw('COUNT(*) as total'), DB::raw('SUM(decision IS NOT NULL) as decided'),
-                DB::raw("SUM(decision = 'revoke') as revoke"), DB::raw("SUM(decision = 'revoke' AND remediated_at IS NULL) as open_revoke"))
+                DB::raw("SUM(decision = 'revoke') as `revoke`"), DB::raw("SUM(decision = 'revoke' AND remediated_at IS NULL) as open_revoke"))
             ->groupBy('review_id')->get()->keyBy('review_id');
 
         return $rows->map(function ($r) use ($counts) {
