@@ -495,9 +495,9 @@ class BotBrainService
         $contact = array_filter([$f['email'] ?? null, $f['phone'] ?? null]);
         $c = $contact ? implode(' — ', $contact) : '';
         $text = $lang === 'ar'
-            ? "مش متأكد إني فهمت سؤالك بالظبط، ومش عايز أديك معلومة غلط. 🙏\nجرّب تعيد صياغته بكلمات تانية، أو اختار من الاقتراحات تحت."
+            ? "🤔 مفهمتش سؤالك، ومش عايز أديك معلومة غلط. 🙏\nأنا بجاوب عن منصة UIPE: المشاريع، الامتحانات، الحساب، الاجتماعات، التخرج وأكتر.\nجرّب تكتب سؤالك بكلمات تانية أوضح، أو اختار من الأسئلة المقترحة تحت."
             . ($c ? "\nولو محتاج مساعدة مباشرة تواصل معانا: {$c}" : '')
-            : "I'm not sure I understood your question, and I don't want to give you wrong information. 🙏\nTry rephrasing it, or pick one of the suggestions below."
+            : "🤔 I didn't understand your question, and I don't want to give you wrong information. 🙏\nI answer questions about the UIPE platform: projects, exams, your account, meetings, graduation and more.\nTry rephrasing it more clearly, or pick one of the suggested questions below."
             . ($c ? "\nFor direct help, contact us: {$c}" : '');
         if ($hits && $hits[0]['score'] >= 0.3 && ($first = BotKnowledge::find($hits[0]['id']))) {
             $guess = $lang === 'ar' ? $first->title_ar : $first->title_en;

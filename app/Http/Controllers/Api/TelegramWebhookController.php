@@ -49,8 +49,13 @@ class TelegramWebhookController extends Controller
             return response()->json(['ok' => true]);
         }
         // Telegram بيعيد الإرسال لو التأخير زاد — ماتعالجش نفس التحديث مرتين.
-        if (!Cache::add($dedupePrefix . $uid, 1, now()->addMinutes(10))) {
-            return response()->json(['ok' => true]);
+        try {
+            if (!Cache::add($dedupePrefix . $uid, 1, now()->addMinutes(10))) {
+                return response()->json(['ok' => true]);
+            }
+        } catch (\Throwable $e) {
+            // الكاش وقع؟ كمّل من غير منع تكرار بدل ما الـ webhook يرجّع 500 وتليجرام يفضل يعيد الإرسال.
+            Log::notice('telegram dedupe cache failed', ['e' => mb_substr($e->getMessage(), 0, 200)]);
         }
 
         $run = function () use ($handler, $update) {

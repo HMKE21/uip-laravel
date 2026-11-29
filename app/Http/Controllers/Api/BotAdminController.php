@@ -208,7 +208,10 @@ class BotAdminController extends Controller
         $errAt = (int) ($wh['result']['last_error_date'] ?? 0);
         $lastReply = DB::table('bot_messages')->join('bot_sessions', 'bot_sessions.id', '=', 'bot_messages.session_id')
             ->where('bot_sessions.channel', $channel)->where('bot_messages.role', 'bot')->max('bot_messages.created_at');
-        $errStale = $errAt > 0 && $lastReply && strtotime((string) $lastReply) > $errAt;
+        // بوت الأمان مبيخزّنش ردوده في bot_messages، فبنعتمد كمان على آخر نشاط جلسة (last_seen_at بيتحدّث بس لما الـ webhook يوصل ويتعالج).
+        $lastSeen = DB::table('bot_sessions')->where('channel', $channel)->max('last_seen_at');
+        $lastOk = max((int) ($lastReply ? strtotime((string) $lastReply) : 0), (int) ($lastSeen ? strtotime((string) $lastSeen) : 0));
+        $errStale = $errAt > 0 && $lastOk > $errAt;
 
         return $this->apiSuccess([
             'bot_kind'          => $chat ? 'chat' : 'security',

@@ -338,6 +338,9 @@ class TelegramChatBotService
         foreach ($sug as $i => $q) {
             $rows[] = [['text' => mb_substr($q['label'], 0, 40), 'callback_data' => 'sg:' . $i]];
         }
+        if (($res['source'] ?? '') === 'fallback') { // مفهمناش: نعرض كمان تصفّح المواضيع كقايمة اقتراحات
+            $rows[] = [['text' => $this->tr($s->language, '📚 تصفّح المواضيع', '📚 Browse topics'), 'callback_data' => 'tb']];
+        }
         if ($res['message_id'] && in_array($res['source'], ['kb', 'llm', 'faq'], true)) {
             $rows[] = [['text' => '👍', 'callback_data' => 'fb:1:' . $res['message_id']], ['text' => '👎', 'callback_data' => 'fb:-1:' . $res['message_id']]];
         }

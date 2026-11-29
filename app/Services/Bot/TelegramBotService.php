@@ -92,8 +92,8 @@ class TelegramBotService
             return; // في الجروبات: أوامر بس
         }
 
-        // كلام حر: مفيش محادثة. تنبيه قصير (مرة كل 10 دقايق للشات) بدل ما نسكت خالص.
-        $this->notificationsOnlyNotice($session, $chatId, true);
+        // كلام حر: مفيش محادثة، بس منرُدّش بالسكوت — بنوضّح إننا مفهمناش ونقترح أوامر كأزرار.
+        $this->notUnderstoodReply($session, $chatId);
     }
 
     // ───────────────────────── commands ─────────────────────────
@@ -318,6 +318,38 @@ class TelegramBotService
     }
 
     /**
+     * رد على أي كلام حر مش أمر ("ازيك عامل اي" مثلًا): بنقول إننا مفهمناش، نوضّح إن البوت للتنبيهات والتقارير بالأوامر،
+     * ونقترح أوامر جاهزة كأزرار (callback `cmd:*`). المصرّح لهم يشوفوا أوامر التقارير، والباقي يشوفوا التعريف والمساعدة.
+     */
+    private function notUnderstoodReply(BotSession $s, int $chatId): void
+    {
+        $lang = $s->language;
+        $isAdmin = $this->authorized($s);
+        $text = $this->tr($lang,
+            "🤔 <b>مفهمتش رسالتك.</b>\nأنا بوت تنبيهات وتقارير أمنية، مبفهمش الكلام العادي — بفهم الأوامر بس.\nاختار من الأوامر المقترحة تحت، أو ابعت /help لعرض كل الأوامر.",
+            "🤔 <b>I didn't understand your message.</b>\nI'm a security alerts and reports bot, I don't handle normal conversation — I only understand commands.\nPick one of the suggested commands below, or send /help to see them all.");
+
+        $b = fn (string $ar, string $en, string $cmd) => ['text' => $this->tr($lang, $ar, $en), 'callback_data' => 'cmd:' . $cmd];
+        if ($isAdmin) {
+            $rows = [
+                [$b('📊 حالة الأمان', '📊 Security status', 'status'), $b('🧯 التهديدات', '🧯 Threats', 'threats')],
+                [$b('🚨 آخر التنبيهات', '🚨 Latest alerts', 'alerts'), $b('📅 الملخص اليومي', '📅 Daily summary', 'summary')],
+                [$b('❓ كل الأوامر', '❓ All commands', 'help'), $b('🌐 اللغة / Language', '🌐 Language / اللغة', 'language')],
+            ];
+        } else {
+            $rows = [
+                [$b('🛡️ عن البوت', '🛡️ About this bot', 'start'), $b('❓ الأوامر', '❓ Commands', 'help')],
+                [$b('📱 استقبال التقارير', '📱 Receive reports', 'mynumber'), $b('🌐 اللغة / Language', '🌐 Language / اللغة', 'language')],
+            ];
+        }
+        $u = ltrim((string) config('bot.chat_bot.username', ''), '@');
+        if ($u !== '' && trim((string) config('bot.chat_bot.token', '')) !== '') {
+            $rows[] = [['text' => $this->tr($lang, '💬 اسأل المساعد عن المنصة', '💬 Ask the assistant about the platform'), 'url' => 'https://t.me/' . $u]];
+        }
+        $this->api->send($chatId, $text, ['inline_keyboard' => $rows]);
+    }
+
+    /**
      * البوت للتنبيهات بس: بنوضّح ده من غير ما نعالج الكلام. $throttle=true → مرة كل 10 دقايق للشات (عشان مانرُدّش على كل رسالة).
      */
     private function notificationsOnlyNotice(BotSession $s, int $chatId, bool $throttle): void
@@ -344,16 +376,23 @@ class TelegramBotService
         if (!$chatId || $data === '') {
             return;
         }
-        $session = $this->session($chatId, $cb['message'] ?? []);
+        // from = الشخص اللي داس الزرار (مش البوت صاحب الرسالة)، عشان الجلسة ماتتسجّلش باسم البوت.
+        $session = $this->session($chatId, ['from' => $cb['from'] ?? [], 'chat' => $cb['message']['chat'] ?? []]);
         $this->api->answerCallback((string) ($cb['id'] ?? ''));
         if (!$this->allowRate($session)) {
             return;
         }
+        $isPrivate = ($cb['message']['chat']['type'] ?? 'private') === 'private';
 
-        // الأزرار الوحيدة اللي بتتعالج: اختيار اللغة. (أزرار فتح البورتال لينكات مباشرة مش callbacks.)
+        // الأزرار المعالَجة: اختيار اللغة + أزرار الأوامر المقترحة (whitelist؛ الصلاحية بتتأكد جوّه command()).
         if (preg_match('/^lang:(ar|en)$/', $data, $m)) {
             $this->setLang($session, $m[1]);
             $this->api->send($chatId, $m[1] === 'ar' ? '✅ تم تغيير اللغة للعربية.' : '✅ Language set to English.');
+        } elseif (preg_match('/^cmd:(start|help|status|threats|alerts|summary|language|mynumber)$/', $data, $m)) {
+            if ($m[1] === 'mynumber' && !$isPrivate) {
+                return;
+            }
+            $this->command($m[1], '', $session, $chatId);
         }
     }
 
