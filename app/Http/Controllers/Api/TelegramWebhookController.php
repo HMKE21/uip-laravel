@@ -4,21 +4,40 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\Bot\TelegramBotService;
+use App\Services\Bot\TelegramChatBotService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
- * POST /api/v1/bot/telegram/webhook — Telegram بيبعت التحديثات هنا.
- * التحقق: هيدر X-Telegram-Bot-Api-Secret-Token لازم يساوي TELEGRAM_WEBHOOK_SECRET (مقارنة ثابتة الزمن). من غيره = 403.
+ * POST /api/v1/bot/telegram/webhook       — بوت الأمان (UIPE Security)
+ * POST /api/v1/bot/telegram/chat-webhook  — بوت المحادثة العام (UIPE Assistant)
+ * التحقق: هيدر X-Telegram-Bot-Api-Secret-Token لازم يساوي سر البوت (مقارنة ثابتة الزمن). من غيره = 403.
  * بنرجّع 200 بسرعة والمعالجة بتتم بعد الرد (أو فورًا لو TELEGRAM_SYNC=true على استضافة مش بتدعم after-response).
  */
 class TelegramWebhookController extends Controller
 {
     public function handle(Request $request, TelegramBotService $bot)
     {
-        $secret = (string) config('bot.telegram.webhook_secret', '');
-        if (!config('bot.telegram.enabled', true) || $secret === '') {
+        return $this->process(
+            $request, (bool) config('bot.telegram.enabled', true), (string) config('bot.telegram.webhook_secret', ''),
+            'uipe_bot:tg_update:', fn (array $u) => $bot->handleUpdate($u)
+        );
+    }
+
+    public function handleChat(Request $request, TelegramChatBotService $bot)
+    {
+        $enabled = (bool) config('bot.enabled', true) && (bool) config('bot.chat_bot.enabled', true);
+
+        return $this->process(
+            $request, $enabled, (string) config('bot.chat_bot.webhook_secret', ''),
+            'uipe_bot:tgc_update:', fn (array $u) => $bot->handleUpdate($u)
+        );
+    }
+
+    private function process(Request $request, bool $enabled, string $secret, string $dedupePrefix, \Closure $handler)
+    {
+        if (!$enabled || $secret === '') {
             return response()->json(['ok' => false], 503);
         }
         if (!hash_equals($secret, (string) $request->header('X-Telegram-Bot-Api-Secret-Token', ''))) {
@@ -30,13 +49,13 @@ class TelegramWebhookController extends Controller
             return response()->json(['ok' => true]);
         }
         // Telegram بيعيد الإرسال لو التأخير زاد — ماتعالجش نفس التحديث مرتين.
-        if (!Cache::add('uipe_bot:tg_update:' . $uid, 1, now()->addMinutes(10))) {
+        if (!Cache::add($dedupePrefix . $uid, 1, now()->addMinutes(10))) {
             return response()->json(['ok' => true]);
         }
 
-        $run = function () use ($bot, $update) {
+        $run = function () use ($handler, $update) {
             try {
-                $bot->handleUpdate($update);
+                $handler($update);
             } catch (\Throwable $e) {
                 Log::warning('telegram update failed', ['e' => mb_substr($e->getMessage(), 0, 300), 'at' => $e->getFile() . ':' . $e->getLine()]);
             }

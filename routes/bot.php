@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\BotAdminController;
 use App\Http\Controllers\Api\BotChatController;
+use App\Http\Controllers\Api\BotLinkController;
 use App\Http\Controllers\Api\TelegramWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,10 +20,19 @@ Route::prefix('v1')->group(function () {
         Route::get('/history', [BotChatController::class, 'history']);
         Route::post('/feedback', [BotChatController::class, 'feedback']);
         Route::post('/reset', [BotChatController::class, 'reset']);
+        Route::get('/topics', [BotChatController::class, 'topics']);
     });
 
     // Telegram webhook (مفيش auth عادي — بيتأمّن بالسر في الهيدر)
     Route::post('/bot/telegram/webhook', [TelegramWebhookController::class, 'handle']);
+    Route::post('/bot/telegram/chat-webhook', [TelegramWebhookController::class, 'handleChat']);
+
+    // ربط حساب المستخدم ببوت المحادثة العام على Telegram (أي مستخدم مسجّل)
+    Route::prefix('bot/telegram')->middleware('uip.auth')->group(function () {
+        Route::post('/link-code', [BotLinkController::class, 'linkCode']);
+        Route::get('/linked', [BotLinkController::class, 'linked']);
+        Route::post('/unlink', [BotLinkController::class, 'unlink']);
+    });
 
     // إدارة (أدمن المنصة)
     Route::prefix('admin/bot')->middleware(['uip.auth', 'uip.admin'])->group(function () {

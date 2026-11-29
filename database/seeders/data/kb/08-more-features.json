@@ -1,0 +1,1136 @@
+[
+ {
+  "slug": "exam-timer-autosave",
+  "category": "exams",
+  "audience": null,
+  "title_ar": "التايمر والحفظ التلقائي في الامتحان",
+  "title_en": "Exam timer and auto-save",
+  "answer_ar": "- الوقت المتبقي بيتحسب على السيرفر مش على جهازك، فتغيير ساعة الجهاز أو عمل Refresh مبيزودش الوقت.\n- إجاباتك بتتحفظ تلقائيًا أول بأول، فلو النت قطع أو الصفحة اتقفلت ترجع تكمّل من نفس المحاولة (طالما الوقت لسه).\n- لما الوقت يخلص المحاولة بتتسلّم أوتوماتيك.\n- بعض الامتحانات ليها فترة سماح، والتسليم فيها ممكن يتعلّم متأخر وتتخصم عليه نسبة حسب إعدادات الامتحان.\nفضّل تتأكد من ثبات النت قبل ما تبدأ.",
+  "answer_en": "- The remaining time is computed on the server, not on your device, so changing your clock or refreshing doesn't add time.\n- Your answers are auto-saved as you go, so if the connection drops or the page closes you can resume the same attempt while time remains.\n- When time runs out the attempt is submitted automatically.\n- Some exams have a grace period; a submission in it may be marked late with a percentage penalty, depending on the exam settings.\nMake sure your connection is stable before you start.",
+  "questions_ar": [
+   "الوقت في الامتحان بيتحسب ازاي",
+   "الاجابات بتتحفظ لوحدها",
+   "النت قطع في نص الامتحان",
+   "لو عملت ريفريش في الامتحان",
+   "التسليم المتأخر وخصم الدرجات"
+  ],
+  "questions_en": [
+   "how is the exam time counted",
+   "are my answers saved automatically",
+   "internet dropped during the exam",
+   "what if I refresh during the exam",
+   "late submission penalty"
+  ],
+  "keywords": [
+   "timer",
+   "وقت",
+   "تايمر",
+   "autosave",
+   "حفظ",
+   "امتحان",
+   "exam",
+   "grace",
+   "سماح",
+   "late",
+   "متاخر"
+  ],
+  "links": [
+   {
+    "path": "/student/my-exams",
+    "label_ar": "امتحاناتي",
+    "label_en": "My exams"
+   }
+  ],
+  "related": [
+   "exam-interrupted",
+   "exams-how",
+   "exam-proctoring"
+  ],
+  "priority": 80
+ },
+ {
+  "slug": "exam-proctoring",
+  "category": "exams",
+  "audience": null,
+  "title_ar": "الكاميرا والتحقق من الهوية في الامتحانات",
+  "title_en": "Camera proctoring and identity check in exams",
+  "answer_ar": "المدرّس بيحدد لكل امتحان وضع المراقبة: بدون، اختياري، أو إجباري.\n- في الإجباري: لقطة كاميرا عند البداية ولقطات دورية أثناء الامتحان.\n- ممكن يطلب التحقق من الهوية قبل البدء بسيلفي (وأحيانًا صورة الكارنيه) ويراجعها المدرّس.\n- لازم تسمح للمتصفح باستخدام الكاميرا.\n- لو عندك عذر (مفيش كاميرا مثلًا) المدرّس يقدر يعفيك من المراقبة.\nالمنصة بتسجّل مخالفات زي الخروج من الصفحة أو الشاشة الكاملة أو النسخ واللصق، وتجاوز الحد المسموح بيسلّم المحاولة تلقائيًا.",
+  "answer_en": "The lecturer sets a proctoring mode per exam: off, optional or required.\n- Required: a camera snapshot at the start and periodic snapshots during the exam.\n- An identity check may be required before starting with a selfie (and optionally your ID card), reviewed by the lecturer.\n- You must allow the browser to use the camera.\n- If you have a valid reason (no camera, for example) the lecturer can waive proctoring for you.\nThe platform logs violations such as leaving the page, exiting fullscreen or copy/paste, and exceeding the allowed limit auto-submits the attempt.",
+  "questions_ar": [
+   "الكاميرا في الامتحان",
+   "ليه الامتحان طالب سيلفي",
+   "مفيش عندي كاميرا",
+   "التحقق من الهوية قبل الامتحان",
+   "الامتحان اتسلّم لوحده"
+  ],
+  "questions_en": [
+   "camera in the exam",
+   "why does the exam ask for a selfie",
+   "I don't have a camera",
+   "identity verification before exam",
+   "my exam was auto-submitted"
+  ],
+  "keywords": [
+   "proctoring",
+   "مراقبه",
+   "camera",
+   "كاميرا",
+   "identity",
+   "هويه",
+   "selfie",
+   "سيلفي",
+   "violation",
+   "مخالفه"
+  ],
+  "links": [
+   {
+    "path": "/student/my-exams",
+    "label_ar": "امتحاناتي",
+    "label_en": "My exams"
+   }
+  ],
+  "related": [
+   "exam-rules",
+   "exam-timer-autosave",
+   "exam-session-conflict"
+  ],
+  "priority": 78
+ },
+ {
+  "slug": "exam-session-conflict",
+  "category": "exams",
+  "audience": null,
+  "title_ar": "الامتحان فاتح من جهاز تاني",
+  "title_en": "Exam opened on another device",
+  "answer_ar": "المحاولة الواحدة لازم تتفتح من جهاز وتبويب واحد بس. لو فتحتها من جهاز تاني أو تبويب تاني بيتسجّل \"استيلاء على الجلسة\" وده بيتحسب مخالفة.\n- قفل أي تبويب أو جهاز تاني قبل ما تدخل.\n- كمّل من الجهاز اللي بدأت بيه.\n- لو اتحسبت مخالفة بالغلط، كلّم المدرّس، وفي صفحة الطعون تقدر تقدّم اعتراض على نتيجتك لو الامتحان بيسمح.",
+  "answer_en": "An attempt must be open on one device and one tab only. Opening it from another device or tab is logged as a \"session takeover\", which counts as a violation.\n- Close any other tab or device before entering.\n- Continue from the device you started on.\n- If a violation was recorded by mistake, contact your lecturer, and you can appeal your result if the exam allows appeals.",
+  "questions_ar": [
+   "الامتحان فاتح من جهاز تاني",
+   "استيلاء على الجلسة",
+   "اتسجلت عليا مخالفة",
+   "فتحت الامتحان في تبويبين",
+   "تقديم اعتراض على نتيجة امتحان"
+  ],
+  "questions_en": [
+   "exam open on another device",
+   "session takeover",
+   "a violation was recorded against me",
+   "I opened the exam in two tabs",
+   "appeal an exam result"
+  ],
+  "keywords": [
+   "session",
+   "جلسه",
+   "takeover",
+   "مخالفه",
+   "جهاز",
+   "tab",
+   "تبويب",
+   "appeal",
+   "اعتراض"
+  ],
+  "links": [
+   {
+    "path": "/student/my-exams",
+    "label_ar": "امتحاناتي",
+    "label_en": "My exams"
+   }
+  ],
+  "related": [
+   "exam-proctoring",
+   "exam-rules"
+  ],
+  "priority": 70
+ },
+ {
+  "slug": "exam-result-view",
+  "category": "exams",
+  "audience": null,
+  "title_ar": "أشوف نتيجة امتحاني فين؟",
+  "title_en": "Where do I see my exam result?",
+  "answer_ar": "بعد التسليم افتح امتحاناتي وادخل على الامتحان لتشوف المحاولة والنتيجة. ظهور النتيجة بيتحكم فيه المدرّس من إعداد \"ظهور النتيجة\":\n- ممكن تظهر مباشرة بعد التسليم أو بعد التصحيح.\n- أو يفضل مخفية لحد ما المدرّس ينشر النتائج يدويًا، وساعتها بيجيلك إشعار.\n- الأسئلة المقالية بتستنى التصحيح، والأسئلة الاختيارية بتتصحح أوتوماتيك.\n- لو فيه خصم تأخير هتلاقي الدرجة قبل الخصم وبعده.\nلو النتيجة مش ظاهرة، غالبًا لسه تحت التصحيح أو المدرّس لسه منشرهاش. ولو درجتك اتغيّرت بعد مراجعة هيجيلك إشعار.",
+  "answer_en": "After submitting, open My exams and select the exam to see the attempt and result. When the result appears is controlled by the lecturer through the result visibility setting:\n- It may appear right after submission or after grading.\n- Or it stays hidden until the lecturer publishes results manually, and you then get a notification.\n- Essay questions wait for grading, while objective questions are graded automatically.\n- If a late penalty applies you'll see the score before and after it.\nIf the result isn't visible, it's usually still being graded or the lecturer hasn't published it yet. If your grade changes after a review you'll be notified.",
+  "questions_ar": [
+   "فين نتيجة الامتحان",
+   "النتيجة مش ظاهرة",
+   "الدرجة لسه مظهرتش",
+   "ليه الدرجة اتخصم منها",
+   "exam result"
+  ],
+  "questions_en": [
+   "where is my exam result",
+   "result not showing",
+   "my grade hasn't appeared",
+   "why was my score reduced",
+   "exam score"
+  ],
+  "keywords": [
+   "result",
+   "نتيجه",
+   "درجه",
+   "score",
+   "grade",
+   "تصحيح",
+   "امتحان",
+   "exam",
+   "publish",
+   "نشر"
+  ],
+  "links": [
+   {
+    "path": "/student/my-exams",
+    "label_ar": "امتحاناتي",
+    "label_en": "My exams"
+   },
+   {
+    "path": "/student/grades",
+    "label_ar": "الدرجات",
+    "label_en": "Grades"
+   }
+  ],
+  "related": [
+   "exam-timer-autosave",
+   "staff-grading"
+  ],
+  "priority": 74
+ },
+ {
+  "slug": "stories-post",
+  "category": "communication",
+  "audience": null,
+  "title_ar": "ازاي أنزّل ستوري (Status)؟",
+  "title_en": "How do I post a story (status)?",
+  "answer_ar": "الستوري بتظهر في المراسلات وبتختفي لوحدها.\n1. افتح المراسلات واضغط إضافة ستوري.\n2. اختار النوع: نص (بخلفية وخط)، صورة، أو فيديو، وممكن تضيف تعليق.\n3. حدّد الجمهور: جهات اتصالك، الكل، ناس محددين، أو الكل ما عدا ناس معيّنين.\n4. اختار المدة: 6 أو 12 أو 24 أو 48 ساعة، وفعّل أو اقفل الردود.\nالمحتوى بيتفحص زي أي محتوى تاني على المنصة قبل ما يتنشر.",
+  "answer_en": "Stories live in Messages and disappear on their own.\n1. Open Messages and tap add story.\n2. Pick the type: text (with background and font), image or video, and optionally add a caption.\n3. Choose the audience: your contacts, everyone, selected people, or everyone except some people.\n4. Choose the duration: 6, 12, 24 or 48 hours, and enable or disable replies.\nContent is scanned like any other content on the platform before it's published.",
+  "questions_ar": [
+   "ازاي انزل ستوري",
+   "اعمل status",
+   "ستوري لناس محددة بس",
+   "مدة الستوري",
+   "اقفل الردود على الستوري"
+  ],
+  "questions_en": [
+   "how to post a story",
+   "create a status",
+   "share a story with selected people only",
+   "story duration",
+   "turn off story replies"
+  ],
+  "keywords": [
+   "story",
+   "ستوري",
+   "status",
+   "حاله",
+   "استوري",
+   "audience",
+   "جمهور",
+   "expire",
+   "ينتهي"
+  ],
+  "links": [
+   {
+    "path": "/student/messages",
+    "label_ar": "المراسلات",
+    "label_en": "Messages"
+   }
+  ],
+  "related": [
+   "stories-privacy",
+   "messaging",
+   "content-blocked"
+  ],
+  "priority": 68
+ },
+ {
+  "slug": "stories-privacy",
+  "category": "communication",
+  "audience": null,
+  "title_ar": "مين شاف الستوري بتاعتي وإزاي أتحكم فيها؟",
+  "title_en": "Who viewed my story and how do I control it?",
+  "answer_ar": "- صاحب الستوري بس هو اللي يشوف مين شاف ستوريه.\n- تقدر تحذف الستوري في أي وقت، وبتتحذف لوحدها بعد انتهاء المدة.\n- اللي بيشوف الستوري يقدر يتفاعل بإيموجي، ولو الردود مفعّلة يرد وردّه بيوصل كرسالة في الشات المباشر معاك.\n- تقدر تكتم ستوري شخص معيّن من غير ما تلغي المتابعة، وتفك الكتم وقت ما تحب.\nلو مش عايز حد يشوف ستوريك اختار جمهور محدد أو استثني الشخص ده.",
+  "answer_en": "- Only the story's owner can see who viewed it.\n- You can delete a story at any time, and it disappears automatically when it expires.\n- Viewers can react with an emoji, and if replies are enabled their reply arrives as a message in your direct chat.\n- You can mute a specific person's stories without unfollowing and unmute anytime.\nIf you don't want someone to see your story, pick a selected audience or exclude that person.",
+  "questions_ar": [
+   "مين شاف الستوري بتاعتي",
+   "اكتم ستوري حد",
+   "احذف الستوري",
+   "رد على ستوري",
+   "اخفي الستوري عن شخص"
+  ],
+  "questions_en": [
+   "who viewed my story",
+   "mute someone's story",
+   "delete my story",
+   "reply to a story",
+   "hide my story from someone"
+  ],
+  "keywords": [
+   "story",
+   "ستوري",
+   "viewers",
+   "مشاهدين",
+   "mute",
+   "كتم",
+   "react",
+   "تفاعل",
+   "reply",
+   "رد"
+  ],
+  "links": [
+   {
+    "path": "/student/messages",
+    "label_ar": "المراسلات",
+    "label_en": "Messages"
+   }
+  ],
+  "related": [
+   "stories-post",
+   "messaging"
+  ],
+  "priority": 64
+ },
+ {
+  "slug": "share-links-manage",
+  "category": "student",
+  "audience": null,
+  "title_ar": "إدارة روابط المشاركة لملفاتي",
+  "title_en": "Managing share links for my files",
+  "answer_ar": "من \"جهازي\" تقدر تشارك ملف أو فولدر برابط، ومن صفحة روابطي المشاركة تتحكم فيها:\n- تحط باسورد للرابط، أو تطلب من الزائر بياناته (اسم + إيميل + موبايل) قبل الفتح.\n- توقف الرابط مؤقتًا وترجّعه، أو تلغيه نهائيًا.\n- تشوف مين فتح الرابط وإيه اللي عمله (معاينة، تنزيل، باسورد غلط) وتمسح السجل.\n- تغيير الباسورد أو تفعيل طلب البيانات بيقفل الجلسات القديمة للزوار.\nإدارة المنصة ممكن تحدد أقصى عدد روابط ومدتها أو توقف المشاركة، ولو اتقفلت الروابط العامة بترجع خطأ.",
+  "answer_en": "From My PC you can share a file or folder with a link, and from the My shared links page you control it:\n- Add a password to the link, or require visitor details (name + email + phone) before opening.\n- Pause and resume a link, or revoke it permanently.\n- See who opened the link and what they did (preview, download, wrong password) and clear the log.\n- Changing the password or enabling visitor details ends old visitor sessions.\nPlatform admins may limit the number and lifetime of links or turn sharing off, in which case public links return an error.",
+  "questions_ar": [
+   "ازاي احط باسورد على رابط المشاركة",
+   "مين فتح الرابط بتاعي",
+   "اوقف رابط مشاركة",
+   "الرابط بيطلب بيانات",
+   "share link password"
+  ],
+  "questions_en": [
+   "how to password-protect a share link",
+   "who opened my link",
+   "pause a share link",
+   "link asks for visitor details",
+   "revoke a shared link"
+  ],
+  "keywords": [
+   "share",
+   "مشاركه",
+   "link",
+   "رابط",
+   "password",
+   "باسورد",
+   "visitor",
+   "زائر",
+   "pause",
+   "ايقاف",
+   "drive",
+   "جهازي"
+  ],
+  "links": [
+   {
+    "path": "/my-pc",
+    "label_ar": "جهازي My PC",
+    "label_en": "My PC"
+   }
+  ],
+  "related": [
+   "my-pc",
+   "share-link-visitor",
+   "troubleshoot-upload"
+  ],
+  "priority": 70
+ },
+ {
+  "slug": "share-link-visitor",
+  "category": "troubleshooting",
+  "audience": null,
+  "title_ar": "فتحت رابط مشاركة وطلب مني باسورد أو بياناتي",
+  "title_en": "I opened a share link and it asks for a password or my details",
+  "answer_ar": "صاحب الملف هو اللي حدد الحماية دي:\n- لو طلب باسورد: اطلبه من صاحب الرابط. بعد عدة محاولات غلط (حوالي 6 كل 15 دقيقة) بتتقفل المحاولات مؤقتًا فاستنى شوية.\n- لو طلب بيانات (اسم وإيميل وموبايل): ادخلها عشان تعدّي، وصاحب الرابط هيشوف إنك فتحته.\n- لو الرابط بيقول إنه موقوف أو منتهي أو ملغي، اطلب رابط جديد من صاحبه.\nعنوان الـ IP بتاعك بيتسجّل مخفي جزئيًا في سجل الفتح.",
+  "answer_en": "The file owner chose this protection:\n- If it asks for a password: ask the link owner. After several wrong attempts (about 6 per 15 minutes) attempts are temporarily locked, so wait a bit.\n- If it asks for details (name, email, phone): enter them to continue; the owner will see that you opened it.\n- If the link says it is paused, expired or revoked, ask the owner for a new one.\nYour IP address is stored partially masked in the access log.",
+  "questions_ar": [
+   "رابط مشاركة بيطلب باسورد",
+   "الباسورد غلط ومش بيفتح",
+   "الرابط منتهي",
+   "ليه بيطلبوا بياناتي",
+   "shared link password"
+  ],
+  "questions_en": [
+   "a share link asks for a password",
+   "password rejected",
+   "the link has expired",
+   "why does it ask for my details",
+   "shared file link not opening"
+  ],
+  "keywords": [
+   "share",
+   "مشاركه",
+   "رابط",
+   "link",
+   "password",
+   "باسورد",
+   "expired",
+   "منتهي",
+   "visitor",
+   "زائر"
+  ],
+  "links": [],
+  "related": [
+   "share-links-manage"
+  ],
+  "priority": 62
+ },
+ {
+  "slug": "vpn-blocked",
+  "category": "security",
+  "audience": null,
+  "title_ar": "ليه المنصة قافلة عليا لما بشغّل VPN؟",
+  "title_en": "Why is the platform blocked when I use a VPN?",
+  "answer_ar": "ممكن إدارة المنصة تكون مفعّلة حظر شبكات الإخفاء (VPN / Proxy / Tor) لحماية الحسابات، وساعتها الطلبات من الشبكات دي بتتقفل برسالة 403.\n1. اقفل الـ VPN أو الـ Proxy وجرّب تاني على الإنترنت العادي.\n2. لو بتستخدم شبكة جامعة أو شركة بتعدّي على بروكسي، بلّغ مسؤول الشبكة.\n3. لو لازم تستخدمها، اطلب من أدمن المنصة يضيف الـ IP للقائمة المسموح بها.\nالكشف بأفضل جهد، فممكن أحيانًا يتحظر IP عادي بالغلط — ابعت الـ IP للدعم.",
+  "answer_en": "Platform admins may enable blocking of anonymising networks (VPN / proxy / Tor) to protect accounts; requests from them then get a 403 response.\n1. Turn the VPN/proxy off and try again on your normal connection.\n2. If your university or company network goes through a proxy, tell your network administrator.\n3. If you must use one, ask the platform admin to allow your IP.\nDetection is best-effort, so an ordinary IP may occasionally be blocked by mistake — send the IP to support.",
+  "questions_ar": [
+   "VPN مش شغال مع المنصة",
+   "المنصة بتقولي 403 مع الفي بي ان",
+   "محظور بسبب البروكسي",
+   "anonymizer blocked",
+   "استخدم Tor"
+  ],
+  "questions_en": [
+   "the platform does not work with my VPN",
+   "403 when using a VPN",
+   "blocked because of a proxy",
+   "anonymizer blocked",
+   "using Tor"
+  ],
+  "keywords": [
+   "vpn",
+   "فى بى ان",
+   "proxy",
+   "بروكسي",
+   "tor",
+   "anonymizer",
+   "403",
+   "blocked",
+   "محظور",
+   "ip"
+  ],
+  "links": [],
+  "related": [
+   "access-blocked",
+   "troubleshoot-errors"
+  ],
+  "priority": 72
+ },
+ {
+  "slug": "sec-network-control",
+  "category": "security-internal",
+  "audience": "security_admin,security_officer,admin",
+  "title_ar": "التحكم في الشبكة: قائمة الموثوقين وحظر النطاقات",
+  "title_en": "Network control: trusted list and range blocking",
+  "answer_ar": "من صفحة Network Control تقدر:\n- تضيف IP أو نطاق CIDR لقائمة \"لا تحظر أبدًا\" (بمدة اختيارية)، وده بيتخطّى الحظر اليدوي والتلقائي وحظر الدولة وحدود المعدل.\n- تحظر IP أو نطاق بمدة تنتهي لوحدها، وتستورد قايمة حتى 5000 سطر مع معاينة قبل الحفظ.\n- تعمل قواعد حد معدل لمسارات معيّنة (429 أو حظر الـ IP لفترة).\n- تحظر أو تفك دولة بسرعة.\nالقراءة لأي موظف أمن، والكتابة لأدمن الأمان والأدمن بس.",
+  "answer_en": "On the Network Control page you can:\n- Add an IP or CIDR range to the \"never block\" list (with an optional duration), which bypasses manual/automatic blocks, country blocking and rate limits.\n- Block an IP or range for a duration that expires automatically, and bulk-import up to 5000 lines with a dry-run preview.\n- Create per-path rate rules (429 or block the IP for a while).\n- Block or unblock a country quickly.\nReading is open to any security staff; writing is limited to security admins and admins.",
+  "questions_ar": [
+   "اضيف IP موثوق",
+   "احظر نطاق IP",
+   "استيراد قايمة حظر",
+   "قواعد حد المعدل",
+   "network control"
+  ],
+  "questions_en": [
+   "add a trusted IP",
+   "block an IP range",
+   "bulk import a block list",
+   "rate limit rules",
+   "network control page"
+  ],
+  "keywords": [
+   "network",
+   "شبكه",
+   "cidr",
+   "trusted",
+   "موثوق",
+   "block",
+   "حظر",
+   "rate",
+   "معدل",
+   "ip"
+  ],
+  "links": [
+   {
+    "path": "/security/network-control",
+    "label_ar": "التحكم في الشبكة",
+    "label_en": "Network control"
+   }
+  ],
+  "related": [
+   "sec-ip-check",
+   "sec-sessions-logs",
+   "vpn-blocked"
+  ],
+  "priority": 66
+ },
+ {
+  "slug": "mail-undo-schedule",
+  "category": "communication",
+  "audience": null,
+  "title_ar": "التراجع عن الإرسال وجدولة الرسائل والتأجيل",
+  "title_en": "Undo send, scheduled send and snooze",
+  "answer_ar": "في بريد UIPE:\n- **التراجع عن الإرسال**: من الإعدادات تحدد مهلة من 0 لـ 30 ثانية تقدر فيها تلغي الرسالة بعد الضغط على إرسال.\n- **الجدولة**: اختار وقت إرسال لاحق (من 30 ثانية لحد سنة)، والرسالة بتستنى في مجلد المجدول وتقدر تلغيها وترجع مسودة.\n- **التأجيل (Snooze)**: بتخفي رسالة من الوارد لحد وقت تحدده وترجع غير مقروءة.\nلو الإرسال المجدول فشل بترجع الرسالة مسودة ومعاها سبب الخطأ.",
+  "answer_en": "In UIPE Mail:\n- **Undo send**: in settings, choose a 0–30 second window to cancel a message after pressing send.\n- **Scheduled send**: choose a later time (from 30 seconds up to a year); the message waits in the Scheduled folder and you can cancel it back to a draft.\n- **Snooze**: hide a message from the inbox until a time you set; it returns as unread.\nIf a scheduled delivery fails the message goes back to drafts with the error reason.",
+  "questions_ar": [
+   "ازاي الغي رسالة بعد ما بعتها",
+   "جدولة ايميل",
+   "اجّل رسالة",
+   "undo send",
+   "schedule email"
+  ],
+  "questions_en": [
+   "how to unsend an email",
+   "schedule an email",
+   "snooze a message",
+   "undo send in mail",
+   "send later"
+  ],
+  "keywords": [
+   "mail",
+   "بريد",
+   "ايميل",
+   "undo",
+   "تراجع",
+   "schedule",
+   "جدوله",
+   "snooze",
+   "تاجيل"
+  ],
+  "links": [
+   {
+    "path": "/student/university-email",
+    "label_ar": "بريدي الجامعي",
+    "label_en": "University email"
+   }
+  ],
+  "related": [
+   "mail-filters-signatures",
+   "mail-cant-send"
+  ],
+  "priority": 64
+ },
+ {
+  "slug": "mail-filters-signatures",
+  "category": "communication",
+  "audience": null,
+  "title_ar": "الفلاتر والتوقيعات والقوالب في البريد",
+  "title_en": "Mail filters, signatures and templates",
+  "answer_ar": "- **الفلاتر**: بتحدد شروط (من، إلى، الموضوع، كلمات موجودة أو غير موجودة، فيه مرفق) — كل الشروط لازم تتحقق — وإجراءات (تسمية، أرشفة، تعليم كمقروء، نجمة، سبام، حذف)، وتقدر تطبّق الفلتر على آخر 500 رسالة في الوارد.\n- **التوقيعات**: لحد 20 توقيع، تختار واحد للرسائل الجديدة وواحد للردود.\n- **القوالب**: لحد 50 قالب رد جاهز بموضوع ونص.",
+  "answer_en": "- **Filters**: set conditions (from, to, subject, has words, doesn't have words, has attachment) — all conditions must match — and actions (label, archive, mark read, star, spam, trash); you can apply a filter to the last 500 inbox messages.\n- **Signatures**: up to 20, choose one for new messages and one for replies.\n- **Templates**: up to 50 ready-made messages with a subject and body.",
+  "questions_ar": [
+   "ازاي اعمل فلتر في الايميل",
+   "اضيف توقيع",
+   "قوالب ردود جاهزة",
+   "ارشفة تلقائية للرسايل",
+   "mail filter"
+  ],
+  "questions_en": [
+   "how to create a mail filter",
+   "add an email signature",
+   "canned responses templates",
+   "auto-archive messages",
+   "mail rules"
+  ],
+  "keywords": [
+   "filter",
+   "فلتر",
+   "signature",
+   "توقيع",
+   "template",
+   "قالب",
+   "mail",
+   "بريد",
+   "rule",
+   "قاعده"
+  ],
+  "links": [
+   {
+    "path": "/student/university-email",
+    "label_ar": "بريدي الجامعي",
+    "label_en": "University email"
+   }
+  ],
+  "related": [
+   "mail-undo-schedule",
+   "mail-vacation-portability"
+  ],
+  "priority": 62
+ },
+ {
+  "slug": "mail-vacation-portability",
+  "category": "communication",
+  "audience": null,
+  "title_ar": "الرد التلقائي واستيراد وتصدير البريد",
+  "title_en": "Vacation auto-reply and mail import/export",
+  "answer_ar": "- **الرد التلقائي (إجازة)**: فعّله بموضوع ونص ومدة اختيارية. بيرد مرة واحدة لكل مرسل كل 4 أيام، ومبيردش على الرسائل التلقائية أو no-reply.\n- **الاستيراد**: ارفع ملف mbox أو eml (لحد 100MB وحد أقصى 5000 رسالة) إلى الوارد أو الأرشيف، والرسايل المكررة بتتجاهل.\n- **التصدير**: نزّل بريدك كملف mbox (بالمرفقات) أو json (من غير مرفقات) لمجلد معيّن أو الكل.",
+  "answer_en": "- **Vacation auto-reply**: enable it with a subject, body and optional date range. It replies once per sender every 4 days and never to automated or no-reply messages.\n- **Import**: upload an mbox or eml file (up to 100MB and 5000 messages) into Inbox or Archive; duplicates are skipped.\n- **Export**: download your mail as mbox (with attachments) or json (without attachments) for one folder or all.",
+  "questions_ar": [
+   "رد تلقائي في الاجازة",
+   "استورد رسايل من جيميل",
+   "نزّل نسخة من بريدي",
+   "vacation responder",
+   "export my mail"
+  ],
+  "questions_en": [
+   "set an out of office reply",
+   "import emails from another account",
+   "download a copy of my mailbox",
+   "vacation responder",
+   "export my mail"
+  ],
+  "keywords": [
+   "vacation",
+   "اجازه",
+   "auto reply",
+   "رد تلقائي",
+   "import",
+   "استيراد",
+   "export",
+   "تصدير",
+   "mbox",
+   "mail"
+  ],
+  "links": [
+   {
+    "path": "/student/university-email",
+    "label_ar": "بريدي الجامعي",
+    "label_en": "University email"
+   }
+  ],
+  "related": [
+   "mail-filters-signatures"
+  ],
+  "priority": 60
+ },
+ {
+  "slug": "mail-confidential",
+  "category": "communication",
+  "audience": null,
+  "title_ar": "الوضع السري في البريد",
+  "title_en": "Confidential mode in mail",
+  "answer_ar": "لما ترسل لزميل جوه المنصة تقدر تفعّل الوضع السري:\n- تحدد مدة صلاحية بالأيام تنتهي بعدها الرسالة.\n- تقدر تضيف رمز دخول (Passcode) لازم المستلم يدخله عشان يفتحها.\nالوضع ده متاح للمستلمين الداخليين بس، ومش بيمنع المستلم من أخذ لقطة شاشة، فاستخدمه كطبقة حماية إضافية مش بديل للثقة.",
+  "answer_en": "When sending to someone inside the platform you can enable confidential mode:\n- Set an expiry in days after which the message is no longer available.\n- Add a passcode the recipient must enter to open it.\nIt's available for internal recipients only and doesn't stop screenshots, so treat it as an extra layer rather than a guarantee.",
+  "questions_ar": [
+   "رسالة سرية",
+   "احط كود على الايميل",
+   "رسالة بتنتهي بعد مدة",
+   "confidential mail",
+   "passcode email"
+  ],
+  "questions_en": [
+   "send a confidential email",
+   "add a passcode to an email",
+   "message that expires",
+   "confidential mode",
+   "self-destructing email"
+  ],
+  "keywords": [
+   "confidential",
+   "سري",
+   "passcode",
+   "كود",
+   "expire",
+   "انتهاء",
+   "mail",
+   "بريد"
+  ],
+  "links": [
+   {
+    "path": "/student/university-email",
+    "label_ar": "بريدي الجامعي",
+    "label_en": "University email"
+   }
+  ],
+  "related": [
+   "mail-undo-schedule"
+  ],
+  "priority": 56
+ },
+ {
+  "slug": "calls-troubleshoot",
+  "category": "troubleshooting",
+  "audience": null,
+  "title_ar": "المكالمة الصوتية مش بتتوصل أو بتقطع",
+  "title_en": "Voice call won't connect or drops",
+  "answer_ar": "جرّب:\n1. المكالمات 1:1 جوه المحادثات المباشرة بس (مش الجروبات)، والفيديو ممكن يكون مقفول.\n2. اسمح للمتصفح باستخدام الميكروفون.\n3. على شبكة الموبايل أحيانًا المكالمة بتفشل لو إدارة المنصة مظبّطتش خادم TURN — جرّب Wi‑Fi وبلّغ الدعم.\n4. لو الطرف التاني معندوش رد خلال حوالي 45 ثانية المكالمة بتتسجّل فائتة.\n5. لو الطرف التاني في مكالمة تانية هتظهر مشغول.\n6. لو فاتح المنصة في أكتر من تبويب، الرنّة بتتقفل في الباقي لما حد يرد.",
+  "answer_en": "Try:\n1. Calls are 1:1 inside direct chats only (not groups), and video may be disabled.\n2. Allow the browser to use the microphone.\n3. On mobile data a call can fail if the platform's TURN server isn't configured — try Wi‑Fi and report it to support.\n4. If the other person doesn't answer within about 45 seconds the call is logged as missed.\n5. If they're on another call you'll see busy.\n6. If you have the platform open in several tabs, ringing stops in the others once one answers.",
+  "questions_ar": [
+   "المكالمة مش بتشتغل",
+   "مفيش صوت في المكالمة",
+   "المكالمة بتفشل على الموبايل",
+   "call failed",
+   "الرنة مش بتظهر"
+  ],
+  "questions_en": [
+   "call won't connect",
+   "no sound in the call",
+   "call fails on mobile data",
+   "call failed",
+   "I don't hear ringing"
+  ],
+  "keywords": [
+   "call",
+   "مكالمه",
+   "voice",
+   "صوت",
+   "mic",
+   "ميكروفون",
+   "turn",
+   "connect",
+   "فشل"
+  ],
+  "links": [
+   {
+    "path": "/student/messages",
+    "label_ar": "المراسلات",
+    "label_en": "Messages"
+   }
+  ],
+  "related": [
+   "voice-calls",
+   "troubleshoot-errors"
+  ],
+  "priority": 70
+ },
+ {
+  "slug": "username-search",
+  "category": "account",
+  "audience": null,
+  "title_ar": "الـ @username والبحث عن ناس",
+  "title_en": "Your @username and searching for people",
+  "answer_ar": "- تقدر تعمل لنفسك @username فريد من إعدادات الحساب، والمنصة بتشيّك لو متاح وتقترح بدائل، وفيه مدة لازم تستناها قبل ما تغيّره تاني.\n- البحث العام بيدوّر على أشخاص ومشاريع وجامعات.\n- تقدر تبدأ محادثة مباشرة بالـ username أو الإيميل.\n- الضغط على @username في الشات بيفتح كارت الشخص.\nتقدر تمسح الـ username في أي وقت.",
+  "answer_en": "- You can create a unique @username from your account settings; the platform checks availability and suggests alternatives, and there's a waiting period before you can change it again.\n- Global search looks for people, projects and universities.\n- You can start a direct chat with a username or an email.\n- Tapping an @username in chat opens the person's card.\nYou can remove your username at any time.",
+  "questions_ar": [
+   "ازاي اعمل يوزرنيم",
+   "ابحث عن شخص",
+   "غيرت اليوزرنيم ومش قادر اغيره تاني",
+   "@username",
+   "search for a person"
+  ],
+  "questions_en": [
+   "how do I set a username",
+   "find a person",
+   "I can't change my username again",
+   "@username",
+   "search people"
+  ],
+  "keywords": [
+   "username",
+   "يوزرنيم",
+   "@",
+   "search",
+   "بحث",
+   "people",
+   "اشخاص",
+   "handle"
+  ],
+  "links": [
+   {
+    "path": "/student/settings",
+    "label_ar": "الإعدادات",
+    "label_en": "Settings"
+   }
+  ],
+  "related": [
+   "messaging",
+   "profile-portfolio"
+  ],
+  "priority": 64
+ },
+ {
+  "slug": "workspace-site",
+  "category": "platform",
+  "audience": null,
+  "title_ar": "مساحات العمل والموقع الخاص بالمؤسسة (/w/…)",
+  "title_en": "Organisation workspaces and their own site (/w/…)",
+  "answer_ar": "المنصة بتسمح لكل مؤسسة أو عميل يبقى ليه مساحة عمل بهوية مستقلة:\n- رابط جاهز على الشكل /w/اسم-المساحة وصفحة دخول خاصة /w/اسم-المساحة/login. الاسم من 3 لـ 40 حرف إنجليزي صغير وأرقام وشرطة، ويقبل أرقام بس.\n- موقع قابل للتخصيص من قوالب جاهزة (كلاسيك، مينيمال، بولد، كامبس، بيزنس): ألوان، خطوط، نصوص، أقسام الصفحة الرئيسية.\n- مسودة ومعاينة قبل النشر، وسجل نسخ تقدر ترجع لأي نسخة منه.\n- ممكن ربط دومين خاص بالمؤسسة.\nالتفاصيل بتظهر في مساحات العمل لو حسابك مسؤول عن مساحة.",
+  "answer_en": "The platform lets each organisation or client have a workspace with its own identity:\n- A ready link like /w/workspace-name and a dedicated sign-in page /w/workspace-name/login. The name is 3–40 lowercase letters, digits and dashes, and numbers-only are allowed.\n- A customisable site from ready templates (classic, minimal, bold, campus, business): colours, fonts, texts and home page sections.\n- Draft and preview before publishing, plus a version history you can restore from.\n- A custom domain can be connected.\nThe details appear in Workspaces if your account manages one.",
+  "questions_ar": [
+   "ايه هي مساحة العمل",
+   "اعمل موقع لشركتي",
+   "/w/ رابط المؤسسة",
+   "white label",
+   "ربط دومين خاص"
+  ],
+  "questions_en": [
+   "what is a workspace",
+   "build a site for my company",
+   "the /w/ organisation link",
+   "white label",
+   "connect a custom domain"
+  ],
+  "keywords": [
+   "workspace",
+   "مساحه",
+   "tenant",
+   "موقع",
+   "site",
+   "template",
+   "قالب",
+   "domain",
+   "دومين",
+   "white label",
+   "w"
+  ],
+  "links": [
+   {
+    "path": "/workspace",
+    "label_ar": "مساحة العمل",
+    "label_en": "Workspace"
+   }
+  ],
+  "related": [
+   "workspace-login",
+   "platform-features"
+  ],
+  "priority": 62
+ },
+ {
+  "slug": "workspace-login",
+  "category": "account",
+  "audience": null,
+  "title_ar": "تسجيل الدخول لمساحة عمل (رابط /w/…)",
+  "title_en": "Signing in to an organisation workspace (/w/… link)",
+  "answer_ar": "لو مؤسستك ادّتك رابط مساحة عمل:\n- ادخل من رابط المؤسسة نفسه، مش من الصفحة الرئيسية للمنصة.\n- طريقة الدخول بتختلف حسب إعدادات مؤسستك: ممكن كلمة سر، أو رابط سحري (Magic link) على الإيميل، أو تسجيل دخول موحّد SSO.\n- لو وصلك دعوة بالإيميل، افتح رابط الدعوة وكمّل التسجيل.\n- لو نسيت كلمة السر استخدم نسيت كلمة السر من نفس صفحة المؤسسة.\nلو الدخول مش شغال، كلّم مسؤول مؤسستك.",
+  "answer_en": "If your organisation gave you a workspace link:\n- Sign in from the organisation's own link, not the main platform page.\n- The sign-in method depends on your organisation's settings: a password, an email magic link, or single sign-on (SSO).\n- If you received an email invitation, open the invite link and finish signing up.\n- If you forgot your password use forgot password from the same organisation page.\nIf sign-in doesn't work, contact your organisation's administrator.",
+  "questions_ar": [
+   "ازاي ادخل على مساحة شركتي",
+   "الدخول بالـ SSO",
+   "رابط سحري للدخول",
+   "وصلتني دعوة من مؤسسة",
+   "workspace login"
+  ],
+  "questions_en": [
+   "how do I sign in to my company workspace",
+   "sign in with SSO",
+   "magic link login",
+   "I received an invite from an organisation",
+   "workspace login"
+  ],
+  "keywords": [
+   "login",
+   "دخول",
+   "sso",
+   "magic",
+   "رابط سحري",
+   "invite",
+   "دعوه",
+   "workspace",
+   "مساحه"
+  ],
+  "links": [],
+  "related": [
+   "workspace-site",
+   "login"
+  ],
+  "priority": 60
+ },
+ {
+  "slug": "drive-admin-control",
+  "category": "admin",
+  "audience": "admin",
+  "title_ar": "التحكم في \"جهازي\" من لوحة الأدمن",
+  "title_en": "Controlling My PC from the admin panel",
+  "answer_ar": "أدمن المنصة يقدر يتحكم في خدمة \"جهازي\":\n- حصة التخزين: عامة، أو حسب الدور، أو مخصصة لمستخدم (الصفر = بلا حد).\n- حالة المستخدم: نشط، قراءة فقط (عرض وتنزيل بس)، أو مقفول، وكمان منع رفع أو منع مشاركة لمستخدم بعينه.\n- مفاتيح عامة: إيقاف جهازي بالكامل برسالة صيانة، أو الرفع، أو المشاركة، أو الأرشفة، أو التيرمنال.\n- امتدادات ملفات ممنوعة، وحدود للروابط (أقصى عدد وأقصى مدة، ومنع \"بدون انتهاء\").\nكل فتح أو تنزيل أو حذف أو تغيير حد بيتسجّل في سجل التدقيق.",
+  "answer_en": "Platform admins can control the My PC service:\n- Storage quota: global, per role, or custom per user (0 = unlimited).\n- User state: active, read-only (view and download only) or blocked, plus blocking uploads or sharing for a specific user.\n- Global switches: turn off My PC entirely with a maintenance message, or uploads, sharing, archiving or the terminal.\n- Blocked file extensions, and link limits (max count, max duration, no \"never expires\").\nEvery open, download, delete or limit change is recorded in the audit log.",
+  "questions_ar": [
+   "احدد مساحة تخزين لمستخدم",
+   "اقفل جهازي لمستخدم",
+   "امنع رفع ملفات exe",
+   "ايقاف المشاركة في جهازي",
+   "drive quota"
+  ],
+  "questions_en": [
+   "set a storage quota for a user",
+   "block a user's My PC",
+   "block exe uploads",
+   "turn off sharing in My PC",
+   "drive quota admin"
+  ],
+  "keywords": [
+   "drive",
+   "جهازي",
+   "quota",
+   "حصه",
+   "تخزين",
+   "admin",
+   "ادمن",
+   "readonly",
+   "blocked",
+   "extensions"
+  ],
+  "links": [
+   {
+    "path": "/admin/drive-control",
+    "label_ar": "التحكم في جهازي",
+    "label_en": "My PC control"
+   }
+  ],
+  "related": [
+   "admin-users-roles",
+   "share-links-manage"
+  ],
+  "priority": 58
+ },
+ {
+  "slug": "dev-app-review",
+  "category": "institutions",
+  "audience": null,
+  "title_ar": "مراجعة تطبيقات المطوّرين قبل التفعيل",
+  "title_en": "Developer app review before activation",
+  "answer_ar": "ممكن إدارة المنصة تطلب مراجعة التطبيقات قبل ما تشتغل (بوضع: إيقاف، للحسّاس بس، أو للكل).\n- المطوّر يبعت طلب مراجعة ومعاه مبرر من 10 لـ 500 حرف، وممكن يسحبه.\n- الأدمن يوافق (بعد مراجعة تفاصيل التطبيق) أو يرفض بملاحظة.\n- التطبيق غير المعتمد بيرجع خطأ app_not_approved عند تسجيل الدخول به أو استخدام التوكنز، ماعدا صاحب التطبيق نفسه.\nالتطبيقات القديمة اتعلّمت معتمدة تلقائيًا عشان مفيش تكامل شغال يقف.",
+  "answer_en": "Platform admins can require apps to be reviewed before they work (mode: off, sensitive only, or all).\n- The developer submits a review request with a 10–500 character justification, and can withdraw it.\n- An admin approves (after reviewing the app details) or rejects with a note.\n- An unapproved app returns an app_not_approved error for sign-in or token use, except for the app's own owner.\nExisting apps were marked approved automatically so no working integration breaks.",
+  "questions_ar": [
+   "تطبيقي بيرجع app_not_approved",
+   "ازاي اطلب مراجعة لتطبيقي",
+   "موافقة على تطبيق مطوّر",
+   "app review",
+   "oauth app not approved"
+  ],
+  "questions_en": [
+   "my app returns app_not_approved",
+   "how do I request an app review",
+   "approve a developer app",
+   "app review process",
+   "oauth app not approved"
+  ],
+  "keywords": [
+   "app",
+   "تطبيق",
+   "review",
+   "مراجعه",
+   "developer",
+   "مطور",
+   "oauth",
+   "approved",
+   "api"
+  ],
+  "links": [],
+  "related": [
+   "dev-center-what"
+  ],
+  "priority": 58
+ },
+ {
+  "slug": "dev-center-what",
+  "category": "institutions",
+  "audience": null,
+  "title_ar": "مركز المطوّرين (Developer Center)",
+  "title_en": "Developer Center",
+  "answer_ar": "مركز المطوّرين بيخلّيك تربط أنظمتك بـ UIPE:\n- تسجيل تطبيقات والحصول على مفاتيح وتوكنز، وإعداد Webhooks.\n- متابعة سجل الطلبات والاستهلاك.\n- مساحات عمل (Workspaces) بهوية مستقلة لعملائك، وكل مساحة معزولة عن الباقي.\n- الموافقة على التطبيقات ممكن تكون مطلوبة حسب سياسة المنصة.\nالمفاتيح والأسرار بتتعامل زي كلمة السر: متشاركهاش ومتحطهاش في كود عام.",
+  "answer_en": "The Developer Center lets you connect your systems to UIPE:\n- Register apps, get keys and tokens, and set up webhooks.\n- Follow request logs and usage.\n- Workspaces with their own identity for your clients, each isolated from the others.\n- App approval may be required depending on platform policy.\nTreat keys and secrets like passwords: never share them or put them in public code.",
+  "questions_ar": [
+   "ايه هو مركز المطورين",
+   "ازاي اجيب API key",
+   "اعمل webhook",
+   "developer center",
+   "ربط نظامي بـ UIPE"
+  ],
+  "questions_en": [
+   "what is the developer center",
+   "how do I get an API key",
+   "set up a webhook",
+   "developer center",
+   "integrate my system with UIPE"
+  ],
+  "keywords": [
+   "developer",
+   "مطور",
+   "api",
+   "key",
+   "مفتاح",
+   "webhook",
+   "token",
+   "oauth",
+   "integration"
+  ],
+  "links": [],
+  "related": [
+   "dev-app-review",
+   "workspace-site"
+  ],
+  "priority": 58
+ },
+ {
+  "slug": "reports-export",
+  "category": "institutions",
+  "audience": "university,faculty,academic_staff,admin,data_analyst,security_admin,security_officer",
+  "title_ar": "التقارير وتصديرها وجدولتها",
+  "title_en": "Reports, exporting and scheduling",
+  "answer_ar": "صفحة التقارير بتخليك تولّد تقارير من بيانات حقيقية وتصدّرها بصيغ CSV أو JSON أو Excel أو PDF أو Word أو XML أو PowerPoint.\n- اختار نوع التقرير والفترة وولّده.\n- نزّل الملف من ملفات التقارير.\n- تقدر تجدول تقرير يتولّد دوريًا.\nأنواع التقارير المتاحة بتختلف حسب بوابتك وصلاحياتك، وعمليات الأدمن على التقارير بتتسجّل في سجل التدقيق.",
+  "answer_en": "The Reports page lets you generate reports from real data and export them as CSV, JSON, Excel, PDF, Word, XML or PowerPoint.\n- Choose the report type and period and generate it.\n- Download the file from the report files.\n- You can schedule a report to be generated periodically.\nAvailable report types vary by portal and permissions, and admin actions on reports are logged in the audit log.",
+  "questions_ar": [
+   "ازاي اطلع تقرير",
+   "تصدير التقرير pdf",
+   "جدولة تقرير",
+   "التقرير مش لاقي نوع معين",
+   "export report"
+  ],
+  "questions_en": [
+   "how to generate a report",
+   "export a report as PDF",
+   "schedule a report",
+   "report type not available",
+   "report formats"
+  ],
+  "keywords": [
+   "report",
+   "تقرير",
+   "export",
+   "تصدير",
+   "pdf",
+   "excel",
+   "schedule",
+   "جدوله",
+   "csv"
+  ],
+  "links": [
+   {
+    "path": "/university/reports",
+    "label_ar": "التقارير",
+    "label_en": "Reports"
+   }
+  ],
+  "related": [
+   "uni-analytics",
+   "da-overview"
+  ],
+  "priority": 64
+ },
+ {
+  "slug": "terminal-mypc",
+  "category": "student",
+  "audience": null,
+  "title_ar": "التيرمنال داخل جهازي",
+  "title_en": "The terminal inside My PC",
+  "answer_ar": "جهازي فيه تطبيق تيرمنال تقدر تشغّل منه أوامر في بيئة آمنة معزولة.\n- افتحه من الدوك أو من Launchpad أو بالبحث (اكتب terminal) أو بكليك يمين على سطح المكتب أو بالاختصار Alt+T.\n- بيشتغل في نفس بيئة محرر الأكواد، وبيحتاج خدمة التشغيل تكون متاحة من إدارة المنصة.\nلو التيرمنال مش بيفتح فغالبًا الخدمة موقوفة مؤقتًا أو الأدمن قفل الميزة — بلّغ الدعم.",
+  "answer_en": "My PC includes a terminal app where you can run commands in a secure isolated environment.\n- Open it from the dock, Launchpad, search (type terminal), right-click on the desktop or the Alt+T shortcut.\n- It runs in the same environment as the code editor and needs the run service to be available from the platform admins.\nIf the terminal won't open, the service is probably temporarily down or the admin disabled the feature — report it to support.",
+  "questions_ar": [
+   "فين التيرمنال",
+   "التيرمنال مش بيفتح",
+   "اختصار فتح التيرمنال",
+   "terminal in my pc",
+   "تشغيل اوامر في جهازي"
+  ],
+  "questions_en": [
+   "where is the terminal",
+   "terminal won't open",
+   "terminal shortcut",
+   "terminal in my pc",
+   "run commands in My PC"
+  ],
+  "keywords": [
+   "terminal",
+   "تيرمنال",
+   "shell",
+   "اوامر",
+   "alt+t",
+   "editor",
+   "محرر",
+   "sandbox"
+  ],
+  "links": [
+   {
+    "path": "/my-pc",
+    "label_ar": "جهازي My PC",
+    "label_en": "My PC"
+   }
+  ],
+  "related": [
+   "my-pc",
+   "mypc-ai-chat"
+  ],
+  "priority": 62
+ },
+ {
+  "slug": "cloud-storage-mypc",
+  "category": "student",
+  "audience": null,
+  "title_ar": "تخزين ملفات جهازي والرفع المباشر",
+  "title_en": "My PC storage and direct uploads",
+  "answer_ar": "ملفاتك في جهازي بتتخزّن سحابيًا ويتم الرفع والتنزيل مباشرة من التخزين بروابط مؤقتة قصيرة العمر، فبيبقى أسرع. لو حصل مشكلة في الرابط المباشر الواجهة بترجع تلقائيًا للطريقة العادية فمفيش حاجة بتتعطل.\nلو الرفع فشل: تأكد من حجم الملف وامتداده (فيه امتدادات ممكن تكون ممنوعة)، ومن إن حصة التخزين بتاعتك مخلصتش، ومن ثبات النت.",
+  "answer_en": "Your My PC files are stored in the cloud, and uploads and downloads go directly to storage using short-lived temporary links, which makes them faster. If the direct link has a problem the interface falls back automatically to the normal route, so nothing breaks.\nIf an upload fails: check the file size and extension (some extensions may be blocked), that you haven't used up your storage quota, and that your connection is stable.",
+  "questions_ar": [
+   "الرفع في جهازي فشل",
+   "مساحة التخزين خلصت",
+   "ملف ممنوع الرفع",
+   "upload failed my pc",
+   "سرعة الرفع"
+  ],
+  "questions_en": [
+   "upload failed in My PC",
+   "storage is full",
+   "file type not allowed",
+   "upload speed",
+   "my pc quota"
+  ],
+  "keywords": [
+   "upload",
+   "رفع",
+   "storage",
+   "تخزين",
+   "quota",
+   "حصه",
+   "drive",
+   "جهازي",
+   "extension"
+  ],
+  "links": [
+   {
+    "path": "/my-pc",
+    "label_ar": "جهازي My PC",
+    "label_en": "My PC"
+   }
+  ],
+  "related": [
+   "troubleshoot-upload",
+   "my-pc"
+  ],
+  "priority": 64
+ },
+ {
+  "slug": "network-realtime-offline",
+  "category": "troubleshooting",
+  "audience": null,
+  "title_ar": "الصفحة بتفضل تحمّل أو الإشعارات متأخرة",
+  "title_en": "Page keeps loading or notifications are late",
+  "answer_ar": "جرّب بالترتيب:\n1. اعمل تحديث للصفحة (Ctrl+Shift+R).\n2. تأكد إن النت ثابت وإنك مش على VPN.\n3. اقفل التبويبات الزيادة اللي فاتحة المنصة.\n4. امسح كاش المتصفح أو جرّب متصفح تاني.\n5. المراسلات والمكالمات بتتحدّث بشكل دوري، فممكن تتأخر ثواني قليلة.\nلو لسه المشكلة موجودة ابعت للدعم الوقت التقريبي ولقطة شاشة لو فيه رسالة خطأ.",
+  "answer_en": "Try in order:\n1. Refresh the page (Ctrl+Shift+R).\n2. Make sure your connection is stable and you're not on a VPN.\n3. Close extra tabs that have the platform open.\n4. Clear the browser cache or try another browser.\n5. Messages and calls refresh periodically, so a delay of a few seconds is normal.\nIf it persists, send support the approximate time and a screenshot of any error message.",
+  "questions_ar": [
+   "الموقع بطيء",
+   "الاشعارات متأخرة",
+   "الصفحة بتفضل تلف",
+   "الشات مش بيتحدث",
+   "site is slow"
+  ],
+  "questions_en": [
+   "site is slow",
+   "notifications are delayed",
+   "page keeps spinning",
+   "chat not updating",
+   "page won't load"
+  ],
+  "keywords": [
+   "slow",
+   "بطيء",
+   "loading",
+   "تحميل",
+   "refresh",
+   "تحديث",
+   "cache",
+   "كاش",
+   "delay",
+   "تاخير"
+  ],
+  "links": [],
+  "related": [
+   "troubleshoot-errors",
+   "push-notifications"
+  ],
+  "priority": 66
+ }
+]

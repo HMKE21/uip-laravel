@@ -143,25 +143,6 @@ class BotKnowledgeImporter
         ];
     }
 
-    /** بيستبدل {{founder.email}} وأخواتها و{{site}} بالقيم الحالية من الإعدادات (.env) وقت الاستيراد. */
-    private function fill(string $text): string
-    {
-        static $map = null;
-        if ($map === null) {
-            $f = (array) config('ai.founder', []);
-            $map = [
-                '{{founder.name_ar}}' => (string) ($f['name_ar'] ?? 'هيثم محمد'),
-                '{{founder.name_en}}' => (string) ($f['name_en'] ?? 'Haitham Mohamed'),
-                '{{founder.email}}' => (string) ($f['email'] ?? ''),
-                '{{founder.phone}}' => (string) ($f['phone'] ?? ''),
-                '{{founder.linkedin}}' => (string) ($f['linkedin'] ?? ''),
-                '{{site}}' => (string) config('bot.site_url', ''),
-            ];
-        }
-
-        return strtr($text, $map);
-    }
-
     /** بيستبدل {{founder.email}} وأخواتها و{{site}} من الـ config وقت الاستيراد (أعد التشغيل بعد تغيير .env). */
     private function fill(string $s): string
     {

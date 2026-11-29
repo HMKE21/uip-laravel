@@ -13,13 +13,15 @@ use Illuminate\Support\Str;
  */
 class BotTelegramSetup extends Command
 {
-    protected $signature = 'bot:telegram-setup {--url= : Base URL of the API (default APP_URL)} {--delete : Remove the webhook instead}';
+    protected $signature = 'bot:telegram-setup {--url= : Base URL of the API (default APP_URL)} {--delete : Remove the webhook instead} {--bot=security : security (UIPE Security bot) or chat (UIPE Assistant bot)}';
     protected $description = 'Register the Telegram webhook and command list for the UIPE bot';
 
-    public function handle(TelegramApi $api): int
+    public function handle(TelegramApi $securityApi): int
     {
+        $chat = $this->option('bot') === 'chat';
+        $api = $chat ? TelegramApi::forChat() : $securityApi;
         if (!$api->configured()) {
-            $this->error('TELEGRAM_BOT_TOKEN is missing/invalid (or no active Telegram escalation channel).');
+            $this->error($chat ? 'TELEGRAM_CHAT_BOT_TOKEN is missing/invalid.' : 'TELEGRAM_BOT_TOKEN is missing/invalid (or no active Telegram escalation channel).');
 
             return self::FAILURE;
         }
@@ -33,14 +35,15 @@ class BotTelegramSetup extends Command
             return $r['ok'] ? self::SUCCESS : self::FAILURE;
         }
 
-        $secret = (string) config('bot.telegram.webhook_secret', '');
+        $secret = (string) config($chat ? 'bot.chat_bot.webhook_secret' : 'bot.telegram.webhook_secret', '');
         if ($secret === '') {
-            $this->error('TELEGRAM_WEBHOOK_SECRET is empty. Add this line to .env, then run again:');
-            $this->line('TELEGRAM_WEBHOOK_SECRET=' . Str::random(40));
+            $name = $chat ? 'TELEGRAM_CHAT_WEBHOOK_SECRET' : 'TELEGRAM_WEBHOOK_SECRET';
+            $this->error($name . ' is empty. Add this line to .env, then run again:');
+            $this->line($name . '=' . Str::random(40));
 
             return self::FAILURE;
         }
-        $url = rtrim((string) ($this->option('url') ?: config('app.url')), '/') . '/api/v1/bot/telegram/webhook';
+        $url = rtrim((string) ($this->option('url') ?: config('app.url')), '/') . ($chat ? '/api/v1/bot/telegram/chat-webhook' : '/api/v1/bot/telegram/webhook');
         if (!str_starts_with($url, 'https://')) {
             $this->error("Telegram requires https. Got: {$url}");
 
@@ -51,7 +54,10 @@ class BotTelegramSetup extends Command
         if (!$r['ok']) {
             return self::FAILURE;
         }
-        BotAdminController::registerCommands($api);
+        BotAdminController::registerCommands($api, $chat ? \App\Services\Bot\TelegramChatBotService::COMMANDS : null);
+        if ($chat) {
+            BotAdminController::registerChatProfile($api);
+        }
         $this->info('Command list registered (en + ar).');
 
         return self::SUCCESS;

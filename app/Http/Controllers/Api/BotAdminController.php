@@ -10,6 +10,7 @@ use App\Services\Bot\BotText;
 use App\Services\Bot\KnowledgeRetriever;
 use App\Services\Bot\TelegramApi;
 use App\Services\Bot\TelegramBotService;
+use App\Services\Bot\TelegramChatBotService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -194,48 +195,60 @@ class BotAdminController extends Controller
 
     // ───────────── Telegram ─────────────
 
-    /** GET /admin/bot/telegram */
-    public function telegramStatus(TelegramApi $api)
+    /** GET /admin/bot/telegram?bot=security|chat */
+    public function telegramStatus(Request $request, TelegramApi $securityApi)
     {
+        $chat = $request->query('bot') === 'chat';
+        $api = $chat ? TelegramApi::forChat() : $securityApi;
         $me = $api->configured() ? $api->call('getMe') : null;
         $wh = $api->configured() ? $api->call('getWebhookInfo') : null;
+        $channel = $chat ? 'telegram_chat' : 'telegram';
 
         return $this->apiSuccess([
+            'bot_kind'          => $chat ? 'chat' : 'security',
             'token_configured'  => $api->configured(),
-            'secret_configured' => (string) config('bot.telegram.webhook_secret') !== '',
+            'secret_configured' => (string) config($chat ? 'bot.chat_bot.webhook_secret' : 'bot.telegram.webhook_secret') !== '',
             'bot'               => $me['result'] ?? null,
             'webhook'           => isset($wh['result']) ? [
                 'url' => $wh['result']['url'] ?? '', 'pending' => $wh['result']['pending_update_count'] ?? null,
                 'last_error' => $wh['result']['last_error_message'] ?? null,
             ] : null,
-            'linked_admins' => DB::table('bot_sessions')->where('channel', 'telegram')->where('is_security_admin', true)->count(),
-            'chats'         => DB::table('bot_sessions')->where('channel', 'telegram')->count(),
+            'linked_admins' => $chat ? null : DB::table('bot_sessions')->where('channel', 'telegram')->where('is_security_admin', true)->count(),
+            'linked_users'  => $chat ? DB::table('bot_sessions')->where('channel', 'telegram_chat')->whereNotNull('user_id')->count() : null,
+            'chats'         => DB::table('bot_sessions')->where('channel', $channel)->count(),
         ], 'OK');
     }
 
-    /** POST /admin/bot/telegram/setup — يسجّل الـ webhook + قايمة الأوامر (نفس php artisan bot:telegram-setup). */
-    public function telegramSetup(Request $request, TelegramApi $api)
+    /** POST /admin/bot/telegram/setup { bot?: security|chat, base_url? } — يسجّل الـ webhook + الأوامر (نفس php artisan bot:telegram-setup). */
+    public function telegramSetup(Request $request, TelegramApi $securityApi)
     {
-        $secret = (string) config('bot.telegram.webhook_secret', '');
+        $chat = $request->input('bot') === 'chat';
+        $api = $chat ? TelegramApi::forChat() : $securityApi;
+        $secret = (string) config($chat ? 'bot.chat_bot.webhook_secret' : 'bot.telegram.webhook_secret', '');
         if (!$api->configured() || $secret === '') {
-            return $this->apiError('Set TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET in .env first.', null, 422);
+            return $this->apiError($chat ? 'Set TELEGRAM_CHAT_BOT_TOKEN and TELEGRAM_CHAT_WEBHOOK_SECRET in .env first.' : 'Set TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET in .env first.', null, 422);
         }
-        $url = rtrim((string) ($request->input('base_url') ?: config('app.url')), '/') . '/api/v1/bot/telegram/webhook';
+        $url = rtrim((string) ($request->input('base_url') ?: config('app.url')), '/') . ($chat ? '/api/v1/bot/telegram/chat-webhook' : '/api/v1/bot/telegram/webhook');
         if (!str_starts_with($url, 'https://')) {
             return $this->apiError('Telegram requires an https:// webhook URL.', null, 422);
         }
         $r = $api->call('setWebhook', ['url' => $url, 'secret_token' => $secret, 'allowed_updates' => ['message', 'callback_query'], 'drop_pending_updates' => false]);
-        $this->registerCommands($api);
-        $this->audit->record($this->uid($request), 'bot.telegram_webhook_set', 'bot', null, null, ['url' => $url], $request->ip());
+        $this->registerCommands($api, $chat ? TelegramChatBotService::COMMANDS : null);
+        if ($chat) {
+            self::registerChatProfile($api);
+        }
+        $this->audit->record($this->uid($request), 'bot.telegram_webhook_set', 'bot', null, null, ['url' => $url, 'bot' => $chat ? 'chat' : 'security'], $request->ip());
 
         return $r['ok'] ? $this->apiSuccess(['webhook' => $url], 'Webhook and commands registered.') : $this->apiError('Telegram refused: ' . ($r['description'] ?? 'unknown'), null, 502);
     }
 
-    public static function registerCommands(TelegramApi $api): void
+    /** @param array<string,array{0:string,1:string}>|null $commands null = أوامر بوت الأمان */
+    public static function registerCommands(TelegramApi $api, ?array $commands = null): void
     {
+        $commands ??= TelegramBotService::COMMANDS;
         foreach ([['en', 0, null], ['ar', 1, 'ar']] as [$code, $i, $langCode]) {
             $cmds = [];
-            foreach (TelegramBotService::COMMANDS as $name => $desc) {
+            foreach ($commands as $name => $desc) {
                 $cmds[] = ['command' => $name, 'description' => mb_substr($desc[$i], 0, 256)];
             }
             $payload = ['commands' => $cmds];
@@ -244,6 +257,17 @@ class BotAdminController extends Controller
             }
             $api->call('setMyCommands', $payload);
         }
+    }
+
+    /** وصف بوت المحادثة العام (الوصف الطويل والقصير) بالإنجليزي (افتراضي) والعربي. */
+    public static function registerChatProfile(TelegramApi $api): void
+    {
+        $en = ['d' => "UIPE Assistant — ask anything about the UIPE platform in Arabic or English: projects, exams, your account, meetings, graduation and more. Link your account for answers tailored to your portal.", 's' => 'Your smart UIPE assistant (Arabic / English)'];
+        $ar = ['d' => 'مساعد UIPE — اسأل أي سؤال عن منصة UIPE بالعربي أو الإنجليزي: المشاريع، الامتحانات، الحساب، الاجتماعات، التخرج وأكتر. اربط حسابك عشان أرد عليك حسب بوابتك.', 's' => 'مساعد UIPE الذكي (عربي / English)'];
+        $api->call('setMyDescription', ['description' => mb_substr($en['d'], 0, 512)]);
+        $api->call('setMyShortDescription', ['short_description' => mb_substr($en['s'], 0, 120)]);
+        $api->call('setMyDescription', ['description' => mb_substr($ar['d'], 0, 512), 'language_code' => 'ar']);
+        $api->call('setMyShortDescription', ['short_description' => mb_substr($ar['s'], 0, 120), 'language_code' => 'ar']);
     }
 
     /** POST /security/bot/link-code — فريق الأمان يجيب كود لمرة واحدة يربط بيه Telegram (صالح TELEGRAM_LINK_TTL_MIN دقيقة). */

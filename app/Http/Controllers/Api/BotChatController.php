@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BotMessage;
 use App\Models\BotSession;
 use App\Services\Bot\BotBrainService;
+use App\Services\Bot\BotTopicCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -78,6 +79,26 @@ class BotChatController extends Controller
             'suggestions' => $this->brain->defaultSuggestions($lang),
             'enabled'     => (bool) config('bot.enabled', true),
         ], 'OK');
+    }
+
+    /** GET /api/v1/bot/topics?lang=ar|en[&category=key&page=0] — تصنيفات المواضيع، أو مواضيع تصنيف (مفلترة بدور المستخدم). */
+    public function topics(Request $request, BotTopicCatalog $catalog)
+    {
+        $lang = $request->query('lang') === 'en' ? 'en' : 'ar';
+        $role = $request->attributes->get('uip_role') ?: null;
+        $cat = (string) $request->query('category', '');
+        if ($cat === '') {
+            $out = array_map(fn ($c) => ['key' => $c['key'], 'label' => $lang === 'ar' ? $c['label_ar'] : $c['label_en'], 'count' => $c['count']], $catalog->categories($role));
+
+            return $this->apiSuccess(['categories' => $out], 'OK');
+        }
+        if (!BotTopicCatalog::knownCategory($cat)) {
+            return $this->apiError('Unknown category.', null, 404);
+        }
+        $t = $catalog->topics($cat, $role, max(0, (int) $request->query('page', 0)), 12);
+        $items = array_map(fn ($i) => ['id' => $i['id'], 'title' => $lang === 'ar' ? $i['title_ar'] : $i['title_en']], $t['items']);
+
+        return $this->apiSuccess(['category' => $cat, 'label' => $catalog->label($cat, $lang), 'items' => $items, 'total' => $t['total'], 'pages' => $t['pages']], 'OK');
     }
 
     /** GET /api/v1/bot/history?session_id=... */

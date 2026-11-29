@@ -1,0 +1,868 @@
+[
+ {
+  "slug": "voice-calls",
+  "category": "communication",
+  "audience": null,
+  "title_ar": "المكالمات الصوتية داخل المحادثات",
+  "title_en": "Voice calls inside chats",
+  "answer_ar": "تقدر تعمل مكالمة صوتية 1:1 من جوّه محادثة مباشرة مع شخص (مش من الجروبات).\n1. افتح المحادثة المباشرة.\n2. اضغط زرار المكالمة.\n3. الطرف التاني بيرن عليه ويقبل أو يرفض.\nلو المكالمة مبتتوصلش على شبكة الموبايل، ده غالبًا بسبب إعدادات الشبكة عند إدارة المنصة — بلّغ الدعم. مكالمات الفيديو ممكن تكون مش مفعّلة حاليًا.",
+  "answer_en": "You can start a 1:1 voice call from inside a direct chat (not from group chats).\n1. Open the direct conversation.\n2. Tap the call button.\n3. The other person gets a ring and can accept or decline.\nIf calls fail on mobile data, it is usually a network setting on the platform side — report it to support. Video calls may not be enabled yet.",
+  "questions_ar": [
+   "ازاي اعمل مكالمة",
+   "مكالمة صوتية في الشات",
+   "المكالمة مش بتتوصل",
+   "هل في مكالمات فيديو",
+   "اتصال بصوت مع زميلي"
+  ],
+  "questions_en": [
+   "how to make a voice call",
+   "call someone in chat",
+   "call does not connect",
+   "are video calls available",
+   "voice call in group chat"
+  ],
+  "keywords": [
+   "call",
+   "مكالمه",
+   "voice",
+   "صوت",
+   "اتصال",
+   "chat",
+   "محادثه"
+  ],
+  "links": [
+   {
+    "path": "/student/messages",
+    "label_ar": "المراسلات",
+    "label_en": "Messages"
+   }
+  ],
+  "related": [
+   "messaging",
+   "meetings"
+  ],
+  "priority": 68
+ },
+ {
+  "slug": "push-notifications",
+  "category": "account",
+  "audience": null,
+  "title_ar": "إشعارات الموبايل (Push) وإزاي أتحكم فيها",
+  "title_en": "Mobile push notifications and how to control them",
+  "answer_ar": "كل إشعار بيوصلك على المنصة بيوصل كمان كإشعار Push على موبايلك، حتى لو التطبيق مقفول.\n- تقدر تكتم فئات معيّنة وتحدد ساعات هدوء من إعدادات الإشعارات.\n- الإشعارات ذات الأولوية العالية أو العاجلة بتعدّي الكتم وساعات الهدوء.\nلو مش بيوصلك Push: اتأكد إنك سمحت بالإشعارات للتطبيق من إعدادات الموبايل، وإن الفئة مش مكتومة.",
+  "answer_en": "Every notification you get on the platform is also sent as a push notification to your phone, even when the app is closed.\n- You can mute categories and set quiet hours in notification settings.\n- High-priority or urgent notifications bypass mute and quiet hours.\nIf pushes don't arrive: make sure notifications are allowed for the app in your phone settings and that the category isn't muted.",
+  "questions_ar": [
+   "الاشعارات مش بتوصلني على الموبايل",
+   "ازاي اكتم الاشعارات",
+   "ساعات الهدوء",
+   "push notification",
+   "مش جايلي اشعارات والتطبيق مقفول"
+  ],
+  "questions_en": [
+   "I don't get push notifications",
+   "how to mute notifications",
+   "quiet hours",
+   "push notifications not working",
+   "notifications when app is closed"
+  ],
+  "keywords": [
+   "push",
+   "اشعار",
+   "اشعارات",
+   "notification",
+   "موبايل",
+   "mute",
+   "كتم",
+   "هدوء"
+  ],
+  "links": [
+   {
+    "path": "/student/settings",
+    "label_ar": "الإعدادات",
+    "label_en": "Settings"
+   },
+   {
+    "path": "/student/notifications",
+    "label_ar": "الإشعارات",
+    "label_en": "Notifications"
+   }
+  ],
+  "related": [
+   "notifications-help",
+   "mobile-app"
+  ],
+  "priority": 72
+ },
+ {
+  "slug": "course-videos-watch",
+  "category": "student",
+  "audience": null,
+  "title_ar": "مشاهدة فيديوهات الكورس وتتبع التقدّم",
+  "title_en": "Watching course videos and progress tracking",
+  "answer_ar": "فيديوهات الكورس بتظهر لك لما المحاضر ينشرها داخل المقرر.\n- ممكن يكون الفيديو محمي بكلمة مرور حطّها المحاضر — اطلبها منه.\n- المنصة بتحفظ مكانك في الفيديو فتكمّل من حيث وقفت.\n- المحاضر بيشوف مين شاف الفيديو ونسبة المشاهدة، فمتقفّزش في الفيديو لو عايز يتحسب إنك خلّصته.\nلو الفيديو بيطلب كلمة مرور غلط، اتأكد منها مع المحاضر.",
+  "answer_en": "Course videos appear once the lecturer publishes them inside the course.\n- A video may be password-protected by the lecturer — ask them for it.\n- The platform saves your position so you resume where you stopped.\n- The lecturer can see who watched and how much, so skipping around may keep it from counting as completed.\nIf the password is rejected, double-check it with the lecturer.",
+  "questions_ar": [
+   "فيديو المحاضرة بيطلب باسورد",
+   "ازاي اشوف فيديوهات الكورس",
+   "هل الدكتور بيشوف انا شفت الفيديو",
+   "الفيديو بيكمل من حيث وقفت",
+   "نسبة المشاهدة"
+  ],
+  "questions_en": [
+   "lecture video asks for a password",
+   "how to watch course videos",
+   "can my teacher see I watched",
+   "video resumes where I stopped",
+   "watch percentage"
+  ],
+  "keywords": [
+   "video",
+   "فيديو",
+   "course",
+   "كورس",
+   "مقرر",
+   "password",
+   "باسورد",
+   "progress",
+   "مشاهده"
+  ],
+  "links": [
+   {
+    "path": "/student/courses",
+    "label_ar": "مقرراتي",
+    "label_en": "My Courses"
+   }
+  ],
+  "related": [
+   "course-registration",
+   "troubleshoot-upload"
+  ],
+  "priority": 74
+ },
+ {
+  "slug": "course-videos-upload",
+  "category": "institutions",
+  "audience": "academic_staff,faculty,university,admin",
+  "title_ar": "رفع فيديوهات الشرح للمقرر (للمحاضر)",
+  "title_en": "Uploading explanation videos to a course (lecturers)",
+  "answer_ar": "المحاضر يقدر يرفع فيديوهات شرح للمقرر برفع على أجزاء قابل للاستكمال — لو النت قطع بيكمّل من الجزء اللي وقف عنده بدل ما يبدأ من الأول.\n1. ارفع الفيديو وانتظر الاكتمال.\n2. اكتب العنوان والوصف، واختياريًا كلمة مرور للفيديو.\n3. انشره (أو سيبه مسودة).\nبعدها تشوف لكل فيديو عدد المشاهدين ومين خلّصه ومتوسط نسبة المشاهدة.",
+  "answer_en": "Lecturers can upload explanation videos to a course using a resumable chunked upload — if the connection drops it continues from where it stopped instead of restarting.\n1. Upload the video and wait for it to complete.\n2. Add a title and description, optionally a password.\n3. Publish it (or keep it as a draft).\nYou can then see per-video viewers, who completed it and the average watch percentage.",
+  "questions_ar": [
+   "ازاي ارفع فيديو شرح",
+   "النت قطع وانا برفع الفيديو",
+   "احط باسورد على فيديو",
+   "اعرف مين شاف الفيديو",
+   "نشر فيديو للطلاب"
+  ],
+  "questions_en": [
+   "how to upload a lecture video",
+   "internet dropped during upload",
+   "password protect a video",
+   "see who watched my video",
+   "publish video to students"
+  ],
+  "keywords": [
+   "video",
+   "فيديو",
+   "upload",
+   "رفع",
+   "lecturer",
+   "محاضر",
+   "resumable",
+   "chunk",
+   "باسورد"
+  ],
+  "links": [
+   {
+    "path": "/academic-staff/courses",
+    "label_ar": "المقررات",
+    "label_en": "Courses"
+   }
+  ],
+  "related": [
+   "course-videos-watch",
+   "staff-publish-exam"
+  ],
+  "priority": 70
+ },
+ {
+  "slug": "university-link-gate",
+  "category": "account",
+  "audience": null,
+  "title_ar": "ليه حسابي مقيّد ومحتاج موافقة الجامعة؟",
+  "title_en": "Why is my account restricted until my university approves?",
+  "answer_ar": "لو إنت طالب ومش مربوط بجامعة، المنصة بتقيّد معظم الصفحات لحد ما الجامعة تقبلك. المتاح ليك: تسجيل الدخول، بروفايلك، الإشعارات، الإعدادات، وقائمة الجامعات.\nالقيود بتتفتح لما:\n- الجامعة أو الكلية توافق على طلب انضمامك.\n- أو الأدمن يربطك بجامعة.\n- أو يتفعّل لك وصول مؤقت (باقة) من الجامعة.\nقدّم طلب انضمام للجامعة الصح، وتابع حالته.",
+  "answer_en": "If you are a student who isn't linked to a university, the platform restricts most pages until a university accepts you. Still available: sign-in, your profile, notifications, settings and the list of universities.\nRestrictions lift when:\n- the university or faculty approves your join request,\n- an admin links you to a university, or\n- a temporary access grant (plan) is activated for you.\nSend a join request to the right university and follow its status.",
+  "questions_ar": [
+   "ليه كل الصفحات مقفولة عليا",
+   "university approval required",
+   "محتاج موافقة الجامعة",
+   "مش قادر افتح الصفحات بعد التسجيل",
+   "ازاي اتربط بجامعتي"
+  ],
+  "questions_en": [
+   "why are all pages blocked for me",
+   "university approval required",
+   "I need university approval",
+   "cannot open pages after registering",
+   "how to link to my university"
+  ],
+  "keywords": [
+   "university",
+   "جامعه",
+   "approval",
+   "موافقه",
+   "restricted",
+   "مقيد",
+   "join",
+   "انضمام",
+   "access",
+   "وصول"
+  ],
+  "links": [
+   {
+    "path": "/student/profile",
+    "label_ar": "بروفايلي",
+    "label_en": "My Profile"
+   }
+  ],
+  "related": [
+   "link-university",
+   "request-admin-help"
+  ],
+  "priority": 86
+ },
+ {
+  "slug": "access-grants-manage",
+  "category": "institutions",
+  "audience": "university,faculty,admin",
+  "title_ar": "إدارة باقات ومنح الوصول للطلاب",
+  "title_en": "Managing access plans and grants for students",
+  "answer_ar": "الجامعة أو الكلية تقدر تدي طالب غير مربوط وصول مؤقت لمزايا محددة:\n- أنشئ باقة (مزايا + سعر + مدة) أو امنح وصول مخصص لطالب بالإيميل.\n- المنح المدفوعة بتفضل \"معلّقة\" لحد ما تسجّل الدفع.\n- تقدر تمدّد المنحة أو تلغيها في أي وقت، والانتهاء بيتحسب لحظيًا.\nكل جامعة/كلية بتشوف باقاتها ومنحها بس، والأدمن بيشوف الكل.",
+  "answer_en": "A university or faculty can give an unlinked student temporary access to specific features:\n- Create a plan (features + price + duration) or grant custom access to a student by email.\n- Paid grants stay pending until you mark them as paid.\n- You can extend or revoke a grant anytime, and expiry is checked live.\nEach university/faculty sees only its own plans and grants; admins see everything.",
+  "questions_ar": [
+   "ازاي امنح طالب وصول مؤقت",
+   "باقات الوصول",
+   "تسجيل دفع منحة",
+   "تمديد او الغاء الوصول",
+   "grant access to a student"
+  ],
+  "questions_en": [
+   "how to grant temporary access",
+   "access plans",
+   "mark a grant as paid",
+   "extend or revoke access",
+   "grant access to unlinked student"
+  ],
+  "keywords": [
+   "access",
+   "وصول",
+   "grant",
+   "منحه",
+   "plan",
+   "باقه",
+   "price",
+   "سعر",
+   "university",
+   "جامعه"
+  ],
+  "links": [
+   {
+    "path": "/university/access",
+    "label_ar": "إدارة الوصول",
+    "label_en": "Access management"
+   },
+   {
+    "path": "/faculty/access",
+    "label_ar": "وصول الكلية",
+    "label_en": "Faculty access"
+   }
+  ],
+  "related": [
+   "university-link-gate",
+   "uni-join-requests"
+  ],
+  "priority": 66
+ },
+ {
+  "slug": "forms-build-share",
+  "category": "communication",
+  "audience": null,
+  "title_ar": "إنشاء الفورمات ومشاركتها وحمايتها",
+  "title_en": "Building, sharing and protecting forms",
+  "answer_ar": "من صفحة الفورمات تقدر:\n- تنشئ فورم من قالب أو من الصفر وتنشره وتقفله وتعمل نسخة منه.\n- تحميه بكلمة مرور (4–100 حرف) — اللي يفتح الرابط يطلب منه الباسورد.\n- تضيف متعاونين بصلاحية عرض أو تعديل.\n- تتابع التحليلات والردود، وتصحّح الأسئلة اللي محتاجة تصحيح يدوي وتحط درجة وملاحظة.\nتقدر كمان تغيّر شكل الفورم (لون، خط، شريط التقدّم، رسالة الإغلاق).",
+  "answer_en": "From the Forms page you can:\n- Create a form from a template or from scratch, publish it, close it and duplicate it.\n- Protect it with a password (4–100 characters) — anyone opening the link is asked for it.\n- Add collaborators with view or edit permission.\n- Follow analytics and responses, and manually grade answers with points and feedback.\nYou can also customise appearance (colour, font, progress bar, closed message).",
+  "questions_ar": [
+   "ازاي اعمل فورم",
+   "احط باسورد على الفورم",
+   "اضيف حد يشاركني الفورم",
+   "اصحح اجابات الفورم",
+   "اقفل الفورم"
+  ],
+  "questions_en": [
+   "how to create a form",
+   "password protect a form",
+   "add a collaborator to a form",
+   "grade form responses",
+   "close a form"
+  ],
+  "keywords": [
+   "form",
+   "فورم",
+   "استمارة",
+   "password",
+   "باسورد",
+   "collaborator",
+   "متعاون",
+   "responses",
+   "ردود"
+  ],
+  "links": [
+   {
+    "path": "/forms",
+    "label_ar": "الفورمات",
+    "label_en": "Forms"
+   }
+  ],
+  "related": [
+   "forms-links",
+   "staff-grading"
+  ],
+  "priority": 68
+ },
+ {
+  "slug": "content-blocked",
+  "category": "troubleshooting",
+  "audience": null,
+  "title_ar": "ليه المنصة رفضت رسالتي أو صورتي؟",
+  "title_en": "Why did the platform reject my message or image?",
+  "answer_ar": "المنصة بتفحص النصوص والصور والفيديوهات قبل ما تتنشر أو تتبعت (رسائل، منشورات، تعليقات، بروفايل، مشاريع...) عشان تمنع المحتوى غير اللائق أو الحسّاس.\nلو اتحجب محتوى بالغلط:\n1. جرّب تعدّل الصياغة أو تغيّر الصورة.\n2. لو شايف إن القرار غلط، قدّم اعتراض من صفحة طعون المحتوى.\nمتحاولش تتحايل على الفحص، لأن المخالفات بتتسجّل.",
+  "answer_en": "The platform scans text, images and videos before they are sent or published (messages, posts, comments, profiles, projects…) to block inappropriate or sensitive content.\nIf something was blocked by mistake:\n1. Try rewording it or changing the image.\n2. If you believe the decision is wrong, submit an appeal from the Content Appeals page.\nDon't try to bypass the check — violations are logged.",
+  "questions_ar": [
+   "رسالتي اتحجبت",
+   "الصورة مرفوضة ليه",
+   "المحتوى ده غير مسموح",
+   "اعتراض على حجب محتوى",
+   "content blocked"
+  ],
+  "questions_en": [
+   "why was my message blocked",
+   "my image was rejected",
+   "content not allowed",
+   "appeal a blocked content",
+   "content safety"
+  ],
+  "keywords": [
+   "blocked",
+   "حجب",
+   "محتوى",
+   "content",
+   "safety",
+   "مرفوض",
+   "appeal",
+   "اعتراض",
+   "طعن"
+  ],
+  "links": [
+   {
+    "path": "/content-appeals",
+    "label_ar": "طعون المحتوى",
+    "label_en": "Content Appeals"
+   }
+  ],
+  "related": [
+   "troubleshoot-errors",
+   "account-security-tips"
+  ],
+  "priority": 78
+ },
+ {
+  "slug": "mail-cant-send",
+  "category": "communication",
+  "audience": null,
+  "title_ar": "مش قادر أبعت أو أستقبل بريد UIPE",
+  "title_en": "I can't send or receive UIPE mail",
+  "answer_ar": "وصول البريد بيتحكم فيه إعدادات الإدارة حسب الدور والنطاق (الدومين) والمستخدم. الأسباب الشائعة:\n- دورك أو حسابك ممنوع من الإرسال أو الاستقبال أو الإرسال لخارج المنصة.\n- الدومين اللي بتبعتله محظور (أو مش في القائمة المسموحة).\n- صندوقك مش اتفعّل لسه.\nكلّم مسؤول الجامعة أو الكلية بتاعك يراجع صلاحياتك — أدمن المنصة هو الوحيد المستثنى من القيود.",
+  "answer_en": "Mail access is controlled by admin settings per role, domain and user. Common reasons:\n- Your role or account is not allowed to send, receive or send externally.\n- The recipient domain is blocked (or not on the allow-list).\n- Your mailbox hasn't been provisioned yet.\nAsk your university or faculty administrator to review your permissions — only the platform admin is exempt from the restrictions.",
+  "questions_ar": [
+   "مش قادر ابعت ايميل",
+   "البريد مش شغال",
+   "ايميل ممنوع الارسال لخارج المنصة",
+   "صندوق البريد مش مفعّل",
+   "mail blocked"
+  ],
+  "questions_en": [
+   "cannot send email",
+   "mail not working",
+   "cannot email outside the platform",
+   "mailbox not activated",
+   "email blocked"
+  ],
+  "keywords": [
+   "mail",
+   "بريد",
+   "ايميل",
+   "email",
+   "send",
+   "ارسال",
+   "blocked",
+   "domain",
+   "دومين"
+  ],
+  "links": [
+   {
+    "path": "/student/university-email",
+    "label_ar": "بريدي الجامعي",
+    "label_en": "University email"
+   }
+  ],
+  "related": [
+   "troubleshoot-errors",
+   "request-admin-help"
+  ],
+  "priority": 72
+ },
+ {
+  "slug": "mail-access-admin",
+  "category": "institutions",
+  "audience": "university,faculty,admin",
+  "title_ar": "التحكم في صلاحيات البريد (للإدارة)",
+  "title_en": "Controlling mail permissions (administrators)",
+  "answer_ar": "من إعدادات الوصول للبريد تقدر تتحكم في: الدخول للبريد، الإرسال والاستقبال، والإرسال الخارجي، لكل دور بمصفوفة صلاحيات.\n- تحظر أو تسمح بنطاقات (دومينات) معيّنة.\n- تعمل استثناءات لمستخدمين بعينهم.\n- بتحدد هل الصندوق الشخصي يتعمل تلقائي أو بالأدمن بس.\nالأشد يكسب لو فيه تعارض بين مستوى المنصة والجامعة، وممنوع تحظر دومين المنصة أو جامعتك.",
+  "answer_en": "In mail access settings you control: access to mail, sending and receiving, and external sending, per role through a permissions matrix.\n- Block or allow specific domains.\n- Create exceptions for individual users.\n- Decide whether the personal mailbox is created automatically or by admins only.\nThe strictest rule wins when platform and university levels conflict, and you can't block the platform's own domain or your university's.",
+  "questions_ar": [
+   "ازاي اتحكم في صلاحيات البريد",
+   "احظر دومين",
+   "استثناء مستخدم من حظر البريد",
+   "مصفوفة الصلاحيات",
+   "mail access settings"
+  ],
+  "questions_en": [
+   "how to control mail permissions",
+   "block a domain",
+   "exempt a user from mail restrictions",
+   "permissions matrix",
+   "mail access policy"
+  ],
+  "keywords": [
+   "mail",
+   "بريد",
+   "access",
+   "وصول",
+   "domain",
+   "دومين",
+   "matrix",
+   "صلاحيات",
+   "block"
+  ],
+  "links": [
+   {
+    "path": "/university/mail-access",
+    "label_ar": "وصول البريد",
+    "label_en": "Mail access"
+   }
+  ],
+  "related": [
+   "mail-cant-send"
+  ],
+  "priority": 62
+ },
+ {
+  "slug": "mypc-ai-chat",
+  "category": "ai",
+  "audience": null,
+  "title_ar": "شات الذكاء الاصطناعي داخل محرر My PC",
+  "title_en": "The AI chat inside the My PC editor",
+  "answer_ar": "محرر My PC فيه شات ذكاء اصطناعي بوضعين:\n- **المدرّس** (الافتراضي): بيشرح ويصحّح ومبيعدّلش ملفاتك.\n- **المساعد**: بيقدر ينشئ ملفات ومجلدات ويعيد كتابة ملف كامل.\nمحادثاتك بتتحفظ (لحد 60 محادثة)، وكل محادثة ملكك إنت بس، وتقدر تعيد تسميتها أو تحذفها.",
+  "answer_en": "The My PC editor has an AI chat with two modes:\n- **Teacher** (default): explains and corrects but doesn't modify your files.\n- **Assistant**: can create files and folders and rewrite a whole file.\nYour chats are saved (up to 60), each chat is private to you, and you can rename or delete them.",
+  "questions_ar": [
+   "الشات بتاع المحرر بيعدل ملفاتي",
+   "وضع المدرس والمساعد",
+   "محادثات الAI في my pc",
+   "احذف محادثات الشات",
+   "ai chat in editor"
+  ],
+  "questions_en": [
+   "does the editor AI change my files",
+   "teacher vs assistant mode",
+   "my pc AI chat history",
+   "delete AI chats",
+   "AI chat in the code editor"
+  ],
+  "keywords": [
+   "ai",
+   "ذكاء",
+   "mypc",
+   "editor",
+   "محرر",
+   "chat",
+   "شات",
+   "teacher",
+   "assistant",
+   "مساعد"
+  ],
+  "links": [
+   {
+    "path": "/my-pc",
+    "label_ar": "جهازي My PC",
+    "label_en": "My PC"
+   }
+  ],
+  "related": [
+   "my-pc",
+   "ai-assistant-chat"
+  ],
+  "priority": 70
+ },
+ {
+  "slug": "tg-assistant-what",
+  "category": "bot",
+  "audience": null,
+  "title_ar": "بوت مساعد UIPE على تليجرام",
+  "title_en": "The UIPE assistant bot on Telegram",
+  "answer_ar": "فيه بوت تليجرام عام بيجاوب أي حد عن منصة UIPE بالعربي أو الإنجليزي (وبيفهم الفرانكو كمان).\n- اكتب سؤالك مباشرة، أو استخدم /topics لتصفّح المواضيع.\n- لو ربطت حسابك بـ /link بيرد عليك حسب بوابتك.\n- بيشرح ويوجّه بس، ومبيعملش إجراءات على حسابك.\nده بوت مختلف عن بوت UIPE Security الخاص بالتنبيهات الأمنية.",
+  "answer_en": "There is a public Telegram bot that answers anyone's questions about UIPE in Arabic or English (it understands Arabizi too).\n- Just type your question, or use /topics to browse.\n- If you link your account with /link, it answers for your portal.\n- It explains and guides only — it never performs actions on your account.\nIt is a different bot from UIPE Security, which sends security alerts.",
+  "questions_ar": [
+   "في بوت تليجرام اسأله",
+   "ازاي اكلم البوت على تليجرام",
+   "بوت المساعد على تيليجرام",
+   "هل اقدر اسأل البوت بالفرانكو",
+   "bot telegram assistant"
+  ],
+  "questions_en": [
+   "is there a telegram bot I can ask",
+   "how to talk to the bot on Telegram",
+   "UIPE assistant on Telegram",
+   "can I ask the bot in Arabizi",
+   "telegram assistant bot"
+  ],
+  "keywords": [
+   "telegram",
+   "تليجرام",
+   "bot",
+   "بوت",
+   "assistant",
+   "مساعد",
+   "chat",
+   "محادثه"
+  ],
+  "links": [],
+  "related": [
+   "tg-assistant-link",
+   "tg-vs-security-bot",
+   "bot-how-to-use"
+  ],
+  "priority": 80
+ },
+ {
+  "slug": "tg-assistant-link",
+  "category": "bot",
+  "audience": null,
+  "title_ar": "ازاي أربط حسابي ببوت تليجرام؟",
+  "title_en": "How do I link my account to the Telegram bot?",
+  "answer_ar": "ربط الحساب بيخلي البوت يرد عليك حسب دورك وبوابتك.\n1. من الموقع افتح صفحة ربط تليجرام في إعدادات حسابك واطلب كود.\n2. افتح البوت على تليجرام وابعت <code>/link</code> ومعاه الكود (8 حروف/أرقام)، أو اضغط الرابط المباشر اللي بيظهر في الموقع.\nالكود لمرة واحدة وبينتهي بعد دقائق، ولازم تستخدمه في محادثة خاصة مع البوت مش جروب. /me بيوريك حالة الربط و/unlink بيفكه.",
+  "answer_en": "Linking makes the bot answer for your role and portal.\n1. On the website open the Telegram link page in your account settings and request a code.\n2. Open the bot on Telegram and send <code>/link</code> followed by the code (8 letters/digits), or tap the direct link shown on the website.\nThe code is single-use and expires after a few minutes, and must be used in a private chat with the bot, not a group. /me shows your link status and /unlink removes it.",
+  "questions_ar": [
+   "ربط حسابي بتليجرام",
+   "/link مبيشتغلش",
+   "الكود غلط او منتهي",
+   "اربط البوت بحسابي",
+   "فك ربط تليجرام"
+  ],
+  "questions_en": [
+   "link my account to Telegram",
+   "/link does not work",
+   "code invalid or expired",
+   "connect the bot to my account",
+   "unlink Telegram"
+  ],
+  "keywords": [
+   "link",
+   "ربط",
+   "code",
+   "كود",
+   "telegram",
+   "تليجرام",
+   "account",
+   "حساب",
+   "unlink",
+   "فك"
+  ],
+  "links": [],
+  "related": [
+   "tg-assistant-what",
+   "tg-assistant-troubleshoot"
+  ],
+  "priority": 82
+ },
+ {
+  "slug": "tg-assistant-commands",
+  "category": "bot",
+  "audience": null,
+  "title_ar": "أوامر بوت المساعد",
+  "title_en": "Assistant bot commands",
+  "answer_ar": "أوامر البوت:\n- /start بداية وقايمة سريعة\n- /ask اسأل سؤال\n- /topics تصفّح المواضيع بالتصنيفات\n- /language تغيير اللغة (عربي/English)\n- /link و/me و/unlink لربط حسابك ومتابعته وفكه\n- /reset يمسح المحادثة\n- /privacy بيانات المحادثة\n- /contact التواصل مع فريق UIPE\n- /about و/help\nوتقدر تكتب أي سؤال عادي من غير أوامر.",
+  "answer_en": "Bot commands:\n- /start begin with a quick menu\n- /ask ask a question\n- /topics browse topics by category\n- /language change language (Arabic/English)\n- /link, /me and /unlink to link, check and remove your account link\n- /reset clear the conversation\n- /privacy conversation data\n- /contact reach the UIPE team\n- /about and /help\nYou can also type any question without commands.",
+  "questions_ar": [
+   "اوامر البوت",
+   "ايه الاوامر اللي في البوت",
+   "bot commands",
+   "help command",
+   "list of commands"
+  ],
+  "questions_en": [
+   "bot commands",
+   "what commands does the bot have",
+   "list of commands",
+   "how do I use the bot commands",
+   "help command telegram"
+  ],
+  "keywords": [
+   "commands",
+   "اوامر",
+   "bot",
+   "بوت",
+   "help",
+   "مساعده",
+   "topics",
+   "start"
+  ],
+  "links": [],
+  "related": [
+   "tg-assistant-what"
+  ],
+  "priority": 70
+ },
+ {
+  "slug": "tg-assistant-language",
+  "category": "bot",
+  "audience": null,
+  "title_ar": "ازاي أغيّر لغة رد البوت؟",
+  "title_en": "How do I change the bot's reply language?",
+  "answer_ar": "البوت بيرد بلغة رسالتك تلقائيًا. تقدر تثبّت لغة معيّنة بطريقتين:\n- أمر /language واختار العربية أو English.\n- أو اكتب مثلًا \"رد بالإنجليزي\" أو \"answer in Arabic\".\nالبوت هيلتزم باللغة اللي اخترتها لحد ما تطلب غيرها، وبيعيد لك آخر إجابة بنفس اللغة.",
+  "answer_en": "The bot replies in the language of your message automatically. You can lock a language in two ways:\n- Use /language and choose Arabic or English.\n- Or type something like \"answer in English\" or \"رد بالعربي\".\nThe bot sticks to the chosen language until you ask for another, and re-sends its last answer in that language.",
+  "questions_ar": [
+   "غير لغة البوت",
+   "رد بالانجليزي",
+   "البوت بيرد بلغة غلط",
+   "اخلي البوت يرد عربي",
+   "change bot language"
+  ],
+  "questions_en": [
+   "change the bot language",
+   "answer in English",
+   "bot replies in the wrong language",
+   "make the bot reply in Arabic",
+   "switch language"
+  ],
+  "keywords": [
+   "language",
+   "لغه",
+   "english",
+   "انجليزي",
+   "arabic",
+   "عربي",
+   "bot",
+   "بوت"
+  ],
+  "links": [],
+  "related": [
+   "tg-assistant-commands"
+  ],
+  "priority": 66
+ },
+ {
+  "slug": "tg-vs-security-bot",
+  "category": "bot",
+  "audience": null,
+  "title_ar": "الفرق بين بوت المساعد وبوت UIPE Security",
+  "title_en": "Assistant bot vs UIPE Security bot",
+  "answer_ar": "فيه بوتين على تليجرام:\n- **مساعد UIPE**: للأسئلة العامة عن المنصة، مفتوح لأي حد.\n- **UIPE Security**: للتنبيهات والتقارير الأمنية لفريق الأمان والأدمن المصرّح لهم بس، وأوامره (/status و/threats...) مقفولة لحد ما تربط حساب أمان.\nمتبعتش أسئلة المنصة العادية لبوت الأمان ولا العكس.",
+  "answer_en": "There are two Telegram bots:\n- **UIPE Assistant**: general questions about the platform, open to anyone.\n- **UIPE Security**: security alerts and reports for the security team and authorised admins only; its commands (/status, /threats…) stay locked until a security account is linked.\nUse the assistant for everyday platform questions.",
+  "questions_ar": [
+   "الفرق بين البوتين",
+   "بوت الامن ولا بوت المساعد",
+   "انهي بوت اكلمه",
+   "which bot should I use",
+   "two telegram bots"
+  ],
+  "questions_en": [
+   "difference between the two bots",
+   "security bot or assistant bot",
+   "which bot should I talk to",
+   "which telegram bot should I use",
+   "UIPE Security vs Assistant"
+  ],
+  "keywords": [
+   "bot",
+   "بوت",
+   "security",
+   "امن",
+   "assistant",
+   "مساعد",
+   "telegram",
+   "تليجرام"
+  ],
+  "links": [],
+  "related": [
+   "tg-assistant-what",
+   "security-bot-public"
+  ],
+  "priority": 72
+ },
+ {
+  "slug": "tg-assistant-groups",
+  "category": "bot",
+  "audience": null,
+  "title_ar": "استخدام البوت في الجروبات",
+  "title_en": "Using the bot in groups",
+  "answer_ar": "تقدر تضيف البوت لجروب تليجرام، لكنه مش بيرد على كل كلام الجروب:\n- بيرد على الأوامر (زي /ask).\n- وبيرد لو عملتله منشن (@اسم_البوت) مع سؤالك.\nأمر /link مش شغّال في الجروبات حفاظًا على خصوصية الكود — استخدمه في محادثة خاصة.",
+  "answer_en": "You can add the bot to a Telegram group, but it doesn't answer every message:\n- It answers commands (like /ask).\n- It answers when you mention it (@bot_username) with your question.\n/link doesn't work in groups to keep the code private — use it in a private chat.",
+  "questions_ar": [
+   "اضيف البوت في جروب",
+   "البوت مش بيرد في الجروب",
+   "منشن للبوت",
+   "ينفع اربط حسابي في الجروب",
+   "bot in group"
+  ],
+  "questions_en": [
+   "add the bot to a group",
+   "bot does not reply in groups",
+   "mention the bot",
+   "can I link in a group",
+   "bot in telegram group"
+  ],
+  "keywords": [
+   "group",
+   "جروب",
+   "mention",
+   "منشن",
+   "bot",
+   "بوت",
+   "telegram",
+   "تليجرام"
+  ],
+  "links": [],
+  "related": [
+   "tg-assistant-link"
+  ],
+  "priority": 60
+ },
+ {
+  "slug": "tg-assistant-troubleshoot",
+  "category": "troubleshooting",
+  "audience": null,
+  "title_ar": "البوت مش بيرد عليا على تليجرام",
+  "title_en": "The Telegram bot isn't replying",
+  "answer_ar": "جرّب بالترتيب:\n1. ابعت /start مرة.\n2. البوت بيفهم رسائل النص بس (مش صور أو صوت).\n3. لو بعتّ رسائل كتير في دقيقة، البوت بيتوقف مؤقتًا — استنى شوية.\n4. في الجروبات لازم تعمل منشن للبوت أو تستخدم أمر.\n5. لو لسه، جرّب /reset وابعت سؤالك تاني، أو ابلّغ فريق UIPE من /contact.",
+  "answer_en": "Try these in order:\n1. Send /start once.\n2. The bot understands text messages only (not photos or voice).\n3. If you send many messages within a minute the bot pauses briefly — wait a moment.\n4. In groups you must mention the bot or use a command.\n5. If it still fails, try /reset and send your question again, or report it to the UIPE team via /contact.",
+  "questions_ar": [
+   "البوت مش بيرد",
+   "البوت واقف",
+   "مفيش رد من بوت تليجرام",
+   "bot not responding",
+   "البوت بطيء"
+  ],
+  "questions_en": [
+   "the bot is not replying",
+   "bot not responding",
+   "no answer from the telegram bot",
+   "bot is stuck",
+   "bot is slow"
+  ],
+  "keywords": [
+   "bot",
+   "بوت",
+   "not responding",
+   "مش بيرد",
+   "telegram",
+   "تليجرام",
+   "واقف",
+   "slow"
+  ],
+  "links": [],
+  "related": [
+   "tg-assistant-commands",
+   "bot-limits"
+  ],
+  "priority": 74
+ },
+ {
+  "slug": "tg-assistant-topics",
+  "category": "bot",
+  "audience": null,
+  "title_ar": "تصفّح مواضيع المساعدة من البوت",
+  "title_en": "Browsing help topics from the bot",
+  "answer_ar": "اكتب /topics وهيظهرلك تصنيفات (الحساب، المشاريع، الامتحانات، الاجتماعات...). اختار تصنيف وبعدها موضوع، وتتنقل بين الصفحات بالأسهم. التصنيفات بتظهر حسب دورك: محتوى الأمان والأدمن وتحليل البيانات بيظهر لأدواره بس. تقدر برضه تكتب سؤالك بكلامك العادي من غير ما تتصفّح.",
+  "answer_en": "Type /topics to see categories (account, projects, exams, meetings…). Pick a category, then a topic, and move between pages with the arrows. Categories depend on your role: security, admin and data-analysis content only appears for those roles. You can also just type your question in your own words instead of browsing.",
+  "questions_ar": [
+   "ازاي اتصفح المواضيع",
+   "ايه المواضيع اللي البوت يعرفها",
+   "/topics",
+   "بوت فيه قايمة مواضيع",
+   "browse topics"
+  ],
+  "questions_en": [
+   "how to browse topics",
+   "what topics does the bot know",
+   "topics list",
+   "help categories",
+   "/topics command"
+  ],
+  "keywords": [
+   "topics",
+   "مواضيع",
+   "browse",
+   "تصفح",
+   "categories",
+   "تصنيفات",
+   "bot",
+   "بوت"
+  ],
+  "links": [],
+  "related": [
+   "tg-assistant-commands"
+  ],
+  "priority": 62
+ },
+ {
+  "slug": "bot-ask-better",
+  "category": "bot",
+  "audience": null,
+  "title_ar": "إزاي أسأل البوت عشان أحصل على أحسن إجابة؟",
+  "title_en": "How to ask the bot to get the best answer",
+  "answer_ar": "البوت بيفهم صياغات مختلفة وفرانكو وأخطاء إملائية بسيطة، بس الإجابة بتبقى أدق لما:\n- تقول الموضوع بوضوح (\"نسيت كلمة السر\" أحسن من \"مش عارف\").\n- تذكر دورك لو السؤال يخصه (طالب، دكتور...).\n- تسأل سؤال واحد في كل رسالة.\nوتقدر تكمّل بسؤال قصير زي \"وبعدين؟\" أو اكتب \"اشرح أكتر\" وهو يكمّل على نفس الموضوع. ولو الإجابة مش مفيدة اضغط 👎 عشان نحسّنها.",
+  "answer_en": "The bot understands different phrasings, Arabizi and small typos, but answers are more accurate when you:\n- State the topic clearly (\"I forgot my password\" beats \"it doesn't work\").\n- Mention your role if the question depends on it (student, lecturer…).\n- Ask one question per message.\nYou can continue with a short follow-up like \"what next?\" or type \"explain more\" and it stays on the same topic. If an answer isn't helpful, tap 👎 so we can improve it.",
+  "questions_ar": [
+   "ازاي اسأل البوت صح",
+   "البوت مش فاهمني",
+   "اشرح اكتر",
+   "نصايح لاستخدام البوت",
+   "tips to ask the bot"
+  ],
+  "questions_en": [
+   "how to ask the bot properly",
+   "the bot doesn't understand me",
+   "explain more",
+   "tips for using the bot",
+   "get better answers"
+  ],
+  "keywords": [
+   "ask",
+   "اسأل",
+   "bot",
+   "بوت",
+   "understand",
+   "يفهم",
+   "tips",
+   "نصايح",
+   "feedback"
+  ],
+  "links": [],
+  "related": [
+   "bot-how-to-use",
+   "bot-limits"
+  ],
+  "priority": 68
+ }
+]
