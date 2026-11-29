@@ -101,4 +101,26 @@ return [
         'timeout'      => (int) env('GEOIP_TIMEOUT', 3),
         'cache_days'   => (int) env('GEOIP_CACHE_DAYS', 30),
     ],
+
+    // منع الدخول عبر VPN / Proxy / Tor / IP سيرفر (UipAnonymizerBlockMiddleware + GET /api/v1/network-status).
+    // الكشف بيعتمد على قائمة Tor الرسمية + أعلام proxy/hosting من GeoIpService (ip-api وipinfo وfreeipapi). كشف بأفضل جهد، مش 100%.
+    'anonymizer' => [
+        'enabled'        => (bool) env('ANONYMIZER_BLOCK_ENABLED', true),   // false = إيقاف كامل (kill switch)
+        'block_tor'      => (bool) env('ANONYMIZER_BLOCK_TOR', true),       // عناوين Tor exit nodes
+        'block_proxy'    => (bool) env('ANONYMIZER_BLOCK_PROXY', true),     // علم proxy/VPN من مزوّدي GeoIP
+        'block_hosting'  => (bool) env('ANONYMIZER_BLOCK_HOSTING', true),   // IP تابع لداتا سنتر/كلاود (أغلب سيرفرات الـ VPN)
+        'fail_open'      => (bool) env('ANONYMIZER_FAIL_OPEN', true),       // مزوّدين GeoIP واقعين: true = اسمح، false = احظر
+        'cache_minutes'  => (int) env('ANONYMIZER_CACHE_MINUTES', 360),     // مدة حفظ قرار كل IP
+        'tor_refresh_hours' => (int) env('ANONYMIZER_TOR_REFRESH_HOURS', 6),
+        // IP / CIDR مستثناة دايمًا (مفصولة بفاصلة). كمان قائمة الموثوقين بتاعة Security > Network control بتتحترم.
+        'allow_ips'      => array_values(array_filter(array_map('trim', explode(',', (string) env('ANONYMIZER_ALLOW_IPS', ''))))),
+        // مسارات ماتتفحصش: لازمة لعرض صفحة الحظر نفسها، أو سيرفر-لسيرفر (بتوكن) من داتا سنتر.
+        'exempt_paths'   => [
+            'api/v1/network-status',
+            'api/v1/secure/*',
+            'api/v1/mail/webhooks/*',
+            'api/dev/*',
+            'api/oauth/*',
+        ],
+    ],
 ];

@@ -132,6 +132,8 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\UipDeviceRestrictionMiddleware::class,
             // IP + Country Restrictions على كل الـ API (قبل كده كانوا متخزّنين بس ومش متطبقين).
             \App\Http\Middleware\UipNetworkRestrictionMiddleware::class,
+            // VPN / Proxy / Tor / IP سيرفر: 403 anonymizer_blocked (بعد حظر IP/الدولة عشان ليهم الأولوية).
+            \App\Http\Middleware\UipAnonymizerBlockMiddleware::class,
             // Network control: قواعد حد المعدل لكل مسار (بعد الحظر عشان الـ IP المحظور يتردّ الأول).
             \App\Http\Middleware\UipNetworkRateRulesMiddleware::class,
             // فحص المحتوى: أي نص/ملف/صورة غير لائق أو مخلّ بيتحجب 422 قبل ما يوصل لأي controller (شوف config/content_safety.php).

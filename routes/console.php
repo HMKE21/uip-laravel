@@ -159,6 +159,9 @@ Schedule::command('security:health-sample', ['--prune'])->dailyAt('03:50')->with
 // Network control (بند 4): تنضيف الحظر المنتهي وإدخالات الموثوقين المنتهية (الفحص نفسه بيتجاهل المنتهي حتى لو الأمر ده ما اشتغلش).
 Schedule::call(fn () => app(\App\Repositories\BlockedIpRepository::class)->purgeExpired())->name('network:purge-expired')->hourly()->withoutOverlapping();
 
+// منع VPN/Tor: تحديث قائمة Tor exit nodes الرسمية (الكاش 6 ساعات؛ لو الأمر ما اشتغلش الفحص بيجلبها لوحده عند الحاجة).
+Schedule::command('anonymizer:refresh-tor')->everySixHours()->withoutOverlapping();
+
 // Audit & Compliance (بند 6): ختم صفوف التدقيق في السلسلة + فحص السلامة يوميًا + سياسة الاحتفاظ (بتشتغل بس لو الأدمن فعّلها).
 Schedule::command('tenants:run', ['audit:seal'])->hourly()->withoutOverlapping();
 Schedule::command('tenants:run', ['audit:verify --scheduled'])->dailyAt('02:10')->withoutOverlapping();

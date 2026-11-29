@@ -186,6 +186,10 @@ Route::prefix('v1')->group(function () {
     // عشان يعرض صفحة الحظر بدل ما يفتح المنصة.
     Route::get('/device-status', [\App\Http\Controllers\Api\DeviceStatusController::class, 'show']);
 
+    // عام ومستثنى من UipAnonymizerBlockMiddleware — الفرونت (AnonymizerGate) بيسأل بيه لو الاتصال VPN/Proxy/Tor
+    // عشان يعرض صفحة الحظر بدل ما يفتح المنصة.
+    Route::get('/network-status', [\App\Http\Controllers\Api\NetworkStatusController::class, 'show'])->middleware('throttle:120,1');
+
     // Negotiates the per-client response-encryption key (UipResponseEncryptionMiddleware).
     Route::post('/secure/handshake', [\App\Http\Controllers\Api\SecureHandshakeController::class, 'submit'])->middleware('throttle:60,1');
     Route::get('/secure/selftest', [\App\Http\Controllers\Api\SecureHandshakeController::class, 'selftest'])->middleware('throttle:20,1');
