@@ -1,0 +1,483 @@
+[
+ {
+  "slug": "what-is-uipe",
+  "category": "platform",
+  "audience": null,
+  "title_ar": "ما هي منصة UIPE؟",
+  "title_en": "What is UIPE?",
+  "answer_ar": "UIPE اختصار Unified Integrated Platform Ecosystem، وهي منصة ويب (عربي/إنجليزي، RTL/LTR، وضع فاتح وداكن) بتربط الطلاب والجامعات حوالين مشاريع التخرج.\n\nحواليهم فيه حسابات الكليات وهيئة التدريس والمشرفين، وتلات بوابات تشغيل داخلية: إدارة المنصة، الأمن السيبراني، وتحليل البيانات.\n\nاللي بتعمله المنصة باختصار:\n- الطالب يبني مشروع تخرجه ويقدّمه ويتابع اعتماده.\n- الجامعة/الكلية تراجع المشاريع وتوثّق الطلاب وتصدر سجلات التخرج والشهادات.\n- امتحانات وتقييم، تحليل بالذكاء الاصطناعي، اجتماعات ومراسلات ومجتمع جامعي.\n\nاتأسست سنة 2026 على يد {{founder.name_ar}}.",
+  "answer_en": "UIPE stands for Unified Integrated Platform Ecosystem. It is a web platform (Arabic/English, RTL/LTR, light and dark themes) that connects students and universities around graduation projects.\n\nAround them sit faculty accounts, academic staff and supervisors, plus three internal operating portals: Platform Admin, Cybersecurity and Data Analysis.\n\nIn short, the platform lets you:\n- Build, submit and follow the approval of a graduation project (students).\n- Review projects, verify students and issue graduation records and certificates (universities/faculties).\n- Run exams and assessment, get AI analysis, hold meetings, message people and join the university community.\n\nUIPE was founded in 2026 by {{founder.name_en}}.",
+  "questions_ar": [
+   "إيه هي منصة UIPE",
+   "يعني ايه UIPE",
+   "UIPE دي ايه",
+   "عرفني بالمنصة",
+   "ايه هي المنصة دي",
+   "المنصة بتعمل ايه",
+   "نبذة عن المنصة",
+   "اشرح لي المنصة"
+  ],
+  "questions_en": [
+   "What is UIPE",
+   "What is this platform",
+   "Tell me about UIPE",
+   "What does UIPE do",
+   "what is uipe platform",
+   "explain the platform",
+   "about the platform"
+  ],
+  "keywords": [
+   "uipe",
+   "يو اي بي",
+   "منصه",
+   "platform",
+   "unified integrated platform ecosystem",
+   "about",
+   "عن المنصه",
+   "تعريف"
+  ],
+  "links": [],
+  "related": [
+   "roles-overview",
+   "platform-features",
+   "who-built-uipe"
+  ],
+  "priority": 95
+ },
+ {
+  "slug": "who-built-uipe",
+  "category": "platform",
+  "audience": null,
+  "title_ar": "من صاحب المنصة ومين اللي بناها؟",
+  "title_en": "Who built UIPE?",
+  "answer_ar": "UIPE وهذا المساعد اتبنوا بالكامل بواسطة {{founder.name_ar}}، مؤسس المنصة، سنة 2026.\n\nلو عايز تتواصل معاه أو مع الفريق، شوف موضوع «التواصل مع الفريق».",
+  "answer_en": "UIPE and this assistant were built entirely by {{founder.name_en}}, the founder of the platform, in 2026.\n\nTo reach him or the team, see the \"Contact the team\" topic.",
+  "questions_ar": [
+   "مين صاحب المنصة",
+   "مين عمل المنصة",
+   "مين اللي بنى الموقع",
+   "مين المطور",
+   "مين المؤسس",
+   "مين صنع البوت",
+   "مين المبرمج",
+   "اسم صاحب الموقع"
+  ],
+  "questions_en": [
+   "who built uipe",
+   "who made this platform",
+   "who is the founder",
+   "who created this",
+   "who is the developer",
+   "who owns this website",
+   "who made you"
+  ],
+  "keywords": [
+   "founder",
+   "مؤسس",
+   "مطور",
+   "developer",
+   "owner",
+   "صاحب",
+   "هيثم",
+   "haitham",
+   "creator",
+   "بناها"
+  ],
+  "links": [],
+  "related": [
+   "contact-team",
+   "what-is-uipe"
+  ],
+  "priority": 90
+ },
+ {
+  "slug": "contact-team",
+  "category": "support",
+  "audience": null,
+  "title_ar": "التواصل مع الفريق والدعم",
+  "title_en": "Contact the team / support",
+  "answer_ar": "تقدر تتواصل مع مؤسس المنصة والفريق من الوسائل الرسمية دي:\n- البريد: {{founder.email}}\n- واتساب/هاتف: {{founder.phone}}\n- لينكدإن: {{founder.linkedin}}\n\nلو مشكلتك تخص حسابك، جهّز: بريدك المسجّل، ووصف المشكلة، ولقطة شاشة لو فيه رسالة خطأ. ماتبعتش كلمة السر لأي حد أبدًا، ولا حتى لينا.\nولو مشكلتك تخص جامعتك أو كليتك (اعتماد مشروع، امتحان، تسجيل)، الأسرع تتواصل مع جهتك مباشرة.",
+  "answer_en": "You can reach the founder and the team through these official channels:\n- Email: {{founder.email}}\n- Phone / WhatsApp: {{founder.phone}}\n- LinkedIn: {{founder.linkedin}}\n\nFor an account problem, prepare your registered email, a description of the problem and a screenshot of any error. Never send your password to anyone, including us.\nIf the issue concerns your university or faculty (project approval, an exam, registration), contacting your institution directly is usually fastest.",
+  "questions_ar": [
+   "ازاي اتواصل معاكم",
+   "رقم الدعم",
+   "ايميل الدعم",
+   "عايز اكلم حد",
+   "عايز اتواصل مع صاحب المنصة",
+   "رقم واتساب",
+   "الدعم الفني",
+   "فين الدعم",
+   "عندي مشكله وعايز مساعده",
+   "كلمني مع حد"
+  ],
+  "questions_en": [
+   "how can I contact you",
+   "contact support",
+   "support email",
+   "phone number",
+   "whatsapp number",
+   "how do I reach the team",
+   "customer service",
+   "I need human help",
+   "talk to a person",
+   "contact the founder"
+  ],
+  "keywords": [
+   "contact",
+   "تواصل",
+   "دعم",
+   "support",
+   "help desk",
+   "email",
+   "ايميل",
+   "phone",
+   "تليفون",
+   "واتساب",
+   "whatsapp",
+   "linkedin",
+   "اتصل",
+   "رقم"
+  ],
+  "links": [],
+  "related": [
+   "who-built-uipe",
+   "troubleshoot-cant-login"
+  ],
+  "priority": 96
+ },
+ {
+  "slug": "roles-overview",
+  "category": "platform",
+  "audience": null,
+  "title_ar": "أنواع الحسابات (الأدوار) وبواباتها",
+  "title_en": "Account types (roles) and their portals",
+  "answer_ar": "كل دور له بوابة مخصّصة:\n- الطالب: بوابة الطالب (/student) — المشاريع، الامتحانات، التخرج، البورتفوليو.\n- الجامعة: بوابة الجامعة (/university) — توثيق الطلاب والموظفين، اعتماد المشاريع، الكليات، التخرج والشهادات، التقارير.\n- الكلية: بوابة الكلية (/faculty) — «جامعة مصغّرة» تخص كلية واحدة (طلابها وهيئتها ومشاريعها وسجلات تخرجها).\n- هيئة التدريس: (/academic-staff) — بنوك الأسئلة والامتحانات والتصحيح والتحليلات.\n- المشرف: (/supervisor) — بيشوف بس الطلاب والمشاريع داخل النطاق المخصّص له.\n- أدمن المنصة: (/admin) — المستخدمين والأدوار والمؤسسات والاعتمادات والإشراف والسجلات.\n- الأمن السيبراني: (/security) — الحوادث والثغرات والتنبيهات والجلسات والسياسات والتقارير.\n- تحليل البيانات: (/data-analysis) — لوحات ومؤشرات وتنبؤات وجودة بيانات وتصدير.\n\nالتسجيل العام للطلاب بس. باقي الحسابات بيتم إنشاؤها عن طريق الأدمن أو الجهة.",
+  "answer_en": "Each role has its own portal:\n- Student: Student portal (/student) — projects, exams, graduation, portfolio.\n- University: University portal (/university) — verify students and staff, approve projects, manage faculties, graduation and certificates, reports.\n- Faculty: Faculty portal (/faculty) — a \"mini university\" scoped to ONE faculty (its students, staff, projects and graduation records).\n- Academic staff: (/academic-staff) — question banks, exams, grading and analytics.\n- Supervisor: (/supervisor) — sees only the students/projects inside the scope assigned to them.\n- Platform admin: (/admin) — users, roles, institutions, approvals, moderation and logs.\n- Cybersecurity: (/security) — incidents, vulnerabilities, alerts, sessions, policies, reports.\n- Data analysis: (/data-analysis) — dashboards, KPIs, forecasting, data quality and exports.\n\nPublic sign-up is for students only. Other accounts are created by the admin or the institution.",
+  "questions_ar": [
+   "ايه الادوار في المنصة",
+   "انواع الحسابات",
+   "الفرق بين الطالب والجامعة والكلية",
+   "ايه هي البوابات",
+   "مين يقدر يستخدم المنصة",
+   "ايه الصلاحيات المختلفة"
+  ],
+  "questions_en": [
+   "what roles exist",
+   "account types",
+   "types of users",
+   "what portals are there",
+   "difference between university and faculty accounts",
+   "who can use the platform",
+   "user roles"
+  ],
+  "keywords": [
+   "roles",
+   "ادوار",
+   "بوابه",
+   "portal",
+   "student",
+   "university",
+   "faculty",
+   "supervisor",
+   "academic staff",
+   "admin",
+   "انواع الحسابات"
+  ],
+  "links": [
+   {
+    "path": "/auth/login",
+    "label_ar": "تسجيل الدخول",
+    "label_en": "Sign in"
+   }
+  ],
+  "related": [
+   "which-portal",
+   "how-to-register"
+  ],
+  "priority": 88
+ },
+ {
+  "slug": "which-portal",
+  "category": "platform",
+  "audience": null,
+  "title_ar": "أي بوابة تخصني؟",
+  "title_en": "Which portal is mine?",
+  "answer_ar": "بعد تسجيل الدخول المنصة بتفتحلك تلقائيًا بوابة دورك. لو مش متأكد دورك إيه:\n- طالب: بوابة الطالب.\n- بتشتغل في جامعة: بوابة الجامعة، ولو في كلية معيّنة: بوابة الكلية.\n- دكتور/مدرّس بيعمل امتحانات: بوابة هيئة التدريس.\n- مشرف على مشاريع: بوابة المشرف.\nلو دخلت وملقتش الميزة اللي بتدوّر عليها، غالبًا هي تخص دور تاني أو محتاجة صلاحية من الجهة أو مسؤول المنصة.",
+  "answer_en": "After you sign in the platform opens your role's portal automatically. If you are unsure of your role:\n- Student: the Student portal.\n- You work at a university: the University portal; for a specific faculty: the Faculty portal.\n- A doctor/instructor running exams: the Academic Staff portal.\n- Supervising projects: the Supervisor portal.\nIf you cannot find a feature you are looking for, it likely belongs to another role or needs a permission from your institution or the platform admin.",
+  "questions_ar": [
+   "انا مش عارف ادخل منين",
+   "مش لاقي الميزة",
+   "بوابتي فين",
+   "انا دكتور اروح فين",
+   "انا مشرف اروح فين"
+  ],
+  "questions_en": [
+   "which portal should I use",
+   "where do I go after login",
+   "I am a professor where do I go",
+   "I cannot find the feature"
+  ],
+  "keywords": [
+   "portal",
+   "بوابه",
+   "dashboard",
+   "صفحه رئيسيه",
+   "دوري"
+  ],
+  "links": [],
+  "related": [
+   "roles-overview",
+   "guide-missing-feature"
+  ],
+  "priority": 70
+ },
+ {
+  "slug": "platform-features",
+  "category": "platform",
+  "audience": null,
+  "title_ar": "ميزات المنصة الرئيسية",
+  "title_en": "Main platform features",
+  "answer_ar": "أهم ميزات UIPE:\n- مشاريع التخرج: إنشاء، تقديم، مراجعة واعتماد، ونشر في اكتشاف المشاريع والبورتفوليو العام.\n- ذكاء اصطناعي: تقييم الجاهزية (0–100 بأربعة أبعاد: التقني، السوقي، الابتكار، العرض)، تحليل وتحسينات واكتشاف تكرار وبحث دلالي، ومراجعة كود GitHub.\n- امتحانات وتقييم: بنوك أسئلة، امتحانات عشوائية، رصد أحداث الغش، تصحيح يدوي أو بمساعدة الذكاء الاصطناعي.\n- دراسة: المواد، التسجيل، الجدول، الحضور، التكليفات، الدرجات، الرسوم.\n- تخرج وشهادات برقم شهادة قابل للتحقق.\n- تواصل: رسائل، مجموعات، اجتماعات فيديو، فيد جامعي، إعلانات.\n- أمان: مصادقة ثنائية، سجل تدقيق، سياسات وصول.",
+  "answer_en": "Key UIPE features:\n- Graduation projects: create, submit, review and approve, then publish to Project Discovery and public portfolios.\n- AI: Readiness Score (0–100 across four dimensions: technical, market, innovation, presentation), analysis and improvement suggestions, duplicate detection, semantic search, and GitHub code review.\n- Exams and assessment: question banks, randomized exams, anti-cheating event tracking, manual or AI-assisted grading.\n- Studies: courses, registration, timetable, attendance, assignments, grades, fees.\n- Graduation and certificates with a verifiable certificate number.\n- Communication: messaging, groups, video meetings, the university feed, announcements.\n- Security: two-factor authentication, audit log, access policies.",
+  "questions_ar": [
+   "ايه مميزات المنصة",
+   "المنصة فيها ايه",
+   "ايه اللي اقدر اعمله هنا",
+   "الخدمات المتاحة",
+   "وظائف المنصة"
+  ],
+  "questions_en": [
+   "what features does uipe have",
+   "what can I do on the platform",
+   "list of features",
+   "platform capabilities",
+   "what services are available"
+  ],
+  "keywords": [
+   "features",
+   "ميزات",
+   "خدمات",
+   "capabilities",
+   "services",
+   "وظائف"
+  ],
+  "links": [],
+  "related": [
+   "what-is-uipe",
+   "ai-readiness-score"
+  ],
+  "priority": 85
+ },
+ {
+  "slug": "languages-theme",
+  "category": "platform",
+  "audience": null,
+  "title_ar": "تغيير اللغة والوضع الداكن",
+  "title_en": "Change language and dark mode",
+  "answer_ar": "المنصة بتدعم العربي والإنجليزي (مع اتجاه RTL/LTR تلقائي) ووضع فاتح وداكن. تقدر تغيّر اللغة والثيم من «الإعدادات» في بوابتك. وأنا كمان بفهم العربي والإنجليزي والفرانكو (عربي بحروف لاتينية) وبرد بنفس لغتك.",
+  "answer_en": "The platform supports Arabic and English (with automatic RTL/LTR) and light and dark themes. Change the language and theme from Settings in your portal. I also understand Arabic, English and Arabizi (Arabic in Latin letters) and answer in your language.",
+  "questions_ar": [
+   "ازاي اغير اللغة",
+   "عايز اخلي الموقع انجليزي",
+   "الوضع الليلي",
+   "الدارك مود",
+   "غير الثيم"
+  ],
+  "questions_en": [
+   "how to change language",
+   "switch to arabic",
+   "dark mode",
+   "change theme",
+   "light mode"
+  ],
+  "keywords": [
+   "language",
+   "لغه",
+   "dark mode",
+   "theme",
+   "ثيم",
+   "وضع داكن",
+   "عربي",
+   "english",
+   "rtl"
+  ],
+  "links": [
+   {
+    "path": "/student/settings",
+    "label_ar": "الإعدادات",
+    "label_en": "Settings"
+   }
+  ],
+  "related": [],
+  "priority": 75
+ },
+ {
+  "slug": "is-it-free",
+  "category": "platform",
+  "audience": null,
+  "title_ar": "هل المنصة مجانية؟ والأسعار؟",
+  "title_en": "Is UIPE free? Pricing?",
+  "answer_ar": "مفيش عندي أسعار أو باقات معلنة أقدر أأكّدها. اللي أعرفه: بعض الميزات للطالب بتتفتح بعد ربط حسابه بجامعته أو كليته، أو عن طريق «منحة وصول» ممكن تكون مدفوعة. للتفاصيل الدقيقة عن التكلفة اتواصل مع الفريق: {{founder.email}} — {{founder.phone}}.",
+  "answer_en": "I do not have published prices or plans that I can confirm. What I do know: some student features open once the account is linked to the university or faculty, or through an \"access grant\" that may be paid. For exact cost details contact the team: {{founder.email}} — {{founder.phone}}.",
+  "questions_ar": [
+   "المنصة ببلاش",
+   "بكام الاشتراك",
+   "الاسعار",
+   "فيه رسوم",
+   "مدفوعة ولا مجانية",
+   "تكلفة الاستخدام"
+  ],
+  "questions_en": [
+   "is it free",
+   "how much does it cost",
+   "pricing",
+   "subscription price",
+   "do I have to pay",
+   "plans and prices"
+  ],
+  "keywords": [
+   "free",
+   "مجاني",
+   "ببلاش",
+   "price",
+   "سعر",
+   "اسعار",
+   "pricing",
+   "cost",
+   "subscription",
+   "اشتراك",
+   "مدفوع",
+   "paid"
+  ],
+  "links": [],
+  "related": [
+   "contact-team",
+   "link-university"
+  ],
+  "priority": 80
+ },
+ {
+  "slug": "public-pages",
+  "category": "platform",
+  "audience": null,
+  "title_ar": "الصفحات العامة (من غير تسجيل دخول)",
+  "title_en": "Public pages (no sign-in needed)",
+  "answer_ar": "فيه صفحات تقدر تفتحها من غير حساب:\n- معرض/اكتشاف المشاريع المنشورة.\n- البورتفوليو العام للطالب (برابط مشاركة).\n- صفحات الجامعات والكليات العامة.\n- التحقق من شهادة التخرج برقمها.\n- سياسة الخصوصية.\n- روابط المشاركة الخاصة بملفات أو نماذج أو منشورات.",
+  "answer_en": "Some pages open without an account:\n- The showcase / discovery of published projects.\n- A student's public portfolio (via a share link).\n- Public university and faculty profiles.\n- Graduation certificate verification by number.\n- The privacy policy.\n- Share links for files, forms and posts.",
+  "questions_ar": [
+   "فيه صفحات من غير تسجيل",
+   "اشوف المشاريع من غير حساب",
+   "اطلع على المشاريع المنشورة"
+  ],
+  "questions_en": [
+   "public pages",
+   "can I browse without an account",
+   "see published projects without signing in",
+   "guest access"
+  ],
+  "keywords": [
+   "public",
+   "عام",
+   "guest",
+   "زائر",
+   "showcase",
+   "معرض",
+   "portfolio",
+   "بورتفوليو"
+  ],
+  "links": [
+   {
+    "path": "/projects",
+    "label_ar": "معرض المشاريع",
+    "label_en": "Projects showcase"
+   },
+   {
+    "path": "/verify-certificate",
+    "label_ar": "التحقق من شهادة",
+    "label_en": "Verify a certificate"
+   }
+  ],
+  "related": [
+   "verify-certificate"
+  ],
+  "priority": 72
+ },
+ {
+  "slug": "privacy-policy",
+  "category": "platform",
+  "audience": null,
+  "title_ar": "سياسة الخصوصية",
+  "title_en": "Privacy policy",
+  "answer_ar": "سياسة الخصوصية الرسمية للمنصة موجودة في صفحة عامة، وهي المرجع الوحيد لأي سؤال عن البيانات اللي بتتجمع واستخدامها. أنا مش بدّي تفاصيل قانونية من عندي. للاستفسارات اتواصل مع الفريق.",
+  "answer_en": "The platform's official privacy policy is on a public page and is the only authoritative reference on what data is collected and how it is used. I do not give legal detail of my own. For questions, contact the team.",
+  "questions_ar": [
+   "سياسة الخصوصية",
+   "بياناتي بتتخزن فين",
+   "هل بياناتي امنة",
+   "الشروط والاحكام"
+  ],
+  "questions_en": [
+   "privacy policy",
+   "what data do you collect",
+   "is my data safe",
+   "terms and conditions",
+   "data protection"
+  ],
+  "keywords": [
+   "privacy",
+   "خصوصيه",
+   "data",
+   "بيانات",
+   "gdpr",
+   "terms",
+   "شروط"
+  ],
+  "links": [
+   {
+    "path": "/privacy-policy",
+    "label_ar": "سياسة الخصوصية",
+    "label_en": "Privacy policy"
+   }
+  ],
+  "related": [
+   "contact-team"
+  ],
+  "priority": 78
+ },
+ {
+  "slug": "mobile-app",
+  "category": "platform",
+  "audience": null,
+  "title_ar": "هل فيه تطبيق موبايل أو سطح مكتب؟",
+  "title_en": "Is there a mobile or desktop app?",
+  "answer_ar": "المنصة بتشتغل مباشرة من المتصفح على الموبايل والكمبيوتر. بالنسبة لتطبيقات الموبايل/سطح المكتب المستقلة، مفيش عندي معلومة مؤكدة عن توفرها حاليًا، فاسأل الفريق: {{founder.email}}.",
+  "answer_en": "The platform works directly in your browser on phone and computer. As for standalone mobile/desktop apps, I have no confirmed information on their availability right now, so please ask the team: {{founder.email}}.",
+  "questions_ar": [
+   "فيه تطبيق",
+   "تطبيق اندرويد",
+   "تطبيق ايفون",
+   "انزل التطبيق منين"
+  ],
+  "questions_en": [
+   "is there an app",
+   "android app",
+   "iphone app",
+   "download the app",
+   "mobile application"
+  ],
+  "keywords": [
+   "app",
+   "تطبيق",
+   "android",
+   "ios",
+   "mobile",
+   "موبايل",
+   "download"
+  ],
+  "links": [],
+  "related": [
+   "contact-team"
+  ],
+  "priority": 65
+ }
+]

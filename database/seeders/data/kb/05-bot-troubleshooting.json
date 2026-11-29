@@ -1,0 +1,376 @@
+[
+ {
+  "slug": "bot-how-to-use",
+  "category": "bot",
+  "audience": null,
+  "title_ar": "إزاي أستخدم المساعد؟",
+  "title_en": "How do I use the assistant?",
+  "answer_ar": "اكتب سؤالك بأي طريقة: عربي، إنجليزي، أو فرانكو (عربي بحروف لاتينية) — وهرد بلغتك. أمثلة: «إزاي أرفع مشروع التخرج؟»، «forgot my password»، «ezay a3mel account». على تليجرام تقدر تبعت سؤالك مباشرة أو تستخدم /ask، وتغيّر اللغة بـ /language. بعد كل رد ممكن تقيّمه (مفيد / مش مفيد) وده بيساعدنا نحسّن الإجابات.",
+  "answer_en": "Ask in any way: Arabic, English or Arabizi (Arabic in Latin letters) — and I reply in your language. Examples: \"How do I submit my project?\", \"forgot my password\", \"ezay a3mel account\". On Telegram send your question directly or use /ask, and switch language with /language. After each answer you can rate it (helpful / not helpful), which helps us improve.",
+  "questions_ar": [
+   "ازاي استخدم البوت",
+   "انت بتفهم ايه",
+   "بتفهم فرانكو",
+   "بتتكلم انجليزي"
+  ],
+  "questions_en": [
+   "how do I use you",
+   "what languages do you understand",
+   "do you understand arabizi",
+   "how to use the bot"
+  ],
+  "keywords": [
+   "how to use",
+   "استخدام",
+   "bot",
+   "بوت",
+   "assistant",
+   "مساعد",
+   "languages",
+   "لغات",
+   "franco",
+   "فرانكو",
+   "arabizi"
+  ],
+  "links": [],
+  "related": [
+   "bot-limits"
+  ],
+  "priority": 90
+ },
+ {
+  "slug": "bot-limits",
+  "category": "bot",
+  "audience": null,
+  "title_ar": "إيه اللي أقدر أعمله وإيه اللي مقدرش عليه؟",
+  "title_en": "What I can and cannot do",
+  "answer_ar": "أقدر أشرح المنصة وأرشدك لمكان أي ميزة، وأساعدك في خطوات الحساب والمشاريع والامتحانات والتخرج، وأوجهك للتواصل مع الفريق. \nمقدرش: أغيّر إعدادات أو أعيد تعيين كلمة سر أو أعتمد مشروع أو أوصل لبيانات حد تاني. ولا أشارك أسرار النظام أو مفاتيح أو إعدادات داخلية. وإجاباتي من قاعدة معرفة المنصة؛ ولو معلومة مش عندي هقولك بصراحة بدل ما أخمّن.",
+  "answer_en": "I can explain the platform, point you to where any feature lives, help with account, project, exam and graduation steps, and direct you to the team. \nI cannot: change settings, reset a password, approve a project or reach anyone else's data. I never share system secrets, keys or internal configuration. My answers come from the platform's knowledge base; if I do not have something I will say so instead of guessing.",
+  "questions_ar": [
+   "تقدر تغير لي الباسورد",
+   "تقدر تعتمد مشروعي",
+   "بتعمل ايه بالظبط",
+   "تقدر تنفذ لي حاجة"
+  ],
+  "questions_en": [
+   "can you reset my password",
+   "can you approve my project",
+   "what can you not do",
+   "can you do actions for me"
+  ],
+  "keywords": [
+   "limits",
+   "حدود",
+   "capabilities",
+   "تقدر",
+   "cannot",
+   "مقدرش",
+   "actions"
+  ],
+  "links": [],
+  "related": [
+   "bot-how-to-use",
+   "contact-team"
+  ],
+  "priority": 84
+ },
+ {
+  "slug": "bot-write-my-project",
+  "category": "bot",
+  "audience": null,
+  "title_ar": "هل تكتب لي مشروع التخرج؟",
+  "title_en": "Will you write my graduation project for me?",
+  "answer_ar": "مش هكتب مشروعك بالكامل، لكن أقدر أكون مدرب ليك: أساعدك في تحديد النطاق، هيكلة الأقسام، تحسين الصياغة والتوثيق، توضيح تقييم الجاهزية، واقتراح الخطوات الجاية. الشغل نفسه لازم يكون شغلك، وده كمان الأحسن لتقييمك ولنزاهتك الأكاديمية.",
+  "answer_en": "I will not write your whole project, but I can coach you: help define the scope, structure the sections, improve wording and documentation, explain the readiness score and suggest next steps. The work itself should be yours — that is also best for your grade and academic integrity.",
+  "questions_ar": [
+   "اعملي مشروع التخرج",
+   "اكتبلي المشروع",
+   "حل لي المشروع"
+  ],
+  "questions_en": [
+   "write my project",
+   "do my graduation project",
+   "complete my project for me"
+  ],
+  "keywords": [
+   "write",
+   "اكتب",
+   "اعمل",
+   "do my",
+   "homework",
+   "assignment",
+   "cheat",
+   "غش"
+  ],
+  "links": [],
+  "related": [
+   "create-project",
+   "ai-readiness-score"
+  ],
+  "priority": 70
+ },
+ {
+  "slug": "bot-tech-questions",
+  "category": "bot",
+  "audience": null,
+  "title_ar": "بتشتغل بإيه؟ ومبنية بإيه؟",
+  "title_en": "What technology are you built with?",
+  "answer_ar": "أنا مساعد UIPE الرسمي، اتبنيت بواسطة {{founder.name_ar}} مؤسس المنصة. مش بشارك تفاصيل عن التقنيات أو النماذج أو البنية الداخلية. أقدر أساعدك في أي حاجة تخص المنصة نفسها.",
+  "answer_en": "I am the official UIPE assistant, built by {{founder.name_en}}, the founder of the platform. I do not share details about technologies, models or internal architecture. I can help with anything about the platform itself.",
+  "questions_ar": [
+   "انت شغال بايه",
+   "مين شركة الذكاء الاصطناعي",
+   "انت chatgpt",
+   "ايه اللغة اللي المنصة مكتوبة بيها"
+  ],
+  "questions_en": [
+   "what model are you",
+   "are you chatgpt",
+   "what tech stack is uipe built with",
+   "which ai powers you"
+  ],
+  "keywords": [
+   "model",
+   "نموذج",
+   "chatgpt",
+   "gpt",
+   "tech stack",
+   "stack",
+   "openai",
+   "claude",
+   "gemini",
+   "built with",
+   "مبني"
+  ],
+  "links": [],
+  "related": [],
+  "priority": 86
+ },
+ {
+  "slug": "bot-data-privacy",
+  "category": "bot",
+  "audience": null,
+  "title_ar": "هل محادثاتي معاك بتتخزن؟",
+  "title_en": "Are my chats with you stored?",
+  "answer_ar": "المحادثات بتتحفظ داخل المنصة عشان تفضل بسياقها وتتحسن جودة الإجابات (بما فيها تقييمك للردود). ماتكتبش في الشات كلمات سر أو بيانات حساسة أبدًا. تقدر تمسح محادثتك من خيار إعادة التعيين (Reset).",
+  "answer_en": "Chats are saved inside the platform so the conversation keeps its context and answer quality can improve (including your ratings of replies). Never type passwords or sensitive data in the chat. You can clear your conversation with the reset option.",
+  "questions_ar": [
+   "بياناتي بتتخزن",
+   "امسح المحادثة",
+   "هل بتسجلوا كلامي"
+  ],
+  "questions_en": [
+   "do you store my chats",
+   "delete my conversation",
+   "is this chat private"
+  ],
+  "keywords": [
+   "privacy",
+   "خصوصيه",
+   "stored",
+   "تخزين",
+   "delete chat",
+   "مسح",
+   "history"
+  ],
+  "links": [],
+  "related": [
+   "privacy-policy"
+  ],
+  "priority": 72
+ },
+ {
+  "slug": "troubleshoot-cant-login",
+  "category": "troubleshooting",
+  "audience": null,
+  "title_ar": "مش قادر أسجّل دخول",
+  "title_en": "I cannot sign in",
+  "answer_ar": "جرّب بالترتيب:\n1. اتأكد من البريد وكلمة السر (حروف كبيرة/صغيرة، Caps Lock).\n2. لو نسيت كلمة السر: «نسيت كلمة السر».\n3. لو بتتطلب كود تحقق: اتأكد من وقت جهازك والكود الأحدث.\n4. لو ظهر إن الحساب مقفول: استنى مدة القفل.\n5. لو حسابك لموظف/جهة: استخدم صفحة دخول الموظفين.\n6. جرّب متصفح تاني أو نافذة خاصة (Incognito) وامسح الكاش.\n7. لو ظهر 403 أو منع: اقفل الـ VPN.\nلو لسه المشكلة موجودة، ابعت للفريق بريدك وصورة الرسالة والوقت.",
+  "answer_en": "Try in order:\n1. Check your email and password (case, Caps Lock).\n2. If you forgot the password: \"Forgot password\".\n3. If a verification code is requested: check your device time and use the latest code.\n4. If the account is locked: wait for the lock period.\n5. If you are staff/institution: use the staff sign-in page.\n6. Try another browser or a private window and clear the cache.\n7. If you see 403 or a block: turn off any VPN.\nIf it still fails, send the team your email, a screenshot of the message and the time.",
+  "questions_ar": [
+   "مش قادر ادخل",
+   "الدخول مش شغال",
+   "بيقولي بيانات غلط",
+   "مش بيفتح معايا",
+   "لوجين مش بيشتغل"
+  ],
+  "questions_en": [
+   "can't log in",
+   "login not working",
+   "invalid credentials",
+   "login problem",
+   "I can't access my account"
+  ],
+  "keywords": [
+   "login",
+   "دخول",
+   "cant login",
+   "مش قادر ادخل",
+   "error",
+   "مشكله",
+   "problem",
+   "invalid",
+   "خطا"
+  ],
+  "links": [
+   {
+    "path": "/auth/login",
+    "label_ar": "تسجيل الدخول",
+    "label_en": "Sign in"
+   }
+  ],
+  "related": [
+   "forgot-password",
+   "account-locked",
+   "two-factor",
+   "access-blocked"
+  ],
+  "priority": 94
+ },
+ {
+  "slug": "no-verification-email",
+  "category": "troubleshooting",
+  "audience": null,
+  "title_ar": "الإيميل مش بيوصل (تأكيد / إعادة تعيين)",
+  "title_en": "Emails are not arriving",
+  "answer_ar": "1. شوف مجلد Spam/Junk والإعلانات.\n2. اتأكد إن البريد مكتوب صح.\n3. استنى دقيقتين واطلب إعادة الإرسال مرة واحدة (الطلبات المتكررة ممكن تتأخر).\n4. جرّب بريد من مزوّد تاني لو المشكلة مستمرة.\nلو ماوصلش برضه اتواصل مع الفريق ببريدك المسجّل.",
+  "answer_en": "1. Check the Spam/Junk and Promotions folders.\n2. Make sure the address is typed correctly.\n3. Wait a couple of minutes and request a resend once (repeated requests can be delayed).\n4. Try an email from another provider if it keeps failing.\nIf it still does not arrive contact the team with your registered email.",
+  "questions_ar": [
+   "الرسالة مش بتوصل",
+   "الايميل مش جاي",
+   "مش وصلني كود"
+  ],
+  "questions_en": [
+   "email not received",
+   "no reset email",
+   "verification code not coming"
+  ],
+  "keywords": [
+   "email",
+   "ايميل",
+   "spam",
+   "سبام",
+   "not received",
+   "مش وصل",
+   "otp",
+   "code"
+  ],
+  "links": [],
+  "related": [
+   "verify-email",
+   "forgot-password",
+   "contact-team"
+  ],
+  "priority": 82
+ },
+ {
+  "slug": "guide-missing-feature",
+  "category": "troubleshooting",
+  "audience": null,
+  "title_ar": "مش لاقي صفحة أو ميزة أو لقيتها مقفولة",
+  "title_en": "I cannot find a page or feature, or it is locked",
+  "answer_ar": "بعض الصفحات والميزات مرتبطة بصلاحيات بيحددها مسؤول المنصة لكل دور من «الأدوار والصلاحيات»، وبعضها بيتطلب ربط حسابك بجامعتك. لو محتاج ميزة مش متاحة، اطلب من جهتك أو مسؤول المنصة تفعيلها لدورك — التعديل بيسري فورًا من غير ما تعيد تسجيل الدخول. ولو مش متأكد المكان، اسألني عن الميزة بالاسم وهدلّك على صفحتها.",
+  "answer_en": "Some pages and features depend on permissions that the platform admin sets per role from \"Roles & Permissions\", and some require your account to be linked to your university. If you need a feature that is not available, ask your institution or the platform admin to enable it for your role — the change applies immediately without signing in again. If you are unsure where something is, ask me about it by name and I will point you to its page.",
+  "questions_ar": [
+   "مش لاقي الميزة",
+   "الصفحة مقفولة",
+   "ليه الزرار مش ظاهر",
+   "مفيش عندي صلاحية"
+  ],
+  "questions_en": [
+   "feature missing",
+   "page is locked",
+   "button not showing",
+   "no permission"
+  ],
+  "keywords": [
+   "permission",
+   "صلاحيه",
+   "locked",
+   "مقفول",
+   "missing",
+   "مش موجود",
+   "access",
+   "وصول"
+  ],
+  "links": [],
+  "related": [
+   "link-university",
+   "which-portal"
+  ],
+  "priority": 80
+ },
+ {
+  "slug": "troubleshoot-errors",
+  "category": "troubleshooting",
+  "audience": null,
+  "title_ar": "الموقع بطيء أو ظهرت لي صفحة خطأ (500 / 403)",
+  "title_en": "Site is slow or shows an error page (500 / 403)",
+  "answer_ar": "- 403: مش مسموح لك بالصفحة دي (صلاحية أو دور أو سياسة وصول).\n- 500: خطأ من السيرفر؛ جرّب بعد دقايق.\n- بطء: اتأكد من النت، حدّث الصفحة، جرّب متصفح حديث وامسح الكاش.\nلو الخطأ استمر ابعت للفريق وقت حدوثه واسم الصفحة ولقطة شاشة.",
+  "answer_en": "- 403: you are not allowed on this page (permission, role or access policy).\n- 500: a server error; try again in a few minutes.\n- Slow: check your connection, refresh, try an up-to-date browser and clear the cache.\nIf it persists send the team the time, the page name and a screenshot.",
+  "questions_ar": [
+   "الموقع بطيء",
+   "صفحة 500",
+   "الصفحة بتقول خطأ",
+   "الموقع واقع"
+  ],
+  "questions_en": [
+   "site is slow",
+   "500 error",
+   "error page",
+   "website is down"
+  ],
+  "keywords": [
+   "500",
+   "403",
+   "error",
+   "خطا",
+   "slow",
+   "بطيء",
+   "down",
+   "واقع",
+   "bug"
+  ],
+  "links": [],
+  "related": [
+   "access-blocked",
+   "contact-team"
+  ],
+  "priority": 78
+ },
+ {
+  "slug": "troubleshoot-upload",
+  "category": "troubleshooting",
+  "audience": null,
+  "title_ar": "رفع الملفات مش بيشتغل",
+  "title_en": "File upload is failing",
+  "answer_ar": "المنصة ليها سياسات لحجم الملفات وأنواعها، وبتفحص المحتوى لأسباب أمان. لو الرفع فشل: قلّل حجم الملف أو اضغطه، اتأكد إن النوع مسموح، وجرّب تاني على اتصال ثابت. لو الرسالة بتقول إن الملف محجوب لأسباب أمان وإنت شايف إنه سليم اتواصل مع الفريق.",
+  "answer_en": "The platform has policies on file size and type and scans content for security. If an upload fails: reduce or compress the file, make sure the type is allowed and retry on a stable connection. If the message says the file was blocked for security reasons and you believe it is fine, contact the team.",
+  "questions_ar": [
+   "مش عارف ارفع ملف",
+   "الملف كبير",
+   "الرفع بيفشل"
+  ],
+  "questions_en": [
+   "upload failed",
+   "file too large",
+   "cannot upload file"
+  ],
+  "keywords": [
+   "upload",
+   "رفع",
+   "file",
+   "ملف",
+   "size",
+   "حجم",
+   "failed",
+   "فشل"
+  ],
+  "links": [],
+  "related": [
+   "create-project",
+   "contact-team"
+  ],
+  "priority": 74
+ }
+]

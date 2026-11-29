@@ -1,0 +1,640 @@
+[
+ {
+  "slug": "how-to-register",
+  "category": "account",
+  "audience": null,
+  "title_ar": "إزاي أعمل حساب جديد؟",
+  "title_en": "How do I create an account?",
+  "answer_ar": "التسجيل العام متاح **للطلاب** بس. الخطوات:\n1. افتح صفحة «إنشاء حساب».\n2. اكتب اسمك بالعربي والإنجليزي، وبريدك الإلكتروني، وكلمة سر وتأكيدها.\n3. (اختياري) في الخطوة التانية اختار جامعتك وكليتك وقسمك — لو اخترت جامعة هيتبعت لها طلب انضمام.\n4. أكّد بريدك الإلكتروني من الرسالة اللي توصلك.\nتقدر كمان تسجّل بحساب Google.\nحسابات الجامعات وباقي الأدوار بيتم إنشاؤها عن طريق أدمن المنصة، ومش بتتسجّل من الصفحة العامة.",
+  "answer_en": "Public sign-up is for **students** only. Steps:\n1. Open the \"Create account\" page.\n2. Enter your name in Arabic and English, your email, a password and its confirmation.\n3. (Optional) In the second step choose your university, faculty and department — choosing a university sends it a join request.\n4. Confirm your email from the message you receive.\nYou can also sign up with a Google account.\nUniversity and other role accounts are created by the platform admin and cannot be registered from the public page.",
+  "questions_ar": [
+   "ازاي اعمل حساب",
+   "عايز اسجل",
+   "ازاي اسجل في المنصة",
+   "انشاء حساب جديد",
+   "التسجيل",
+   "عايز افتح اكونت",
+   "اعمل اكونت",
+   "ازاي ابدأ"
+  ],
+  "questions_en": [
+   "how do I sign up",
+   "create an account",
+   "register",
+   "how to register",
+   "I want to join",
+   "sign up for uipe",
+   "make an account",
+   "new account"
+  ],
+  "keywords": [
+   "register",
+   "signup",
+   "sign up",
+   "تسجيل",
+   "حساب جديد",
+   "انشاء حساب",
+   "اكونت",
+   "account",
+   "join",
+   "انضمام"
+  ],
+  "links": [
+   {
+    "path": "/auth/register",
+    "label_ar": "إنشاء حساب",
+    "label_en": "Create account"
+   },
+   {
+    "path": "/auth/login",
+    "label_ar": "تسجيل الدخول",
+    "label_en": "Sign in"
+   }
+  ],
+  "related": [
+   "register-closed",
+   "verify-email",
+   "link-university"
+  ],
+  "priority": 95
+ },
+ {
+  "slug": "register-closed",
+  "category": "account",
+  "audience": null,
+  "title_ar": "التسجيل مقفول أو مش بيشتغل",
+  "title_en": "Registration is closed / not working",
+  "answer_ar": "أدمن المنصة يقدر يقفل التسجيل العام من «سياسة المنصة». لو ظهرتلك رسالة إن التسجيل مغلق حاليًا فده قرار إداري مش عطل. تواصل مع الفريق أو جهتك لو محتاج حساب بشكل عاجل. ولو الجامعة تابعة للمنصة ممكن الأدمن ينشئلك حسابك مباشرة.\nولو الرسالة غير كده (بريد مستخدم قبل كده مثلًا): لو كان الحساب القديم محذوف هتظهرلك رسالة تعرض عليك استرجاعه أو المتابعة كحساب جديد.",
+  "answer_en": "The platform admin can close public sign-up from Platform Policy. If you see a message that registration is currently closed, that is an administrative decision, not a fault. Contact the team or your institution if you urgently need an account; the admin may create one for you directly.\nIf the message is different (for example the email was used before): if an old account was deleted you will be offered to restore it or continue as a new account.",
+  "questions_ar": [
+   "التسجيل مقفول",
+   "مش عارف اسجل",
+   "بيقولي التسجيلات مغلقة",
+   "new registrations closed"
+  ],
+  "questions_en": [
+   "registration closed",
+   "sign up not working",
+   "cannot register",
+   "new registrations are currently closed"
+  ],
+  "keywords": [
+   "closed",
+   "مقفول",
+   "مغلق",
+   "registration",
+   "تسجيل"
+  ],
+  "links": [],
+  "related": [
+   "how-to-register",
+   "restore-deleted-account",
+   "contact-team"
+  ],
+  "priority": 72
+ },
+ {
+  "slug": "who-can-register",
+  "category": "account",
+  "audience": null,
+  "title_ar": "مين يقدر يسجّل بنفسه؟",
+  "title_en": "Who can self-register?",
+  "answer_ar": "الطلاب بس يقدروا يسجلوا بنفسهم. حسابات الجامعة والكلية وهيئة التدريس والمشرف والأدمن والأمن وتحليل البيانات بتتعمل عن طريق الأدمن أو الجهة، وبتدخل من صفحة تسجيل الدخول فقط.",
+  "answer_en": "Only students can self-register. University, faculty, academic staff, supervisor, admin, security and data-analysis accounts are created by the admin or the institution and sign in from the login page only.",
+  "questions_ar": [
+   "انا دكتور ازاي اسجل",
+   "حساب جامعة ازاي اعمله",
+   "ازاي اعمل حساب مشرف",
+   "انا موظف في جامعة اعمل حساب"
+  ],
+  "questions_en": [
+   "I am a professor how do I register",
+   "how to create a university account",
+   "supervisor account",
+   "how do staff get accounts"
+  ],
+  "keywords": [
+   "staff",
+   "دكتور",
+   "موظف",
+   "جامعه",
+   "university account",
+   "professor"
+  ],
+  "links": [],
+  "related": [
+   "how-to-register",
+   "roles-overview",
+   "contact-team"
+  ],
+  "priority": 80
+ },
+ {
+  "slug": "login",
+  "category": "account",
+  "audience": null,
+  "title_ar": "تسجيل الدخول",
+  "title_en": "Signing in",
+  "answer_ar": "افتح صفحة تسجيل الدخول وادخل بريدك وكلمة السر (أو سجّل بحساب Google لو متاح). لو مفعّل المصادقة الثنائية هيطلب منك كود بعد كلمة السر. حسابات الجهات والموظفين ليها صفحة دخول مخصّصة للموظفين.\nلو دخلت وفشلت أكتر من مرة ورا بعض، الحساب ممكن يتقفل مؤقتًا (شوف «الحساب اتقفل»).",
+  "answer_en": "Open the sign-in page and enter your email and password (or use Google where available). If two-factor authentication is on, you will be asked for a code after the password. Institution and staff accounts have a dedicated staff sign-in page.\nRepeated failed attempts can temporarily lock the account (see \"My account is locked\").",
+  "questions_ar": [
+   "ازاي ادخل",
+   "تسجيل دخول",
+   "مش عارف ادخل حسابي",
+   "لوجين",
+   "ادخل ازاي"
+  ],
+  "questions_en": [
+   "how to log in",
+   "sign in",
+   "login help",
+   "I cannot sign in",
+   "where is the login page"
+  ],
+  "keywords": [
+   "login",
+   "log in",
+   "sign in",
+   "دخول",
+   "لوجين",
+   "تسجيل دخول",
+   "staff login",
+   "دخول الموظفين"
+  ],
+  "links": [
+   {
+    "path": "/auth/login",
+    "label_ar": "تسجيل الدخول",
+    "label_en": "Sign in"
+   }
+  ],
+  "related": [
+   "troubleshoot-cant-login",
+   "forgot-password",
+   "two-factor",
+   "account-locked"
+  ],
+  "priority": 92
+ },
+ {
+  "slug": "forgot-password",
+  "category": "account",
+  "audience": null,
+  "title_ar": "نسيت كلمة السر",
+  "title_en": "I forgot my password",
+  "answer_ar": "1. من صفحة الدخول اضغط «نسيت كلمة السر».\n2. اكتب بريدك الإلكتروني المسجّل.\n3. هتوصلك رسالة فيها رابط لإعادة التعيين — افتحه واكتب كلمة سر جديدة.\nلو الرسالة ماوصلتش: اتأكد من مجلد الرسائل غير المرغوبة (Spam) واتأكد من كتابة البريد صح. حسابات الموظفين ليها صفحة «نسيت كلمة السر» خاصة بيها. ولو الرابط انتهت صلاحيته اطلب رابط جديد.\nمهم: أنا ولا فريق UIPE بنطلب كلمة سرك أبدًا.",
+  "answer_en": "1. On the sign-in page click \"Forgot password\".\n2. Enter your registered email.\n3. You will get an email with a reset link — open it and set a new password.\nIf the email does not arrive, check Spam and make sure the address is typed correctly. Staff accounts have their own \"Forgot password\" page. If the link has expired, request a new one.\nImportant: neither I nor the UIPE team will ever ask for your password.",
+  "questions_ar": [
+   "نسيت الباسورد",
+   "نسيت كلمة السر",
+   "نسيت كلمة المرور",
+   "ازاي اغير الباسورد",
+   "استرجاع الباسورد",
+   "مش فاكر الباسورد",
+   "ريست باسورد",
+   "الباسورد ضاع"
+  ],
+  "questions_en": [
+   "forgot password",
+   "reset my password",
+   "I forgot my password",
+   "password recovery",
+   "change password",
+   "lost my password",
+   "reset link not working"
+  ],
+  "keywords": [
+   "password",
+   "باسورد",
+   "كلمه السر",
+   "كلمه المرور",
+   "reset",
+   "forgot",
+   "نسيت",
+   "استرجاع",
+   "recover"
+  ],
+  "links": [
+   {
+    "path": "/auth/forgot-password",
+    "label_ar": "نسيت كلمة السر",
+    "label_en": "Forgot password"
+   }
+  ],
+  "related": [
+   "account-recovery",
+   "account-locked",
+   "no-verification-email"
+  ],
+  "priority": 96
+ },
+ {
+  "slug": "two-factor",
+  "category": "account",
+  "audience": null,
+  "title_ar": "المصادقة الثنائية (2FA)",
+  "title_en": "Two-factor authentication (2FA)",
+  "answer_ar": "المصادقة الثنائية طبقة أمان إضافية: بعد كلمة السر بتدخل كود تاني. تقدر تفعّلها أو تديرها من «الإعدادات ← الأمان». بعد التفعيل بتتطلب عند الدخول من صفحة «التحقق بخطوتين». ننصح بيها لكل الحسابات، وخصوصًا حسابات الجامعة والأدمن.\nلو فقدت الجهاز اللي بيجيلك عليه الكود، اتواصل مع جهتك أو الأدمن لإعادة ضبطها بعد التحقق من هويتك.",
+  "answer_en": "Two-factor authentication is an extra layer: after your password you enter a second code. Enable or manage it from Settings → Security. Once on, it is requested at sign-in on the two-step verification page. We recommend it for every account, especially university and admin accounts.\nIf you lose the device that receives the code, contact your institution or the admin to reset it after verifying your identity.",
+  "questions_ar": [
+   "التحقق بخطوتين",
+   "فعل 2fa",
+   "الكود بتاع الدخول",
+   "ضاع التليفون اللي عليه الكود",
+   "المصادقه الثنائيه",
+   "اطفي التحقق بخطوتين"
+  ],
+  "questions_en": [
+   "two factor authentication",
+   "enable 2fa",
+   "2fa code",
+   "lost my 2fa device",
+   "two-step verification",
+   "disable 2fa"
+  ],
+  "keywords": [
+   "2fa",
+   "two factor",
+   "تحقق بخطوتين",
+   "مصادقه ثنائيه",
+   "otp",
+   "code",
+   "كود"
+  ],
+  "links": [
+   {
+    "path": "/student/settings",
+    "label_ar": "الإعدادات",
+    "label_en": "Settings"
+   }
+  ],
+  "related": [
+   "account-security-tips",
+   "login"
+  ],
+  "priority": 88
+ },
+ {
+  "slug": "verify-email",
+  "category": "account",
+  "audience": null,
+  "title_ar": "تأكيد البريد الإلكتروني",
+  "title_en": "Verifying your email",
+  "answer_ar": "بعد التسجيل بتوصلك رسالة تأكيد على بريدك فيها رابط. افتح الرابط لتفعيل البريد. لو مش لاقيها: شوف Spam، وبعدين اطلب إعادة إرسال رسالة التأكيد من المنصة. لازم تكتب البريد صح من الأول.",
+  "answer_en": "After signing up you receive a confirmation email with a link. Open it to verify your email. If you cannot find it, check Spam, then request a resend from the platform. Make sure the address was typed correctly in the first place.",
+  "questions_ar": [
+   "مفيش رسالة تاكيد",
+   "الايميل مش وصل",
+   "تفعيل الايميل",
+   "مش جاني ايميل التفعيل",
+   "رسالة التاكيد"
+  ],
+  "questions_en": [
+   "verification email not received",
+   "confirm my email",
+   "email verification",
+   "resend verification",
+   "did not get the email"
+  ],
+  "keywords": [
+   "verify",
+   "تاكيد",
+   "تفعيل",
+   "email",
+   "بريد",
+   "confirmation"
+  ],
+  "links": [
+   {
+    "path": "/auth/verify-email",
+    "label_ar": "تأكيد البريد",
+    "label_en": "Verify email"
+   }
+  ],
+  "related": [
+   "no-verification-email",
+   "change-email"
+  ],
+  "priority": 84
+ },
+ {
+  "slug": "change-email",
+  "category": "account",
+  "audience": null,
+  "title_ar": "تغيير البريد الإلكتروني",
+  "title_en": "Changing your email address",
+  "answer_ar": "تقدر تطلب تغيير بريدك من «الإعدادات». بعد الطلب هتوصلك رسالة تأكيد (على البريد الجديد) فيها رابط لازم تفتحه لإتمام التغيير، وإلا هيفضل البريد القديم.",
+  "answer_en": "You can request an email change from Settings. After the request a confirmation message is sent (to the new address) containing a link you must open to complete the change; otherwise the old email stays.",
+  "questions_ar": [
+   "اغير الايميل بتاعي",
+   "تغيير البريد",
+   "عايز ايميل تاني"
+  ],
+  "questions_en": [
+   "change my email",
+   "update email address",
+   "new email"
+  ],
+  "keywords": [
+   "change email",
+   "تغيير ايميل",
+   "بريد جديد"
+  ],
+  "links": [
+   {
+    "path": "/auth/confirm-email-change",
+    "label_ar": "تأكيد تغيير البريد",
+    "label_en": "Confirm email change"
+   }
+  ],
+  "related": [
+   "verify-email"
+  ],
+  "priority": 70
+ },
+ {
+  "slug": "account-locked",
+  "category": "account",
+  "audience": null,
+  "title_ar": "الحساب اتقفل بعد محاولات دخول فاشلة",
+  "title_en": "My account is locked after failed logins",
+  "answer_ar": "المنصة بتقفل الحساب مؤقتًا بعد عدد معيّن من محاولات الدخول الفاشلة (الافتراضي 5 محاولات، ومدة القفل بتحددها سياسة الأمان اللي يظبطها فريق الأمن/الأدمن بالدقايق أو الساعات أو الأيام). الحل:\n1. استنى لحد ما مدة القفل تخلص وجرّب بكلمة السر الصحيحة.\n2. لو مش فاكرها استخدم «نسيت كلمة السر».\n3. لو القفل مستمر أو مش إنت اللي حاول، تواصل مع الأدمن أو الفريق فورًا — ممكن يكون فيه محاولة اختراق.",
+  "answer_en": "The platform temporarily locks an account after a number of failed sign-in attempts (default 5; the lock duration is set by the security policy that the security team/admin configure, in minutes, hours or days). What to do:\n1. Wait until the lock period ends and try again with the correct password.\n2. If you do not remember it, use \"Forgot password\".\n3. If the lock persists or it was not you trying, contact the admin or the team right away — it could be an intrusion attempt.",
+  "questions_ar": [
+   "الحساب مقفول",
+   "حسابي اتقفل",
+   "بيقولي محاولات كتير",
+   "اتحظر حسابي",
+   "مش بيقبل الباسورد",
+   "حسابي موقوف"
+  ],
+  "questions_en": [
+   "account locked",
+   "too many failed attempts",
+   "my account is blocked",
+   "locked out",
+   "account temporarily locked"
+  ],
+  "keywords": [
+   "locked",
+   "مقفول",
+   "قفل",
+   "lockout",
+   "blocked",
+   "محاولات",
+   "attempts",
+   "حظر"
+  ],
+  "links": [],
+  "related": [
+   "forgot-password",
+   "suspicious-activity",
+   "contact-team"
+  ],
+  "priority": 90
+ },
+ {
+  "slug": "account-recovery",
+  "category": "account",
+  "audience": null,
+  "title_ar": "استرجاع أو دمج حساب قديم",
+  "title_en": "Recovering or merging an old account",
+  "answer_ar": "لو فقدت الوصول لحسابك أو عندك حساب قديم محذوف، فيه صفحة «استرجاع الحساب»: بتتحقق بكود (OTP) بيتبعت لبريدك، صلاحيته حوالي 10 دقايق، وتقدر تعيد الإرسال بعد دقيقة تقريبًا، وعدد محاولات إدخال الكود محدود (5 افتراضيًا). \nالطالب يقدر يسترجع حسابه ذاتيًا خلال مدة احتفاظ (90 يومًا افتراضيًا) بعد الحذف؛ بعدها الاسترجاع بيتم عن طريق الأدمن. باقي الأدوار بتتعامل مع الأدمن.\nعند الدمج بتنقل بياناتك (الملف الشخصي، الأكاديمي، المشاريع) لحسابك الحالي، لكن ماينتقلش: كلمة السر، 2FA، الجلسات، الأجهزة الموثوقة، الأدوار والصلاحيات، وسجلات الأمان.",
+  "answer_en": "If you lost access or have an old deleted account, use the \"Account recovery\" page: you verify with a one-time code (OTP) sent to your email, valid for about 10 minutes, with resend after about a minute and a limited number of attempts (5 by default).\nA student can recover their own account within a retention period (90 days by default) after deletion; later, recovery goes through the admin. Other roles deal with the admin.\nA merge moves your data (profile, academic, projects) into your current account, but never moves: password, 2FA, sessions, trusted devices, roles and permissions, and security logs.",
+  "questions_ar": [
+   "استرجاع حساب",
+   "عندي حساب قديم",
+   "دمج الحسابات",
+   "حسابي القديم فين",
+   "استرجع بيانات حسابي"
+  ],
+  "questions_en": [
+   "recover my account",
+   "old account recovery",
+   "merge accounts",
+   "account restore",
+   "recover old data"
+  ],
+  "keywords": [
+   "recover",
+   "استرجاع",
+   "merge",
+   "دمج",
+   "otp",
+   "old account",
+   "حساب قديم"
+  ],
+  "links": [
+   {
+    "path": "/auth/recover-account",
+    "label_ar": "استرجاع الحساب",
+    "label_en": "Recover account"
+   }
+  ],
+  "related": [
+   "restore-deleted-account",
+   "forgot-password"
+  ],
+  "priority": 82
+ },
+ {
+  "slug": "restore-deleted-account",
+  "category": "account",
+  "audience": null,
+  "title_ar": "استرجاع حساب محذوف",
+  "title_en": "Restoring a deleted account",
+  "answer_ar": "لو حذفت حسابك (أو حذفه حد) وعايز ترجّعه: استخدم صفحة «استرجاع حساب محذوف» بنفس البريد. الطالب يقدر ذاتيًا خلال فترة الاحتفاظ (90 يومًا افتراضيًا)، وبعدها لازم الأدمن. وعند التسجيل بنفس بريد حساب محذوف المنصة هتعرض عليك الاسترجاع أو المتابعة كحساب جديد.",
+  "answer_en": "If your account was deleted and you want it back: use the \"Restore deleted account\" page with the same email. A student can do it alone within the retention window (90 days by default); after that the admin must. When signing up with the email of a deleted account the platform offers to restore it or continue as a new account.",
+  "questions_ar": [
+   "حسابي اتمسح",
+   "ارجع حسابي المحذوف",
+   "حذفت حسابي بالغلط"
+  ],
+  "questions_en": [
+   "deleted my account by mistake",
+   "restore deleted account",
+   "undelete account"
+  ],
+  "keywords": [
+   "deleted",
+   "محذوف",
+   "حذف",
+   "restore",
+   "استعادة"
+  ],
+  "links": [
+   {
+    "path": "/auth/restore-account",
+    "label_ar": "استرجاع حساب محذوف",
+    "label_en": "Restore deleted account"
+   }
+  ],
+  "related": [
+   "account-recovery"
+  ],
+  "priority": 76
+ },
+ {
+  "slug": "link-university",
+  "category": "account",
+  "audience": null,
+  "title_ar": "ربط حسابي بجامعتي (طلب انضمام)",
+  "title_en": "Linking my account to my university",
+  "answer_ar": "حساب الطالب غير المرتبط بجامعة بيشتغل بصلاحيات محدودة (الإشعارات والإعدادات والحساب متاحة). بقية الميزات بتتفتح لما:\n- جامعتك أو كليتك توافق على طلب انضمامك، أو\n- الأدمن يربطك بجهة، أو\n- تاخد «منحة وصول» (ممكن تكون مدفوعة).\nقدّم طلب الانضمام لجهتك وتابع حالته من الإشعارات.",
+  "answer_en": "A student account not linked to a university works with limited access (notifications, settings and the account stay available). The remaining features open when:\n- your university or faculty approves your join request, or\n- the admin links you to an institution, or\n- you receive an \"access grant\" (which may be paid).\nSend your join request to your institution and follow its status in Notifications.",
+  "questions_ar": [
+   "الميزات مقفولة عليا",
+   "حسابي محتاج موافقة جامعة",
+   "ازاي اربط حسابي بالجامعة",
+   "طلب انضمام للجامعة",
+   "ليه مش شايف حاجة"
+  ],
+  "questions_en": [
+   "my features are locked",
+   "account needs university approval",
+   "link my account to my university",
+   "join request status",
+   "why limited access"
+  ],
+  "keywords": [
+   "join request",
+   "طلب انضمام",
+   "university approval",
+   "موافقه",
+   "linked",
+   "ربط",
+   "limited",
+   "محدود",
+   "access grant",
+   "منحه وصول"
+  ],
+  "links": [
+   {
+    "path": "/student/notifications",
+    "label_ar": "الإشعارات",
+    "label_en": "Notifications"
+   }
+  ],
+  "related": [
+   "how-to-register",
+   "guide-missing-feature"
+  ],
+  "priority": 86
+ },
+ {
+  "slug": "sessions-devices",
+  "category": "account",
+  "audience": null,
+  "title_ar": "الجلسات والأجهزة",
+  "title_en": "Sessions and devices",
+  "answer_ar": "كل دخول بيعمل جلسة. تقدر تراجع إعدادات الأمان والجلسات من «الإعدادات». لو شكيت إن حد دخل حسابك: غيّر كلمة السر فورًا، فعّل المصادقة الثنائية، وبلّغ الفريق. الجلسات ممكن كمان تنتهي تلقائيًا لو بقت غير نشطة، وساعتها هتدخل تاني.",
+  "answer_en": "Every sign-in creates a session. Review security and session settings from Settings. If you suspect someone accessed your account: change your password immediately, enable two-factor authentication and notify the team. Sessions may also expire automatically when inactive, in which case you simply sign in again.",
+  "questions_ar": [
+   "حد دخل حسابي",
+   "الجلسات",
+   "اطلع من كل الاجهزة",
+   "الجلسة انتهت"
+  ],
+  "questions_en": [
+   "someone accessed my account",
+   "active sessions",
+   "log out all devices",
+   "session expired"
+  ],
+  "keywords": [
+   "session",
+   "جلسه",
+   "device",
+   "جهاز",
+   "logout",
+   "خروج",
+   "expired"
+  ],
+  "links": [],
+  "related": [
+   "suspicious-activity",
+   "two-factor"
+  ],
+  "priority": 72
+ },
+ {
+  "slug": "notifications-help",
+  "category": "account",
+  "audience": null,
+  "title_ar": "الإشعارات",
+  "title_en": "Notifications",
+  "answer_ar": "كل حساب ليه صفحة إشعارات بتوصلك فيها حاجات زي حالة طلب الانضمام، اعتماد المشروع، الامتحانات، الإعلانات والرسائل. افتحها من أيقونة الجرس أو من القائمة الجانبية. لو مش بتوصلك إشعارات اتأكد من إعدادات الإشعارات ومن صلاحيات المتصفح.",
+  "answer_en": "Every account has a Notifications page where you receive things like join-request status, project approval, exams, announcements and messages. Open it from the bell icon or the sidebar. If you are not receiving notifications check your notification settings and browser permissions.",
+  "questions_ar": [
+   "الاشعارات مش بتوصل",
+   "فين الاشعارات",
+   "وصلني اشعار ايه ده"
+  ],
+  "questions_en": [
+   "not receiving notifications",
+   "where are notifications",
+   "enable notifications"
+  ],
+  "keywords": [
+   "notification",
+   "اشعارات",
+   "اشعار",
+   "bell",
+   "push"
+  ],
+  "links": [
+   {
+    "path": "/student/notifications",
+    "label_ar": "الإشعارات",
+    "label_en": "Notifications"
+   }
+  ],
+  "related": [],
+  "priority": 68
+ },
+ {
+  "slug": "profile-portfolio",
+  "category": "account",
+  "audience": null,
+  "title_ar": "الملف الشخصي والبورتفوليو العام",
+  "title_en": "Profile and public portfolio",
+  "answer_ar": "الطالب بيحدّث ملفه الشخصي (الاسم، النبذة، المهارات، الروابط، الصورة) من «الملف الشخصي»، وعنده «بورتفوليو» عام برابط مشاركة بيعرض مشاريعه المنشورة. تقدر تتحكم في إيه اللي بيظهر. الخصوصية: المشاريع الخاصة ما بتظهرش للعامة، بس المنشورة بحسب إعداد الظهور (private / university_only / public).",
+  "answer_en": "Students update their profile (name, bio, skills, links, avatar) from Profile, and have a public portfolio with a share link showing their published projects. You control what appears. Privacy: private projects are not shown publicly; only published ones, according to the visibility setting (private / university_only / public).",
+  "questions_ar": [
+   "البورتفوليو",
+   "ازاي اشارك مشاريعي",
+   "رابط البورتفوليو",
+   "تعديل بروفايلي"
+  ],
+  "questions_en": [
+   "public portfolio",
+   "share my projects",
+   "portfolio link",
+   "edit my profile"
+  ],
+  "keywords": [
+   "portfolio",
+   "بورتفوليو",
+   "profile",
+   "بروفايل",
+   "ملف شخصي",
+   "share link"
+  ],
+  "links": [
+   {
+    "path": "/student/portfolio",
+    "label_ar": "البورتفوليو",
+    "label_en": "Portfolio"
+   },
+   {
+    "path": "/student/profile",
+    "label_ar": "الملف الشخصي",
+    "label_en": "Profile"
+   }
+  ],
+  "related": [
+   "project-visibility"
+  ],
+  "priority": 74
+ }
+]

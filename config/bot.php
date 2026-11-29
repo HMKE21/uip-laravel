@@ -1,0 +1,49 @@
+<?php
+/**
+ * UIPE Bot — بوت المحادثة (موقع + Telegram). كل القيم تتغيّر من .env من غير تعديل كود.
+ * شوف BOT-README.md.
+ */
+return [
+    'enabled' => (bool) env('BOT_ENABLED', true),
+    'name'    => env('BOT_NAME', 'UIPE Assistant'),
+
+    // لو الـ AI مش متظبّط (AI_FEATURES_ENABLED/AI_API_KEY) البوت بيكمّل من قاعدة المعرفة لوحدها.
+    'use_llm' => (bool) env('BOT_USE_LLM', true),
+
+    // عتبات الثقة (0..1) للمطابقة على قاعدة المعرفة.
+    'direct_answer_score' => (float) env('BOT_DIRECT_SCORE', 0.82), // أعلى منها: رد مباشر من القاعدة من غير LLM
+    'context_min_score'   => (float) env('BOT_CONTEXT_MIN', 0.22),  // أقل منها: الـ entry مش بتتبعت كسياق للـ LLM
+    'offline_min_score'   => (float) env('BOT_OFFLINE_MIN', 0.45),  // لو مفيش LLM: أقل ثقة نرد بيها من القاعدة
+
+    'history_turns'  => (int) env('BOT_HISTORY_TURNS', 8),    // آخر كام رسالة تتبعت للـ LLM كسياق محادثة
+    'context_items'  => (int) env('BOT_CONTEXT_ITEMS', 5),    // أقصى عدد entries من القاعدة في برومبت الـ LLM
+    'max_input_chars' => (int) env('BOT_MAX_INPUT', 1200),
+    'max_tokens'     => (int) env('BOT_MAX_TOKENS', 700),
+    'temperature'    => (float) env('BOT_TEMPERATURE', 0.3),
+    'index_ttl'      => (int) env('BOT_INDEX_TTL', 300),      // ثواني كاش فهرس القاعدة
+
+    // حدود الاستخدام (طلب/دقيقة) لكل زائر.
+    'rate_limit_web'      => (int) env('BOT_RATE_WEB', 20),
+    'rate_limit_telegram' => (int) env('BOT_RATE_TELEGRAM', 25),
+
+    'site_url' => rtrim((string) env('BOT_SITE_URL', env('FRONTEND_URL', 'https://uip-nub.vercel.app')), '/'),
+
+    'telegram' => [
+        'enabled'        => (bool) env('TELEGRAM_BOT_ENABLED', true),
+        // true = المعالجة جوّه نفس الطلب (استخدمه لو الاستضافة مش بتشغّل after-response: FrankenPHP/Octane/worker).
+        'sync'           => (bool) env('TELEGRAM_SYNC', false),
+        // توكن البوت من BotFather. لو فاضي بنحاول نقراه من قناة Telegram المتظبّطة في قنوات التصعيد.
+        'token'          => env('TELEGRAM_BOT_TOKEN', ''),
+        'username'       => env('TELEGRAM_BOT_USERNAME', 'uipe_security_alerts_bot'),
+        // سر الـ webhook: Telegram بيبعته في الهيدر X-Telegram-Bot-Api-Secret-Token (حروف/أرقام/_/- بس، لحد 256).
+        'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET', ''),
+        // chat ids (مفصولة بفاصلة) مسموح لها بأوامر الأمان فورًا. غير كده لازم /link <code> من بورتال الأمان.
+        'admin_chat_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('TELEGRAM_ADMIN_CHAT_IDS', ''))))),
+        // التنبيهات التلقائية: أقل خطورة تتبعت (info|warning|high|critical).
+        'push_min_severity' => env('TELEGRAM_PUSH_MIN_SEVERITY', 'high'),
+        'push_dedupe_minutes' => (int) env('TELEGRAM_PUSH_DEDUPE_MIN', 10),
+        'push_incident_resolved' => (bool) env('TELEGRAM_PUSH_RESOLVED', true),
+        'daily_summary_time' => env('TELEGRAM_DAILY_SUMMARY_AT', '08:00'),
+        'link_code_ttl_minutes' => (int) env('TELEGRAM_LINK_TTL_MIN', 10),
+    ],
+];

@@ -1,0 +1,492 @@
+[
+ {
+  "slug": "university-role",
+  "category": "institutions",
+  "audience": null,
+  "title_ar": "ماذا تفعل بوابة الجامعة؟",
+  "title_en": "What does the University portal do?",
+  "answer_ar": "حساب الجامعة هو حساب المؤسسة. بيقدر: يوثّق الطلاب والموظفين، يعتمد المشاريع، يدير الكليات وهيئة التدريس والمشرفين، ينشر إعلانات، يصدر سجلات التخرج والشهادات، ويشوف التحليلات والتقارير. الجامعة نفسها بيوثّقها أدمن المنصة (حالة توثيق وتاريخ انتهاء مع إعادة توثيق).",
+  "answer_en": "The university account is the institution's account. It can verify students and staff, approve projects, manage faculties, academic staff and supervisors, publish announcements, issue graduation records and certificates, and see analytics and reports. The university itself is verified by the platform admin (verification status and expiry, with re-verification).",
+  "questions_ar": [
+   "ايه صلاحيات الجامعة",
+   "ازاي الجامعة تعتمد مشروع",
+   "توثيق الجامعة"
+  ],
+  "questions_en": [
+   "what can a university account do",
+   "how does the university approve projects",
+   "university verification"
+  ],
+  "keywords": [
+   "university",
+   "جامعه",
+   "verify",
+   "توثيق",
+   "approve",
+   "اعتماد"
+  ],
+  "links": [],
+  "related": [
+   "faculty-role",
+   "roles-overview"
+  ],
+  "priority": 70
+ },
+ {
+  "slug": "faculty-role",
+  "category": "institutions",
+  "audience": null,
+  "title_ar": "الفرق بين حساب الجامعة وحساب الكلية",
+  "title_en": "University vs Faculty account",
+  "answer_ar": "حساب الكلية «جامعة مصغّرة» محصورة في كلية واحدة داخل جامعة: طلابها، هيئتها، اعتماد مشاريعها، وسجلات تخرجها. حساب الجامعة بيشوف ويدير كل الكليات.",
+  "answer_en": "A faculty account is a \"mini university\" limited to ONE faculty inside a university: its students, staff, project approvals and graduation records. The university account sees and manages all faculties.",
+  "questions_ar": [
+   "يعني ايه حساب كلية"
+  ],
+  "questions_en": [
+   "what is a faculty account"
+  ],
+  "keywords": [
+   "faculty",
+   "كليه"
+  ],
+  "links": [],
+  "related": [
+   "university-role"
+  ],
+  "priority": 62
+ },
+ {
+  "slug": "supervisor-scope",
+  "category": "institutions",
+  "audience": null,
+  "title_ar": "نطاق المشرف",
+  "title_en": "Supervisor scope",
+  "answer_ar": "المشرف بيشوف بس الطلاب والمشاريع داخل النطاق اللي اتحدد له (كلية/قسم/سنة/مجموعة/مشروع معيّن). بيتابع، يعطي ملاحظات منظمة على نطاق المشروع وجودته وجاهزيته، ويحدد المشاريع اللي محتاجة اهتمام. تعيين المشرفين بيتم من الجامعة/الكلية.",
+  "answer_en": "A supervisor only sees the students and projects inside the scope assigned to them (faculty / department / year / group / a specific project). They follow up, give structured feedback on scope, quality and readiness, and flag projects needing attention. Supervisors are assigned by the university/faculty.",
+  "questions_ar": [
+   "ازاي اكون مشرف",
+   "المشرف بيشوف ايه",
+   "مين بيعين المشرفين"
+  ],
+  "questions_en": [
+   "how to become a supervisor",
+   "what can a supervisor see",
+   "who assigns supervisors"
+  ],
+  "keywords": [
+   "supervisor",
+   "مشرف",
+   "scope",
+   "نطاق"
+  ],
+  "links": [],
+  "related": [
+   "roles-overview"
+  ],
+  "priority": 66
+ },
+ {
+  "slug": "academic-staff-exams",
+  "category": "institutions",
+  "audience": null,
+  "title_ar": "هيئة التدريس: بنوك الأسئلة والامتحانات",
+  "title_en": "Academic staff: question banks and exams",
+  "answer_ar": "هيئة التدريس بتبني بنوك أسئلة وامتحانات (ترتيب عشوائي، مدة، محاولات، درجة نجاح، ظهور النتيجة)، وتستهدفها لكليات/أقسام/سنوات وتنشرها، وتتابع المحاولات والتصحيح (يدوي أو بمساعدة الذكاء الاصطناعي)، وتشوف تحليلات وإشارات النزاهة الأكاديمية.",
+  "answer_en": "Academic staff build question banks and exams (randomization, duration, attempts, passing score, result visibility), target them to faculties/departments/years and publish them, follow attempts and grading (manual or AI-assisted), and see analytics and academic-integrity signals.",
+  "questions_ar": [
+   "ازاي اعمل امتحان",
+   "بنك الاسئلة",
+   "انا دكتور عايز انشر امتحان"
+  ],
+  "questions_en": [
+   "how to create an exam",
+   "question bank",
+   "publish an exam as an instructor"
+  ],
+  "keywords": [
+   "exam",
+   "امتحان",
+   "question bank",
+   "بنك اسئله",
+   "grading",
+   "تصحيح",
+   "instructor"
+  ],
+  "links": [
+   {
+    "path": "/academic-staff/exams",
+    "label_ar": "الامتحانات",
+    "label_en": "Exams"
+   },
+   {
+    "path": "/academic-staff/exams/create",
+    "label_ar": "إنشاء امتحان",
+    "label_en": "Create exam"
+   }
+  ],
+  "related": [
+   "exams-how"
+  ],
+  "priority": 76
+ },
+ {
+  "slug": "meetings",
+  "category": "communication",
+  "audience": null,
+  "title_ar": "الاجتماعات (فيديو)",
+  "title_en": "Video meetings",
+  "answer_ar": "المنصة فيها اجتماعات فيديو بميزات: غرفة انتظار (Lobby)، دردشة، استطلاعات، ملاحظات وعناصر عمل، تسجيل، وحضور. بتدخل بالرابط اللي بيوصلك (رابط انضمام). لو الصوت أو الكاميرا مش شغالين: اسمح للمتصفح بالوصول للميكروفون والكاميرا، وتأكد من الجهاز الصحيح، وجرّب متصفح حديث.",
+  "answer_en": "The platform has video meetings with: a lobby, chat, polls, notes and action items, recording and attendance. You join through the link you receive. If audio or video does not work: allow the browser to use the microphone and camera, check you picked the right device and try an up-to-date browser.",
+  "questions_ar": [
+   "ازاي ادخل اجتماع",
+   "الكاميرا مش شغالة",
+   "الميكروفون مش شغال",
+   "رابط الاجتماع"
+  ],
+  "questions_en": [
+   "how to join a meeting",
+   "camera not working",
+   "microphone not working",
+   "meeting link"
+  ],
+  "keywords": [
+   "meeting",
+   "اجتماع",
+   "video",
+   "فيديو",
+   "camera",
+   "كاميرا",
+   "mic",
+   "ميكروفون",
+   "lobby",
+   "join"
+  ],
+  "links": [],
+  "related": [
+   "messaging"
+  ],
+  "priority": 78
+ },
+ {
+  "slug": "messaging",
+  "category": "communication",
+  "audience": null,
+  "title_ar": "الرسائل والمحادثات",
+  "title_en": "Messaging and chat",
+  "answer_ar": "كل حساب عنده «الرسائل» للمحادثات الفردية والجماعية. النظام فيه سياسات أمان محتوى وحدود على الوسائط، وممكن يتم حجب محتوى مخالف. لو محتواك اتحجب بالغلط تقدر تقدّم اعتراض من صفحة الاعتراضات.",
+  "answer_en": "Every account has \"Messages\" for one-to-one and group conversations. The system has content-safety policies and media limits, and violating content may be blocked. If your content was blocked by mistake you can file an appeal from the appeals page.",
+  "questions_ar": [
+   "رسالتي اتحجبت",
+   "ازاي ابعت رسالة",
+   "اعتراض على حجب محتوى"
+  ],
+  "questions_en": [
+   "my message was blocked",
+   "how to message someone",
+   "appeal blocked content"
+  ],
+  "keywords": [
+   "messages",
+   "رسائل",
+   "chat",
+   "محادثه",
+   "blocked",
+   "محتوى",
+   "appeal",
+   "اعتراض"
+  ],
+  "links": [
+   {
+    "path": "/content-appeals",
+    "label_ar": "الاعتراضات",
+    "label_en": "Content appeals"
+   },
+   {
+    "path": "/student/messages",
+    "label_ar": "الرسائل",
+    "label_en": "Messages"
+   }
+  ],
+  "related": [],
+  "priority": 70
+ },
+ {
+  "slug": "forms-links",
+  "category": "communication",
+  "audience": null,
+  "title_ar": "النماذج وروابط المشاركة",
+  "title_en": "Forms and share links",
+  "answer_ar": "المنصة فيها «نماذج» عامة بتتفتح برابط قصير (/f/كود) لجمع ردود، و«روابط مشاركة» لملفات أو عناصر (/s/توكن). صاحب النموذج يشوف الردود. ماتشاركش رابط خاص مع حد مش مفروض يشوفه، وراجع صلاحية الرابط.",
+  "answer_en": "The platform has public \"forms\" opened through a short link (/f/code) to collect responses, and \"share links\" for files or items (/s/token). The form owner sees the responses. Do not share a private link with anyone who should not see it, and review the link's permissions.",
+  "questions_ar": [
+   "ازاي اعمل نموذج",
+   "رابط مشاركة ملف"
+  ],
+  "questions_en": [
+   "how to create a form",
+   "share a file link"
+  ],
+  "keywords": [
+   "forms",
+   "نموذج",
+   "share",
+   "مشاركه",
+   "link",
+   "رابط"
+  ],
+  "links": [],
+  "related": [],
+  "priority": 60
+ },
+ {
+  "slug": "account-security-tips",
+  "category": "security",
+  "audience": null,
+  "title_ar": "نصائح لتأمين حسابك",
+  "title_en": "Tips to secure your account",
+  "answer_ar": "- استخدم كلمة سر طويلة وفريدة وماتستخدمهاش في مواقع تانية.\n- فعّل المصادقة الثنائية.\n- ماتشاركش كلمة السر أو أكواد التحقق مع أي حد — حتى لو ادّعى إنه من فريق UIPE.\n- افتح المنصة من رابطها الرسمي بس، وانتبه للرسائل اللي بتطلب بياناتك (تصيّد).\n- اخرج من حسابك على الأجهزة المشتركة.\n- بلّغ فورًا عن أي نشاط مريب.",
+  "answer_en": "- Use a long, unique password and never reuse it elsewhere.\n- Enable two-factor authentication.\n- Never share your password or verification codes with anyone — even if they claim to be UIPE staff.\n- Open the platform only from its official link and beware of messages asking for your details (phishing).\n- Sign out on shared devices.\n- Report suspicious activity immediately.",
+  "questions_ar": [
+   "ازاي احمي حسابي",
+   "نصايح امان",
+   "تصيد",
+   "رسالة مشبوهة"
+  ],
+  "questions_en": [
+   "how to secure my account",
+   "security tips",
+   "phishing",
+   "suspicious message"
+  ],
+  "keywords": [
+   "security",
+   "امان",
+   "phishing",
+   "تصيد",
+   "password",
+   "حمايه",
+   "hack",
+   "اختراق",
+   "scam"
+  ],
+  "links": [],
+  "related": [
+   "two-factor",
+   "suspicious-activity"
+  ],
+  "priority": 88
+ },
+ {
+  "slug": "suspicious-activity",
+  "category": "security",
+  "audience": null,
+  "title_ar": "شكّيت في نشاط مريب أو اختراق حسابي",
+  "title_en": "I suspect suspicious activity or a hacked account",
+  "answer_ar": "اعمل ده بالترتيب:\n1. غيّر كلمة السر فورًا من «نسيت كلمة السر» لو مش قادر تدخل، أو من الإعدادات.\n2. فعّل المصادقة الثنائية.\n3. راجع آخر النشاط وحذف أي جلسات أو أجهزة غريبة.\n4. بلّغ الفريق بالتفاصيل (الوقت، اللي لاحظته، لقطات شاشة): {{founder.email}} — {{founder.phone}}.\nماتبعتش كلمة السر لأي حد.",
+  "answer_en": "Do this in order:\n1. Change your password immediately (\"Forgot password\" if you cannot sign in, or Settings).\n2. Enable two-factor authentication.\n3. Review recent activity and remove unfamiliar sessions or devices.\n4. Report to the team with details (time, what you noticed, screenshots): {{founder.email}} — {{founder.phone}}.\nNever send your password to anyone.",
+  "questions_ar": [
+   "حد اخترق حسابي",
+   "حسابي اتهكر",
+   "نشاط غريب على حسابي",
+   "بلغت عن ثغرة"
+  ],
+  "questions_en": [
+   "my account was hacked",
+   "suspicious login",
+   "report a security issue",
+   "report a vulnerability"
+  ],
+  "keywords": [
+   "hacked",
+   "اختراق",
+   "هاك",
+   "suspicious",
+   "مشبوه",
+   "breach",
+   "incident",
+   "ثغره",
+   "vulnerability",
+   "report"
+  ],
+  "links": [],
+  "related": [
+   "account-security-tips",
+   "contact-team"
+  ],
+  "priority": 92
+ },
+ {
+  "slug": "access-blocked",
+  "category": "security",
+  "audience": null,
+  "title_ar": "بيقولي الدخول ممنوع أو محظور (IP / دولة / جهاز)",
+  "title_en": "Access blocked (IP / country / device)",
+  "answer_ar": "المنصة فيها سياسات أمان ممكن تقيّد الدخول بحسب عنوان IP أو الدولة أو الجهاز، وممكن تتعامل مع أدوات إخفاء الهوية (VPN/Proxy) بحسب إعدادات الأمان. لو اتحظرت وإنت مستخدم عادي: جرّب تقفل الـ VPN وتتصل من شبكتك العادية، ولو المشكلة فضلت تواصل مع الفريق وابعت وقت المحاولة. إحنا ماننفعش نكشف تفاصيل قواعد الحظر.",
+  "answer_en": "The platform has security policies that may restrict access by IP address, country or device, and may deal with anonymizing tools (VPN/proxy) depending on security settings. If you are blocked as a regular user: turn off any VPN and connect from your normal network; if it persists contact the team and include the time you tried. We cannot disclose the details of blocking rules.",
+  "questions_ar": [
+   "الدخول ممنوع",
+   "403",
+   "محظور من الموقع",
+   "VPN مش شغال"
+  ],
+  "questions_en": [
+   "access denied",
+   "403 forbidden",
+   "blocked from the site",
+   "vpn not allowed"
+  ],
+  "keywords": [
+   "403",
+   "blocked",
+   "حظر",
+   "vpn",
+   "proxy",
+   "ip",
+   "country",
+   "دوله",
+   "forbidden",
+   "ممنوع"
+  ],
+  "links": [],
+  "related": [
+   "contact-team",
+   "account-locked"
+  ],
+  "priority": 80
+ },
+ {
+  "slug": "security-bot-public",
+  "category": "security",
+  "audience": null,
+  "title_ar": "بوت الأمان على تليجرام",
+  "title_en": "The Telegram security bot",
+  "answer_ar": "UIPE Security (@uipe_security_alerts_bot) هو بوت مراقبة وتنبيهات أمان لفريق الأمان وأدمن المنصة المصرّح لهم: بيبلّغهم بالأحداث المشبوهة والتهديدات والحوادث. الأوامر الأمنية (الحالة، التهديدات، التنبيهات، فحص IP...) متاحة للمصرّح لهم بعد ربط حسابهم من بوابة الأمان. أي حد تاني يقدر يستخدم البوت للأسئلة العامة عن المنصة بالعربي أو الإنجليزي.",
+  "answer_en": "UIPE Security (@uipe_security_alerts_bot) is a monitoring and alerting bot for the security team and authorized platform admins: it notifies them of suspicious events, threats and incidents. The security commands (status, threats, alerts, IP check…) are available to authorized people after linking their account from the Security portal. Anyone else can use the bot for general questions about the platform in Arabic or English.",
+  "questions_ar": [
+   "البوت ده بيعمل ايه",
+   "ايه هو بوت الامان",
+   "ليه الاوامر مش شغالة معايا"
+  ],
+  "questions_en": [
+   "what does this bot do",
+   "what is the security bot",
+   "why do commands not work for me"
+  ],
+  "keywords": [
+   "bot",
+   "بوت",
+   "telegram",
+   "تليجرام",
+   "security bot",
+   "alerts",
+   "تنبيهات"
+  ],
+  "links": [],
+  "related": [
+   "bot-how-to-use"
+  ],
+  "priority": 84
+ },
+ {
+  "slug": "sec-telegram-commands",
+  "category": "security-internal",
+  "audience": "security_admin,security_officer,admin",
+  "title_ar": "أوامر بوت الأمان على تليجرام",
+  "title_en": "Security bot commands on Telegram",
+  "answer_ar": "الأوامر (للأدمن بعد الربط):\n- /status — حالة الحماية والمراقبة.\n- /security — نظرة عامة على الأمان.\n- /threats — التهديدات المكتشفة.\n- /alerts — آخر التنبيهات.\n- /ipcheck <IP> — معلومات أمنية عن عنوان IP.\n- /reports — تقارير المراقبة.\n- /activity — النشاط الأمني الأخير.\n- /protection — حالة الحماية.\n- /summary — ملخص أمني.\n- /mute و /unmute — إيقاف/تشغيل التنبيهات التلقائية.\n- /unlink — فك ربط حسابك.\nعامة للجميع: /start /help /about /ask /language /contact. الأرقام بتتسحب فعليًا من النظام وقت الطلب.",
+  "answer_en": "Commands (for admins after linking):\n- /status — protection and monitoring status.\n- /security — security overview.\n- /threats — detected threats.\n- /alerts — recent alerts.\n- /ipcheck <IP> — security information about an IP address.\n- /reports — monitoring reports.\n- /activity — recent security activity.\n- /protection — protection status.\n- /summary — security summary.\n- /mute and /unmute — pause/resume automatic alerts.\n- /unlink — unlink your account.\nPublic for everyone: /start /help /about /ask /language /contact. Figures are pulled live from the system at request time.",
+  "questions_ar": [
+   "ايه اوامر بوت الامان",
+   "ازاي اشوف التهديدات على تليجرام",
+   "فحص IP على البوت"
+  ],
+  "questions_en": [
+   "security bot commands",
+   "how to see threats on telegram",
+   "ip check command"
+  ],
+  "keywords": [
+   "commands",
+   "اوامر",
+   "telegram",
+   "threats",
+   "alerts",
+   "ipcheck",
+   "status",
+   "mute"
+  ],
+  "links": [],
+  "related": [],
+  "priority": 85
+ },
+ {
+  "slug": "sec-telegram-link",
+  "category": "security-internal",
+  "audience": "security_admin,security_officer,admin",
+  "title_ar": "ربط حسابك الأمني بتليجرام",
+  "title_en": "Linking your security account to Telegram",
+  "answer_ar": "1. من بوابة الأمان في الموقع اطلب «كود ربط تليجرام».\n2. افتح البوت وابعت: /link الكود (مثال: /link ABCD1234).\n3. الكود بينتهي بعد دقايق (الافتراضي 10) وبيتستعمل مرة واحدة.\nبعد الربط بتوصلك التنبيهات التلقائية وتشتغل أوامر الأمان. تقدر توقفها بـ /mute أو تفك الربط بـ /unlink. الربط مسموح فقط لأدوار الأمان/الأدمن.",
+  "answer_en": "1. From the Security portal on the website request a \"Telegram link code\".\n2. Open the bot and send: /link CODE (example: /link ABCD1234).\n3. The code expires after a few minutes (10 by default) and works once.\nAfter linking you receive automatic alerts and the security commands work. Pause them with /mute or unlink with /unlink. Linking is allowed only for security/admin roles.",
+  "questions_ar": [
+   "ازاي اربط تليجرام",
+   "كود الربط",
+   "link مش شغال"
+  ],
+  "questions_en": [
+   "how to link telegram",
+   "link code",
+   "/link not working"
+  ],
+  "keywords": [
+   "link",
+   "ربط",
+   "code",
+   "كود",
+   "telegram"
+  ],
+  "links": [],
+  "related": [
+   "sec-telegram-commands"
+  ],
+  "priority": 84
+ },
+ {
+  "slug": "sec-severity-alerts",
+  "category": "security-internal",
+  "audience": "security_admin,security_officer,admin",
+  "title_ar": "مستويات الخطورة وأنواع التنبيهات",
+  "title_en": "Severity levels and alert types",
+  "answer_ar": "التنبيهات بتتصنّف: حرج (Critical) 🔴، عالي (High) 🟠، متوسط/تحذير (Medium/Warning) 🟡، معلومة (Info) 🔵. التنبيه بيوضح: عنوان IP المصدر، الدولة، نوع التهديد، الخطورة، الوقت، والإجراء المتخذ (مثلًا تم حظر الـ IP، قيد المراجعة، تم التصعيد). فيه كمان رسالة «تم حل الحادث». التنبيهات التلقائية بتتبعت من حد أدنى للخطورة (افتراضيًا High) ومع منع تكرار نفس التنبيه لفترة قصيرة، وفيه ملخص يومي.\nعند حادث حرج: راجع المصدر، تأكد من حظر الـ IP، صعّد للمسؤول، ووثّق الحادث.",
+  "answer_en": "Alerts are classified: Critical 🔴, High 🟠, Medium/Warning 🟡, Info 🔵. An alert shows the source IP, country, threat type, severity, time and action taken (for example IP blocked, under review, escalated). There is also a \"Security incident resolved\" message. Automatic alerts are sent from a minimum severity (High by default) with de-duplication for a short period, and a daily summary exists.\nOn a critical incident: review the source, confirm the IP is blocked, escalate to the owner and document the incident.",
+  "questions_ar": [
+   "يعني ايه critical",
+   "انواع التنبيهات",
+   "مستويات الخطورة",
+   "ايه الاجراء بعد تنبيه حرج"
+  ],
+  "questions_en": [
+   "what does critical mean",
+   "alert severity levels",
+   "what to do after a critical alert",
+   "alert types"
+  ],
+  "keywords": [
+   "severity",
+   "خطوره",
+   "critical",
+   "حرج",
+   "high",
+   "alert",
+   "تنبيه",
+   "incident",
+   "حادث",
+   "warning"
+  ],
+  "links": [],
+  "related": [
+   "sec-telegram-commands"
+  ],
+  "priority": 82
+ }
+]
