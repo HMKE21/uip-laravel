@@ -204,6 +204,12 @@ class BotAdminController extends Controller
         $wh = $api->configured() ? $api->call('getWebhookInfo') : null;
         $channel = $chat ? 'telegram_chat' : 'telegram';
 
+        // تليجرام بيسيب آخر خطأ تسليم ظاهر حتى بعد ما التسليم ينجح؛ لو البوت رد على أي رسالة بعد وقت الخطأ نعتبره قديم.
+        $errAt = (int) ($wh['result']['last_error_date'] ?? 0);
+        $lastReply = DB::table('bot_messages')->join('bot_sessions', 'bot_sessions.id', '=', 'bot_messages.session_id')
+            ->where('bot_sessions.channel', $channel)->where('bot_messages.role', 'bot')->max('bot_messages.created_at');
+        $errStale = $errAt > 0 && $lastReply && strtotime((string) $lastReply) > $errAt;
+
         return $this->apiSuccess([
             'bot_kind'          => $chat ? 'chat' : 'security',
             'token_configured'  => $api->configured(),
@@ -212,6 +218,7 @@ class BotAdminController extends Controller
             'webhook'           => isset($wh['result']) ? [
                 'url' => $wh['result']['url'] ?? '', 'pending' => $wh['result']['pending_update_count'] ?? null,
                 'last_error' => $wh['result']['last_error_message'] ?? null,
+                'last_error_at' => $errAt > 0 ? gmdate('c', $errAt) : null, 'last_error_stale' => $errStale,
             ] : null,
             'linked_admins' => $chat ? null : DB::table('bot_sessions')->where('channel', 'telegram')->where('is_security_admin', true)->count(),
             'linked_users'  => $chat ? DB::table('bot_sessions')->where('channel', 'telegram_chat')->whereNotNull('user_id')->count() : null,
