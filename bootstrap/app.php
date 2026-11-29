@@ -67,6 +67,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(\App\Http\Middleware\TenantFeatureGate::class);
         // بند 10 — كشف هجمات الـ API (SQLi/XSS/Traversal/Scanning): مراقبة بس بعد الرد (terminate)، global عشان يشوف كمان الطلبات اللي مالهاش route.
         $middleware->append(\App\Http\Middleware\UipAttackProbeMiddleware::class);
+        // حظر IP + VPN/Proxy/Tor/داتا سنتر على كل اللي برّه /api/* (/, /broadcasting/auth, أي مسار مجهول…). الـ api ليه middleware في مجموعته.
+        $middleware->append(\App\Http\Middleware\UipGlobalNetworkGuardMiddleware::class);
 
         $middleware->alias([
             // يستبدل throttle الافتراضي: عدّاد مستقل لكل روت/شخص + بيحترم إيقاف الـ Rate Limit من داشبورد الأدمن.

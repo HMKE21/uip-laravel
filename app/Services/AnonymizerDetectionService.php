@@ -27,6 +27,40 @@ class AnonymizerDetectionService
     public const REASON_DATACENTER = 'datacenter';
     public const REASON_UNVERIFIED = 'unverified';
 
+    /**
+     * أرقام ASN لشبكات داتا سنتر / سحابة / CDN / VPN معروفة (أغلب سيرفرات الـ VPN والأدوات والسكانرز بتطلع منها).
+     * بتتطابق مع ASN اللي GeoIP بيرجّعه، فبتمسك العنوان حتى لو المزوّدين ماحطّوش عليه علم hosting/proxy.
+     * تقدر تزوّد من .env: ANONYMIZER_EXTRA_ASNS، وتستثني: ANONYMIZER_ALLOW_ASNS.
+     *
+     * @var array<int,int>
+     */
+    public const HOSTING_ASNS = [
+        // Microsoft / Azure
+        8075, 8068, 8069, 12076, 3598,
+        // Amazon / AWS
+        16509, 14618, 8987, 7224, 38895,
+        // Google Cloud
+        15169, 396982, 19527,
+        // Oracle / Alibaba / Tencent / IBM
+        31898, 792, 45102, 37963, 45090, 132203, 36351,
+        // DigitalOcean / Linode(Akamai) / Vultr / Hetzner / OVH / Contabo / Scaleway / Hostinger
+        14061, 393406, 63949, 20473, 24940, 212317, 16276, 51167, 40021, 12876, 47583,
+        // Leaseweb / WorldStream / Clouvider / Zenlayer / Equinix / Rackspace / Psychz / ColoCrossing / QuadraNet / Sharktech
+        60781, 28753, 30633, 59253, 49981, 62240, 21859, 54825, 19994, 40676, 36352, 8100, 46844,
+        // استضافة عامة
+        53667, 54290, 26496, 398101, 8560, 6724, 31034, 197540, 20738, 19318, 22612, 203020, 202425, 44477, 200019, 50673, 30823,
+        // CDN / Relay (Cloudflare WARP, iCloud Private Relay egress)
+        13335, 54113, 20940, 16625, 36183,
+        // شبكات VPN معروفة: M247 / Datacamp(CDN77) / Nord (Tefincom, PacketHub) / Proton / Mullvad
+        9009, 60068, 212238, 207137, 136787, 209103, 39351,
+    ];
+
+    /** اسم شركة داتا سنتر / استضافة (فوق الـ regex الموجود في GeoIpService::consensus). */
+    private const HOSTING_ORG_PATTERN = '/(amazon|\baws\b|google (cloud|llc)|microsoft|azure|digitalocean|\bovh|hetzner|linode|akamai|vultr|choopa|cloudflare|contabo|leaseweb|m247|oracle|alibaba|tencent|scaleway|hostinger|godaddy|namecheap|rackspace|softlayer|ionos|colocrossing|quadranet|datacamp|cdn77|worldstream|clouvider|hosting|datacenter|data center|\bvps\b|dedicated server|cloud)/i';
+
+    /** اسم شركة VPN / Proxy معروفة. */
+    private const VPN_ORG_PATTERN = '/(\bvpn\b|nordvpn|nordlayer|tefincom|packethub|expressvpn|proton ?(vpn|ag)|mullvad|surfshark|cyberghost|private internet access|windscribe|ipvanish|hide\.?me|tunnelbear|hotspot shield|purevpn|vyprvpn|torguard|ivacy|hidemyass|zenmate|psiphon|anonymi[sz]|\bproxy\b|proxies|residential proxy)/i';
+
     private const TOR_LIST_URL = 'https://check.torproject.org/torbulkexitlist';
     private const TOR_CACHE_KEY = 'anon:tor:exit-list:v1';
     private const TOR_STALE_KEY = 'anon:tor:exit-list:stale:v1';
@@ -77,7 +111,7 @@ class AnonymizerDetectionService
             return $this->memo[$ip] = $allowed;
         }
 
-        $key = 'anon:verdict:v1:' . sha1($ip);
+        $key = 'anon:verdict:v2:' . sha1($ip);
         $cached = $this->safeGet($key);
         if (is_array($cached) && isset($cached['blocked'], $cached['reasons'])) {
             return $this->memo[$ip] = $cached + ['checked' => true];
@@ -113,6 +147,26 @@ class AnonymizerDetectionService
             }
             if (!empty($geo['hosting']) && $blockHosting) {
                 $reasons[] = self::REASON_DATACENTER;
+            }
+
+            // طبقة ASN / اسم المزوّد: بتمسك اللي أعلام المزوّدين فاتتها (IP داتا سنتر أو VPN من غير علم).
+            if ((bool) ($opts['asn_layer'] ?? true)) {
+                $asn = self::asnNumber($geo['asn'] ?? null);
+                $allowAsns = array_map('intval', (array) ($opts['allow_asns'] ?? []));
+                if ($asn === null || !in_array($asn, $allowAsns, true)) {
+                    $hostAsns = array_merge(self::HOSTING_ASNS, array_map('intval', (array) ($opts['extra_asns'] ?? [])));
+                    $orgText = trim((string) ($geo['isp'] ?? '') . ' ' . (string) ($geo['org'] ?? ''));
+
+                    if ($blockHosting && !in_array(self::REASON_DATACENTER, $reasons, true)
+                        && (($asn !== null && in_array($asn, $hostAsns, true))
+                            || ($orgText !== '' && preg_match(self::HOSTING_ORG_PATTERN, $orgText) === 1))) {
+                        $reasons[] = self::REASON_DATACENTER;
+                    }
+                    if ($blockProxy && !in_array(self::REASON_VPN, $reasons, true)
+                        && $orgText !== '' && preg_match(self::VPN_ORG_PATTERN, $orgText) === 1) {
+                        $reasons[] = self::REASON_VPN;
+                    }
+                }
             }
         }
 
@@ -167,6 +221,9 @@ class AnonymizerDetectionService
             'block_proxy'   => config('security.anonymizer.block_proxy', true),
             'block_hosting' => config('security.anonymizer.block_hosting', true),
             'fail_open'     => config('security.anonymizer.fail_open', true),
+            'asn_layer'     => config('security.anonymizer.asn_layer', true),
+            'extra_asns'    => config('security.anonymizer.extra_asns', []),
+            'allow_asns'    => config('security.anonymizer.allow_asns', []),
         ]);
 
         // نتيجة مش متأكدة (المزوّدين واقعين) متتخزّنش كتير — نعيد المحاولة بعد دقيقة.
@@ -257,6 +314,19 @@ class AnonymizerDetectionService
         }
 
         return $map;
+    }
+
+    /** 'AS8075' | '8075' | 'AS8075 Microsoft Corporation' => 8075 (أو null). */
+    public static function asnNumber(mixed $asn): ?int
+    {
+        if (is_int($asn)) {
+            return $asn > 0 ? $asn : null;
+        }
+        if (is_string($asn) && preg_match('/(?:^|\bAS)\s*(\d{1,10})\b/i', trim($asn), $m) === 1) {
+            return (int) $m[1];
+        }
+
+        return null;
     }
 
     public static function normalizeIp(string $ip): ?string

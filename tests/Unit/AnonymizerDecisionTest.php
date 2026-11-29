@@ -57,6 +57,48 @@ class AnonymizerDecisionTest extends TestCase
         $this->assertSame([A::REASON_UNVERIFIED], $closed['reasons']);
     }
 
+    public function test_known_datacenter_asn_is_blocked_even_without_provider_flags(): void
+    {
+        // Microsoft Azure: المزوّدين ماحطّوش علم hosting، بس الـ ASN معروف.
+        $r = A::decide(false, $this->geo(['asn' => 'AS8075', 'isp' => 'Microsoft Corporation']));
+        $this->assertTrue($r['blocked']);
+        $this->assertSame([A::REASON_DATACENTER], $r['reasons']);
+
+        $this->assertSame([A::REASON_DATACENTER], A::decide(false, $this->geo(['asn' => '16509']))['reasons']);
+    }
+
+    public function test_vpn_brand_name_is_blocked_even_without_provider_flags(): void
+    {
+        $r = A::decide(false, $this->geo(['asn' => 'AS999999', 'isp' => 'Mullvad VPN AB']));
+        $this->assertSame([A::REASON_VPN], $r['reasons']);
+    }
+
+    public function test_asn_layer_respects_allow_list_and_switches(): void
+    {
+        $geo = $this->geo(['asn' => 'AS8075', 'isp' => 'Microsoft Corporation']);
+        $this->assertFalse(A::decide(false, $geo, ['allow_asns' => ['8075']])['blocked']);
+        $this->assertFalse(A::decide(false, $geo, ['asn_layer' => false])['blocked']);
+        $this->assertFalse(A::decide(false, $geo, ['block_hosting' => false])['blocked']);
+        $this->assertTrue(A::decide(false, $this->geo(['asn' => 'AS65000']), ['extra_asns' => ['65000']])['blocked']);
+    }
+
+    public function test_normal_egyptian_isp_is_not_blocked_by_asn_layer(): void
+    {
+        $r = A::decide(false, $this->geo(['asn' => 'AS8452', 'isp' => 'TE Data']));
+        $this->assertFalse($r['blocked']);
+        $r = A::decide(false, $this->geo(['asn' => 'AS36935', 'isp' => 'Vodafone Data']));
+        $this->assertFalse($r['blocked']);
+    }
+
+    public function test_asn_number_parsing(): void
+    {
+        $this->assertSame(8075, A::asnNumber('AS8075'));
+        $this->assertSame(8075, A::asnNumber('8075'));
+        $this->assertSame(8075, A::asnNumber('AS8075 Microsoft Corporation'));
+        $this->assertNull(A::asnNumber(null));
+        $this->assertNull(A::asnNumber('n/a'));
+    }
+
     public function test_tor_list_parsing_normalises_and_skips_garbage(): void
     {
         $map = A::parseTorList("1.2.3.4\r\n2001:0db8:0000:0000:0000:0000:0000:0001\n# comment\nnot-an-ip\n\n5.6.7.8");

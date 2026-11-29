@@ -37,6 +37,7 @@ class TelegramBotService
         'unmute'     => ['Resume automatic alerts', 'تشغيل التنبيهات التلقائية'],
         'language'   => ['Change language (Arabic/English)', 'تغيير اللغة (عربي/English)'],
         'link'       => ['Link your security account: /link <code>', 'ربط حساب الأمان: /link <code>'],
+        'mynumber'   => ['Share your phone number to receive reports sent to you', 'شارك رقمك عشان تستقبل التقارير والملفات المبعوتة ليك'],
     ];
 
     /** أوامر بتعرض بيانات أمنية: للأدمن المصرّح لهم بس. */
@@ -46,6 +47,7 @@ class TelegramBotService
         private TelegramApi $api,
         private SecurityBotData $sec,
         private BotAlertFormatter $fmt,
+        private BotReportDelivery $delivery,
     ) {
     }
 
@@ -63,9 +65,14 @@ class TelegramBotService
         if (!is_array($msg) || !isset($msg['chat']['id'])) {
             return;
         }
+        if (isset($msg['contact']) && is_array($msg['contact'])) {
+            $this->handleContact($msg); // صاحب رقم شارك جهة اتصاله → تأكيد استلام التقارير
+
+            return;
+        }
         $text = trim((string) ($msg['text'] ?? ''));
         if ($text === '') {
-            return; // ملفات/صور/ستيكر: متجاهلة
+            return; // ملفات/صور/ستيكر واردة: متجاهلة (البوت بيبعت بس)
         }
         $chatId = (int) $msg['chat']['id'];
         $isPrivate = ($msg['chat']['type'] ?? 'private') === 'private';
@@ -104,7 +111,18 @@ class TelegramBotService
 
         switch ($cmd) {
             case 'start':
+                if (strtolower($args) === 'deliver') {
+                    $this->askForNumber($s, $chatId); // رابط التسجيل من الموقع: t.me/<bot>?start=deliver
+
+                    break;
+                }
                 $this->api->send($chatId, $this->startMessage($lang, $this->authorized($s)));
+                break;
+
+            case 'mynumber':
+            case 'share':
+            case 'phone':
+                $this->askForNumber($s, $chatId);
                 break;
 
             case 'help':
@@ -200,6 +218,43 @@ class TelegramBotService
         }
     }
 
+    /** بيطلب من المستخدم يشارك رقمه بزرار تليجرام (request_contact). ده الطريقة الوحيدة اللي تليجرام بيأكد بيها إن الرقم رقمه. */
+    private function askForNumber(BotSession $s, int $chatId): void
+    {
+        $lang = $s->language;
+        $btn = $this->tr($lang, '📱 مشاركة رقمي', '📱 Share my number');
+        $this->api->send($chatId, $this->tr($lang,
+            "📱 <b>استقبال التقارير والملفات</b>\n\nلو حد سجّل رقمك في UIPE عشان يبعتلك تقارير أو ملفات، دوس الزرار تحت لمشاركة رقمك. تليجرام بيأكد إن الرقم رقمك، ومبنشاركش رقمك مع حد.",
+            "📱 <b>Receive reports and files</b>\n\nIf someone registered your number in UIPE to send you reports or files, tap the button below to share your number. Telegram verifies that it is yours, and we do not share it with anyone."),
+            ['keyboard' => [[['text' => $btn, 'request_contact' => true]]], 'resize_keyboard' => true, 'one_time_keyboard' => true]);
+    }
+
+    /** @param array<string,mixed> $msg */
+    private function handleContact(array $msg): void
+    {
+        if (!isset($msg['chat']['id'])) {
+            return;
+        }
+        $chatId = (int) $msg['chat']['id'];
+        if (($msg['chat']['type'] ?? 'private') !== 'private') {
+            return;
+        }
+        $session = $this->session($chatId, $msg);
+        if (!$this->allowRate($session)) {
+            return;
+        }
+        $lang = $session->language;
+        $n = $this->delivery->claimContact((array) $msg['contact'], (array) ($msg['from'] ?? []), $chatId);
+        $remove = ['remove_keyboard' => true];
+        if ($n < 0) {
+            $this->api->send($chatId, $this->tr($lang, '⚠️ لازم تشارك رقمك إنت من الزرار (مش جهة اتصال حد تاني).', '⚠️ Please share your own number using the button (not someone else\'s contact).'), $remove);
+        } elseif ($n === 0) {
+            $this->api->send($chatId, $this->tr($lang, 'ℹ️ استلمت رقمك، لكن مفيش حد سجّله لاستقبال تقارير لسه. لما حد يسجّله هتقدر تستلم من هنا.', 'ℹ️ Got your number, but nobody has registered it to send you reports yet. Once someone does, you will receive them here.'), $remove);
+        } else {
+            $this->api->send($chatId, $this->tr($lang, '✅ <b>تم تأكيد رقمك.</b> هتستلم هنا التقارير والملفات والصور اللي تتبعتلك من UIPE.', '✅ <b>Your number is confirmed.</b> Reports, files and images sent to you from UIPE will arrive here.'), $remove);
+        }
+    }
+
     private function startMessage(string $lang, bool $isAdmin): string
     {
         $head = $this->tr($lang,
@@ -219,7 +274,7 @@ class TelegramBotService
     {
         $i = $lang === 'ar' ? 1 : 0;
         $out = $this->tr($lang, "🛡️ <b>UIPE Security Alerts Bot — الأوامر</b>\n\n<b>عامة:</b>\n", "🛡️ <b>UIPE Security Alerts Bot — Commands</b>\n\n<b>General:</b>\n");
-        foreach (['start', 'help', 'language', 'link'] as $k) {
+        foreach (['start', 'help', 'language', 'link', 'mynumber'] as $k) {
             $out .= '🔹 /' . $k . ' — ' . self::COMMANDS[$k][$i] . "\n";
         }
         $out .= $this->tr($lang, "\n<b>تقارير وإعدادات الأمان</b> " . ($isAdmin ? '✅' : '🔒 (للمصرّح لهم بعد /link)') . ":\n", "\n<b>Security reports & settings</b> " . ($isAdmin ? '✅' : '🔒 (authorized users after /link)') . ":\n");

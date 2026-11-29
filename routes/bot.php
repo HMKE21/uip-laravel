@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\BotAdminController;
 use App\Http\Controllers\Api\BotChatController;
+use App\Http\Controllers\Api\BotDeliveryController;
 use App\Http\Controllers\Api\BotLinkController;
 use App\Http\Controllers\Api\TelegramWebhookController;
 use Illuminate\Support\Facades\Route;
@@ -32,6 +33,14 @@ Route::prefix('v1')->group(function () {
         Route::post('/link-code', [BotLinkController::class, 'linkCode']);
         Route::get('/linked', [BotLinkController::class, 'linked']);
         Route::post('/unlink', [BotLinkController::class, 'unlink']);
+    });
+
+    // إرسال تقارير/ملفات/صور لرقم موبايل عبر بوت الأمان (أي مستخدم مسجّل، من أي مكان في المنصة)
+    Route::prefix('bot/telegram/delivery')->middleware('uip.auth')->group(function () {
+        Route::get('/', [BotDeliveryController::class, 'index']);
+        Route::post('/recipients', [BotDeliveryController::class, 'register']);
+        Route::delete('/recipients/{id}', [BotDeliveryController::class, 'destroy'])->whereNumber('id');
+        Route::post('/send', [BotDeliveryController::class, 'send']);
     });
 
     // إدارة (أدمن المنصة)

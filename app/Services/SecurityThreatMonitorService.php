@@ -826,11 +826,23 @@ class SecurityThreatMonitorService
             }
         }
 
+        // حظر تلقائي من فحص الشبكة (VPN / Proxy / Tor / داتا سنتر) حتى لو مفيش صف في blocked_ips.
+        $autoBlocked = [];
+        if ($blockRow === null && !$trustRow) {
+            try {
+                $verdict = app(\App\Services\AnonymizerDetectionService::class)->check($ip);
+                $autoBlocked = $verdict['blocked'] ? array_values($verdict['reasons']) : [];
+            } catch (\Throwable) {
+                $autoBlocked = [];
+            }
+        }
+
         return [
             'ip'      => $ip,
             'geo'     => $geo,
             'device'  => $ua[$ip] ?? null,
             'blocked' => $blockRow !== null && !$trustRow,
+            'auto_blocked' => $autoBlocked,
             'block'   => $blockRow,
             'trusted' => $trustRow,
             'last_24h' => ['events' => $events, 'last_ts' => $lastTs, 'kinds' => $kinds],

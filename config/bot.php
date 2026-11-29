@@ -65,6 +65,21 @@ return [
         'webhook_secret' => env('TELEGRAM_CHAT_WEBHOOK_SECRET', ''),
     ],
 
+    // ── إرسال التقارير/الملفات/الصور لرقم موبايل عبر بوت الأمان ──
+    // تليجرام مبيسمحش للبوت يبعت لرقم من غير ما صاحب الرقم يفتح البوت ويشارك رقمه (زرار "مشاركة رقمي").
+    // المستخدم بيسجّل الرقم في الموقع → صاحب الرقم يشاركه مع البوت مرة → الإرسال يشتغل.
+    'delivery' => [
+        'enabled'              => (bool) env('BOT_DELIVERY_ENABLED', true),
+        // كود الدولة اللي بيتضاف للأرقام المحلية اللي بتبدأ بصفر (20 = مصر).
+        'default_country_code' => env('BOT_DELIVERY_COUNTRY_CODE', '20'),
+        // أقصى حجم للملف الواحد (Telegram بيسمح بـ 50MB للرفع من البوت).
+        'max_file_mb'          => (int) env('BOT_DELIVERY_MAX_FILE_MB', 45),
+        'max_files_per_send'   => (int) env('BOT_DELIVERY_MAX_FILES', 10),
+        'max_recipients_per_user' => (int) env('BOT_DELIVERY_MAX_RECIPIENTS', 30),
+        // حد الإرسال لكل مستخدم في الدقيقة.
+        'rate_per_minute'      => (int) env('BOT_DELIVERY_RATE', 12),
+    ],
+
     // فهم اللغة: تفعيل التوسعة بالمرادفات + سياق المتابعة ("وبعدين؟" / "طب والدكتور؟").
     'nlu' => [
         'synonyms'         => (bool) env('BOT_NLU_SYNONYMS', true),

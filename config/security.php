@@ -114,6 +114,20 @@ return [
         'tor_refresh_hours' => (int) env('ANONYMIZER_TOR_REFRESH_HOURS', 6),
         // IP / CIDR مستثناة دايمًا (مفصولة بفاصلة). كمان قائمة الموثوقين بتاعة Security > Network control بتتحترم.
         'allow_ips'      => array_values(array_filter(array_map('trim', explode(',', (string) env('ANONYMIZER_ALLOW_IPS', ''))))),
+        // طبقة ASN / اسم المزوّد (بتشتغل فوق أعلام GeoIP): لو المزوّدين ماحطّوش علم hosting/proxy على IP تابع لداتا سنتر
+        // أو لشركة VPN معروفة، بنمسكه من رقم الـ ASN أو من اسم الشركة. ANONYMIZER_ASN_LAYER=false لإيقافها.
+        'asn_layer'      => (bool) env('ANONYMIZER_ASN_LAYER', true),
+        // أرقام ASN إضافية (مفصولة بفاصلة) تتحظر كـ "داتا سنتر" فوق القائمة المدمجة في AnonymizerDetectionService::HOSTING_ASNS.
+        'extra_asns'     => array_values(array_filter(array_map('trim', explode(',', (string) env('ANONYMIZER_EXTRA_ASNS', ''))))),
+        // أرقام ASN مستثناة من الحظر (مثلًا شبكة جامعة شغّالة على سحابة). بتتغلّب على القائمة المدمجة والإضافية.
+        'allow_asns'     => array_values(array_filter(array_map('trim', explode(',', (string) env('ANONYMIZER_ALLOW_ASNS', ''))))),
+        // الحماية الشاملة: نفس الحظر على كل المسارات اللي برّه /api/* (/, /broadcasting/auth, أي مسار مجهول…) —
+        // لأن رابط السيرفر الأصلي (Railway) عام، وأدوات الفحص/السكان بتضربه مباشرة من غير ما تعدّي على Vercel.
+        'guard_non_api'  => (bool) env('ANONYMIZER_GUARD_NON_API', true),
+        'global_exempt_paths' => [
+            'up',          // health check بتاع المنصة
+            'uploads/*',   // ملفات عامة (لوجو/أفاتار) لازم تظهر حتى في صفحة الحظر نفسها
+        ],
         // مسارات ماتتفحصش: لازمة لعرض صفحة الحظر نفسها، أو سيرفر-لسيرفر (بتوكن) من داتا سنتر.
         'exempt_paths'   => [
             'api/v1/network-status',
