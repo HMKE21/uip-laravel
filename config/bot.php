@@ -46,4 +46,20 @@ return [
         'daily_summary_time' => env('TELEGRAM_DAILY_SUMMARY_AT', '08:00'),
         'link_code_ttl_minutes' => (int) env('TELEGRAM_LINK_TTL_MIN', 10),
     ],
+
+    // ── بوت المحادثة العام (بوت تليجرام تاني منفصل عن بوت الأمان) ──
+    // أنشئه من BotFather (مثلاً @UIPE_Assistant_bot) وحط التوكن هنا. لو التوكن فاضي البوت التاني بيفضل مقفول.
+    'chat_bot' => [
+        'enabled'        => (bool) env('TELEGRAM_CHAT_BOT_ENABLED', true),
+        'token'          => env('TELEGRAM_CHAT_BOT_TOKEN', ''),
+        'username'       => env('TELEGRAM_CHAT_BOT_USERNAME', 'UIPE_Assistant_bot'),
+        'webhook_secret' => env('TELEGRAM_CHAT_WEBHOOK_SECRET', ''),
+    ],
+
+    // فهم اللغة: تفعيل التوسعة بالمرادفات + سياق المتابعة ("وبعدين؟" / "طب والدكتور؟").
+    'nlu' => [
+        'synonyms'         => (bool) env('BOT_NLU_SYNONYMS', true),
+        'followup'         => (bool) env('BOT_NLU_FOLLOWUP', true),
+        'followup_max_tokens' => (int) env('BOT_NLU_FOLLOWUP_MAX_TOKENS', 3),
+    ],
 ];

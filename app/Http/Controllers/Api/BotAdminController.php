@@ -254,14 +254,14 @@ class BotAdminController extends Controller
             return $this->apiError('Forbidden.', null, 403);
         }
         $uid = $this->uid($request);
-        DB::table('bot_link_codes')->where('user_id', $uid)->whereNull('used_at')->delete();
+        DB::table('bot_link_codes')->where('user_id', $uid)->where('purpose', 'security')->whereNull('used_at')->delete();
         $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
         $code = '';
         for ($i = 0; $i < 8; $i++) {
             $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
         }
         $ttl = max(2, (int) config('bot.telegram.link_code_ttl_minutes', 10));
-        DB::table('bot_link_codes')->insert(['user_id' => $uid, 'code_hash' => hash('sha256', $code), 'expires_at' => now()->addMinutes($ttl)]);
+        DB::table('bot_link_codes')->insert(['user_id' => $uid, 'purpose' => 'security', 'code_hash' => hash('sha256', $code), 'expires_at' => now()->addMinutes($ttl)]);
         $this->audit->record($uid, 'bot.telegram_link_code_issued', 'bot', null, null, null, $request->ip());
 
         return $this->apiSuccess([

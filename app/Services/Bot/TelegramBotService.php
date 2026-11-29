@@ -260,7 +260,7 @@ class TelegramBotService
         }
         Cache::put($key, $tries + 1, now()->addMinutes(10));
 
-        $row = DB::table('bot_link_codes')->where('code_hash', hash('sha256', $code))->whereNull('used_at')->where('expires_at', '>', now())->first();
+        $row = DB::table('bot_link_codes')->where('code_hash', hash('sha256', $code))->where('purpose', 'security')->whereNull('used_at')->where('expires_at', '>', now())->first();
         $role = $row ? $this->securityRole((int) $row->user_id) : null;
         if (!$row || !$role) {
             $this->api->send($chatId, $this->tr($lang, '❌ الكود غلط أو منتهي، أو الحساب مش مصرّح له بصلاحيات الأمان.', '❌ The code is invalid or expired, or the account has no security permissions.'));

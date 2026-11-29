@@ -35,6 +35,7 @@ class BotBrainService
         private AIClient $client,
         private SettingRepository $settings,
         private AiKnowledgeBaseService $kb,
+        private QueryUnderstanding $nlu,
     ) {
     }
 
@@ -56,12 +57,12 @@ class BotBrainService
         $this->store($session, 'user', $message, null, null, null, $lang);
 
         $res = $this->answer($message, $lang, $session);
-        $res['language'] = $lang;
+        $res['language'] = $res['language'] ?? $lang;
         $res['links'] = $res['links'] ?? [];
         $res['suggestions'] = $res['suggestions'] ?? [];
 
         $ms = (int) round((microtime(true) - $t0) * 1000);
-        $res['message_id'] = $this->store($session, 'bot', $res['text'], $res['source'], $res['intent'], $res['confidence'], $lang, $ms);
+        $res['message_id'] = $this->store($session, 'bot', $res['text'], $res['source'], $res['intent'], $res['confidence'], $res['language'], $ms);
 
         return $res;
     }
@@ -83,6 +84,11 @@ class BotBrainService
         if ($small = $this->smallTalk($norm, $lang)) {
             return $small;
         }
+        if ($intent = $this->nlu->intent($norm)) {
+            if ($res = $this->handleIntent($intent, $lang, $session)) {
+                return $res;
+            }
+        }
 
         // 1) FAQ الموجودة (faq_intents) — لو فيها مطابقة واثقة جدًا
         try {
@@ -101,7 +107,15 @@ class BotBrainService
         }
 
         // 2) قاعدة المعرفة
-        $hits = $this->retriever->search($message, $role, (int) config('bot.context_items', 5) + 2);
+        $limit = (int) config('bot.context_items', 5) + 2;
+        $hits = $this->retriever->search($message, $role, $limit);
+        // متابعة قصيرة ("وبعدين؟" / "طب والدكتور؟"): جرّب تلصقها بسؤال المستخدم اللي قبلها.
+        if ((float) ($hits[0]['score'] ?? 0) < 0.55 && ($ctxQ = $this->followUpQuery($message, $session)) !== null) {
+            $h2 = $this->retriever->search($ctxQ, $role, $limit);
+            if ((float) ($h2[0]['score'] ?? 0) > (float) ($hits[0]['score'] ?? 0) + 0.08) {
+                $hits = $h2;
+            }
+        }
         $top = $hits[0] ?? null;
         $direct = (float) config('bot.direct_answer_score', 0.82);
 
@@ -203,7 +217,7 @@ class BotBrainService
         $f = (array) config('ai.founder', []);
         $founder = ($f['name_en'] ?? 'Haitham Mohamed') . ' / ' . ($f['name_ar'] ?? 'هيثم محمد');
         $role = $session->role ?: 'guest (not signed in)';
-        $channel = $session->channel === 'telegram' ? 'Telegram chat' : 'website chat widget';
+        $channel = in_array($session->channel, ['telegram', 'telegram_chat'], true) ? 'Telegram chat' : 'website chat widget';
         $replyIn = $lang === 'ar'
             ? 'Reply in Arabic (clear, friendly, natural — Egyptian-friendly but understandable by every Arab reader; use Modern Standard Arabic for technical terms).'
             : 'Reply in English (clear, friendly, concise).';
@@ -335,6 +349,10 @@ class BotBrainService
             . ($c ? "\nولو محتاج مساعدة مباشرة تواصل معانا: {$c}" : '')
             : "I'm not sure I understood your question, and I don't want to give you wrong information. 🙏\nTry rephrasing it, or pick one of the suggestions below."
             . ($c ? "\nFor direct help, contact us: {$c}" : '');
+        if ($hits && $hits[0]['score'] >= 0.3 && ($first = BotKnowledge::find($hits[0]['id']))) {
+            $guess = $lang === 'ar' ? $first->title_ar : $first->title_en;
+            $text = ($lang === 'ar' ? "ممكن تقصد: **{$guess}**؟ لو أيوه اضغط عليه تحت.\n\n" : "Did you mean: **{$guess}**? If so, tap it below.\n\n") . $text;
+        }
         $sug = [];
         foreach (array_slice($hits, 0, 3) as $h) {
             if ($h['score'] >= 0.2 && ($e = BotKnowledge::find($h['id']))) {
@@ -406,10 +424,145 @@ class BotBrainService
             && (bool) preg_match('/(give|show|send|share|what is|reveal|اعطني|هات|ابعت|اظهر|قولي|ايه هو|ما هو|اكشف)/u', $norm);
     }
 
+    // ───────────────────────── intents / follow-ups ─────────────────────────
+
+    /** @param array{kind:string,lang?:string} $i @return array<string,mixed>|null */
+    private function handleIntent(array $i, string $lang, BotSession $session): ?array
+    {
+        $f = (array) config('ai.founder', []);
+        $contact = implode(' — ', array_filter([$f['email'] ?? null, $f['phone'] ?? null]));
+
+        switch ($i['kind']) {
+            case 'lang':
+                $new = $i['lang'] === 'en' ? 'en' : 'ar';
+                $st = (array) ($session->state ?? []);
+                $st['lang_lock'] = $new;
+                $session->forceFill(['language' => $new, 'state' => $st])->save();
+                $confirm = $new === 'ar' ? 'تمام، هرد عليك بالعربي من دلوقتي. 🇪🇬' : "Sure — I'll reply in English from now on. 🇬🇧";
+                $last = $this->lastKbEntry($session);
+                if ($last && KnowledgeRetriever::visibleTo($last, $session->role ?: null)) {
+                    $res = $this->fromEntry($last, $new, 1.0, 'kb', []);
+                    $res['text'] = $confirm . "\n\n" . $res['text'];
+                } else {
+                    $res = $this->r($confirm, 'smalltalk', 'language', 1.0, $this->defaultSuggestions($new));
+                }
+                $res['language'] = $new;
+
+                return $res;
+
+            case 'human':
+                $text = $lang === 'ar'
+                    ? "أنا مساعد آلي، ومقدرش أحوّلك لشخص جوّه المحادثة. 🙏 بس تقدر تتواصل مع فريق UIPE مباشرة" . ($contact ? ": {$contact}" : ' من صفحة التواصل في الموقع') . ".\nولو سؤالك عن المنصة قولّي وأنا أحاول أحلها معاك."
+                    : "I'm an automated assistant and can't hand you over to a person inside this chat. 🙏 You can contact the UIPE team directly" . ($contact ? ": {$contact}" : ' from the contact page on the website') . ".\nIf it's a platform question, tell me and I'll try to help.";
+
+                return $this->r($text, 'smalltalk', 'human', 1.0, $this->defaultSuggestions($lang));
+
+            case 'more':
+                $last = $this->lastKbEntry($session);
+                $prev = $this->previousUserMessage($session);
+                if ($last && $prev && $this->llmAvailable()) {
+                    try {
+                        $ctx = [['id' => (int) $last->id, 'slug' => $last->slug, 'score' => 1.0]];
+                        $ask = ($lang === 'ar' ? 'اشرح بتفصيل أكتر وبخطوات عملية: ' : 'Explain in more detail with practical steps: ') . $prev;
+
+                        return $this->viaLlm($ask, $lang, $session, $ctx, $ctx);
+                    } catch (\Throwable $e) {
+                        Log::notice('bot more failed', ['e' => mb_substr($e->getMessage(), 0, 200)]);
+                    }
+                }
+                if ($last) {
+                    $text = $lang === 'ar' ? 'دي كل التفاصيل عندي عن الموضوع ده. تحب نكمّل في حاجة مرتبطة؟' : "That's everything I have on this topic. Want to continue with something related?";
+
+                    return $this->r($text, 'smalltalk', 'more', 1.0, $this->suggestionsFor($last, [], $lang));
+                }
+                $text = $lang === 'ar' ? 'تحب أشرحلك أكتر في إيه بالظبط؟ اكتب الموضوع أو اختار من تحت.' : 'What would you like to know more about? Type the topic or pick one below.';
+
+                return $this->r($text, 'smalltalk', 'more', 1.0, $this->defaultSuggestions($lang));
+
+            case 'frustrated':
+                $text = $lang === 'ar'
+                    ? "آسف إني مفدتكش لحد دلوقتي. 🙏 جرّب تكتب سؤالك بكلمات تانية وأنا هحاول تاني" . ($contact ? "، أو تواصل مع الفريق مباشرة: {$contact}" : '') . '.'
+                    : "Sorry I haven't been helpful yet. 🙏 Try rephrasing your question and I'll try again" . ($contact ? ", or contact the team directly: {$contact}" : '') . '.';
+
+                return $this->r($text, 'smalltalk', 'frustrated', 1.0, $this->defaultSuggestions($lang));
+
+            case 'compliment':
+                return $this->r($lang === 'ar' ? 'شكرًا ليك! 😊 أي حاجة تانية أقدر أساعدك فيها؟' : 'Thank you! 😊 Anything else I can help with?', 'smalltalk', 'compliment', 1.0, $this->defaultSuggestions($lang));
+
+            case 'ack':
+                return $this->r($lang === 'ar' ? 'تمام 👍 لو احتجت أي حاجة تانية أنا هنا.' : "Great 👍 I'm here if you need anything else.", 'smalltalk', 'ack', 1.0, $this->defaultSuggestions($lang));
+
+            case 'maker':
+                return $this->r($lang === 'ar' ? 'أنا مساعد UIPE الرسمي، واتبنيت بواسطة هيثم محمد. 🤖' : "I'm the official UIPE assistant, built by Haitham Mohamed. 🤖", 'smalltalk', 'who', 1.0, $this->defaultSuggestions($lang));
+        }
+
+        return null;
+    }
+
+    private function lastKbEntry(BotSession $session): ?BotKnowledge
+    {
+        $m = BotMessage::where('session_id', $session->id)->where('role', 'bot')->whereNotNull('intent')->whereIn('source', ['kb', 'llm'])->orderByDesc('id')->first(['intent']);
+
+        return $m ? BotKnowledge::where('slug', $m->intent)->where('is_active', true)->first() : null;
+    }
+
+    /** آخر رسالة مستخدم قبل الحالية (الحالية اتخزّنت قبل ما نوصل هنا). */
+    private function previousUserMessage(BotSession $session): ?string
+    {
+        $m = BotMessage::where('session_id', $session->id)->where('role', 'user')->orderByDesc('id')->skip(1)->first(['content', 'created_at']);
+        if (!$m) {
+            return null;
+        }
+        $at = $m->created_at ? \Illuminate\Support\Carbon::parse($m->created_at) : null;
+        if ($at && $at->lt(now()->subMinutes(30))) {
+            return null; // قديمة — مش متابعة
+        }
+
+        return mb_substr((string) $m->content, 0, 300);
+    }
+
+    /** لو الرسالة متابعة قصيرة: نص السؤال السابق + الحالي، وإلا null. */
+    private function followUpQuery(string $message, BotSession $session): ?string
+    {
+        if (!config('bot.nlu.followup', true)) {
+            return null;
+        }
+        $norm = $this->text->normalize($message);
+        $short = count($this->text->tokens($message)) <= (int) config('bot.nlu.followup_max_tokens', 3);
+        $starter = (bool) preg_match('/^(طب|و|وكمان|وايه|يعني|اما|what about|and|how about|also|then|so)( |$)/u', $norm);
+        if (!$short && !$starter) {
+            return null;
+        }
+        $prev = $this->previousUserMessage($session);
+
+        return $prev ? $prev . ' ' . $message : null;
+    }
+
+    /** رد موضوع بعينه (زرار من قايمة المواضيع في تليجرام). بيحترم صلاحية الدور. */
+    public function replyTopic(BotKnowledge $e, BotSession $session): ?array
+    {
+        if (!KnowledgeRetriever::visibleTo($e, $session->role ?: null)) {
+            return null;
+        }
+        $lang = in_array($session->language, ['ar', 'en'], true) ? $session->language : 'ar';
+        $this->store($session, 'user', $lang === 'ar' ? $e->title_ar : $e->title_en, null, null, null, $lang);
+        $res = $this->fromEntry($e, $lang, 1.0, 'kb', []);
+        $res['language'] = $lang;
+        $res['message_id'] = $this->store($session, 'bot', $res['text'], 'kb', $e->slug, 1.0, $lang);
+
+        return $res;
+    }
+
+
     // ───────────────────────── helpers ─────────────────────────
 
     private function resolveLanguage(string $detected, BotSession $session): string
     {
+        // المستخدم طلب لغة معيّنة صراحةً ("رد بالإنجليزي") — بنثبّتها لحد ما يطلب غيرها.
+        $lock = ($session->state['lang_lock'] ?? null);
+        if (in_array($lock, ['ar', 'en'], true)) {
+            return $lock;
+        }
         if ($detected === 'ar' || $detected === 'en') {
             return $detected;
         }
@@ -429,7 +582,7 @@ class BotBrainService
     {
         try {
             $this->faqRepo->recordUnmatched(
-                $this->text->normalize($message), mb_substr($message, 0, 300), $lang, $session->role ?: null, 'bot-' . $session->channel,
+                $this->text->normalize($message), mb_substr($message, 0, 300), $lang, $session->role ?: null, 'bot-' . str_replace('telegram_chat', 'telegram', (string) $session->channel),
                 $top['slug'] ?? null, isset($top['score']) ? (float) $top['score'] : null
             );
         } catch (\Throwable $e) {

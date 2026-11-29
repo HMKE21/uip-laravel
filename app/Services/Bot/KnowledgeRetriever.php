@@ -24,8 +24,16 @@ class KnowledgeRetriever
         'supervisor' => 'supervisor', 'admin' => 'admin', 'security_admin' => 'security', 'security_officer' => 'security', 'data_analyst' => 'data-analysis',
     ];
 
-    public function __construct(private BotText $text)
+    public function __construct(private BotText $text, private QueryUnderstanding $nlu)
     {
+    }
+
+    /** هل الموضوع ده مسموح لدور المستخدم؟ (محتوى الأمان/الأدمن/التحليل محصور على أدواره). */
+    public static function visibleTo(BotKnowledge $e, ?string $role): bool
+    {
+        $aud = array_values(array_filter(array_map('trim', explode(',', (string) $e->audience))));
+
+        return !$aud || ($role !== null && in_array($role, $aud, true));
     }
 
     public static function forget(): void
@@ -102,6 +110,7 @@ class KnowledgeRetriever
             $idfSum += $idf[$t];
         }
 
+        $syn = $this->nlu->synonymsFor($qTokens);
         $boostCat = ($role !== null && isset(self::ROLE_PORTAL[$role])) ? 'guide-' . self::ROLE_PORTAL[$role] : null;
         $results = [];
         foreach ($idx['entries'] as $e) {
@@ -109,31 +118,17 @@ class KnowledgeRetriever
                 continue; // محتوى داخلي (أمان/أدمن): للأدوار المسموحة بس
             }
 
-            // 1) تغطية الكلمات
+            // 1) تغطية الكلمات (مع المرادفات بوزن 0.85)
             $tokenScore = 0.0;
             if ($idfSum > 0) {
                 $acc = 0.0;
                 foreach ($qTokens as $t) {
-                    $best = 0.0;
-                    foreach (self::W as $field => $w) {
-                        $list = $e['f'][$field];
-                        if (in_array($t, $list, true)) {
-                            $best = max($best, $w);
-                            if ($best >= 3.0) {
-                                break;
-                            }
-                        } elseif (mb_strlen($t) >= 4 && $best < $w * 0.7) {
-                            foreach ($list as $cand) {
-                                if (abs(mb_strlen($cand) - mb_strlen($t)) > 2 || mb_substr($cand, 0, 1) !== mb_substr($t, 0, 1)) {
-                                    continue;
-                                }
-                                $max = mb_strlen($t) <= 6 ? 1 : 2;
-                                if (levenshtein($this->ascii($t), $this->ascii($cand)) <= $max) {
-                                    $best = max($best, $w * 0.7);
-                                    break;
-                                }
-                            }
+                    $best = $this->tokenBest($t, $e);
+                    foreach ($syn[$t] ?? [] as $alt) {
+                        if ($best >= 3.0) {
+                            break;
                         }
+                        $best = max($best, 0.85 * $this->tokenBest($alt, $e, false));
                     }
                     $acc += $idf[$t] * ($best / 3.0);
                 }
@@ -182,6 +177,34 @@ class KnowledgeRetriever
         usort($results, fn ($a, $b) => $b['score'] <=> $a['score']);
 
         return array_slice($results, 0, max(1, $limit));
+    }
+
+    /** أحسن وزن حقل (عنوان/كلمة مفتاحية/سؤال/إجابة) بيطابق الكلمة دي في الموضوع، مع تسامح إملائي. */
+    private function tokenBest(string $t, array $e, bool $fuzzy = true): float
+    {
+        $best = 0.0;
+        foreach (self::W as $field => $w) {
+            $list = $e['f'][$field];
+            if (in_array($t, $list, true)) {
+                $best = max($best, $w);
+                if ($best >= 3.0) {
+                    break;
+                }
+            } elseif ($fuzzy && mb_strlen($t) >= 4 && $best < $w * 0.7) {
+                foreach ($list as $cand) {
+                    if (abs(mb_strlen($cand) - mb_strlen($t)) > 2 || mb_substr($cand, 0, 1) !== mb_substr($t, 0, 1)) {
+                        continue;
+                    }
+                    $max = mb_strlen($t) <= 6 ? 1 : 2;
+                    if (levenshtein($this->ascii($t), $this->ascii($cand)) <= $max) {
+                        $best = max($best, $w * 0.7);
+                        break;
+                    }
+                }
+            }
+        }
+
+        return $best;
     }
 
     /** levenshtein() بيشتغل على بايتات — بنحوّل العربي لحروف لاتينية بديلة بنفس الطول عشان المسافة تفضل منطقية. */

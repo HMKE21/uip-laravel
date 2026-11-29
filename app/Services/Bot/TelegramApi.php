@@ -10,8 +10,28 @@ use Illuminate\Support\Facades\Log;
 /** عميل Telegram Bot API (api.telegram.org بس). التوكن من TELEGRAM_BOT_TOKEN أو من قناة Telegram المتظبّطة في قنوات التصعيد. */
 class TelegramApi
 {
+    /** 'security' (بوت الأمان، الافتراضي) | 'chat' (بوت المحادثة العام) */
+    private string $profile = 'security';
+
+    /** عميل بوت المحادثة العام (توكن TELEGRAM_CHAT_BOT_TOKEN بس — من غير fallback لقنوات التصعيد). */
+    public static function forChat(): self
+    {
+        $a = new self();
+        $a->profile = 'chat';
+
+        return $a;
+    }
+
+    public function profile(): string
+    {
+        return $this->profile;
+    }
+
     public function token(): string
     {
+        if ($this->profile === 'chat') {
+            return trim((string) config('bot.chat_bot.token', ''));
+        }
         $t = trim((string) config('bot.telegram.token', ''));
         if ($t !== '') {
             return $t;
