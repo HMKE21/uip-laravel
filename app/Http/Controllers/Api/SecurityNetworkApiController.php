@@ -123,7 +123,20 @@ class SecurityNetworkApiController extends Controller
             return $this->apiError('This address is on the trusted list — remove it from there first.', ['ip' => 'trusted'], 422);
         }
         if ($res === 'exists') {
-            return $this->apiError('This address is already blocked.', ['ip' => 'exists'], 422);
+            // محظور بالفعل: بدل الرفض نحدّث المدة (مثلًا مؤقت -> دائم) والسبب لو اتكتب.
+            $row = BlockedIp::where('ip_address', $entry)->first();
+            if ($row) {
+                $row->expires_at = $minutes ? now()->addMinutes($minutes) : null;
+                if ($reason !== null) {
+                    $row->reason = mb_substr($reason, 0, 255);
+                }
+                $row->save();
+                BlockedIpRepository::forget($entry);
+                NetworkControlService::forgetCaches();
+                $this->audit($request, 'network.block_updated', 'blocked_ip', (int) $row->id, ['ip' => $entry, 'minutes' => $minutes]);
+            }
+
+            return $this->apiSuccess(null, 'Block updated.');
         }
         $this->audit($request, 'network.block_added', 'blocked_ip', null, ['ip' => $entry, 'minutes' => $minutes, 'reason' => $reason]);
 
