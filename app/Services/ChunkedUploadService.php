@@ -75,7 +75,7 @@ class ChunkedUploadService
         }
 
         // الملفات الكبيرة (> 25MB) للوسائط والأرشيف والمستندات الثنائية بس — svg/json/كود بيتقرأوا كاملين في الذاكرة عند الفحص.
-        $bulky = ['mp4', 'webm', 'mov', 'avi', 'mkv', 'mp3', 'wav', 'ogg', 'm4a', 'zip', 'rar', '7z', 'pdf', 'docx', 'xlsx', 'pptx'];
+        $bulky = [...\App\Services\MediaProbeService::VIDEO_EXTENSIONS, 'mp3', 'wav', 'ogg', 'm4a', 'zip', 'rar', '7z', 'pdf', 'docx', 'xlsx', 'pptx'];
         $nonBulkyMb = (int) $this->cfg('non_bulky_max_mb'); // 0 = من غير حد
         if (!$video && $nonBulkyMb > 0 && $size > $nonBulkyMb * 1048576 && !in_array($ext, $bulky, true)) {
             throw new \RuntimeException('Files of this type cannot be larger than ' . $nonBulkyMb . ' MB.');

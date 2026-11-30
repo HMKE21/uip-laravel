@@ -217,7 +217,7 @@ class CourseVideosApiController extends Controller
             return $this->apiError('File not found on server.', null, 404);
         }
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-        $mime = ['mp4' => 'video/mp4', 'webm' => 'video/webm', 'mov' => 'video/quicktime'][$ext] ?? 'application/octet-stream';
+        $mime = \App\Support\MediaMime::forPlayback('v.' . $ext) ?? 'application/octet-stream';
         return response()->file($path, [
             'Content-Type'           => $mime,
             'Content-Disposition'    => "inline; filename*=UTF-8''" . rawurlencode('video.' . $ext),

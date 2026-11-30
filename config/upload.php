@@ -8,6 +8,9 @@
  * القديم.
  */
 
+// كل صيغ الفيديو المقبولة (قديمة وحديثة) — مصدر واحد: MediaProbeService::VIDEO_EXTENSIONS. بتتحوّل لـ mp4/H.264 بعد الرفع.
+$videoExt = \App\Services\MediaProbeService::VIDEO_EXTENSIONS;
+
 return [
     'max_size_kb' => (int) env('UPLOAD_MAX_KB', 10240),
     // السقف العام للملف الواحد (KB) في الشات والملفات العامة. فاضي أو 0 = من غير حد. (سياسة الأدمن المحفوظة في الداتابيز بتغلب القيمة دي.)
@@ -63,7 +66,7 @@ return [
         'research-projects' => [
             'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'zip', 'rar',
             'png', 'jpg', 'jpeg', 'gif', 'webp',
-            'mp4', 'mov', 'webm',
+            ...$videoExt,
         ],
         // Cybersecurity Portal (Phase 28) — Incident Management "Upload
         // Evidence / Attach Files" (spec section 5). Investigation evidence
@@ -94,7 +97,7 @@ return [
         // category with formats outside that signature list.
         'messages' => [
             'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tiff', 'svg',
-            'mp4', 'webm', 'mov', 'avi', 'mkv', 'm4v', 'qt', '3gp', '3g2', 'wmv', 'asf', 'flv', 'mpg', 'mpeg', 'mts', 'm2ts', 'ogv',
+            ...$videoExt,
             'mp3', 'wav', 'ogg', 'm4a',
             'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'csv',
             'json', 'xml', 'zip', 'rar', '7z',
@@ -111,7 +114,7 @@ return [
         // AiAssistantSettingsController) — this list is only the ceiling.
         'ai_assistant' => [
             'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tiff', 'svg',
-            'mp4', 'webm', 'mov', 'avi', 'mkv',
+            ...$videoExt,
             'mp3', 'wav', 'ogg', 'm4a',
             'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
             'csv', 'json', 'sql', 'zip', 'rar', '7z',
@@ -125,22 +128,22 @@ return [
         // admin can tune feed limits independently later.
         'feed' => [
             'jpg', 'jpeg', 'png', 'gif', 'webp',
-            'mp4', 'webm', 'mov',
+            ...$videoExt,
             'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip',
         ],
         // Course enrol / drop requests: the student's supporting document (medical note, form, screenshot...).
         'course_requests' => ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'webp', 'zip'],
         // Course materials: التضييق per-kind بيحصل في CourseMaterialService::ALLOWED.
         // مكتبة فيديوهات الشرح (خاصة: بتتخدم بس من الرابط الموقّع بعد فحص التسجيل/الباسورد).
-        'course_videos' => ['mp4', 'webm', 'mov'],
+        'course_videos' => $videoExt,
         'course_materials' => [
             'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'csv', 'txt', 'zip',
             'jpg', 'jpeg', 'png', 'gif', 'webp',
-            'mp4', 'webm', 'mov',
+            ...$videoExt,
         ],
         'group_files' => [
             'jpg', 'jpeg', 'png', 'gif', 'webp',
-            'mp4', 'webm', 'mov',
+            ...$videoExt,
             'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip',
         ],
         // Student Portal spec section 2 "University Announcements" — same
@@ -148,7 +151,7 @@ return [
         // independent-tuning reason 'feed' already is.
         'announcements' => [
             'jpg', 'jpeg', 'png', 'gif', 'webp',
-            'mp4', 'webm', 'mov',
+            ...$videoExt,
             'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip',
         ],
         // Meetings & Collaboration Platform — Round 7 (بند 19 "File
@@ -168,7 +171,7 @@ return [
         // الأدمن يضيّق القايمة وقت التشغيل من FileUploadPolicyService (مش بيوسّعها).
         'posts' => [
             'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg',
-            'mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v', 'qt', '3gp', '3g2', 'wmv', 'asf', 'flv', 'mpg', 'mpeg', 'mts', 'm2ts', 'ogv',
+            ...$videoExt,
             'mp3', 'wav', 'ogg', 'm4a', 'aac', 'opus', 'weba',
             'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odp', 'odt', 'rtf', 'csv', 'json', 'xml', 'txt', 'md', 'log',
             'zip', 'rar', '7z',
@@ -183,7 +186,7 @@ return [
         'forms' => ['*'],
         'general' => [
             'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tiff', 'svg',
-            'mp4', 'webm', 'mov', 'avi', 'mkv',
+            ...$videoExt,
             'mp3', 'wav', 'ogg', 'm4a',
             'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
             'csv', 'json', 'xml', 'sql', 'zip', 'rar', '7z',
@@ -234,6 +237,10 @@ return [
     | الـ stored_path في الداتابيز بيفضل نسبي بنفس الشكل (uploads/messages/conv_N/xxx) — القديم لسه بيتقرأ من public/ لحد
     | ما `php artisan messages:privatize-attachments` ينقله.
     */
+    // فئات الرفع اللي FileUploadService::store() بيحوّل الفيديو فيها لـ mp4/H.264 تلقائيًا بعد الحفظ.
+    // (الشات والبوستات والاستوري ومكتبة فيديوهات المادة بتحوّل بنفسها في الـ service بتاعها.)
+    'video_normalize_categories' => ['feed', 'announcements', 'group_files', 'research-projects', 'course_materials', 'ai_assistant', 'meetings', 'general'],
+
     'private_categories' => ['messages', 'posts', 'avatar_originals', 'forms', 'course_videos', 'reports'],
 
     /*

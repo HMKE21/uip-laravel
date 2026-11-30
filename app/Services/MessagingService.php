@@ -777,7 +777,7 @@ class MessagingService
         }
         $map = [
             'image'    => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tiff', 'svg'],
-            'video'    => ['mp4', 'webm', 'mov', 'avi', 'mkv', 'm4v', 'qt', '3gp', '3g2', 'wmv', 'asf', 'flv', 'mpg', 'mpeg', 'mts', 'm2ts', 'ogv'],
+            'video'    => \App\Services\MediaProbeService::VIDEO_EXTENSIONS,
             'audio'    => ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'opus', 'weba'],
             'archive'  => ['zip', 'rar', '7z'],
             'code'     => ['php', 'js', 'ts', 'py', 'java', 'c', 'cpp', 'cs', 'go', 'rb', 'html', 'css', 'sql', 'sh', 'yml', 'yaml'],

@@ -22,11 +22,11 @@ class CourseMaterialService
     /** الامتدادات المسموحة لكل نوع (بتتقاطع بعد كده مع سياسة الأدمن في FileUploadService). */
     public const ALLOWED = [
         'lecture' => ['pdf', 'ppt', 'pptx', 'doc', 'docx', 'zip'],
-        'video'   => ['mp4', 'webm', 'mov'],
+        'video'   => \App\Services\MediaProbeService::VIDEO_EXTENSIONS,
         'image'   => ['jpg', 'jpeg', 'png', 'gif', 'webp'],
         'file'    => ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'csv', 'txt', 'zip'],
         'result'  => ['pdf', 'xls', 'xlsx', 'csv', 'doc', 'docx', 'jpg', 'jpeg', 'png'],
-        'post'    => ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'zip', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'mp4', 'webm', 'mov'],
+        'post'    => ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'zip', 'jpg', 'jpeg', 'png', 'gif', 'webp', ...\App\Services\MediaProbeService::VIDEO_EXTENSIONS],
         'exam'    => ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'],
     ];
 
@@ -40,7 +40,7 @@ class CourseMaterialService
         'webp' => ['image', 'image/webp'],
         'mp4'  => ['video', 'video/mp4'],
         'webm' => ['video', 'video/webm'],
-        'mov'  => ['video', 'video/quicktime'],
+        'mov'  => ['video', 'video/mp4'],
         'txt'  => ['text', 'text/plain; charset=UTF-8'],
     ];
 

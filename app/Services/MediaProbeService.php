@@ -120,16 +120,36 @@ class MediaProbeService
         return null;
     }
 
-    /** كل صيغ الفيديو المقبولة للرفع (بتتحوّل لـ mp4/H.264 على السيرفر بعد الرفع). */
+    /**
+     * كل صيغ الفيديو المقبولة للرفع — قديمة وحديثة (بتتحوّل لـ mp4/H.264 على السيرفر بعد الرفع).
+     * مقصود إن "ts" مش هنا: امتداد TypeScript عندنا كود؛ فيديو MPEG-TS بييجي بـ mts / m2ts / m2t / trp.
+     */
     public const VIDEO_EXTENSIONS = [
-        'mp4', 'm4v', 'mov', 'qt', 'webm', 'mkv', 'avi', '3gp', '3g2',
-        'wmv', 'asf', 'flv', 'mpg', 'mpeg', 'mts', 'm2ts', 'ogv',
+        // حديثة / شائعة
+        'mp4', 'm4v', 'mov', 'qt', 'webm', 'mkv', 'mk3d', 'ivf',
+        // موبايل / كاميرات
+        '3gp', '3gpp', '3g2', 'mts', 'm2ts', 'm2t', 'mod', 'tod', 'mxf', 'dv', 'dif',
+        // ويندوز / فلاش / ريل
+        'avi', 'divx', 'xvid', 'wmv', 'asf', 'wm', 'wtv', 'flv', 'f4v', 'rm', 'rmvb', 'amv',
+        // MPEG / DVD / أوجّ
+        'mpg', 'mpeg', 'mpe', 'm1v', 'm2v', 'mp2v', 'vob', 'ogv', 'ogm', 'nsv', 'trp',
     ];
+
+    public static function isVideoExtension(?string $ext): bool
+    {
+        return in_array(strtolower(trim((string) $ext)), self::VIDEO_EXTENSIONS, true);
+    }
+
+    /** بروفايلات H.264 اللي كل المتصفحات (Chrome / Safari / Firefox / Edge + أندرويد و iOS) بتشغّلها من mp4. */
+    private const SAFE_PROFILES = ['baseline', 'constrained baseline', 'main', 'high', 'extended', ''];
 
     /**
      * يخلّي أي فيديو مرفوع قابل للتشغيل في كل المتصفحات: mp4 (H.264 + AAC) و yuv420p و faststart.
-     *  - لو الترميز أصلاً مناسب: بيعمل remux بدون إعادة ترميز (سريع، من غير فقد جودة) عشان الحاوية/الـ moov تبقى سليمة.
-     *  - لو الفيديو (HEVC / VP9 / AV1 / MPEG-4 / WMV / 10-bit ...) أو الصوت (AC3 / Opus / PCM ...) مش مناسب: بيحوّله.
+     *  - لو الترميز أصلاً مناسب (H.264 8-bit 4:2:0 بروفايل عادي، صوت AAC-LC ستيريو أو MP3): remux بدون إعادة ترميز
+     *    (سريع، من غير فقد جودة) عشان الحاوية/الـ moov تبقى سليمة والملف يبدأ فورًا.
+     *  - غير كده بيحوّل: HEVC / VP8 / VP9 / AV1 / MPEG-1/2/4 / DivX / Xvid / WMV / RealVideo / MJPEG / ProRes / DV / H.264 10-bit أو 4:2:2،
+     *    HDR (tone-mapping لـ SDR لو zscale متاح)، interlaced (deinterlace)، صوت AC3 / EAC3 / DTS / Opus / Vorbis / FLAC / PCM / WMA / 5.1 ...
+     *  - أبعاد فردية بتتظبط (H.264 محتاج زوجي)، وأكبر من 4K بينزل لـ 3840 عرض، وتوقيتات الملفات القديمة (avi/flv/mpg) بتتظبط.
      * Fail-open: لو ffmpeg مش موجود أو فشل أي شيء، الملف الأصلي بيفضل زي ما هو والدالة بترجع null.
      *
      * @param  string $storedPath مسار نسبي (نفس stored_path)
@@ -149,10 +169,7 @@ class MediaProbeService
         if ($info === null || $info['video'] === null) {
             return null; // مش فيديو (أو ffprobe مش قادر يقراه)
         }
-
-        $videoOk = $info['video']['codec'] === 'h264'
-            && in_array($info['video']['pix_fmt'], ['yuv420p', 'yuvj420p', ''], true);
-        $audioOk = $info['audio'] === null || in_array($info['audio'], ['aac', 'mp3'], true);
+        $plan = $this->plan($info);
 
         $dir = dirname($storedPath);
         $targetRel = ($dir === '.' ? '' : $dir . '/') . bin2hex(random_bytes(16)) . '.mp4';
@@ -161,47 +178,36 @@ class MediaProbeService
         @set_time_limit(0);
         $timeout = max(60, (int) config('messaging.media_probe.transcode_timeout', 1800));
 
-        // المحاولة الأولى: ننسخ اللي مناسب وبنحوّل الباقي فقط. لو فشلت (ملف غريب) نحوّل كل حاجة.
-        $attempts = [[$videoOk, $audioOk]];
-        if ($videoOk || $audioOk) {
-            $attempts[] = [false, false];
-        }
+        // المحاولات بالترتيب: (1) ننسخ اللي مناسب ونحوّل الباقي فقط  (2) تحويل كامل بتسامح مع أخطاء الملف
+        // (3) آخر حل: فيديو من غير صوت لو الصوت نفسه تالف (أحسن من "الفيديو مش بيشتغل").
+        $attempts = [
+            ['copyV' => $plan['copy_video'], 'copyA' => $plan['copy_audio'], 'tonemap' => $plan['hdr'], 'tolerant' => false, 'audio' => true],
+            ['copyV' => false, 'copyA' => false, 'tonemap' => false, 'tolerant' => true, 'audio' => true],
+            ['copyV' => false, 'copyA' => false, 'tonemap' => false, 'tolerant' => true, 'audio' => false],
+        ];
 
         $done = false;
-        foreach ($attempts as [$copyVideo, $copyAudio]) {
+        foreach ($attempts as $i => $a) {
+            if ($i === 2 && $info['audio'] === null) {
+                break; // مفيش صوت أصلاً — المحاولة الأخيرة نفس اللي قبلها
+            }
             \App\Support\SafePath::delete($target);
-            $argv = [
-                $this->ffmpegBinary(), '-nostdin', '-v', 'error', '-y', '-i', $abs,
-                '-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn', '-map_metadata', '0',
-            ];
-            if ($copyVideo) {
-                array_push($argv, '-c:v', 'copy');
-            } else {
-                array_push(
-                    $argv,
-                    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
-                    '-pix_fmt', 'yuv420p', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2'
-                );
-            }
-            if ($copyAudio) {
-                array_push($argv, '-c:a', 'copy');
-            } else {
-                array_push($argv, '-c:a', 'aac', '-b:a', '128k', '-ac', '2');
-            }
-            array_push($argv, '-movflags', '+faststart', '-max_muxing_queue_size', '2048', '-f', 'mp4', $target);
-
-            $res = Cmd::run($argv, $timeout, true);
+            $res = Cmd::run($this->buildArgv($abs, $target, $info, $plan, $a), $timeout, true);
             if ($res['code'] === 0 && is_file($target) && filesize($target) > 0) {
                 $check = $this->probeStreams($target);
-                if ($check !== null && $check['video'] !== null) {
+                if ($check !== null && $check['video'] !== null && $check['video']['codec'] === 'h264') {
                     $done = true;
                     break;
                 }
             }
             Log::warning('ffmpeg video normalize attempt failed', [
-                'file' => basename($abs), 'copy_video' => $copyVideo, 'copy_audio' => $copyAudio,
+                'file' => basename($abs), 'attempt' => $i + 1, 'copy_video' => $a['copyV'], 'copy_audio' => $a['copyA'],
+                'src_video' => $info['video']['codec'] ?? null, 'src_audio' => $info['audio']['codec'] ?? null,
                 'timeout' => $res['timeout'], 'output' => mb_substr(implode(' | ', $res['lines']), -600),
             ]);
+            if ($res['timeout']) {
+                break; // مش هنعيد محاولة هتاخد نفس الوقت تاني
+            }
         }
 
         if (!$done) {
@@ -225,6 +231,87 @@ class MediaProbeService
         ];
     }
 
+    /**
+     * قرار النسخ/التحويل لكل ستريم.
+     *
+     * @return array{copy_video:bool,copy_audio:bool,hdr:bool,interlaced:bool}
+     */
+    private function plan(array $info): array
+    {
+        $v = $info['video'];
+        $a = $info['audio'];
+
+        $hdr = in_array($v['color_transfer'], ['smpte2084', 'arib-std-b67'], true);
+        $interlaced = in_array($v['field_order'], ['tt', 'bb', 'tb', 'bt'], true);
+        $evenSize = $v['width'] > 0 && $v['height'] > 0 && $v['width'] % 2 === 0 && $v['height'] % 2 === 0;
+
+        $copyVideo = $v['codec'] === 'h264'
+            && in_array($v['pix_fmt'], ['yuv420p', 'yuvj420p', ''], true)
+            && in_array($v['profile'], self::SAFE_PROFILES, true)
+            && ($v['level'] <= 0 || $v['level'] <= 52)
+            && !$interlaced && !$hdr && $evenSize
+            && $v['width'] <= 4096 && $v['height'] <= 4096;
+
+        $copyAudio = $a === null
+            || ($a['codec'] === 'aac' && $a['channels'] <= 2 && in_array($a['profile'], ['lc', ''], true))
+            || ($a['codec'] === 'mp3' && $a['channels'] <= 2);
+
+        return ['copy_video' => $copyVideo, 'copy_audio' => $copyAudio, 'hdr' => $hdr, 'interlaced' => $interlaced];
+    }
+
+    /** @return list<string> */
+    private function buildArgv(string $abs, string $target, array $info, array $plan, array $a): array
+    {
+        $argv = [$this->ffmpegBinary(), '-nostdin', '-v', 'error', '-y'];
+        // ملفات avi / mpg / flv / rm القديمة غالبًا توقيتاتها ناقصة أو مكسورة
+        array_push($argv, '-fflags', '+genpts+discardcorrupt');
+        if ($a['tolerant']) {
+            array_push($argv, '-err_detect', 'ignore_err');
+        }
+        $withAudio = $a['audio'] && $info['audio'] !== null;
+        array_push($argv, '-i', $abs, '-map', '0:v:0', '-sn', '-dn', '-map_chapters', '-1', '-map_metadata', '0');
+        if ($withAudio) {
+            array_push($argv, '-map', '0:a:0?');
+        } else {
+            $argv[] = '-an';
+        }
+
+        if ($a['copyV']) {
+            array_push($argv, '-c:v', 'copy');
+        } else {
+            $filters = [];
+            if ($plan['interlaced']) {
+                $filters[] = 'yadif=mode=0:parity=-1:deint=0';
+            }
+            if ($a['tonemap']) {
+                // HDR (PQ / HLG) → SDR BT.709 عشان الألوان ماتبقاش باهتة (لو zscale مش متاح المحاولة بتفشل وبتكمل اللي بعدها)
+                $filters[] = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv';
+            }
+            // أبعاد زوجية (إجباري لـ H.264 yuv420p) + سقف 3840 عرض
+            $filters[] = "scale='trunc(min(3840,iw)/2)*2':-2";
+            $filters[] = 'format=yuv420p';
+            array_push(
+                $argv,
+                '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-profile:v', 'high',
+                '-pix_fmt', 'yuv420p', '-vf', implode(',', $filters)
+            );
+            if ($a['tonemap']) {
+                array_push($argv, '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709');
+            }
+        }
+
+        if ($withAudio) {
+            if ($a['copyA']) {
+                array_push($argv, '-c:a', 'copy');
+            } else {
+                array_push($argv, '-c:a', 'aac', '-b:a', '160k', '-ac', '2', '-ar', '48000', '-af', 'aresample=async=1:first_pts=0');
+            }
+        }
+        array_push($argv, '-movflags', '+faststart', '-max_muxing_queue_size', '4096', '-f', 'mp4', $target);
+
+        return $argv;
+    }
+
     /** يطبّق نتيجة makeWebPlayable على مصفوفة store() (المسار/الامتداد/النوع/الحجم/اسم الملف الأصلي). */
     public static function applyConversion(array $stored, array $conv): array
     {
@@ -240,7 +327,30 @@ class MediaProbeService
         return $stored;
     }
 
-    /** @return array{video:?array{codec:string,pix_fmt:string},audio:?string}|null */
+    /**
+     * اختصار: لو $stored فيديو بصيغة معروفة بيحوّله ويرجّع المصفوفة المحدّثة، غير كده بيرجّعها زي ما هي. عمره ما بيرمي.
+     *
+     * @param  array $stored ناتج FileUploadService::store()
+     */
+    public function normalizeStored(array $stored): array
+    {
+        try {
+            if (!self::isVideoExtension($stored['extension'] ?? '')) {
+                return $stored;
+            }
+            $conv = $this->makeWebPlayable((string) $stored['stored_path']);
+
+            return $conv ? self::applyConversion($stored, $conv) : $stored;
+        } catch (\Throwable $e) {
+            Log::warning('Video normalize failed', ['error' => $e->getMessage()]);
+
+            return $stored;
+        }
+    }
+
+    /**
+     * @return array{video:?array{codec:string,profile:string,pix_fmt:string,level:int,width:int,height:int,field_order:string,color_transfer:string},audio:?array{codec:string,profile:string,channels:int}}|null
+     */
     private function probeStreams(string $abs): ?array
     {
         $res = Cmd::run(
@@ -263,11 +373,21 @@ class MediaProbeService
                     continue; // غلاف صوت مش فيديو حقيقي
                 }
                 $video = [
-                    'codec'   => strtolower((string) ($st['codec_name'] ?? '')),
-                    'pix_fmt' => strtolower((string) ($st['pix_fmt'] ?? '')),
+                    'codec'          => strtolower((string) ($st['codec_name'] ?? '')),
+                    'profile'        => strtolower((string) ($st['profile'] ?? '')),
+                    'pix_fmt'        => strtolower((string) ($st['pix_fmt'] ?? '')),
+                    'level'          => (int) ($st['level'] ?? 0),
+                    'width'          => (int) ($st['width'] ?? 0),
+                    'height'         => (int) ($st['height'] ?? 0),
+                    'field_order'    => strtolower((string) ($st['field_order'] ?? '')),
+                    'color_transfer' => strtolower((string) ($st['color_transfer'] ?? '')),
                 ];
             } elseif ($type === 'audio' && $audio === null) {
-                $audio = strtolower((string) ($st['codec_name'] ?? ''));
+                $audio = [
+                    'codec'    => strtolower((string) ($st['codec_name'] ?? '')),
+                    'profile'  => strtolower((string) ($st['profile'] ?? '')),
+                    'channels' => (int) ($st['channels'] ?? 2),
+                ];
             }
         }
 

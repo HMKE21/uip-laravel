@@ -40,6 +40,20 @@ return [
     'rate_limit_web'      => (int) env('BOT_RATE_WEB', 20),
     'rate_limit_telegram' => (int) env('BOT_RATE_TELEGRAM', 25),
 
+    // ── موديل UIPE الصغير المحلي (llama.cpp، متوافق مع OpenAI) — مقفول افتراضيًا. شوف LOCAL-LLM.md ──
+    'local_llm' => [
+        'enabled'    => (bool) env('BOT_LOCAL_LLM_ENABLED', false),
+        'base_url'   => rtrim((string) env('BOT_LOCAL_LLM_URL', 'http://127.0.0.1:9932/v1'), '/'),
+        'api_key'    => env('BOT_LOCAL_LLM_KEY', ''),       // نفس قيمة --api-key في llama-server (لو مفيش، سيبه فاضي)
+        'model'      => env('BOT_LOCAL_LLM_MODEL', 'uipe-assistant'),
+        'timeout'    => (int) env('BOT_LOCAL_LLM_TIMEOUT', 45),
+        'max_tokens' => (int) env('BOT_LOCAL_LLM_MAX_TOKENS', 300),
+        'context_items' => (int) env('BOT_LOCAL_LLM_CONTEXT_ITEMS', 3),   // التدريب كان لحد 3 مقتطفات
+        'context_chars' => (int) env('BOT_LOCAL_LLM_CONTEXT_CHARS', 1000), // لازم = --context-chars وقت بناء الداتاسيت
+        // لو الموديل رفض والقاعدة واثقة بالقدر ده: نرد من القاعدة.
+        'override_min_score' => (float) env('BOT_LOCAL_LLM_OVERRIDE_SCORE', 0.45),
+    ],
+
     'site_url' => rtrim((string) env('BOT_SITE_URL', env('FRONTEND_URL', 'https://uip-nub.vercel.app')), '/'),
 
     'telegram' => [

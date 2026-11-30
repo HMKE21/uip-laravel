@@ -159,7 +159,7 @@ class AnnouncementService
         if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
             return 'image';
         }
-        if (in_array($ext, ['mp4', 'webm', 'mov'], true)) {
+        if (\App\Services\MediaProbeService::isVideoExtension($ext)) {
             return 'video';
         }
         if ($ext === 'pdf') {

@@ -856,7 +856,7 @@ class MessagingController extends Controller
         $map = [
             'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp',
             'bmp' => 'image/bmp', 'svg' => 'image/svg+xml',
-            'mp4' => 'video/mp4', 'mov' => 'video/quicktime', 'avi' => 'video/x-msvideo', 'mkv' => 'video/x-matroska',
+            'mp4' => 'video/mp4', 'mov' => 'video/mp4', 'avi' => 'video/x-msvideo', 'mkv' => 'video/x-matroska',
             'mp3' => 'audio/mpeg', 'wav' => 'audio/wav', 'ogg' => 'audio/ogg', 'm4a' => 'audio/mp4', 'aac' => 'audio/aac',
             'opus' => 'audio/ogg', 'weba' => 'audio/webm', 'pdf' => 'application/pdf',
         ];

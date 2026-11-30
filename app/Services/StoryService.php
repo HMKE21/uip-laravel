@@ -26,7 +26,7 @@ class StoryService
     public const REACTIONS = ['❤', '😂', '😮', '😢', '👏', '🔥', '👍', '🙏'];
 
     private const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
-    private const VIDEO_EXT = ['mp4', 'webm', 'mov', 'm4v', 'qt', '3gp', '3g2', 'wmv', 'asf', 'flv', 'mpg', 'mpeg', 'mts', 'm2ts', 'ogv', 'avi', 'mkv'];
+    private const VIDEO_EXT = \App\Services\MediaProbeService::VIDEO_EXTENSIONS;
 
     public function __construct(
         private FileUploadService $uploads,

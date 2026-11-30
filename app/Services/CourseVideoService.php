@@ -356,7 +356,8 @@ class CourseVideoService
 
         try {
             $maxMb = (int) config('upload.course_video_max_mb', 0);
-            $stored = $this->uploader->store($file, 'course_videos', 'c' . $course->id, null, ['mp4', 'webm', 'mov'], $maxMb > 0 ? $maxMb * 1024 : 0);
+            $stored = $this->uploader->store($file, 'course_videos', 'c' . $course->id, null, \App\Services\MediaProbeService::VIDEO_EXTENSIONS, $maxMb > 0 ? $maxMb * 1024 : 0);
+            $stored = app(MediaProbeService::class)->normalizeStored($stored); // أي صيغة/ترميز → mp4 (H.264/AAC)
         } catch (\RuntimeException $e) {
             return $this->fail($l, 'تعذّر حفظ الفيديو: ' . $e->getMessage(), $e->getMessage());
         }

@@ -20,7 +20,7 @@ class PostMediaService
 {
     private const KIND_MAP = [
         'image'    => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'],
-        'video'    => ['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v', 'qt', '3gp', '3g2', 'wmv', 'asf', 'flv', 'mpg', 'mpeg', 'mts', 'm2ts', 'ogv'],
+        'video'    => MediaProbeService::VIDEO_EXTENSIONS,
         'audio'    => ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'opus', 'weba'],
         'pdf'      => ['pdf'],
         'archive'  => ['zip', 'rar', '7z'],

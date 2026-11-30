@@ -113,13 +113,21 @@ class FileUploadService
         // نسخة دائمة على S3 — الديسك المحلي بيتمسح مع كل Deploy (شوف UploadMirror). fail-open.
         \App\Support\UploadMirror::push($relativeDir . '/' . $storedName, $targetDir . '/' . $storedName);
 
-        return [
+        $result = [
             'stored_path'   => $relativeDir . '/' . $storedName,
             'original_name' => basename($file->getClientOriginalName()),
             'mime_type'     => $file->getClientMimeType() ?: null,
             'size_bytes'    => (int) $sizeBytes,
             'extension'     => $extension,
         ];
+
+        // أي فيديو (أي صيغة/ترميز) في الفئات دي بيتحوّل لـ mp4 (H.264/AAC) عشان يشتغل في كل المتصفحات. fail-open.
+        if (in_array($category, (array) config('upload.video_normalize_categories', []), true)
+            && \App\Services\MediaProbeService::isVideoExtension($extension)) {
+            $result = app(\App\Services\MediaProbeService::class)->normalizeStored($result);
+        }
+
+        return $result;
     }
 
     /**

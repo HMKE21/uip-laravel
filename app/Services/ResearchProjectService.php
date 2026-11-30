@@ -471,7 +471,7 @@ class ResearchProjectService
         $extension = strtolower($extension);
         return match (true) {
             in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true) => 'image',
-            in_array($extension, ['mp4', 'mov', 'webm', 'avi'], true)        => 'video',
+            \App\Services\MediaProbeService::isVideoExtension($extension) => 'video',
             in_array($extension, ['pdf', 'doc', 'docx', 'xls', 'xlsx'], true) => 'document',
             in_array($extension, ['ppt', 'pptx'], true)                     => 'presentation',
             in_array($extension, ['zip', 'rar', '7z'], true)                => 'source_code',

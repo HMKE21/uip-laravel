@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Log;
 class ContentSafetyService
 {
     private const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff', 'heic', 'avif'];
-    private const VIDEO_EXT = ['mp4', 'webm', 'mov', 'm4v', 'mkv', 'avi', '3gp'];
+    private const VIDEO_EXT = \App\Services\MediaProbeService::VIDEO_EXTENSIONS;
 
     public function enabled(): bool
     {

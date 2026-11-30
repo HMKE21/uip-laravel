@@ -229,7 +229,7 @@ class PostPublicController extends Controller
     {
         $map = [
             'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp', 'bmp' => 'image/bmp',
-            'mp4' => 'video/mp4', 'mov' => 'video/quicktime', 'mkv' => 'video/x-matroska',
+            'mp4' => 'video/mp4', 'mov' => 'video/mp4', 'mkv' => 'video/x-matroska',
             'mp3' => 'audio/mpeg', 'wav' => 'audio/wav', 'ogg' => 'audio/ogg', 'm4a' => 'audio/mp4', 'aac' => 'audio/aac', 'opus' => 'audio/ogg', 'weba' => 'audio/webm',
             'pdf' => 'application/pdf',
         ];
