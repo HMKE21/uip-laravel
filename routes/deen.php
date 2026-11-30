@@ -51,11 +51,12 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::get('/{code}/bundle', [DeenAdhkarController::class, 'bundle'])->where('code', '[a-z0-9][a-z0-9-]{1,38}')->middleware('throttle:20,1');
     });
 
-    // بند 4 و5 — الأدوات: السبحة، معطيات حساب المواقيت والقبلة والهجري، المناسبات (الحساب نفسه على الجهاز).
+    // بند 4 و5 و7 — الأدوات: السبحة، معطيات حساب المواقيت والقبلة والهجري، المناسبات (الحساب نفسه على الجهاز).
     Route::prefix('tools')->group(function () {
         Route::get('/tasbih', [DeenToolsController::class, 'tasbih'])->middleware('throttle:60,1');
         Route::get('/prayer', [DeenToolsController::class, 'prayer'])->middleware('throttle:60,1');
         Route::get('/occasions', [DeenToolsController::class, 'occasions'])->middleware('throttle:60,1');
+        Route::get('/worship', [DeenToolsController::class, 'worship'])->middleware('throttle:60,1');   // بند 7: كتالوج العبادات (من غير بيانات مستخدم)
     });
 
     // F4 — التذكيرات والإشعارات المحلية: كتالوج ثابت فقط (جدولة المستخدم على جهازه بس، مفيش تخزين على السيرفر).

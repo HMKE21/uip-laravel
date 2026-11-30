@@ -7,7 +7,7 @@ namespace App\Services\Deen;
  *   quran  → quran/manifest.json   (F2)
  *   audio  → audio/manifest.json   (بند 2: القرّاء)
  *   adhkar → adhkar/manifest.json  (بند 3: الأذكار والأدعية)
- *   tools  → tools/manifest.json   (بند 4 و5: السبحة، طرق حساب المواقيت، المناسبات الهجرية)
+ *   tools  → tools/manifest.json   (بند 4 و5 و7: السبحة، طرق حساب المواقيت، المناسبات الهجرية، كتالوج العبادات)
  * مفتاح المصدر بيبدأ باسم المجال (quran-… / audio-… / adhkar-… / tools-…) فنعرف المجال من المفتاح من غير استعلام.
  * كل مصدر في أي مجال بيمشي على نفس سير المراجعة الشرعية (F3) ونفس بوابة التقديم (DeenStore::sourceServable).
  */
@@ -24,6 +24,7 @@ final class DeenDomains
     public const TOOLS_TASBIH = 'tools-tasbih';
     public const TOOLS_PRAYER = 'tools-prayer-methods';
     public const TOOLS_OCCASIONS = 'tools-occasions';
+    public const TOOLS_WORSHIP = 'tools-worship';   // بند 7: هيكل متابعة العبادات والأهداف وخطط الختمة (من غير بيانات مستخدم)
 
     public static function manifestPath(string $domain): string
     {

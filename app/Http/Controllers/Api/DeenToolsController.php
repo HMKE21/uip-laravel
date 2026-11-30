@@ -14,6 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
  *   GET /tools/tasbih      صيغ السبحة + السبحة المتعددة المراحل + الأهداف السريعة
  *   GET /tools/prayer      طرق حساب المواقيت (زوايا الفجر والعشاء)، المذهب في العصر، العرض العالي، إحداثيات الكعبة، إعدادات الهجري
  *   GET /tools/occasions   المناسبات الهجرية وأسماء الشهور
+ *   GET /tools/worship     (بند 7) كتالوج العبادات + الأهداف المقترحة + قوالب خطط الختمة (هيكل فقط؛ سجل المستخدم مش هنا)
  * حساب المواقيت والقبلة والتاريخ الهجري كله على جهاز المستخدم. السيرفر مبيستقبلش موقع ولا بيحسب حاجة (خصوصية — F6):
  * بيقدّم بس المعطيات اللي الحساب بيحتاجها، فتتعدّل من غير إصدار تطبيق جديد.
  */
@@ -38,5 +39,10 @@ class DeenToolsController extends Controller
     public function occasions(Request $request): Response
     {
         return $this->serveDeenFile($request, $this->store, DeenDomains::TOOLS, 'tools/occasions.json', DeenDomains::TOOLS_OCCASIONS);
+    }
+
+    public function worship(Request $request): Response
+    {
+        return $this->serveDeenFile($request, $this->store, DeenDomains::TOOLS, 'tools/worship.json', DeenDomains::TOOLS_WORSHIP);
     }
 }

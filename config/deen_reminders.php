@@ -22,7 +22,7 @@ return [
     'enabled' => (bool) env('DEEN_REMINDERS_ENABLED', true),
 
     /** بيتزوّد مع أي تعديل في الصياغة/الأنواع عشان الفرونت يعرف إن فيه تحديث (بيدخل في الـ ETag). */
-    'revision' => 2,
+    'revision' => 3,
 
     /**
      * المرحلة 1 (بند 5): تفعيل التذكيرات الذكية «قبل الصلاة» و«الأيام البيض». جدولتها على الجهاز من المواقيت المحسوبة والتاريخ الهجري،
@@ -90,6 +90,19 @@ return [
             'time' => '20:30', 'days' => [0, 3], 'link' => '', 'requires' => null, 'available' => true,
             'title_ar' => 'صيام الاثنين والخميس', 'title_en' => 'Monday & Thursday fast',
             'body_ar'  => 'بكرة يوم صيام (اثنين/خميس) — نوي الصيام لو حابب.', 'body_en' => 'Tomorrow is a Monday/Thursday fasting day — make your intention if you wish.',
+        ],
+        // ↓ بند 7: متابعة العبادات. التذكير نص عام فقط؛ مفيش أي حاجة من سجل المستخدم بتتبعت أو بتتخزّن على السيرفر.
+        [
+            'id' => 'worship_log', 'group' => 'worship', 'kind' => 'daily', 'icon' => 'check-circle',
+            'time' => '21:30', 'days' => [0, 1, 2, 3, 4, 5, 6], 'link' => 'worship', 'requires' => null, 'available' => true,
+            'title_ar' => 'سجّل عباداتك اليوم', 'title_en' => 'Log your worship today',
+            'body_ar'  => 'خُد دقيقة وسجّل عباداتك النهارده.', 'body_en' => 'Take a minute to log today’s worship.',
+        ],
+        [
+            'id' => 'goals_review', 'group' => 'worship', 'kind' => 'weekly', 'icon' => 'list-checks',
+            'time' => '17:00', 'days' => [5], 'link' => 'worship/goals', 'requires' => null, 'available' => true,
+            'title_ar' => 'راجع أهدافك', 'title_en' => 'Review your goals',
+            'body_ar'  => 'راجع تقدّم أهدافك وخطة ختمتك هذا الأسبوع.', 'body_en' => 'Review your goals and Khatma plan for this week.',
         ],
         // ↓ تذكيرات ذكية (بند 5): بتفضل "قريبًا" لحد ما deen_reminders.smart_schedules يتفعّل.
         [

@@ -21,14 +21,15 @@ return [
         'audio'     => ['keys' => 'single', 'sensitive' => false, 'max_bytes' => 2048],   // بند 2: إعدادات التلاوة (القارئ، السرعة، التكرار)
         'adhkar'    => ['keys' => 'single', 'sensitive' => false, 'max_bytes' => 4096],   // بند 3: إعدادات الأذكار (حجم الخط، آخر فئة)
         'prayer'    => ['keys' => 'single', 'sensitive' => false, 'max_bytes' => 2048],   // بند 5: طريقة الحساب والمذهب وتعديل الدقايق وفرق الهجري (مش الموقع — الموقع مبيتزامنش)
-        'ibadah'    => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 2048],   // محجوزة: بند 7 (سجل العبادات)
-        'goals'     => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 2048],   // محجوزة: بند 7
-        'khatma'    => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 4096],   // محجوزة: بند 7
+        // بند 7 — حساسة (موافقة منفصلة، بتتمسح من السيرفر لو الموافقة اتلغت). السيرفر مبيقراش محتواها (مشفّر) ومفيش أي تحليل أو تجميع.
+        'ibadah'    => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 2048],   // سجل العبادات: مستند لكل يوم، المفتاح 'YYYY-MM-DD'، المحتوى { عبادة: قيمة }
+        'goals'     => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 2048],   // الأهداف: مستند لكل هدف، المفتاح = معرّف الهدف
+        'khatma'    => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 4096],   // خطط الختمة: مستند لكل خطة، المفتاح = معرّف الخطة (البداية والأيام وتقدّم الصفحات)
     ],
 
     'limits' => [
         /** أقصى عدد مستندات (غير محذوفة) لكل مستخدم. */
-        'max_docs'       => (int) env('DEEN_SYNC_MAX_DOCS', 3000),
+        'max_docs'       => (int) env('DEEN_SYNC_MAX_DOCS', 5000),
         /** أقصى عدد تغييرات في الطلب الواحد. */
         'max_push'       => 100,
         /** حجم صفحة الـ pull. */

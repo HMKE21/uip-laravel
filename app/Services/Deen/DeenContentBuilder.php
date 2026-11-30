@@ -8,7 +8,7 @@ use RuntimeException;
 /**
  * قسم الدين — المرحلة 1: بناء ملفات المحتوى الثابت (مجالات audio و tools) وكتابة مانيفست المجال.
  *
- * - tools : السبحة، طرق حساب المواقيت (والقبلة والتقويم الهجري)، المناسبات الهجرية — من config/deen_content.php.
+ * - tools : السبحة، طرق حساب المواقيت (والقبلة والتقويم الهجري)، المناسبات الهجرية، كتالوج العبادات (بند 7) — من config/deen_content.php.
  * - audio : قائمة القرّاء — من config/deen_audio.php (الملفات الصوتية نفسها بتتجاب عند الطلب من DeenAudioController).
  * - publish() مشتركة مع AdhkarImporter: بتسجّل المصادر في سجل المراجعة (F3) وتكتب manifest.json ذريًا.
  *
@@ -56,11 +56,20 @@ class DeenContentBuilder
             $this->entry(DeenDomains::TOOLS_TASBIH, 'tasbih', (array) ($cfg['tasbih'] ?? []), 'tools/tasbih.json', $this->tasbihData((array) ($cfg['tasbih'] ?? [])), count((array) ($cfg['tasbih']['items'] ?? []))),
             $this->entry(DeenDomains::TOOLS_PRAYER, 'prayer_methods', (array) ($cfg['prayer'] ?? []), 'tools/prayer-methods.json', $this->prayerData((array) ($cfg['prayer'] ?? [])), count((array) ($cfg['prayer']['methods'] ?? []))),
             $this->entry(DeenDomains::TOOLS_OCCASIONS, 'occasions', (array) ($cfg['occasions'] ?? []), 'tools/occasions.json', $this->occasionsData((array) ($cfg['occasions'] ?? [])), count((array) ($cfg['occasions']['items'] ?? []))),
+            $this->worshipEntry((array) ($cfg['worship'] ?? [])),
         ];
         $m = $this->publish(DeenDomains::TOOLS, $sources, [], $actorId);
         $this->say('tools OK: ' . count($sources) . ' sources');
 
         return $m;
+    }
+
+    /** بند 7: كتالوج العبادات (هيكل التتبع والأهداف وخطط الختمة). التحقق في DeenWorshipCatalog. @return array<string,mixed> */
+    private function worshipEntry(array $c): array
+    {
+        $data = DeenWorshipCatalog::normalize($c);
+
+        return $this->entry(DeenDomains::TOOLS_WORSHIP, 'worship', $c, 'tools/worship.json', $data, count($data['items']));
     }
 
     /** @return array<string,mixed> */

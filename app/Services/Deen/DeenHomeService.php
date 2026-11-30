@@ -87,6 +87,8 @@ class DeenHomeService
             'tasbih'    => ['available' => $this->tool(DeenDomains::TOOLS_TASBIH)],
             'prayer'    => ['available' => $this->tool(DeenDomains::TOOLS_PRAYER)],
             'occasions' => ['available' => $this->tool(DeenDomains::TOOLS_OCCASIONS)],
+            // بند 7: الكتالوج بس (متاح بعد الاعتماد). السجل نفسه على الجهاز، ومزامنته اختيارية بموافقة حساسة منفصلة (مجموعات ibadah / goals / khatma).
+            'worship'   => ['available' => $this->tool(DeenDomains::TOOLS_WORSHIP), 'sync' => (bool) config('deen_sync.enabled')],
             'reminders' => ['enabled' => $cat->enabled(), 'smart' => $cat->smart()],
             'sync'      => ['available' => (bool) config('deen_sync.enabled')],
         ];

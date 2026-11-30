@@ -136,13 +136,14 @@ class DeenOfflineController extends Controller
         return $out;
     }
 
-    /** أدوات: حزمة واحدة (السبحة + طرق المواقيت + المناسبات) بالمصادر المتاحة منها بس. @return list<array<string,mixed>> */
+    /** أدوات: حزمة واحدة (السبحة + طرق المواقيت + المناسبات + كتالوج العبادات) بالمصادر المتاحة منها بس. @return list<array<string,mixed>> */
     private function toolsPacks(): array
     {
         $map = [
             DeenDomains::TOOLS_TASBIH => ['tools/tasbih.json', 'tools/tasbih'],
             DeenDomains::TOOLS_PRAYER => ['tools/prayer-methods.json', 'tools/prayer'],
             DeenDomains::TOOLS_OCCASIONS => ['tools/occasions.json', 'tools/occasions'],
+            DeenDomains::TOOLS_WORSHIP => ['tools/worship.json', 'tools/worship'],
         ];
         if (!$this->store->domainReady(DeenDomains::TOOLS)) {
             return [];
@@ -160,7 +161,7 @@ class DeenOfflineController extends Controller
 
         return [[
             'id' => 'tools', 'type' => 'tools', 'code' => null,
-            'name_ar' => 'السبحة وطرق حساب المواقيت والمناسبات', 'name_en' => 'Tasbih, prayer-time methods and occasions',
+            'name_ar' => 'السبحة وطرق حساب المواقيت والمناسبات وكتالوج العبادات', 'name_en' => 'Tasbih, prayer-time methods, occasions and worship catalog',
             'version' => $this->domainRev(DeenDomains::TOOLS, 'tools'), 'bytes' => array_sum(array_column($files, 'bytes')),
             'files' => $files, 'series' => null,
         ]];
