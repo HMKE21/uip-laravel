@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\DeenAdminController;
 use App\Http\Controllers\Api\DeenQuranController;
+use App\Http\Controllers\Api\DeenReminderController;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -23,6 +24,9 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
             ->where(['slug' => '[A-Za-z0-9._-]{2,40}', 'n' => '[0-9]{1,3}'])->middleware('throttle:300,1');
         Route::get('/bundle', [DeenQuranController::class, 'bundle'])->middleware('throttle:20,1');
     });
+
+    // F4 — التذكيرات والإشعارات المحلية: كتالوج ثابت فقط (جدولة المستخدم على جهازه بس، مفيش تخزين على السيرفر).
+    Route::get('/reminders/catalog', [DeenReminderController::class, 'catalog'])->middleware('throttle:60,1');
 
     // F3 — لوحة الإدارة والمراجعة الشرعية. القراءة: deen.manage أو deen.review. التقديم/إعادة الفتح: deen.manage. الاعتماد/الرفض/الإيقاف: deen.review.
     Route::prefix('admin')->middleware('uip.can:deen.manage,deen.review')->group(function () {
