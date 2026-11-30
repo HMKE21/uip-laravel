@@ -17,7 +17,10 @@ return [
         'progress'  => ['keys' => 'single', 'sensitive' => false, 'max_bytes' => 2048],   // آخر موضع قراءة
         'marks'     => ['keys' => 'many',   'sensitive' => false, 'max_bytes' => 1024],   // علامة مرجعية لكل آية (المفتاح "سورة:آية")
         'reminders' => ['keys' => 'single', 'sensitive' => false, 'max_bytes' => 16384],  // اختيارات التذكيرات (الجدولة نفسها بتفضل على كل جهاز)
-        'tasbih'    => ['keys' => 'many',   'sensitive' => false, 'max_bytes' => 1024],   // محجوزة: بند 4
+        'tasbih'    => ['keys' => 'many',   'sensitive' => false, 'max_bytes' => 1024],   // بند 4: عدّاد السبحة (المفتاح = معرّف الصيغة أو 'free')
+        'audio'     => ['keys' => 'single', 'sensitive' => false, 'max_bytes' => 2048],   // بند 2: إعدادات التلاوة (القارئ، السرعة، التكرار)
+        'adhkar'    => ['keys' => 'single', 'sensitive' => false, 'max_bytes' => 4096],   // بند 3: إعدادات الأذكار (حجم الخط، آخر فئة)
+        'prayer'    => ['keys' => 'single', 'sensitive' => false, 'max_bytes' => 2048],   // بند 5: طريقة الحساب والمذهب وتعديل الدقايق وفرق الهجري (مش الموقع — الموقع مبيتزامنش)
         'ibadah'    => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 2048],   // محجوزة: بند 7 (سجل العبادات)
         'goals'     => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 2048],   // محجوزة: بند 7
         'khatma'    => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 4096],   // محجوزة: بند 7

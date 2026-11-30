@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\Deen\DeenAudioCache;
+use App\Services\Deen\DeenDomains;
 use App\Services\Deen\DeenQuranKeys;
 use App\Services\Deen\DeenStore;
 use Illuminate\Http\Request;
@@ -25,10 +27,11 @@ class DeenOfflineController extends Controller
 
     public function manifest(Request $request): Response
     {
-        if (!$this->store->ready()) {
-            return $this->apiError('Quran content is not available yet.', ['code' => 'deen_not_ready'], 503);
+        $domainsReady = array_filter([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS], fn ($d) => $this->store->domainReady($d));
+        if (!$this->store->ready() && !$domainsReady) {
+            return $this->apiError('Deen content is not available yet.', ['code' => 'deen_not_ready'], 503);
         }
-        $etag = md5($this->store->version() . '|' . $this->store->reviewRev() . '|offline');
+        $etag = md5($this->rev() . '|offline|2');
         // 304 قبل ما نعدّ الملفات.
         $probe = response('')->setEtag($etag);
         $probe->headers->set('Cache-Control', $this->cacheControl());
@@ -36,11 +39,22 @@ class DeenOfflineController extends Controller
             return $probe;
         }
 
-        $res = $this->apiSuccess(['version' => $this->store->version(), 'packs' => $this->packs()]);
+        $res = $this->apiSuccess(['version' => $this->rev(), 'packs' => $this->packs()]);
         $res->header('Cache-Control', $this->cacheControl());
         $res->setEtag($etag);
 
         return $res;
+    }
+
+    /** نسخة كل المحتوى (المصحف + كل المجالات) — بتتغيّر مع أي تغيير محتوى أو حالة مراجعة. */
+    private function rev(): string
+    {
+        $parts = [$this->store->version() . '.' . $this->store->reviewRev()];
+        foreach ([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS] as $d) {
+            $parts[] = $this->store->domainVersion($d) . '.' . $this->store->domainReviewRev($d);
+        }
+
+        return substr(md5(implode('|', $parts)), 0, 16);
     }
 
     /** @return list<array<string,mixed>> */
@@ -49,7 +63,7 @@ class DeenOfflineController extends Controller
         $packs = [];
         $rev = $this->store->version() . '.' . $this->store->reviewRev();
 
-        if ($this->store->allServable(DeenQuranKeys::TEXT)) {
+        if ($this->store->ready() && $this->store->allServable(DeenQuranKeys::TEXT)) {
             $files = [];
             foreach (['quran/bundle.json' => 'quran/bundle', 'quran/index.json' => 'quran/index'] as $disk => $api) {
                 $bytes = $this->size($disk);
@@ -66,7 +80,7 @@ class DeenOfflineController extends Controller
             }
         }
 
-        $path = $this->store->file('quran/catalog.json');
+        $path = $this->store->ready() ? $this->store->file('quran/catalog.json') : null;
         $j = $path ? json_decode((string) file_get_contents($path), true) : null;
         foreach ((array) ($j['data']['items'] ?? []) as $it) {
             $type = (string) ($it['type'] ?? '');
@@ -94,7 +108,98 @@ class DeenOfflineController extends Controller
             ];
         }
 
-        return $packs;
+        return array_merge($packs, $this->adhkarPacks(), $this->toolsPacks(), $this->audioPacks());
+    }
+
+    /** أذكار: ملف bundle واحد لكل مجموعة متاحة. @return list<array<string,mixed>> */
+    private function adhkarPacks(): array
+    {
+        $out = [];
+        foreach ((array) ($this->store->manifestOf(DeenDomains::ADHKAR)['sources'] ?? []) as $s) {
+            $key = (string) ($s['key'] ?? '');
+            $code = (string) ($s['code'] ?? substr($key, 7));
+            if ($key === '' || !DeenDomains::validCode($code) || !$this->store->sourceServable($key)) {
+                continue;
+            }
+            $bytes = $this->size("adhkar/{$code}/bundle.json");
+            if ($bytes === null) {
+                continue;
+            }
+            $out[] = [
+                'id' => "adhkar:{$code}", 'type' => 'adhkar', 'code' => $code,
+                'name_ar' => (string) ($s['name_ar'] ?? $code), 'name_en' => (string) ($s['name_en'] ?? $code),
+                'version' => $this->domainRev(DeenDomains::ADHKAR, $key), 'bytes' => $bytes,
+                'files' => [['path' => "adhkar/{$code}/bundle", 'bytes' => $bytes]], 'series' => null,
+            ];
+        }
+
+        return $out;
+    }
+
+    /** أدوات: حزمة واحدة (السبحة + طرق المواقيت + المناسبات) بالمصادر المتاحة منها بس. @return list<array<string,mixed>> */
+    private function toolsPacks(): array
+    {
+        $map = [
+            DeenDomains::TOOLS_TASBIH => ['tools/tasbih.json', 'tools/tasbih'],
+            DeenDomains::TOOLS_PRAYER => ['tools/prayer-methods.json', 'tools/prayer'],
+            DeenDomains::TOOLS_OCCASIONS => ['tools/occasions.json', 'tools/occasions'],
+        ];
+        if (!$this->store->domainReady(DeenDomains::TOOLS)) {
+            return [];
+        }
+        $files = [];
+        foreach ($map as $key => [$disk, $api]) {
+            $bytes = $this->store->sourceServable($key) ? $this->size($disk) : null;
+            if ($bytes !== null) {
+                $files[] = ['path' => $api, 'bytes' => $bytes];
+            }
+        }
+        if (!$files) {
+            return [];
+        }
+
+        return [[
+            'id' => 'tools', 'type' => 'tools', 'code' => null,
+            'name_ar' => 'السبحة وطرق حساب المواقيت والمناسبات', 'name_en' => 'Tasbih, prayer-time methods and occasions',
+            'version' => $this->domainRev(DeenDomains::TOOLS, 'tools'), 'bytes' => array_sum(array_column($files, 'bytes')),
+            'files' => $files, 'series' => null,
+        ]];
+    }
+
+    /**
+     * صوتيات: مدخل لكل قارئ متاح. الملفات صوت آية-آية (كبيرة)، فالحزمة مفيهاش files ثابتة: الفرونت بيحمّل سورة سورة
+     * (للسور اللي المستخدم يختارها) من audio.template بعد استبدال {s} و{a}. bytes = null لأن الحجم بيتحدد وقت التحميل.
+     * @return list<array<string,mixed>>
+     */
+    private function audioPacks(): array
+    {
+        if (!config('deen_audio.enabled')) {
+            return [];
+        }
+        $out = [];
+        foreach ((array) ($this->store->manifestOf(DeenDomains::AUDIO)['sources'] ?? []) as $s) {
+            $key = (string) ($s['key'] ?? '');
+            $meta = (array) ($s['meta'] ?? []);
+            $id = (string) ($meta['id'] ?? '');
+            if ($key === '' || !DeenDomains::validCode($id) || !$this->store->sourceServable($key)) {
+                continue;
+            }
+            $out[] = [
+                'id' => "audio:{$id}", 'type' => 'audio', 'code' => $id,
+                'name_ar' => (string) ($s['name_ar'] ?? $id), 'name_en' => (string) ($s['name_en'] ?? $id),
+                'style' => $meta['style'] ?? null, 'bitrate' => (int) ($meta['bitrate'] ?? 0),
+                'version' => $this->domainRev(DeenDomains::AUDIO, $key), 'bytes' => null, 'files' => [],
+                'series' => ['template' => "audio/{$id}/{s}/{a}", 'per_surah' => true, 'counts' => DeenAudioCache::AYAH_COUNTS],
+            ];
+        }
+
+        return $out;
+    }
+
+    /** نسخة حزمة في مجال: بتتغيّر لما محتوى المجال أو حالته تتغيّر. */
+    private function domainRev(string $domain, string $salt): string
+    {
+        return substr(md5($this->store->domainVersion($domain) . '|' . $this->store->domainReviewRev($domain) . '|' . $salt), 0, 12);
     }
 
     private function size(string $relative): ?int

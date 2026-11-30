@@ -22,7 +22,13 @@ return [
     'enabled' => (bool) env('DEEN_REMINDERS_ENABLED', true),
 
     /** بيتزوّد مع أي تعديل في الصياغة/الأنواع عشان الفرونت يعرف إن فيه تحديث (بيدخل في الـ ETag). */
-    'revision' => 1,
+    'revision' => 2,
+
+    /**
+     * المرحلة 1 (بند 5): تفعيل التذكيرات الذكية «قبل الصلاة» و«الأيام البيض». جدولتها على الجهاز من المواقيت المحسوبة والتاريخ الهجري،
+     * فلا تفعّلها (true) غير بعد نشر الفرونت اللي بيفهم حقل schedule (prayer / hijri). قبل كده بتفضل «قريبًا».
+     */
+    'smart_schedules' => (bool) env('DEEN_REMINDERS_SMART', false),
 
     'limits' => [
         /** أقصى عدد تذكيرات مخصّصة لكل جهاز. */
@@ -85,15 +91,19 @@ return [
             'title_ar' => 'صيام الاثنين والخميس', 'title_en' => 'Monday & Thursday fast',
             'body_ar'  => 'بكرة يوم صيام (اثنين/خميس) — نوي الصيام لو حابب.', 'body_en' => 'Tomorrow is a Monday/Thursday fasting day — make your intention if you wish.',
         ],
-        // ↓ مرتبطة ببنود لسه مش مبنية (بند 5: المواقيت والتقويم الهجري): بتظهر "قريبًا" ومش بتتجدول.
+        // ↓ تذكيرات ذكية (بند 5): بتفضل "قريبًا" لحد ما deen_reminders.smart_schedules يتفعّل.
         [
-            'id' => 'prayer_before', 'group' => 'prayer', 'kind' => 'daily', 'icon' => 'clock',
+            // schedule=prayer: الجهاز بيحسب مواعيد الصلوات المختارة (prayers) ويضيف offset_minutes (سالب = قبل)؛ time مش بيتستخدم.
+            'id' => 'prayer_before', 'group' => 'prayer', 'kind' => 'daily', 'icon' => 'clock', 'smart' => true, 'schedule' => 'prayer',
+            'offset_minutes' => -10, 'prayers' => ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'],
             'time' => '00:00', 'days' => [0, 1, 2, 3, 4, 5, 6], 'link' => '', 'requires' => 'prayer_times', 'available' => false,
             'title_ar' => 'قبل الصلاة بعشر دقايق', 'title_en' => '10 minutes before prayer',
             'body_ar'  => 'باقي عشر دقايق على الصلاة.', 'body_en' => '10 minutes until prayer time.',
         ],
         [
-            'id' => 'white_days', 'group' => 'fasting', 'kind' => 'weekly', 'icon' => 'moon',
+            // schedule=hijri: بيتذكّر مساء يوم 12 و13 و14 هجري (لصيام 13 و14 و15). مساء 12 ذو الحجة مستثنى (13 ذو الحجة من أيام التشريق).
+            'id' => 'white_days', 'group' => 'fasting', 'kind' => 'weekly', 'icon' => 'moon', 'smart' => true, 'schedule' => 'hijri',
+            'hijri_days' => [12, 13, 14], 'hijri_except' => [[12, 12]],
             'time' => '20:30', 'days' => [], 'link' => '', 'requires' => 'hijri', 'available' => false,
             'title_ar' => 'الأيام البيض', 'title_en' => 'The White Days',
             'body_ar'  => 'بكرة من الأيام البيض (١٣ و١٤ و١٥ من الشهر الهجري).', 'body_en' => 'Tomorrow is one of the White Days (13th–15th of the Hijri month).',

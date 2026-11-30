@@ -13,6 +13,8 @@ class DeenReminderCatalog
     private const TIME_RE = '/^([01]\d|2[0-3]):[0-5]\d$/';
     /** مسارات داخل /deen/ مسموح بيها: فاضي، resume، أو مقاطع حروف/أرقام/شرطات مفصولة بـ /. */
     private const LINK_RE = '#^(|resume|[a-z0-9-]+(/[a-z0-9-]+)*)$#';
+    /** الصلوات اللي ينفع التذكير قبلها (المواقيت بتتحسب على الجهاز — بند 5). */
+    public const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
     /** @param array<string,mixed> $config */
     public function __construct(private array $config)
@@ -29,10 +31,19 @@ class DeenReminderCatalog
         return (bool) ($this->config['enabled'] ?? false);
     }
 
+    /**
+     * التذكيرات الذكية (المرحلة 1 — بند 5): «قبل الصلاة» و«الأيام البيض». جدولتها بتتحسب على الجهاز من مواقيت الصلاة والتاريخ الهجري،
+     * فمتفعّلة بس لما الفرونت الجديد يتنشر (DEEN_REMINDERS_SMART=true). قبل كده بتفضل «قريبًا» عشان نسخة فرونت قديمة متجدولهاش غلط.
+     */
+    public function smart(): bool
+    {
+        return (bool) ($this->config['smart_schedules'] ?? false);
+    }
+
     /** تغيّر بتغيّر المحتوى (بيدخل في الـ ETag). */
     public function version(): string
     {
-        return substr(md5(json_encode([(int) ($this->config['revision'] ?? 1), $this->enabled(), $this->items(), $this->limits()])), 0, 12);
+        return substr(md5(json_encode([(int) ($this->config['revision'] ?? 1), $this->enabled(), $this->smart(), $this->items(), $this->limits()])), 0, 12);
     }
 
     /** @return array{min_gap_minutes:int,max_custom:int,max_title:int} */
@@ -90,6 +101,8 @@ class DeenReminderCatalog
     {
         return [
             'enabled'  => $this->enabled(),
+            'schema'   => 2,
+            'smart'    => $this->smart(),
             'version'  => $this->version(),
             'limits'   => $this->limits(),
             'channel'  => $this->channel(),
@@ -127,10 +140,49 @@ class DeenReminderCatalog
         if ($kind === 'daily') {
             $days = [0, 1, 2, 3, 4, 5, 6];
         }
+        $schedule = (string) ($it['schedule'] ?? 'fixed');
+        if (!in_array($schedule, ['fixed', 'prayer', 'hijri'], true)) {
+            return null;
+        }
+        $extra = [];
+        if ($schedule === 'prayer') {
+            $off = (int) ($it['offset_minutes'] ?? -10);
+            $prayers = array_values(array_unique(array_filter((array) ($it['prayers'] ?? self::PRAYERS), fn ($p) => is_string($p) && in_array($p, self::PRAYERS, true))));
+            if ($off < -60 || $off > -1 || !$prayers) {
+                return null;
+            }
+            $extra = ['offset_minutes' => $off, 'prayers' => $prayers];
+            $days = [0, 1, 2, 3, 4, 5, 6];
+        } elseif ($schedule === 'hijri') {
+            $hd = [];
+            foreach ((array) ($it['hijri_days'] ?? []) as $d) {
+                if (is_int($d) && $d >= 1 && $d <= 30) {
+                    $hd[$d] = $d;
+                }
+            }
+            $hd = array_values($hd);
+            sort($hd);
+            if (!$hd) {
+                return null;
+            }
+            $except = [];
+            foreach ((array) ($it['hijri_except'] ?? []) as $pair) {
+                if (is_array($pair) && count($pair) === 2 && is_int($pair[0]) && is_int($pair[1]) && $pair[0] >= 1 && $pair[0] <= 12 && $pair[1] >= 1 && $pair[1] <= 30) {
+                    $except[] = [$pair[0], $pair[1]];
+                }
+            }
+            $extra = ['hijri_days' => $hd, 'hijri_except' => $except];
+        }
+
         $requires = isset($it['requires']) && $it['requires'] !== '' ? (string) $it['requires'] : null;
         $available = (bool) ($it['available'] ?? true) && $requires === null;
-        // عنصر متاح لازم يكون له أيام (الأسبوعي من غير أيام معناه مفيش حاجة تتجدول).
-        if ($available && $days === []) {
+        // عنصر «ذكي» (المواقيت / الهجري) بيتفتح لما التذكيرات الذكية تتفعّل في الإعدادات.
+        if ($schedule !== 'fixed' && !empty($it['smart']) && $this->smart()) {
+            $requires = null;
+            $available = true;
+        }
+        // عنصر ثابت متاح لازم يكون له أيام (الأسبوعي من غير أيام معناه مفيش حاجة تتجدول).
+        if ($available && $schedule === 'fixed' && $days === []) {
             return null;
         }
 
@@ -138,6 +190,7 @@ class DeenReminderCatalog
             'id'        => $id,
             'group'     => preg_match('/^[a-z]{2,20}$/', (string) ($it['group'] ?? '')) ? (string) $it['group'] : 'other',
             'kind'      => $kind,
+            'schedule'  => $schedule,
             'icon'      => preg_match('/^[a-z0-9-]{2,30}$/', (string) ($it['icon'] ?? '')) ? (string) $it['icon'] : 'bell',
             'time'      => $time,
             'days'      => $days,
@@ -148,6 +201,6 @@ class DeenReminderCatalog
             'title_en'  => mb_substr($titleEn, 0, 80),
             'body_ar'   => mb_substr(trim((string) ($it['body_ar'] ?? '')), 0, 200),
             'body_en'   => mb_substr(trim((string) ($it['body_en'] ?? '')), 0, 200),
-        ];
+        ] + $extra;
     }
 }

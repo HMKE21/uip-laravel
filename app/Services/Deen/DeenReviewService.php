@@ -62,7 +62,7 @@ class DeenReviewService
             $sha = isset($s['sha256']) && $s['sha256'] !== '' ? (string) $s['sha256'] : null;
             $fetched = !empty($s['fetched_at']) && ($ts = strtotime((string) $s['fetched_at'])) ? date('Y-m-d H:i:s', $ts) : null;
             $fields = [
-                'domain'      => 'quran',
+                'domain'      => in_array((string) ($s['domain'] ?? ''), DeenDomains::ALL, true) ? (string) $s['domain'] : (DeenDomains::ofKey($key) ?? DeenDomains::QURAN),
                 'type'        => (string) ($s['type'] ?? 'text'),
                 'name_ar'     => mb_substr((string) ($s['name_ar'] ?? $key), 0, 190),
                 'name_en'     => mb_substr((string) ($s['name_en'] ?? $key), 0, 190),
@@ -131,9 +131,11 @@ class DeenReviewService
     /** يسجّل مصادر الـ manifest الحالي في الداتا بيز (لو لسه) ويثبّت حالات الداتا بيز في الملف. */
     public function syncFromManifest(?int $actorId = null): void
     {
-        $m = $this->store->manifest();
-        if ($m) {
-            $this->reconcile((array) ($m['sources'] ?? []), 'sync', $actorId);
+        foreach (DeenDomains::ALL as $domain) {
+            $m = $this->store->manifestOf($domain);
+            if ($m) {
+                $this->reconcile((array) ($m['sources'] ?? []), 'sync', $actorId);
+            }
         }
         $this->pushManifest();
     }
@@ -240,9 +242,21 @@ class DeenReviewService
             'require_approval' => (bool) config('deen.require_approval'),
             'allow_self_approve' => (bool) config('deen.allow_self_approve', true),
             'counts'           => $counts,
+            'domains'          => $this->domainCounts(),
             'total'            => array_sum($counts),
             'last_activity_at' => $last?->created_at,
         ];
+    }
+
+    /** @return array<string,int> عدد المصادر في كل مجال (المسجّلة في الداتا بيز). */
+    private function domainCounts(): array
+    {
+        $out = array_fill_keys(DeenDomains::ALL, 0);
+        foreach (DB::table(self::T_SRC)->selectRaw('domain, COUNT(*) as c')->groupBy('domain')->get() as $r) {
+            $out[(string) $r->domain] = (int) $r->c;
+        }
+
+        return $out;
     }
 
     /** @return array<int,array<string,mixed>> */
@@ -313,6 +327,10 @@ class DeenReviewService
     /** عيّنة من محتوى المصدر للمراجع (سورة كاملة، أو الفهرس) من غير بوابة الحالة. */
     public function preview(string $key, int $n): array
     {
+        $domain = DeenDomains::ofKey($key);
+        if ($domain !== null && $domain !== DeenDomains::QURAN) {
+            return $this->previewDomain($key, $n);
+        }
         $d = DeenQuranKeys::describe($key);
         if (!$d) {
             throw new DeenReviewException('source_not_found', 'Content source not found.', 404);
@@ -335,9 +353,48 @@ class DeenReviewService
         return is_array($j) ? ($j['data'] ?? $j) : [];
     }
 
+    /**
+     * عيّنة من مصدر في مجال غير المصحف (قارئ، أذكار، أدوات). الملفات بتتحدد من مدخل المصدر في مانيفست مجاله.
+     * أذكار: n = رقم الفئة (من 1). الباقي بيرجع كله.
+     *
+     * @return array<string,mixed>
+     */
+    private function previewDomain(string $key, int $n): array
+    {
+        $entry = $this->store->sourceEntry($key);
+        $rel = $entry ? (string) (((array) ($entry['files'] ?? []))[0] ?? '') : '';
+        $p = $rel !== '' ? $this->store->file($rel) : null;
+        if (!$p) {
+            throw new DeenReviewException('file_missing', 'Content file is missing; rebuild this source.', 404);
+        }
+        $j = json_decode((string) file_get_contents($p), true);
+        $data = is_array($j) ? ($j['data'] ?? $j) : [];
+        if (isset($data['categories']) && is_array($data['categories'])) {
+            $total = count($data['categories']);
+            $i = max(1, min($total, $n)) - 1;
+
+            return ['categories_count' => $total, 'index' => $i + 1, 'category' => $data['categories'][$i] ?? null];
+        }
+
+        return is_array($data) ? $data : [];
+    }
+
     /** هل ملفات المصدر كاملة على الديسك؟ @return array{ok:bool,expected:int,found:int} */
     public function files(string $key): array
     {
+        $domain = DeenDomains::ofKey($key);
+        if ($domain !== null && $domain !== DeenDomains::QURAN) {
+            $entry = $this->store->sourceEntry($key);
+            $list = $entry ? array_values(array_filter((array) ($entry['files'] ?? []), 'is_string')) : [];
+            $found = 0;
+            foreach ($list as $rel) {
+                if ($this->store->file($rel) !== null) {
+                    $found++;
+                }
+            }
+
+            return ['ok' => $list !== [] && $found >= count($list), 'expected' => count($list), 'found' => $found];
+        }
         $d = DeenQuranKeys::describe($key);
         if (!$d) {
             return ['ok' => false, 'expected' => 0, 'found' => 0];

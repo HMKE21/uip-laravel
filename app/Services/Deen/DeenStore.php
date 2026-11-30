@@ -11,6 +11,8 @@ class DeenStore
 {
     private ?array $manifest = null;
     private bool $manifestLoaded = false;
+    /** @var array<string,?array> مانيفست كل مجال (audio/adhkar/tools) — بيتقرا مرة واحدة في الطلب. */
+    private array $domainManifests = [];
 
     public function root(): string
     {
@@ -42,11 +44,61 @@ class DeenStore
         return $this->manifest;
     }
 
-    /** يمسح النسخة المحفوظة في الـ instance (بعد ما manifest.json يتغيّر). */
+    /** مانيفست مجال معيّن (quran = نفس manifest()). null لو المجال لسه مستوردش حاجة. */
+    public function manifestOf(string $domain): ?array
+    {
+        if ($domain === DeenDomains::QURAN) {
+            return $this->manifest();
+        }
+        if (!in_array($domain, DeenDomains::ALL, true)) {
+            return null;
+        }
+        if (!array_key_exists($domain, $this->domainManifests)) {
+            $p = $this->file(DeenDomains::manifestPath($domain));
+            $d = $p ? json_decode((string) file_get_contents($p), true) : null;
+            $this->domainManifests[$domain] = is_array($d) ? $d : null;
+        }
+
+        return $this->domainManifests[$domain];
+    }
+
+    /** المجال عنده مانيفست وفيه مصادر. */
+    public function domainReady(string $domain): bool
+    {
+        return (array) ($this->manifestOf($domain)['sources'] ?? []) !== [];
+    }
+
+    /** نسخة محتوى مجال (للـ ETag). */
+    public function domainVersion(string $domain): string
+    {
+        return (string) ($this->manifestOf($domain)['version'] ?? '0');
+    }
+
+    /** بيتغيّر مع أي تغيير حالة في مجال. */
+    public function domainReviewRev(string $domain): string
+    {
+        return (string) ($this->manifestOf($domain)['review_rev'] ?? '0');
+    }
+
+    /** مصدر واحد من مانيفست مجاله (الحقول كلها زي ما اتكتبت وقت الاستيراد). @return array<string,mixed>|null */
+    public function sourceEntry(string $key): ?array
+    {
+        $domain = DeenDomains::ofKey($key) ?? DeenDomains::QURAN;
+        foreach ((array) ($this->manifestOf($domain)['sources'] ?? []) as $s) {
+            if (($s['key'] ?? null) === $key) {
+                return $s;
+            }
+        }
+
+        return null;
+    }
+
+    /** يمسح النسخة المحفوظة في الـ instance (بعد ما أي manifest.json يتغيّر). */
     public function forget(): void
     {
         $this->manifest = null;
         $this->manifestLoaded = false;
+        $this->domainManifests = [];
     }
 
     public function ready(): bool
@@ -68,13 +120,9 @@ class DeenStore
     /** حالة مصدر في manifest (draft | in_review | approved | suspended). الحالات القديمة من F2 (pending_review) بتتحوّل لـ draft. */
     public function sourceStatus(string $key): ?string
     {
-        foreach ((array) ($this->manifest()['sources'] ?? []) as $s) {
-            if (($s['key'] ?? null) === $key) {
-                return DeenReview::normalize($s['status'] ?? null);
-            }
-        }
+        $s = $this->sourceEntry($key);
 
-        return null;
+        return $s === null ? null : DeenReview::normalize($s['status'] ?? null);
     }
 
     /** المصدر متاح للتقديم؟ (الموقوف دايمًا لأ؛ ولو require_approval شغّال لازم يكون approved). */
@@ -101,13 +149,27 @@ class DeenStore
     }
 
     /**
-     * ينسخ حالات المراجعة من الداتا بيز في manifest.json (كتابة ذرية + قفل ملف). بيرجّع true لو الملف اتغيّر.
+     * ينسخ حالات المراجعة من الداتا بيز في manifest.json بتاع كل مجال (كتابة ذرية + قفل ملف). بيرجّع true لو أي ملف اتغيّر.
      *
      * @param array<string,string> $statuses [source_key => status]
      */
     public function writeStatuses(array $statuses): bool
     {
-        $path = $this->file('quran/manifest.json');
+        $any = false;
+        foreach (DeenDomains::ALL as $domain) {
+            if ($this->writeDomainStatuses($domain, $statuses)) {
+                $any = true;
+            }
+        }
+        $this->forget();
+
+        return $any;
+    }
+
+    /** @param array<string,string> $statuses */
+    private function writeDomainStatuses(string $domain, array $statuses): bool
+    {
+        $path = $this->file(DeenDomains::manifestPath($domain));
         if (!$path) {
             return false;
         }
@@ -141,7 +203,6 @@ class DeenStore
                 @flock($lock, LOCK_UN);
                 fclose($lock);
             }
-            $this->forget();
         }
     }
 

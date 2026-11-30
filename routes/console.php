@@ -175,3 +175,7 @@ Schedule::command('tenants:run', ['audit:retention'])->dailyAt('02:40')->without
 // قنوات التصعيد (بند 7) + التقارير المجدولة لكل عميل معزول.
 Schedule::command('tenants:run', ['escalation:tick'])->everyMinute()->withoutOverlapping();
 Schedule::command('tenants:run', ['reports:run-due'])->everyFifteenMinutes()->withoutOverlapping();
+
+// قسم الدين — المرحلة 1. شغّلها من crontab أو بجدولة لارافيل (مش مفعّلة هنا افتراضيًا، نفس سياسة باقي الأوامر):
+//   php artisan deen:audio prune        تنضيف كاش التلاوات لحد DEEN_AUDIO_CACHE_MAX_MB  (Schedule::command('deen:audio', ['prune'])->dailyAt('04:10')->withoutOverlapping();)
+//   php artisan deen:sync-prune         مسح tombstones المزامنة القديمة

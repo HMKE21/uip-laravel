@@ -67,4 +67,34 @@ class DeenReminderCatalogTest extends TestCase
         $b = new DeenReminderCatalog(['enabled' => true, 'items' => [$this->item(['title_en' => 'Changed'])]]);
         $this->assertNotSame($a->version(), $b->version());
     }
+
+    public function test_smart_items_stay_soon_until_flag_then_open(): void
+    {
+        $prayer = $this->item(['id' => 'prayer_before', 'schedule' => 'prayer', 'smart' => true, 'requires' => 'prayer_times', 'available' => false, 'offset_minutes' => -10, 'prayers' => ['fajr', 'bogus']]);
+        $white = $this->item(['id' => 'white_days', 'kind' => 'weekly', 'days' => [], 'schedule' => 'hijri', 'smart' => true, 'requires' => 'hijri', 'available' => false, 'hijri_days' => [12, 13, 99], 'hijri_except' => [[12, 12], [13, 1]]]);
+        $off = new DeenReminderCatalog(['enabled' => true, 'items' => [$prayer, $white]]);
+        $this->assertFalse($off->items()[0]['available']);
+        $this->assertFalse($off->items()[1]['available']);
+
+        $on = new DeenReminderCatalog(['enabled' => true, 'smart_schedules' => true, 'items' => [$prayer, $white]]);
+        $items = $on->items();
+        $this->assertTrue($items[0]['available']);
+        $this->assertNull($items[0]['requires']);
+        $this->assertSame(['fajr'], $items[0]['prayers']);
+        $this->assertSame(-10, $items[0]['offset_minutes']);
+        $this->assertTrue($items[1]['available']);
+        $this->assertSame([12, 13], $items[1]['hijri_days']);
+        $this->assertSame([[12, 12], [13, 1]], $items[1]['hijri_except']);
+        $this->assertNotSame($off->version(), $on->version());
+    }
+
+    public function test_bad_smart_schedule_is_dropped(): void
+    {
+        $c = new DeenReminderCatalog(['enabled' => true, 'items' => [
+            $this->item(['id' => 'a_bad_offset', 'schedule' => 'prayer', 'offset_minutes' => 30]),
+            $this->item(['id' => 'b_no_days', 'schedule' => 'hijri', 'hijri_days' => []]),
+            $this->item(['id' => 'c_unknown', 'schedule' => 'lunar']),
+        ]]);
+        $this->assertSame([], $c->items());
+    }
 }

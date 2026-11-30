@@ -72,4 +72,34 @@ return [
             ],
         ],
     ],
+
+    /**
+     * بند 3: الأذكار والأدعية. كل مجموعة = مصدر (adhkar-<code>) بيتستورد من ملف JSON عام (أو ملف محلي بـ --file)
+     * وبيتسجّل في سجل المراجعة الشرعية. الصيغ المقبولة مشروحة في AdhkarNormalizer.
+     * ⚠ الرابط الافتراضي ما اتجرّبش (مفيش نت في بيئة التطوير) والترخيص غير مؤكد → المصدر بيدخل مسودة والمراجع هو اللي يقرر.
+     */
+    'adhkar' => [
+        'hisn' => [
+            'name_ar'     => 'حصن المسلم',
+            'name_en'     => 'Hisn al-Muslim (Fortress of the Muslim)',
+            'url'         => 'https://raw.githubusercontent.com/rn0x/Adhkar-json/main/adhkar.json',
+            'source_url'  => 'https://github.com/rn0x/Adhkar-json',
+            'license'     => 'Unverified — review required',
+            'license_url' => 'https://github.com/rn0x/Adhkar-json',
+            'attribution' => 'حصن المسلم — سعيد بن علي بن وهف القحطاني (via rn0x/Adhkar-json)',
+            'notice'      => 'Dataset license is unverified. Review the text against the printed Hisn al-Muslim before approving.',
+            'min_categories' => 10,
+            'min_items'      => 50,
+        ],
+    ],
+
+    /**
+     * بند 6: الرئيسية. «آية اليوم» و«ذكر اليوم» بيتختاروا بترتيب ثابت حسب التاريخ (نفس اليوم ← نفس الاختيار لكل المستخدمين)،
+     * من غير أي بيانات مستخدم. الآيات قصار معروفة [سورة، آية]؛ كل زوج بيتحقق منه رقم الآية قبل الاستخدام.
+     * ذكر اليوم بيتاخد من أول مجموعة أذكار متاحة (معتمدة لو require_approval شغّال)، وبس من الأذكار اللي طولها ≤ dhikr_max_chars.
+     */
+    'daily' => [
+        'ayahs' => [[94, 5], [13, 28], [93, 3], [65, 3], [39, 53], [3, 139], [20, 46], [29, 69], [40, 60], [9, 40], [94, 6], [18, 10], [2, 152], [2, 286]],
+        'dhikr_max_chars' => 240,
+    ],
 ];

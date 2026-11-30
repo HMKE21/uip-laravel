@@ -1,11 +1,15 @@
 <?php
 
+use App\Http\Controllers\Api\DeenAdhkarController;
 use App\Http\Controllers\Api\DeenAdminController;
+use App\Http\Controllers\Api\DeenAudioController;
+use App\Http\Controllers\Api\DeenHomeController;
 use App\Http\Controllers\Api\DeenOfflineController;
 use App\Http\Controllers\Api\DeenPrivacyController;
 use App\Http\Controllers\Api\DeenQuranController;
 use App\Http\Controllers\Api\DeenReminderController;
 use App\Http\Controllers\Api\DeenSyncController;
+use App\Http\Controllers\Api\DeenToolsController;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -26,6 +30,32 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::get('/tafsir/{slug}/{n}', [DeenQuranController::class, 'tafsir'])
             ->where(['slug' => '[A-Za-z0-9._-]{2,40}', 'n' => '[0-9]{1,3}'])->middleware('throttle:300,1');
         Route::get('/bundle', [DeenQuranController::class, 'bundle'])->middleware('throttle:20,1');
+    });
+
+    // بند 6 — الرئيسية: إيه المتاح في القسم + آية اليوم وذكر اليوم (من غير بيانات مستخدم).
+    Route::get('/home', [DeenHomeController::class, 'show'])->middleware('throttle:120,1');
+
+    // بند 2 — التلاوات الصوتية: كتالوج القرّاء + ملف الآية (من كاش السيرفر، بيدعم Range). الحد عالي عشان التكرار والتشغيل المتتابع.
+    Route::prefix('audio')->group(function () {
+        Route::get('/catalog', [DeenAudioController::class, 'catalog'])->middleware('throttle:60,1');
+        Route::get('/{reciter}/{s}/{a}', [DeenAudioController::class, 'ayah'])
+            ->where(['reciter' => '[a-z0-9][a-z0-9-]{1,38}', 's' => '[0-9]{1,3}', 'a' => '[0-9]{1,3}'])->middleware('throttle:600,1');
+    });
+
+    // بند 3 — الأذكار والأدعية.
+    Route::prefix('adhkar')->group(function () {
+        Route::get('/catalog', [DeenAdhkarController::class, 'catalog'])->middleware('throttle:60,1');
+        Route::get('/{code}/index', [DeenAdhkarController::class, 'index'])->where('code', '[a-z0-9][a-z0-9-]{1,38}')->middleware('throttle:120,1');
+        Route::get('/{code}/category/{id}', [DeenAdhkarController::class, 'category'])
+            ->where(['code' => '[a-z0-9][a-z0-9-]{1,38}', 'id' => '[a-z0-9][a-z0-9-]{0,39}'])->middleware('throttle:240,1');
+        Route::get('/{code}/bundle', [DeenAdhkarController::class, 'bundle'])->where('code', '[a-z0-9][a-z0-9-]{1,38}')->middleware('throttle:20,1');
+    });
+
+    // بند 4 و5 — الأدوات: السبحة، معطيات حساب المواقيت والقبلة والهجري، المناسبات (الحساب نفسه على الجهاز).
+    Route::prefix('tools')->group(function () {
+        Route::get('/tasbih', [DeenToolsController::class, 'tasbih'])->middleware('throttle:60,1');
+        Route::get('/prayer', [DeenToolsController::class, 'prayer'])->middleware('throttle:60,1');
+        Route::get('/occasions', [DeenToolsController::class, 'occasions'])->middleware('throttle:60,1');
     });
 
     // F4 — التذكيرات والإشعارات المحلية: كتالوج ثابت فقط (جدولة المستخدم على جهازه بس، مفيش تخزين على السيرفر).
