@@ -1,0 +1,36 @@
+<?php
+
+/**
+ * قسم الدين — F5: المزامنة بين الأجهزة + الأوفلاين.
+ *
+ * المزامنة اختيارية (opt-in) لكل مستخدم من POST /v1/deen/sync/settings. قبل ما يفعّلها السيرفر مبيخزّن أي حاجة.
+ * الداتا بتتخزّن كمستندات JSON مشفّرة (Laravel Crypt / APP_KEY) لكل مستخدم، والسيرفر مبيقراش محتواها ولا بيحلّلها.
+ * المجموعات الحساسة (sensitive = سجل العبادات والأهداف والختمات) محتاجة موافقة منفصلة (sensitive=true) — F6 — ولو اتلغت بتتمسح من السيرفر.
+ *
+ * keys: single = مستند واحد اسمه 'main' | many = مستندات كتير، المفتاح من 1 إلى 80 حرف [A-Za-z0-9:._-]
+ */
+return [
+    'enabled' => (bool) env('DEEN_SYNC_ENABLED', true),
+
+    'collections' => [
+        'prefs'     => ['keys' => 'single', 'sensitive' => false, 'max_bytes' => 4096],   // إعدادات القراءة
+        'progress'  => ['keys' => 'single', 'sensitive' => false, 'max_bytes' => 2048],   // آخر موضع قراءة
+        'marks'     => ['keys' => 'many',   'sensitive' => false, 'max_bytes' => 1024],   // علامة مرجعية لكل آية (المفتاح "سورة:آية")
+        'reminders' => ['keys' => 'single', 'sensitive' => false, 'max_bytes' => 16384],  // اختيارات التذكيرات (الجدولة نفسها بتفضل على كل جهاز)
+        'tasbih'    => ['keys' => 'many',   'sensitive' => false, 'max_bytes' => 1024],   // محجوزة: بند 4
+        'ibadah'    => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 2048],   // محجوزة: بند 7 (سجل العبادات)
+        'goals'     => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 2048],   // محجوزة: بند 7
+        'khatma'    => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 4096],   // محجوزة: بند 7
+    ],
+
+    'limits' => [
+        /** أقصى عدد مستندات (غير محذوفة) لكل مستخدم. */
+        'max_docs'       => (int) env('DEEN_SYNC_MAX_DOCS', 3000),
+        /** أقصى عدد تغييرات في الطلب الواحد. */
+        'max_push'       => 100,
+        /** حجم صفحة الـ pull. */
+        'page_size'      => 200,
+        /** المستند المحذوف (tombstone) بيتشال نهائيًا بعد كام يوم (php artisan deen:sync-prune). */
+        'tombstone_days' => (int) env('DEEN_SYNC_TOMBSTONE_DAYS', 90),
+    ],
+];

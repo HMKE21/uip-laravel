@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\DeenAdminController;
+use App\Http\Controllers\Api\DeenOfflineController;
 use App\Http\Controllers\Api\DeenQuranController;
 use App\Http\Controllers\Api\DeenReminderController;
+use App\Http\Controllers\Api\DeenSyncController;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -27,6 +29,18 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
 
     // F4 — التذكيرات والإشعارات المحلية: كتالوج ثابت فقط (جدولة المستخدم على جهازه بس، مفيش تخزين على السيرفر).
     Route::get('/reminders/catalog', [DeenReminderController::class, 'catalog'])->middleware('throttle:60,1');
+
+    // F5 — الأوفلاين: قائمة الحزم القابلة للتحميل (من ملفات المحتوى، من غير بيانات مستخدم).
+    Route::get('/offline/manifest', [DeenOfflineController::class, 'manifest'])->middleware('throttle:30,1');
+
+    // F5 — المزامنة بين الأجهزة (اختيارية، لصاحب الحساب فقط). السيرفر مبيخزّنش حاجة قبل ما المستخدم يفعّلها.
+    Route::prefix('sync')->group(function () {
+        Route::get('/status', [DeenSyncController::class, 'status'])->middleware('throttle:60,1');
+        Route::post('/settings', [DeenSyncController::class, 'settings'])->middleware('throttle:20,1');
+        Route::get('/changes', [DeenSyncController::class, 'changes'])->middleware('throttle:120,1');
+        Route::post('/push', [DeenSyncController::class, 'push'])->middleware('throttle:120,1');
+        Route::delete('/', [DeenSyncController::class, 'wipe'])->middleware('throttle:10,1');
+    });
 
     // F3 — لوحة الإدارة والمراجعة الشرعية. القراءة: deen.manage أو deen.review. التقديم/إعادة الفتح: deen.manage. الاعتماد/الرفض/الإيقاف: deen.review.
     Route::prefix('admin')->middleware('uip.can:deen.manage,deen.review')->group(function () {
