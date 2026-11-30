@@ -3174,6 +3174,9 @@ Route::prefix('v1')->group(function () {
 // UIPE Mail (المرحلة 1)
 require __DIR__ . '/mail.php';
 
+// قسم الدين (F1) — المصحف وباقي ميزات القسم: محتوى ملفات ثابتة، من غير داتا بيز
+require __DIR__ . '/deen.php';
+
 // UIPE Mail (المرحلة 5)
 require __DIR__ . '/identity.php';
 

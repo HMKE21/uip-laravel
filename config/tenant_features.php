@@ -86,6 +86,10 @@ return [
             'label_ar' => 'الأدلة الإرشادية', 'label_en' => 'Guides',
             'prefixes' => ['guides', 'admin/guides', 'portal'],
         ],
+        'deen' => [
+            'label_ar' => 'القسم الديني (المصحف، الأذكار، المواقيت...)', 'label_en' => 'Islamic section (Quran, Adhkar, prayer times...)',
+            'prefixes' => ['deen'],
+        ],
         'developer' => [
             'label_ar' => 'واجهة المطورين والتكامل', 'label_en' => 'Developer API & integrations',
             'prefixes' => ['developer', 'dev-admin', 'dev/v1', 'oauth', 'scim/v2', 'identity'],
