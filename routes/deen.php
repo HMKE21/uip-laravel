@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\DeenAdminController;
 use App\Http\Controllers\Api\DeenQuranController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,5 +22,21 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::get('/tafsir/{slug}/{n}', [DeenQuranController::class, 'tafsir'])
             ->where(['slug' => '[A-Za-z0-9._-]{2,40}', 'n' => '[0-9]{1,3}'])->middleware('throttle:300,1');
         Route::get('/bundle', [DeenQuranController::class, 'bundle'])->middleware('throttle:20,1');
+    });
+
+    // F3 — لوحة الإدارة والمراجعة الشرعية. القراءة: deen.manage أو deen.review. التقديم/إعادة الفتح: deen.manage. الاعتماد/الرفض/الإيقاف: deen.review.
+    Route::prefix('admin')->middleware('uip.can:deen.manage,deen.review')->group(function () {
+        $key = '[a-z0-9._-]{3,80}';
+        Route::get('/overview', [DeenAdminController::class, 'overview'])->middleware('throttle:60,1');
+        Route::get('/sources', [DeenAdminController::class, 'sources'])->middleware('throttle:60,1');
+        Route::get('/sources/{key}', [DeenAdminController::class, 'show'])->where('key', $key)->middleware('throttle:60,1');
+        Route::get('/sources/{key}/preview', [DeenAdminController::class, 'preview'])->where('key', $key)->middleware('throttle:60,1');
+        Route::get('/revisions', [DeenAdminController::class, 'revisions'])->middleware('throttle:60,1');
+
+        Route::post('/sources/{key}/submit', [DeenAdminController::class, 'submit'])->where('key', $key)->middleware(['uip.can:deen.manage', 'throttle:30,1']);
+        Route::post('/sources/{key}/reopen', [DeenAdminController::class, 'reopen'])->where('key', $key)->middleware(['uip.can:deen.manage', 'throttle:30,1']);
+        Route::post('/sources/{key}/approve', [DeenAdminController::class, 'approve'])->where('key', $key)->middleware(['uip.can:deen.review', 'throttle:30,1']);
+        Route::post('/sources/{key}/reject', [DeenAdminController::class, 'reject'])->where('key', $key)->middleware(['uip.can:deen.review', 'throttle:30,1']);
+        Route::post('/sources/{key}/suspend', [DeenAdminController::class, 'suspend'])->where('key', $key)->middleware(['uip.can:deen.review', 'throttle:30,1']);
     });
 });

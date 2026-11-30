@@ -16,6 +16,12 @@ return [
      */
     'require_approval' => (bool) env('DEEN_REQUIRE_APPROVAL', false),
 
+    /** true = نفس الشخص يقدر يقدّم ويعتمد (مناسب لأدمن واحد). false = لازم مراجع تاني غير اللي قدّم. */
+    'allow_self_approve' => (bool) env('DEEN_ALLOW_SELF_APPROVE', true),
+
+    /** مدة كاش المحتوى عند المتصفح بالثواني؛ بعدها بيسأل السيرفر (304 لو ما اتغيّرش) فالإيقاف بيوصل خلال المدة دي. */
+    'cache_ttl' => (int) env('DEEN_CACHE_TTL', 3600),
+
     'http_timeout' => (int) env('DEEN_HTTP_TIMEOUT', 90),
 
     'quran' => [

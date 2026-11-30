@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\Deen\DeenQuranKeys;
 use App\Services\Deen\DeenStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,7 +48,7 @@ class DeenQuranController extends Controller
 
     public function index(Request $request): Response
     {
-        return $this->serve($request, 'quran/index.json', 'quran-text-uthmani');
+        return $this->serve($request, 'quran/index.json', DeenQuranKeys::TEXT);
     }
 
     public function surah(Request $request, int $n): Response
@@ -55,7 +56,7 @@ class DeenQuranController extends Controller
         if ($n < 1 || $n > self::MAX_SURAH) {
             return $this->apiError('Surah not found.', null, 404);
         }
-        return $this->serve($request, "quran/surah/{$n}.json", 'quran-text-uthmani');
+        return $this->serve($request, "quran/surah/{$n}.json", DeenQuranKeys::TEXT);
     }
 
     public function page(Request $request, int $p): Response
@@ -63,12 +64,30 @@ class DeenQuranController extends Controller
         if ($p < 1 || $p > self::MAX_PAGE) {
             return $this->apiError('Page not found.', null, 404);
         }
-        return $this->serve($request, "quran/page/{$p}.json", 'quran-text-uthmani');
+        return $this->serve($request, "quran/page/{$p}.json", DeenQuranKeys::TEXT);
     }
 
+    /** كتالوج الترجمات والتفاسير: بيعرض بس المصادر المتاحة للمستخدم (المعتمدة لو require_approval شغّال). */
     public function catalog(Request $request): Response
     {
-        return $this->serve($request, 'quran/catalog.json', 'quran-text-uthmani');
+        if (!$this->store->ready()) {
+            return $this->apiError('Quran content is not available yet.', ['code' => 'deen_not_ready'], 503);
+        }
+        $path = $this->store->file('quran/catalog.json');
+        $j = $path ? json_decode((string) file_get_contents($path), true) : null;
+        $items = [];
+        foreach ((array) ($j['data']['items'] ?? []) as $it) {
+            $key = ($it['type'] ?? '') === 'tafsir' ? DeenQuranKeys::tafsir((string) ($it['code'] ?? '')) : DeenQuranKeys::translation((string) ($it['code'] ?? ''));
+            if ($this->store->sourceServable($key)) {
+                $items[] = $it;
+            }
+        }
+        $res = $this->apiSuccess(['items' => $items]);
+        $res->header('Cache-Control', $this->cacheControl());
+        $res->setEtag(md5($this->store->version() . '|' . $this->store->reviewRev() . '|catalog'));
+        $res->isNotModified($request);
+
+        return $res;
     }
 
     public function translation(Request $request, string $code, int $n): Response
@@ -76,7 +95,7 @@ class DeenQuranController extends Controller
         if ($n < 1 || $n > self::MAX_SURAH) {
             return $this->apiError('Surah not found.', null, 404);
         }
-        return $this->serve($request, "quran/tr/{$code}/{$n}.json", "quran-translation-{$code}");
+        return $this->serve($request, "quran/tr/{$code}/{$n}.json", DeenQuranKeys::translation($code));
     }
 
     public function tafsir(Request $request, string $slug, int $n): Response
@@ -84,13 +103,13 @@ class DeenQuranController extends Controller
         if ($n < 1 || $n > self::MAX_SURAH) {
             return $this->apiError('Surah not found.', null, 404);
         }
-        return $this->serve($request, "quran/tafsir/{$slug}/{$n}.json", "quran-tafsir-{$slug}");
+        return $this->serve($request, "quran/tafsir/{$slug}/{$n}.json", DeenQuranKeys::tafsir($slug));
     }
 
     /** النص الكامل مضغوط (للتحميل أوفلاين — F5): { version, surahs: [[ayah1, ayah2...] ...] }. */
     public function bundle(Request $request): Response
     {
-        return $this->serve($request, 'quran/bundle.json', 'quran-text-uthmani');
+        return $this->serve($request, 'quran/bundle.json', DeenQuranKeys::TEXT);
     }
 
     /**
@@ -99,7 +118,7 @@ class DeenQuranController extends Controller
      */
     public function search(Request $request): JsonResponse
     {
-        if (!$this->store->ready() || !$this->store->sourceServable('quran-text-uthmani')) {
+        if (!$this->store->ready() || !$this->store->allServable(DeenQuranKeys::TEXT)) {
             return $this->apiError('Quran content is not available yet.', ['code' => 'deen_not_ready'], 503);
         }
         $raw = mb_substr(trim((string) $request->query('q', '')), 0, 60);
@@ -149,12 +168,12 @@ class DeenQuranController extends Controller
     }
 
     /** يقدّم ملف JSON جاهز كما هو (BinaryFileResponse) مع ETag من نسخة المحتوى ← 304 من غير أي قراءة. */
-    private function serve(Request $request, string $relative, string $sourceKey): Response
+    private function serve(Request $request, string $relative, string|array $sourceKey): Response
     {
         if (!$this->store->ready()) {
             return $this->apiError('Quran content is not available yet.', ['code' => 'deen_not_ready'], 503);
         }
-        if (!$this->store->sourceServable($sourceKey)) {
+        if (!$this->store->allServable((array) $sourceKey)) {
             return $this->apiError('This content is not available.', ['code' => 'deen_source_unavailable'], 404);
         }
         $path = $this->store->file($relative);
@@ -163,11 +182,17 @@ class DeenQuranController extends Controller
         }
         $res = new BinaryFileResponse($path, 200, [
             'Content-Type'  => 'application/json; charset=utf-8',
-            'Cache-Control' => 'private, max-age=86400, stale-while-revalidate=604800',
+            'Cache-Control' => $this->cacheControl(),
             'X-Content-Type-Options' => 'nosniff',
         ], false, null, false, false);
-        $res->setEtag(md5($this->store->version() . '|' . $relative));
+        $res->setEtag(md5($this->store->version() . '|' . $this->store->reviewRev() . '|' . $relative));
         $res->isNotModified($request);
         return $res;
+    }
+
+    /** الكاش قصير نسبيًا (deen.cache_ttl) عشان إيقاف مصدر يوصل للمستخدمين بسرعة؛ بعدها 304 من غير قراءة الملف. */
+    private function cacheControl(): string
+    {
+        return 'private, max-age=' . max(60, (int) config('deen.cache_ttl', 3600)) . ', stale-while-revalidate=86400';
     }
 }

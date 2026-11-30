@@ -3,8 +3,9 @@
 namespace App\Services\Deen;
 
 /**
- * قارئ ملفات محتوى قسم الدين (storage/app/deen). مفيش داتا بيز ولا Cache store: ملفات بس.
+ * قارئ ملفات محتوى قسم الدين (storage/app/deen). مفيش داتا بيز ولا Cache store في قراءة المحتوى: ملفات بس.
  * manifest.json بيتقرا مرة واحدة في الطلب ويتحفظ في الـ instance.
+ * حالة المراجعة الأصلية في الداتا بيز (DeenReviewService)، وبتتنسخ هنا في manifest.json عشان التقديم يفضل من غير استعلام.
  */
 class DeenStore
 {
@@ -23,6 +24,7 @@ class DeenStore
             return null;
         }
         $path = $this->root() . '/' . ltrim($relative, '/');
+
         return is_file($path) ? $path : null;
     }
 
@@ -36,7 +38,15 @@ class DeenStore
                 $this->manifest = is_array($d) ? $d : null;
             }
         }
+
         return $this->manifest;
+    }
+
+    /** يمسح النسخة المحفوظة في الـ instance (بعد ما manifest.json يتغيّر). */
+    public function forget(): void
+    {
+        $this->manifest = null;
+        $this->manifestLoaded = false;
     }
 
     public function ready(): bool
@@ -49,25 +59,90 @@ class DeenStore
         return (string) ($this->manifest()['version'] ?? '0');
     }
 
-    /** حالة مصدر في manifest (approved | pending_review | suspended | ...). */
+    /** بيتغيّر مع أي تغيير في حالة أي مصدر → بيدخل في ETag عشان الكاش عند العميل يتجدّد بعد الاعتماد/الإيقاف. */
+    public function reviewRev(): string
+    {
+        return (string) ($this->manifest()['review_rev'] ?? '0');
+    }
+
+    /** حالة مصدر في manifest (draft | in_review | approved | suspended). الحالات القديمة من F2 (pending_review) بتتحوّل لـ draft. */
     public function sourceStatus(string $key): ?string
     {
         foreach ((array) ($this->manifest()['sources'] ?? []) as $s) {
             if (($s['key'] ?? null) === $key) {
-                return (string) ($s['status'] ?? 'pending_review');
+                return DeenReview::normalize($s['status'] ?? null);
             }
         }
+
         return null;
     }
 
-    /** المصدر متاح للتقديم؟ (لو require_approval شغّال لازم يكون approved). */
+    /** المصدر متاح للتقديم؟ (الموقوف دايمًا لأ؛ ولو require_approval شغّال لازم يكون approved). */
     public function sourceServable(string $key): bool
     {
         $st = $this->sourceStatus($key);
-        if ($st === null || $st === 'suspended') {
+        if ($st === null || $st === DeenReview::SUSPENDED) {
             return false;
         }
-        return !config('deen.require_approval') || $st === 'approved';
+
+        return !config('deen.require_approval') || $st === DeenReview::APPROVED;
+    }
+
+    /** كل المصادر دي لازم تكون متاحة (مثلًا النص + الفهرس). */
+    public function allServable(array $keys): bool
+    {
+        foreach ($keys as $k) {
+            if (!$this->sourceServable((string) $k)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * ينسخ حالات المراجعة من الداتا بيز في manifest.json (كتابة ذرية + قفل ملف). بيرجّع true لو الملف اتغيّر.
+     *
+     * @param array<string,string> $statuses [source_key => status]
+     */
+    public function writeStatuses(array $statuses): bool
+    {
+        $path = $this->file('quran/manifest.json');
+        if (!$path) {
+            return false;
+        }
+        $lock = @fopen($path . '.lock', 'c');
+        if ($lock) {
+            @flock($lock, LOCK_EX);
+        }
+        try {
+            $m = json_decode((string) file_get_contents($path), true);
+            if (!is_array($m)) {
+                return false;
+            }
+            $changed = false;
+            foreach ((array) ($m['sources'] ?? []) as $i => $s) {
+                $k = (string) ($s['key'] ?? '');
+                if ($k !== '' && isset($statuses[$k]) && ($s['status'] ?? null) !== $statuses[$k]) {
+                    $m['sources'][$i]['status'] = $statuses[$k];
+                    $changed = true;
+                }
+            }
+            if ($changed) {
+                $m['review_rev'] = (string) ((int) (microtime(true) * 1000));
+                $tmp = $path . '.tmp';
+                file_put_contents($tmp, json_encode($m, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+                rename($tmp, $path);
+            }
+
+            return $changed;
+        } finally {
+            if ($lock) {
+                @flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+            $this->forget();
+        }
     }
 
     /** تطبيع عربي للبحث: يشيل التشكيل والتطويل ويوحّد الألف والياء والهاء. */
@@ -78,6 +153,7 @@ class DeenStore
             'أ' => 'ا', 'إ' => 'ا', 'آ' => 'ا', 'ٱ' => 'ا', 'ى' => 'ي', 'ئ' => 'ي', 'ؤ' => 'و', 'ة' => 'ه', 'ی' => 'ي', 'ک' => 'ك',
         ]);
         $s = preg_replace('/\s+/u', ' ', $s) ?? $s;
+
         return trim($s);
     }
 }

@@ -110,8 +110,18 @@ class QuranImporter
         }
 
         $this->writeEnvelope($new . '/catalog.json', ['items' => $catalog]);
+
+        // F3: تسجيل المصادر في سجل المراجعة. المحتوى اللي بصمته ما اتغيّرتش بيحتفظ بحالته (معتمد يفضل معتمد)، والمتغيّر بيرجع مسودة.
+        if (DeenReviewService::tablesReady()) {
+            $map = app(DeenReviewService::class)->reconcile($sources, 'import', $opt['actor_id'] ?? null);
+            foreach ($sources as $i => $src) {
+                $sources[$i]['status'] = $map[$src['key']] ?? 'draft';
+            }
+        } else {
+            $this->say('NOTE: review tables are missing (run php artisan migrate) — all sources stay draft.');
+        }
         $version = substr(sha1(implode('|', array_map(fn ($s) => $s['sha256'], $sources))), 0, 12);
-        $manifest = ['version' => $version, 'generated_at' => gmdate('c'), 'ayah_count' => self::TOTAL_AYAHS, 'bismillah_stripped' => $stripped, 'sources' => $sources];
+        $manifest = ['version' => $version, 'generated_at' => gmdate('c'), 'ayah_count' => self::TOTAL_AYAHS, 'bismillah_stripped' => $stripped, 'review_rev' => (string) ((int) (microtime(true) * 1000)), 'sources' => $sources];
         File::put($new . '/manifest.json', json_encode($manifest, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
 
         // تبديل ذري: القديم يتنقل، الجديد ياخد مكانه، وبعدين القديم يتمسح.
@@ -353,8 +363,8 @@ class QuranImporter
             'source_url' => $c['source_url'] ?? '', 'license' => $c['license'] ?? '', 'license_url' => $c['license_url'] ?? '',
             'attribution' => $c['attribution'] ?? '', 'notice' => $c['notice'] ?? '',
             'sha256' => hash('sha256', $raw), 'items' => $count, 'fetched_at' => gmdate('c'),
-            // F3 هيحوّلها لـ approved / suspended بعد المراجعة الشرعية والقانونية.
-            'status' => 'pending_review',
+            // الحالة الفعلية بتتحدد من سجل المراجعة (DeenReviewService) قبل كتابة المانيفست.
+            'status' => 'draft',
         ];
     }
 }
