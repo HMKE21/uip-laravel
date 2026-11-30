@@ -161,6 +161,7 @@ return [
             'passkeys', 'scim_tokens', 'scim_identities', 'push_devices', 'user_social_accounts', 'github_connections', 'google_drive_connections',
             'dev_api_keys', 'dev_oauth_*', 'tenant_auth_settings', 'drive_share_visitors', 'blocked_devices', 'mail_accounts',
             '*_tokens', '*_secrets', '*_credentials', 'oauth_*',
+            'deen_sync_*', // F6: بيانات القسم الديني الخاصة (مشفّرة) مقصورة على صاحبها
         ],
         /** جداول بتتعرض وتتقري بس (سجلات تدقيق + داخليات المنصة). */
         'readonly_tables' => ['audit_logs', 'security_logs', 'login_events', 'mail_audit_logs', 'dev_request_logs', 'user_activity_events', 'content_safety_events', 'tenant_*', 'dev_*', 'provisioning_runs'],

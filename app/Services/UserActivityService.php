@@ -117,6 +117,10 @@ class UserActivityService
         if ($title === '') {
             return null;
         }
+        // F6 (خصوصية القسم الديني): نشاط المستخدم جوّه القسم الديني (صفحات + API) مبيتسجّلش خالص، لا من السيرفر ولا من المتصفح.
+        if (self::isDeenActivity($e)) {
+            return null;
+        }
 
         $at = null;
         if (isset($e['ts']) && is_numeric($e['ts'])) {
@@ -153,6 +157,19 @@ class UserActivityService
             'user_agent'  => $this->clip($ua, 255) ?: null,
             'details'     => $this->encodeDetails($e['details'] ?? null),
         ];
+    }
+
+    /** @param array<string,mixed> $e */
+    public static function isDeenActivity(array $e): bool
+    {
+        foreach (['path', 'url', 'endpoint'] as $k) {
+            $v = $e[$k] ?? null;
+            if (is_string($v) && $v !== '' && preg_match('~(^|/)deen(/|\?|#|$)~i', $v)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function clip($v, int $max): string

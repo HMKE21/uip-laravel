@@ -51,7 +51,7 @@ class DeenSyncService
         return $out;
     }
 
-    /** @return array{max_docs:int,max_push:int,page_size:int,tombstone_days:int} */
+    /** @return array{max_docs:int,max_push:int,page_size:int,tombstone_days:int,sensitive_tombstone_days:int} */
     public function limits(): array
     {
         $l = (array) config('deen_sync.limits', []);
@@ -61,6 +61,7 @@ class DeenSyncService
             'max_push'       => max(1, min(500, (int) ($l['max_push'] ?? 100))),
             'page_size'      => max(10, min(1000, (int) ($l['page_size'] ?? 200))),
             'tombstone_days' => max(1, (int) ($l['tombstone_days'] ?? 90)),
+            'sensitive_tombstone_days' => max(1, (int) ($l['sensitive_tombstone_days'] ?? 14)),
         ];
     }
 
@@ -286,11 +287,19 @@ class DeenSyncService
         ];
     }
 
-    /** يشيل المستندات المحذوفة (tombstones) الأقدم من tombstone_days. بيرجّع عددها. */
+    /** يشيل المستندات المحذوفة (tombstones) الأقدم من tombstone_days، والحساسة منها من sensitive_tombstone_days. بيرجّع عددها. */
     public function prune(): int
     {
-        return DB::table('deen_sync_docs')->where('deleted', true)
-            ->where('updated_at', '<', Carbon::now()->subDays($this->limits()['tombstone_days']))->delete();
+        $lim = $this->limits();
+        $sensitive = array_keys(array_filter($this->collections(), fn ($c) => $c['sensitive']));
+        $n = 0;
+        if ($sensitive !== []) {
+            $n += DB::table('deen_sync_docs')->where('deleted', true)->whereIn('collection', $sensitive)
+                ->where('updated_at', '<', Carbon::now()->subDays($lim['sensitive_tombstone_days']))->delete();
+        }
+
+        return $n + DB::table('deen_sync_docs')->where('deleted', true)
+            ->where('updated_at', '<', Carbon::now()->subDays($lim['tombstone_days']))->delete();
     }
 
     // ------------------------------------------------------------------ internals

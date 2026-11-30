@@ -121,6 +121,8 @@ class AccountLifecycleService
         });
 
         $this->revokeAccess($userId, 'account_deleted');
+        // F6: بيانات القسم الديني الخاصة (سجل العبادات والمزامنة) بتتمسح من السيرفر مع حذف الحساب، ومبترجعش مع الاسترجاع.
+        try { app(\App\Services\Deen\DeenPrivacyService::class)->eraseForDeletedAccount($userId); } catch (\Throwable $e) { report($e); }
         try { app(MessagingService::class)->announceAccountEvent($userId, 'account_deleted'); } catch (\Throwable $e) { report($e); }
         $this->notifyAccount($row, 'deleted', $actorId !== null && $actorId === $userId);
         $this->notifyUniversity($userId, $row, $kind, 'deleted');

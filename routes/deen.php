@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\DeenAdminController;
 use App\Http\Controllers\Api\DeenOfflineController;
+use App\Http\Controllers\Api\DeenPrivacyController;
 use App\Http\Controllers\Api\DeenQuranController;
 use App\Http\Controllers\Api\DeenReminderController;
 use App\Http\Controllers\Api\DeenSyncController;
@@ -40,6 +41,13 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::get('/changes', [DeenSyncController::class, 'changes'])->middleware('throttle:120,1');
         Route::post('/push', [DeenSyncController::class, 'push'])->middleware('throttle:120,1');
         Route::delete('/', [DeenSyncController::class, 'wipe'])->middleware('throttle:10,1');
+    });
+
+    // F6 — الخصوصية: ملخص اللي متخزّن، تصدير بيانات المستخدم، وحذف (سجل العبادات بس / كل حاجة). لصاحب الحساب فقط.
+    Route::prefix('privacy')->group(function () {
+        Route::get('/overview', [DeenPrivacyController::class, 'overview'])->middleware('throttle:60,1');
+        Route::get('/export', [DeenPrivacyController::class, 'export'])->middleware('throttle:6,1');
+        Route::post('/erase', [DeenPrivacyController::class, 'erase'])->middleware('throttle:10,1');
     });
 
     // F3 — لوحة الإدارة والمراجعة الشرعية. القراءة: deen.manage أو deen.review. التقديم/إعادة الفتح: deen.manage. الاعتماد/الرفض/الإيقاف: deen.review.

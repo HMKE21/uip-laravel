@@ -32,5 +32,7 @@ return [
         'page_size'      => 200,
         /** المستند المحذوف (tombstone) بيتشال نهائيًا بعد كام يوم (php artisan deen:sync-prune). */
         'tombstone_days' => (int) env('DEEN_SYNC_TOMBSTONE_DAYS', 90),
+        /** F6: المستند الحساس المحذوف (سجل العبادات/الأهداف/الختمات) بيتشال أسرع (مفتاحه ممكن يحمل تاريخ). */
+        'sensitive_tombstone_days' => (int) env('DEEN_SYNC_SENSITIVE_TOMBSTONE_DAYS', 14),
     ],
 ];

@@ -1,0 +1,218 @@
+<?php
+
+namespace App\Services\Deen;
+
+use App\Services\AuditLogService;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * قسم الدين — F6: الخصوصية. ملخص اللي متخزّن، تصدير بيانات المستخدم، وحذفها.
+ *
+ * المبادئ:
+ *  - كل حاجة مقصورة على صاحب الحساب (user_id من uip.auth). مفيش endpoint لأدمن يقرأ أو يصدّر بيانات مستخدم.
+ *  - سجل العبادات (المجموعات الحساسة) مخزّن مشفّر، ومحتاج موافقة منفصلة، ومتخفي من: سجل النشاط، الـ audit، مدير الداتا بيز، التصدير العام.
+ *  - الـ audit بيسجّل "حصل تصدير/حذف" بس، من غير أي محتوى.
+ *  - حذف سجل العبادات (scope=worship): المستندات بتتحوّل tombstones (إلا مع revoke أو لو المزامنة مقفولة فبيتمسح نهائي) عشان باقي الأجهزة تعرف وتمسح عندها، والـ tombstone الحساس بيتشال بعد
+ *    deen_sync.limits.sensitive_tombstone_days (الافتراضي 14 يوم). لو المزامنة مقفولة بيتمسح فورًا نهائيًا.
+ *  - حذف الكل (scope=all): نفس DeenSyncService::wipe (مسح نهائي + epoch) + مسح أي أحداث نشاط قديمة عن القسم الديني.
+ */
+class DeenPrivacyService
+{
+    public function __construct(private DeenSyncService $sync, private AuditLogService $audit)
+    {
+    }
+
+    /** @return list<string> أسماء المجموعات الحساسة (سجل العبادات والأهداف والختمات). */
+    public function sensitiveCollections(): array
+    {
+        return array_keys(array_filter($this->sync->collections(), fn ($c) => $c['sensitive']));
+    }
+
+    /** ملخص شفاف لصاحب الحساب: إيه متخزّن، إيه الحساس، مين يقدر يشوفه، وإمتى بيتمسح. */
+    public function overview(int $userId): array
+    {
+        $st = $this->sync->status($userId);
+        $sens = array_flip($this->sensitiveCollections());
+        $worshipDocs = 0;
+        $collections = [];
+        foreach ($st['collections'] as $c) {
+            $isSens = isset($sens[$c['name']]);
+            $worshipDocs += $isSens ? $c['docs'] : 0;
+            $collections[] = ['name' => $c['name'], 'sensitive' => $isSens, 'active' => $c['active'], 'docs' => $c['docs']];
+        }
+        $lim = $this->sync->limits();
+
+        return [
+            'sync_available'      => $st['available'],
+            'sync_enabled'        => $st['enabled'],
+            'sensitive_consent'   => $st['sensitive'],
+            'last_sync_at'        => $st['last_sync_at'],
+            'server_docs'         => $st['docs'],
+            'worship_docs'        => $worshipDocs,
+            'collections'         => $collections,
+            'guarantees'          => [
+                'server_stores_nothing_until_opt_in' => true,
+                'encrypted_at_rest'                  => true,
+                'visible_to_admins'                  => false,
+                'in_activity_log'                    => false,
+                'audit_log_has_content'              => false,
+                'reminders_on_server'                => false,
+            ],
+            'retention'           => ['tombstone_days' => $lim['tombstone_days'], 'sensitive_tombstone_days' => $lim['sensitive_tombstone_days']],
+        ];
+    }
+
+    /**
+     * تصدير كل بيانات المستخدم اللي على السيرفر (متفكّة التشفير) بصيغة JSON. المجموعات الحساسة بتتضمّن بس لو الموافقة شغّالة.
+     * بيقرأ على دفعات عشان الذاكرة. المستندات اللي مبقتش قابلة للفك (APP_KEY اتغيّر) بتتعدّ في unreadable.
+     */
+    public function export(int $userId, ?string $ip = null): array
+    {
+        $st = DB::table('deen_sync_state')->where('user_id', $userId)->first();
+        $enabled = (bool) ($st->enabled ?? false);
+        $sensitiveOk = $enabled && (bool) ($st->sensitive ?? false);
+        $defs = $this->sync->collections();
+        $allowed = array_keys(array_filter($defs, fn ($c) => !$c['sensitive'] || $sensitiveOk));
+
+        $data = [];
+        $counts = [];
+        $unreadable = 0;
+        foreach ($allowed as $name) {
+            $data[$name] = [];
+        }
+        if ($allowed !== []) {
+            DB::table('deen_sync_docs')->where('user_id', $userId)->where('deleted', false)->whereIn('collection', $allowed)
+                ->orderBy('id')->select(['id', 'collection', 'doc_key', 'payload', 'rev', 'client_updated_at'])
+                ->chunkById(500, function ($rows) use (&$data, &$unreadable) {
+                    foreach ($rows as $r) {
+                        $payload = $this->decode($r->payload);
+                        if ($payload === null) {
+                            $unreadable++;
+                            continue;
+                        }
+                        $data[$r->collection][] = ['key' => $r->doc_key, 'rev' => (int) $r->rev, 'client_updated_at' => (int) $r->client_updated_at, 'payload' => $payload];
+                    }
+                });
+        }
+        foreach ($data as $name => $docs) {
+            $counts[$name] = count($docs);
+        }
+        $this->audit->record($userId, 'deen.privacy.export', 'deen_sync', $userId, null, ['docs' => array_sum($counts)], $ip);
+
+        return [
+            'format'      => 'uipe-deen-export',
+            'version'     => 1,
+            'exported_at' => now()->toIso8601String(),
+            'sync'        => ['enabled' => $enabled, 'sensitive_consent' => $sensitiveOk, 'last_sync_at' => $st->last_sync_at ?? null],
+            'counts'      => $counts,
+            'unreadable'  => $unreadable,
+            'collections' => $data,
+            'note'        => 'Reminders are scheduled on your device only and are not stored on the server. Data saved only on your devices is not included here.',
+        ];
+    }
+
+    /**
+     * حذف سجل العبادات (المجموعات الحساسة) من السيرفر. $revoke=true بيلغي موافقة الحساس كمان ويمسح نهائي فورًا (يمنع رفع جديد).
+     *
+     * @return array{scope:string,deleted:int,revoked:bool}
+     */
+    public function eraseWorship(int $userId, bool $revoke = false, ?string $ip = null): array
+    {
+        $names = $this->sensitiveCollections();
+        $deleted = 0;
+        DB::transaction(function () use ($userId, $names, $revoke, &$deleted) {
+            $st = DB::table('deen_sync_state')->where('user_id', $userId)->lockForUpdate()->first();
+            if (!$st || $names === []) {
+                return;
+            }
+            $q = DB::table('deen_sync_docs')->where('user_id', $userId)->whereIn('collection', $names);
+            if (!$st->enabled || $revoke) {
+                // المزامنة مقفولة، أو المستخدم بيلغي الموافقة الحساسة: مسح نهائي فورًا (نفس سلوك DeenSyncService::settings).
+                $deleted = (int) (clone $q)->where('deleted', false)->count();
+                $q->delete();
+                if ($revoke) {
+                    DB::table('deen_sync_state')->where('user_id', $userId)->update(['sensitive' => false, 'updated_at' => now()]);
+                }
+
+                return;
+            }
+            $seq = (int) $st->seq;
+            foreach ((clone $q)->where('deleted', false)->orderBy('id')->get(['id', 'rev']) as $r) {
+                $seq++;
+                DB::table('deen_sync_docs')->where('id', $r->id)->update([
+                    'payload' => null, 'deleted' => true, 'rev' => (int) $r->rev + 1, 'seq' => $seq, 'device_id' => null, 'updated_at' => now(),
+                ]);
+                $deleted++;
+            }
+            DB::table('deen_sync_state')->where('user_id', $userId)->update(['seq' => $seq, 'updated_at' => now()]);
+        });
+        $this->audit->record($userId, 'deen.privacy.erase', 'deen_sync', $userId, null, ['scope' => 'worship', 'docs' => $deleted, 'revoked' => $revoke], $ip);
+
+        return ['scope' => 'worship', 'deleted' => $deleted, 'revoked' => $revoke];
+    }
+
+    /**
+     * حذف كل بيانات القسم الديني من السيرفر: مسح نهائي لكل المستندات + قفل المزامنة + epoch، ومسح أحداث النشاط القديمة عن القسم.
+     *
+     * @return array{scope:string,deleted:int,activity_events:int}
+     */
+    public function eraseAll(int $userId, ?string $ip = null): array
+    {
+        $docs = (int) DB::table('deen_sync_docs')->where('user_id', $userId)->count();
+        $this->sync->wipe($userId, $ip);
+        $events = $this->purgeActivity($userId);
+        $this->audit->record($userId, 'deen.privacy.erase', 'deen_sync', $userId, null, ['scope' => 'all', 'docs' => $docs], $ip);
+
+        return ['scope' => 'all', 'deleted' => $docs, 'activity_events' => $events];
+    }
+
+    /** يُنادى من AccountLifecycleService::delete — مسح صامت (من غير audit بمحتوى) لما الحساب يتحذف. */
+    public function eraseForDeletedAccount(int $userId): void
+    {
+        if (!Schema::hasTable('deen_sync_docs')) {
+            return;
+        }
+        DB::transaction(function () use ($userId) {
+            DB::table('deen_sync_docs')->where('user_id', $userId)->delete();
+            DB::table('deen_sync_state')->where('user_id', $userId)->delete();
+        });
+        $this->purgeActivity($userId);
+    }
+
+    /** أحداث النشاط القديمة (قبل F6) اللي بتخص القسم الديني. */
+    private function purgeActivity(int $userId): int
+    {
+        try {
+            if (!Schema::hasTable('user_activity_events')) {
+                return 0;
+            }
+
+            return (int) DB::table('user_activity_events')->where('user_id', $userId)->where(function ($w) {
+                $w->where('endpoint', 'like', '%/deen/%')->orWhere('endpoint', 'like', '%/deen')
+                    ->orWhere('url', 'like', '%/deen/%')->orWhere('url', 'like', '%/deen')
+                    ->orWhere('path', 'like', '%/deen/%')->orWhere('path', 'like', '%/deen');
+            })->delete();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return 0;
+        }
+    }
+
+    private function decode(?string $enc): ?array
+    {
+        if ($enc === null || $enc === '') {
+            return null;
+        }
+        try {
+            $d = json_decode(Crypt::decryptString($enc), true);
+
+            return is_array($d) ? $d : null;
+        } catch (DecryptException) {
+            return null;
+        }
+    }
+}
