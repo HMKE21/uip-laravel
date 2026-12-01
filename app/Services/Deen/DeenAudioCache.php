@@ -2,6 +2,7 @@
 
 namespace App\Services\Deen;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 
@@ -108,6 +109,73 @@ class DeenAudioCache
                 @unlink($dest . '.lock');
             }
         }
+    }
+
+    /**
+     * حجم ملف كل آية في السورة بالبايت (عشان شريط التقديم يعرف مدة السورة كلها من غير ما يحمّل الملفات).
+     * الحجم من الكاش على الديسك لو الملف موجود، وإلا من HEAD على المصدر (بالتوازي) ويتحفظ في كاش لارافل.
+     * ميزانية وقت قصيرة: اللي ما لحقش يرجع null ويتكمّل في الطلب الجاي.
+     *
+     * @return array<int,int|null> [رقم الآية => الحجم]
+     */
+    public function sizes(string $reciterId, string $folder, int $surah, float $budgetSeconds = 18.0): array
+    {
+        $n = (int) self::ayahCount($surah);
+        $out = [];
+        $missing = [];
+        for ($a = 1; $a <= $n; $a++) {
+            $hit = $this->cached($reciterId, $surah, $a);
+            if ($hit !== null) {
+                $out[$a] = (int) filesize($hit);
+                continue;
+            }
+            $known = Cache::get($this->sizeKey($reciterId, $surah, $a));
+            if (is_int($known) && $known > 0) {
+                $out[$a] = $known;
+                continue;
+            }
+            $out[$a] = null;
+            $missing[] = $a;
+        }
+        if (!$missing || !preg_match('/^[A-Za-z0-9._-]{3,80}$/', $folder) || str_contains($folder, '..') || !DeenDomains::validCode($reciterId)) {
+            return $out;
+        }
+        $started = microtime(true);
+        foreach (array_chunk($missing, 20) as $chunk) {
+            if (microtime(true) - $started > $budgetSeconds) {
+                break;
+            }
+            try {
+                $responses = Http::pool(function ($pool) use ($chunk, $folder, $surah) {
+                    $reqs = [];
+                    foreach ($chunk as $a) {
+                        $reqs[] = $pool->as((string) $a)->timeout(8)->withHeaders(['User-Agent' => 'UIPE-Deen'])->head($this->upstreamUrl($folder, $surah, $a));
+                    }
+
+                    return $reqs;
+                });
+            } catch (\Throwable $e) {
+                break;
+            }
+            foreach ($chunk as $a) {
+                $r = $responses[(string) $a] ?? null;
+                if (!is_object($r) || !method_exists($r, 'successful') || !$r->successful()) {
+                    continue;
+                }
+                $len = (int) $r->header('Content-Length');
+                if ($len >= 1024 && $len <= (int) config('deen_audio.max_bytes', 8 * 1024 * 1024)) {
+                    $out[$a] = $len;
+                    Cache::put($this->sizeKey($reciterId, $surah, $a), $len, now()->addDays(90));
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    private function sizeKey(string $reciterId, int $surah, int $ayah): string
+    {
+        return 'deen_audio_size:' . $reciterId . ':' . $surah . ':' . $ayah;
     }
 
     /** ملف mp3 فعلًا؟ (وسم ID3 أو بداية إطار MPEG). بيمنع تخزين صفحة خطأ HTML على إنها صوت. */

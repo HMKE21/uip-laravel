@@ -13,6 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * قسم الدين — بند 2: التلاوات الصوتية.
  *   GET /api/v1/deen/audio/catalog              القرّاء المتاحين (المعتمدين لو require_approval) + السرعات وخيارات التكرار
+ *   GET /api/v1/deen/audio/{reciter}/{s}/timeline  مدة كل آية في السورة (تقدير من حجم الملف ÷ معدل البت) لشريط التقديم
  *   GET /api/v1/deen/audio/{reciter}/{s}/{a}    ملف الآية (mp3، بيدعم Range) — من كاش السيرفر، وأول مرة بيتجاب من المصدر
  * الملف بيتقدّم من عندنا (مش من المصدر الخارجي) عشان المصادقة والتحميل أوفلاين والـ CSP تفضل زي باقي القسم.
  */
@@ -83,6 +84,52 @@ class DeenAudioController extends Controller
         ], false, null, false, false);
         $res->setEtag(md5($reciter . '|' . $s . '|' . $a . '|' . (int) @filesize($path) . '|' . $this->store->domainReviewRev(DeenDomains::AUDIO)));
         $res->isNotModified($request);
+
+        return $res;
+    }
+
+    /** مدة كل آية في السورة بالثواني — بتتقدّر من حجم الملف (mp3 ثابت المعدل) فمفيش تحميل للصوت. الفرونت بيصحّحها بالمدة الفعلية لما الآية تشتغل. */
+    public function timeline(Request $request, string $reciter, int $s): Response
+    {
+        if (!config('deen_audio.enabled')) {
+            return $this->apiError('Recitations are not available.', ['code' => 'deen_audio_disabled'], 404);
+        }
+        $key = DeenDomains::validCode($reciter) ? DeenDomains::audioKey($reciter) : '';
+        if ($key === '' || !$this->store->sourceServable($key)) {
+            return $this->apiError('This recitation is not available.', ['code' => 'deen_source_unavailable'], 404);
+        }
+        $max = DeenAudioCache::ayahCount($s);
+        if ($max === null) {
+            return $this->apiError('Surah not found.', null, 404);
+        }
+        $folder = (string) ($this->store->sourceEntry($key)['folder'] ?? '');
+        $bitrate = 0;
+        foreach ((array) config('deen_audio.reciters', []) as $r) {
+            if (($r['id'] ?? '') === $reciter) {
+                $bitrate = (int) ($r['bitrate'] ?? 0);
+                break;
+            }
+        }
+        if ($bitrate <= 0) {
+            $bitrate = (int) (((array) ($this->store->sourceEntry($key)['meta'] ?? []))['bitrate'] ?? 0);
+        }
+        if ($bitrate <= 0) {
+            return $this->apiError('The timeline is not available for this reciter.', ['code' => 'deen_audio_unavailable'], 404);
+        }
+        $sizes = $this->cache->sizes($reciter, $folder, $s);
+        $durations = [];
+        $complete = true;
+        for ($a = 1; $a <= $max; $a++) {
+            $b = $sizes[$a] ?? null;
+            if ($b === null) {
+                $durations[] = null;
+                $complete = false;
+            } else {
+                $durations[] = round(($b * 8) / ($bitrate * 1000), 2);
+            }
+        }
+        $res = $this->apiSuccess(['reciter' => $reciter, 's' => $s, 'bitrate' => $bitrate, 'durations' => $durations, 'complete' => $complete]);
+        $res->header('Cache-Control', $complete ? $this->cacheControl() : 'private, max-age=20');
 
         return $res;
     }

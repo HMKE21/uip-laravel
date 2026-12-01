@@ -38,6 +38,8 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
     // بند 2 — التلاوات الصوتية: كتالوج القرّاء + ملف الآية (من كاش السيرفر، بيدعم Range). الحد عالي عشان التكرار والتشغيل المتتابع.
     Route::prefix('audio')->group(function () {
         Route::get('/catalog', [DeenAudioController::class, 'catalog'])->middleware('throttle:60,1');
+        Route::get('/{reciter}/{s}/timeline', [DeenAudioController::class, 'timeline'])
+            ->where(['reciter' => '[a-z0-9][a-z0-9-]{1,38}', 's' => '[0-9]{1,3}'])->middleware('throttle:60,1');
         Route::get('/{reciter}/{s}/{a}', [DeenAudioController::class, 'ayah'])
             ->where(['reciter' => '[a-z0-9][a-z0-9-]{1,38}', 's' => '[0-9]{1,3}', 'a' => '[0-9]{1,3}'])->middleware('throttle:600,1');
     });
