@@ -387,6 +387,24 @@ class DeenReviewService
 
             return ['topics_count' => count($topics), 'index' => $i, 'topic' => $topics[$i - 1] ?? null];
         }
+        if ($type === 'guide') {
+            // n = رقم القسم (من 1): القسم كامل بفقراته ومراجعه + البيانات المنظّمة للدليل (النصاب، الأيام…).
+            $gj = json_decode((string) file_get_contents($p), true);
+            $secs = (array) ($gj['data']['sections'] ?? []);
+            $i = max(1, min(max(1, count($secs)), $n));
+
+            return ['sections_count' => count($secs), 'index' => $i, 'data' => $gj['data']['data'] ?? null, 'section' => $secs[$i - 1] ?? null];
+        }
+        if ($type === 'quiz') {
+            // n = رقم الصفحة (20 سؤال في الصفحة): السؤال والخيارات والإجابة الصحيحة والتعليل.
+            $qj = json_decode((string) file_get_contents($p), true);
+            $qs = (array) ($qj['data']['questions'] ?? []);
+            $per = 20;
+            $pages = max(1, (int) ceil(count($qs) / $per));
+            $i = max(1, min($pages, $n));
+
+            return ['count' => count($qs), 'levels' => $qj['data']['levels'] ?? null, 'pages' => $pages, 'index' => $i, 'questions' => array_slice($qs, ($i - 1) * $per, $per)];
+        }
         $j = json_decode((string) file_get_contents($p), true);
         $data = is_array($j) ? ($j['data'] ?? $j) : [];
         if (isset($data['categories']) && is_array($data['categories'])) {

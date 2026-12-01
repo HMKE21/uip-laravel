@@ -175,4 +175,35 @@ return [
         'ayahs' => [[94, 5], [13, 28], [93, 3], [65, 3], [39, 53], [3, 139], [20, 46], [29, 69], [40, 60], [9, 40], [94, 6], [18, 10], [2, 152], [2, 286]],
         'dhikr_max_chars' => 240,
     ],
+
+    /** أقصى عدد آيات بتتحمّل نصها في فقرة آية واحدة داخل الأدلة (?ayahs=1). */
+    'resolve_ayahs_max' => 40,
+
+    /**
+     * بند 10: رمضان والمواسم. كل ملف بيرجّع ['guides' => [code => دليل]] (+ الترخيص والإسناد على مستوى الملف).
+     * البناء: php artisan deen:build-guides --domain=seasons. كل دليل = مصدر مراجعة مستقل (seasons-<code>).
+     */
+    'seasons' => [
+        'files'  => ['database/deen/seasons.php'],
+        'limits' => ['max_sections' => 40, 'max_blocks' => 60],
+    ],
+
+    /** بند 11: دروس التجويد (دليل بنفس الشكل). البناء: php artisan deen:build-guides --domain=learn */
+    'learn' => [
+        'files'  => ['database/deen/learn/tajweed.php'],
+        'limits' => ['max_sections' => 40, 'max_blocks' => 60],
+    ],
+
+    /**
+     * بند 11: الاختبارات. كل ملف = مجموعة أسئلة (['set' => code, 'name_ar' => …, 'questions' => [...]]) ومصدر مراجعة مستقل (quiz-<set>).
+     * min_questions: أقل عدد أسئلة لمجموعة (حماية من ملف ناقص). السؤال اليومي بيتختار من المجموعات المتاحة بترتيب ثابت حسب التاريخ.
+     * البناء: php artisan deen:build-quiz
+     */
+    'quiz' => [
+        'files' => [
+            'database/deen/quiz/tajweed.php', 'database/deen/quiz/quran.php',
+            'database/deen/quiz/seerah.php', 'database/deen/quiz/fiqh.php',
+        ],
+        'min_questions' => 10,
+    ],
 ];

@@ -56,7 +56,7 @@ class DeenHomeService
         return [
             'date'    => $date,
             'modules' => $this->modules(),
-            'daily'   => ['ayah' => $this->dailyAyah($date), 'dhikr' => $this->dailyDhikr($date), 'hadith' => $this->dailyHadith($date)],
+            'daily'   => ['ayah' => $this->dailyAyah($date), 'dhikr' => $this->dailyDhikr($date), 'hadith' => $this->dailyHadith($date), 'quiz' => (new DeenQuizService($this->store))->daily($date)],
         ];
     }
 
@@ -92,6 +92,16 @@ class DeenHomeService
                 $knowledge[] = (string) ($s['code'] ?? substr($k, 10));
             }
         }
+        $guides = [];
+        foreach ([DeenDomains::SEASONS, DeenDomains::LEARN, DeenDomains::QUIZ] as $d) {
+            $guides[$d] = [];
+            foreach ((array) ($this->store->manifestOf($d)['sources'] ?? []) as $s) {
+                $k = (string) ($s['key'] ?? '');
+                if ($k !== '' && $this->store->sourceServable($k)) {
+                    $guides[$d][] = (string) ($s['code'] ?? substr($k, strlen($d) + 1));
+                }
+            }
+        }
         $cat = DeenReminderCatalog::fromConfig();
 
         return [
@@ -101,6 +111,10 @@ class DeenHomeService
             // بند 8 و9: كتب الحديث المتاحة وأقسام المعرفة المتاحة (كل واحد بيتراجع لوحده).
             'hadith'    => ['available' => $hadith !== [], 'codes' => $hadith],
             'knowledge' => ['available' => $knowledge !== [], 'sections' => $knowledge],
+            // بند 10 و11: أدلة المواسم (زكاة/صيام/رمضان/حج) ودروس التعلم (تجويد) ومجموعات الاختبارات المتاحة.
+            'seasons'   => ['available' => $guides[DeenDomains::SEASONS] !== [], 'codes' => $guides[DeenDomains::SEASONS]],
+            'learn'     => ['available' => $guides[DeenDomains::LEARN] !== [], 'codes' => $guides[DeenDomains::LEARN]],
+            'quiz'      => ['available' => $guides[DeenDomains::QUIZ] !== [], 'sets' => $guides[DeenDomains::QUIZ]],
             'tasbih'    => ['available' => $this->tool(DeenDomains::TOOLS_TASBIH)],
             'prayer'    => ['available' => $this->tool(DeenDomains::TOOLS_PRAYER)],
             'occasions' => ['available' => $this->tool(DeenDomains::TOOLS_OCCASIONS)],

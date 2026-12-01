@@ -27,11 +27,11 @@ class DeenOfflineController extends Controller
 
     public function manifest(Request $request): Response
     {
-        $domainsReady = array_filter([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS, DeenDomains::HADITH, DeenDomains::KNOWLEDGE], fn ($d) => $this->store->domainReady($d));
+        $domainsReady = array_filter([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS, DeenDomains::HADITH, DeenDomains::KNOWLEDGE, DeenDomains::SEASONS, DeenDomains::LEARN, DeenDomains::QUIZ], fn ($d) => $this->store->domainReady($d));
         if (!$this->store->ready() && !$domainsReady) {
             return $this->apiError('Deen content is not available yet.', ['code' => 'deen_not_ready'], 503);
         }
-        $etag = md5($this->rev() . '|offline|3');
+        $etag = md5($this->rev() . '|offline|4');
         // 304 قبل ما نعدّ الملفات.
         $probe = response('')->setEtag($etag);
         $probe->headers->set('Cache-Control', $this->cacheControl());
@@ -50,7 +50,7 @@ class DeenOfflineController extends Controller
     private function rev(): string
     {
         $parts = [$this->store->version() . '.' . $this->store->reviewRev()];
-        foreach ([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS, DeenDomains::HADITH, DeenDomains::KNOWLEDGE] as $d) {
+        foreach ([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS, DeenDomains::HADITH, DeenDomains::KNOWLEDGE, DeenDomains::SEASONS, DeenDomains::LEARN, DeenDomains::QUIZ] as $d) {
             $parts[] = $this->store->domainVersion($d) . '.' . $this->store->domainReviewRev($d);
         }
 
@@ -108,7 +108,7 @@ class DeenOfflineController extends Controller
             ];
         }
 
-        return array_merge($packs, $this->adhkarPacks(), $this->toolsPacks(), $this->hadithPacks(), $this->knowledgePacks(), $this->audioPacks());
+        return array_merge($packs, $this->adhkarPacks(), $this->toolsPacks(), $this->hadithPacks(), $this->knowledgePacks(), $this->guidePacks(), $this->quizPacks(), $this->audioPacks());
     }
 
     /** أذكار: ملف bundle واحد لكل مجموعة متاحة. @return list<array<string,mixed>> */
@@ -221,6 +221,58 @@ class DeenOfflineController extends Controller
                 'name_ar' => (string) ($s['name_ar'] ?? $code), 'name_en' => (string) ($s['name_en'] ?? $code),
                 'version' => $this->domainRev(DeenDomains::KNOWLEDGE, $key), 'bytes' => $bytes,
                 'files' => [['path' => "knowledge/{$code}/bundle", 'bytes' => $bytes]], 'series' => null,
+            ];
+        }
+
+        return $out;
+    }
+
+    /** أدلة المواسم والتعلم: حزمة لكل دليل متاح (bundle واحد فيه الدليل كله + بياناته المنظّمة). @return list<array<string,mixed>> */
+    private function guidePacks(): array
+    {
+        $out = [];
+        foreach (DeenDomains::GUIDES as $domain) {
+            foreach ((array) ($this->store->manifestOf($domain)['sources'] ?? []) as $s) {
+                $key = (string) ($s['key'] ?? '');
+                $code = (string) ($s['code'] ?? substr($key, strlen($domain) + 1));
+                if ($key === '' || !DeenDomains::validContentCode($code) || !$this->store->sourceServable($key)) {
+                    continue;
+                }
+                $bytes = $this->size("{$domain}/{$code}/bundle.json");
+                if ($bytes === null) {
+                    continue;
+                }
+                $out[] = [
+                    'id' => "{$domain}:{$code}", 'type' => $domain, 'code' => $code,
+                    'name_ar' => (string) ($s['name_ar'] ?? $code), 'name_en' => (string) ($s['name_en'] ?? $code),
+                    'version' => $this->domainRev($domain, $key), 'bytes' => $bytes,
+                    'files' => [['path' => "{$domain}/{$code}/bundle", 'bytes' => $bytes]], 'series' => null,
+                ];
+            }
+        }
+
+        return $out;
+    }
+
+    /** اختبارات: حزمة لكل مجموعة أسئلة متاحة (الأسئلة بإجاباتها وتعليلها، فالتصحيح بيشتغل أوفلاين). @return list<array<string,mixed>> */
+    private function quizPacks(): array
+    {
+        $out = [];
+        foreach ((array) ($this->store->manifestOf(DeenDomains::QUIZ)['sources'] ?? []) as $s) {
+            $key = (string) ($s['key'] ?? '');
+            $code = (string) ($s['code'] ?? substr($key, 5));
+            if ($key === '' || !DeenDomains::validContentCode($code) || !$this->store->sourceServable($key)) {
+                continue;
+            }
+            $bytes = $this->size("quiz/{$code}/questions.json");
+            if ($bytes === null) {
+                continue;
+            }
+            $out[] = [
+                'id' => "quiz:{$code}", 'type' => 'quiz', 'code' => $code,
+                'name_ar' => (string) ($s['name_ar'] ?? $code), 'name_en' => (string) ($s['name_en'] ?? $code),
+                'version' => $this->domainRev(DeenDomains::QUIZ, $key), 'bytes' => $bytes,
+                'files' => [['path' => "quiz/{$code}", 'bytes' => $bytes]], 'series' => null,
             ];
         }
 

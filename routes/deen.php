@@ -7,7 +7,10 @@ use App\Http\Controllers\Api\DeenHadithController;
 use App\Http\Controllers\Api\DeenHomeController;
 use App\Http\Controllers\Api\DeenKnowledgeController;
 use App\Http\Controllers\Api\DeenOfflineController;
+use App\Http\Controllers\Api\DeenLearnController;
 use App\Http\Controllers\Api\DeenPrivacyController;
+use App\Http\Controllers\Api\DeenQuizController;
+use App\Http\Controllers\Api\DeenSeasonsController;
 use App\Http\Controllers\Api\DeenQuranController;
 use App\Http\Controllers\Api\DeenReminderController;
 use App\Http\Controllers\Api\DeenSyncController;
@@ -80,6 +83,27 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::get('/{section}/bundle', [DeenKnowledgeController::class, 'bundle'])->where('section', '[a-z0-9][a-z0-9-]{1,38}')->middleware('throttle:20,1');
         Route::get('/{section}/entry/{id}', [DeenKnowledgeController::class, 'entry'])
             ->where(['section' => '[a-z0-9][a-z0-9-]{1,38}', 'id' => '[a-z0-9][a-z0-9-]{1,59}'])->middleware('throttle:300,1');
+    });
+
+    // بند 10 و11 — أدلة المحتوى: المواسم (الزكاة، الصيام، رمضان، الحج والعمرة) ودروس التعلم (التجويد). نفس الـ endpoints والبحث لكل دليل؛ كل دليل مصدر مراجعة مستقل.
+    foreach (['seasons' => DeenSeasonsController::class, 'learn' => DeenLearnController::class] as $guidePrefix => $guideController) {
+        Route::prefix($guidePrefix)->group(function () use ($guideController) {
+            $code = '[a-z0-9][a-z0-9-]{1,38}';
+            Route::get('/catalog', [$guideController, 'catalog'])->middleware('throttle:60,1');
+            Route::get('/search', [$guideController, 'search'])->middleware('throttle:40,1');
+            Route::get('/{code}/index', [$guideController, 'index'])->where('code', $code)->middleware('throttle:120,1');
+            Route::get('/{code}/data', [$guideController, 'data'])->where('code', $code)->middleware('throttle:120,1');
+            Route::get('/{code}/bundle', [$guideController, 'bundle'])->where('code', $code)->middleware('throttle:20,1');
+            Route::get('/{code}/section/{id}', [$guideController, 'section'])
+                ->where(['code' => $code, 'id' => '[a-z0-9][a-z0-9-]{1,59}'])->middleware('throttle:300,1');
+        });
+    }
+
+    // بند 11 — الاختبارات والسؤال اليومي (التصحيح على الجهاز، مفيش نتائج بتتخزّن على السيرفر).
+    Route::prefix('quiz')->group(function () {
+        Route::get('/catalog', [DeenQuizController::class, 'catalog'])->middleware('throttle:60,1');
+        Route::get('/daily', [DeenQuizController::class, 'daily'])->middleware('throttle:60,1');
+        Route::get('/{set}', [DeenQuizController::class, 'set'])->where('set', '[a-z0-9][a-z0-9-]{1,38}')->middleware('throttle:120,1');
     });
 
     // بند 4 و5 و7 — الأدوات: السبحة، معطيات حساب المواقيت والقبلة والهجري، المناسبات (الحساب نفسه على الجهاز).
