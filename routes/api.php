@@ -3185,3 +3185,6 @@ require __DIR__ . '/developer.php';
 
 // White-label tenancy (الخطوة 4) — ميزات كل عميل: طلب من العميل + موافقة أدمن المنصة
 require __DIR__ . '/tenant_features.php';
+
+// UIPE Bot — شات الموقع + Telegram + إدارة قاعدة المعرفة (/api/v1/bot/*, /api/v1/admin/bot/*)
+require __DIR__ . '/bot.php';
