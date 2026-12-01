@@ -10,6 +10,7 @@ namespace App\Services\Deen;
  *   tools  → tools/manifest.json   (بند 4 و5 و7: السبحة، طرق حساب المواقيت، المناسبات الهجرية، كتالوج العبادات)
  *   hadith → hadith/manifest.json  (بند 8: مكتبة الحديث — مصدر لكل كتاب: hadith-bukhari / hadith-muslim …)
  *   knowledge → knowledge/manifest.json (بند 9: المعرفة الإسلامية — مصدر لكل قسم: knowledge-fiqh / -seerah / -prophets / -history)
+ *   library → library/manifest.json (بند 12: المكتبة الإسلامية — مصدر لكل رف: library-books / library-audio / library-radio)
  *   seasons → seasons/manifest.json (بند 10)   learn → learn/manifest.json (بند 11: دروس)   quiz → quiz/manifest.json (بند 11: مجموعات أسئلة)
  * مفتاح المصدر بيبدأ باسم المجال (quran-… / audio-… / adhkar-… / tools-… / hadith-… / knowledge-…) فنعرف المجال من المفتاح من غير استعلام.
  * كل مصدر في أي مجال بيمشي على نفس سير المراجعة الشرعية (F3) ونفس بوابة التقديم (DeenStore::sourceServable).
@@ -26,7 +27,12 @@ final class DeenDomains
     public const LEARN = 'learn';       // بند 11: أدلة التعلم (learn-tajweed)
     public const QUIZ = 'quiz';         // بند 11: الاختبارات (مصدر لكل مجموعة أسئلة: quiz-tajweed / -quran / -seerah / -fiqh)
 
-    public const ALL = [self::QURAN, self::AUDIO, self::ADHKAR, self::TOOLS, self::HADITH, self::KNOWLEDGE, self::SEASONS, self::LEARN, self::QUIZ];
+    public const LIBRARY = 'library';   // بند 12: المكتبة الإسلامية (كتب + صوتيات + إذاعة)
+
+    public const ALL = [self::QURAN, self::AUDIO, self::ADHKAR, self::TOOLS, self::HADITH, self::KNOWLEDGE, self::SEASONS, self::LEARN, self::QUIZ, self::LIBRARY];
+
+    /** رفوف المكتبة (كل رف مصدر مراجعة مستقل). */
+    public const SHELVES = ['books', 'audio', 'radio'];
 
     /** المجالات اللي بنفس شكل الدليل (أقسام + فقرات + مراجع). */
     public const GUIDES = [self::SEASONS, self::LEARN];
@@ -86,6 +92,12 @@ final class DeenDomains
     public static function quizKey(string $set): string
     {
         return 'quiz-' . $set;
+    }
+
+    /** بند 12: مصدر رف في المكتبة (library-books / library-audio / library-radio). */
+    public static function libraryKey(string $shelf): string
+    {
+        return 'library-' . $shelf;
     }
 
     /** كود دليل/مجموعة أسئلة (بيدخل في مسار ملف). */

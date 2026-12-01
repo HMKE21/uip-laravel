@@ -27,11 +27,11 @@ class DeenOfflineController extends Controller
 
     public function manifest(Request $request): Response
     {
-        $domainsReady = array_filter([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS, DeenDomains::HADITH, DeenDomains::KNOWLEDGE, DeenDomains::SEASONS, DeenDomains::LEARN, DeenDomains::QUIZ], fn ($d) => $this->store->domainReady($d));
+        $domainsReady = array_filter([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS, DeenDomains::HADITH, DeenDomains::KNOWLEDGE, DeenDomains::SEASONS, DeenDomains::LEARN, DeenDomains::QUIZ, DeenDomains::LIBRARY], fn ($d) => $this->store->domainReady($d));
         if (!$this->store->ready() && !$domainsReady) {
             return $this->apiError('Deen content is not available yet.', ['code' => 'deen_not_ready'], 503);
         }
-        $etag = md5($this->rev() . '|offline|4');
+        $etag = md5($this->rev() . '|offline|5');
         // 304 قبل ما نعدّ الملفات.
         $probe = response('')->setEtag($etag);
         $probe->headers->set('Cache-Control', $this->cacheControl());
@@ -50,7 +50,7 @@ class DeenOfflineController extends Controller
     private function rev(): string
     {
         $parts = [$this->store->version() . '.' . $this->store->reviewRev()];
-        foreach ([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS, DeenDomains::HADITH, DeenDomains::KNOWLEDGE, DeenDomains::SEASONS, DeenDomains::LEARN, DeenDomains::QUIZ] as $d) {
+        foreach ([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS, DeenDomains::HADITH, DeenDomains::KNOWLEDGE, DeenDomains::SEASONS, DeenDomains::LEARN, DeenDomains::QUIZ, DeenDomains::LIBRARY] as $d) {
             $parts[] = $this->store->domainVersion($d) . '.' . $this->store->domainReviewRev($d);
         }
 
@@ -108,7 +108,7 @@ class DeenOfflineController extends Controller
             ];
         }
 
-        return array_merge($packs, $this->adhkarPacks(), $this->toolsPacks(), $this->hadithPacks(), $this->knowledgePacks(), $this->guidePacks(), $this->quizPacks(), $this->audioPacks());
+        return array_merge($packs, $this->adhkarPacks(), $this->toolsPacks(), $this->hadithPacks(), $this->knowledgePacks(), $this->guidePacks(), $this->quizPacks(), $this->libraryPacks(), $this->audioPacks());
     }
 
     /** أذكار: ملف bundle واحد لكل مجموعة متاحة. @return list<array<string,mixed>> */
@@ -273,6 +273,40 @@ class DeenOfflineController extends Controller
                 'name_ar' => (string) ($s['name_ar'] ?? $code), 'name_en' => (string) ($s['name_en'] ?? $code),
                 'version' => $this->domainRev(DeenDomains::QUIZ, $key), 'bytes' => $bytes,
                 'files' => [['path' => "quiz/{$code}", 'bytes' => $bytes]], 'series' => null,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * المكتبة: حزمة لكل كتاب نصي متاح (الكتاب كله في ملف واحد). الصوتيات والإذاعات روابط خارجية فمفيهاش أوفلاين.
+     * الرف لازم يكون معتمد (library-books)، والكتاب بيتقرا من كتالوج الرف.
+     * @return list<array<string,mixed>>
+     */
+    private function libraryPacks(): array
+    {
+        $key = DeenDomains::libraryKey('books');
+        if (!$this->store->domainReady(DeenDomains::LIBRARY) || !$this->store->sourceServable($key)) {
+            return [];
+        }
+        $p = $this->store->file('library/books/catalog.json');
+        $cj = $p ? json_decode((string) file_get_contents($p), true) : null;
+        $out = [];
+        foreach ((array) ($cj['data']['items'] ?? []) as $b) {
+            $id = (string) ($b['id'] ?? '');
+            if (($b['kind'] ?? '') !== 'text' || !DeenDomains::validCode($id)) {
+                continue;
+            }
+            $bytes = $this->size("library/books/{$id}/bundle.json");
+            if ($bytes === null) {
+                continue;
+            }
+            $out[] = [
+                'id' => "library-book:{$id}", 'type' => 'library-book', 'code' => $id,
+                'name_ar' => (string) ($b['title_ar'] ?? $id), 'name_en' => (string) (($b['title_en'] ?? '') !== '' ? $b['title_en'] : ($b['title_ar'] ?? $id)),
+                'version' => $this->domainRev(DeenDomains::LIBRARY, $key), 'bytes' => $bytes,
+                'files' => [['path' => "library/books/{$id}/bundle", 'bytes' => $bytes]], 'series' => null,
             ];
         }
 

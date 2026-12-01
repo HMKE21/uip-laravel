@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\DeenHomeController;
 use App\Http\Controllers\Api\DeenKnowledgeController;
 use App\Http\Controllers\Api\DeenOfflineController;
 use App\Http\Controllers\Api\DeenLearnController;
+use App\Http\Controllers\Api\DeenLibraryController;
 use App\Http\Controllers\Api\DeenPrivacyController;
 use App\Http\Controllers\Api\DeenQuizController;
 use App\Http\Controllers\Api\DeenSeasonsController;
@@ -104,6 +105,19 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::get('/catalog', [DeenQuizController::class, 'catalog'])->middleware('throttle:60,1');
         Route::get('/daily', [DeenQuizController::class, 'daily'])->middleware('throttle:60,1');
         Route::get('/{set}', [DeenQuizController::class, 'set'])->where('set', '[a-z0-9][a-z0-9-]{1,38}')->middleware('throttle:120,1');
+    });
+
+    // بند 12 — المكتبة الإسلامية: كتب (نص أو روابط) + صوتيات (روابط مباشرة) + إذاعات (بث مباشر). كل رف مصدر مراجعة مستقل. /search قبل /{shelf}/catalog.
+    Route::prefix('library')->group(function () {
+        $id = '[a-z0-9][a-z0-9-]{1,38}';
+        Route::get('/catalog', [DeenLibraryController::class, 'catalog'])->middleware('throttle:60,1');
+        Route::get('/search', [DeenLibraryController::class, 'search'])->middleware('throttle:40,1');
+        Route::get('/{shelf}/catalog', [DeenLibraryController::class, 'shelfCatalog'])->where('shelf', 'books|audio|radio')->middleware('throttle:60,1');
+        Route::get('/books/{id}/index', [DeenLibraryController::class, 'bookIndex'])->where('id', $id)->middleware('throttle:120,1');
+        Route::get('/books/{id}/bundle', [DeenLibraryController::class, 'bookBundle'])->where('id', $id)->middleware('throttle:20,1');
+        Route::get('/books/{id}/chapter/{cid}', [DeenLibraryController::class, 'bookChapter'])
+            ->where(['id' => $id, 'cid' => '[a-z0-9][a-z0-9-]{1,59}'])->middleware('throttle:300,1');
+        Route::get('/audio/{id}', [DeenLibraryController::class, 'series'])->where('id', $id)->middleware('throttle:120,1');
     });
 
     // بند 4 و5 و7 — الأدوات: السبحة، معطيات حساب المواقيت والقبلة والهجري، المناسبات (الحساب نفسه على الجهاز).

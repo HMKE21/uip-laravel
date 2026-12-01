@@ -206,4 +206,45 @@ return [
         ],
         'min_questions' => 10,
     ],
+
+    /**
+     * بند 12: المكتبة الإسلامية — ثلاثة رفوف، كل رف مصدر مراجعة مستقل (library-books / library-audio / library-radio).
+     *   books  كتب: نص كامل (فصول بنفس فقرات الأدلة) للكتب المسموح بنشرها، أو كتاب «مرجعي» بروابط خارجية فقط. الكتاب النصي لازم ليه ترخيص ومرجع/طبعة.
+     *   audio  صوتيات: سلاسل حلقات بروابط مباشرة لصاحب الحق (مفيش ملفات صوت بتتخزّن عندنا). الرابط https وعلى مضيف من audio_hosts.
+     *   radio  إذاعات: بث مباشر https (الرابط لازم يكون عام، مش IP ولا localhost). radio_hosts فاضية = أي مضيف عام؛ املاها لو عايز قائمة بيضا.
+     * كل ملف بيرجّع ['license' => …, 'attribution' => …, 'books'|'series'|'stations' => [...]]. البناء: php artisan deen:build-library
+     * ⚠ الروابط ما بتتجرّبش وقت البناء (مفيش اتصال)، فالمراجع لازم يتأكد إنها شغّالة وإن الترخيص بيسمح قبل الاعتماد.
+     */
+    'library' => [
+        'files' => [
+            'books' => ['database/deen/library/books.php'],
+            'audio' => ['database/deen/library/audio.php'],
+            'radio' => ['database/deen/library/radio.php'],
+        ],
+        'shelves' => [
+            'books' => ['order' => 1, 'icon' => 'book-open', 'name_ar' => 'الكتب',     'name_en' => 'Books'],
+            'audio' => ['order' => 2, 'icon' => 'volume',    'name_ar' => 'الصوتيات',  'name_en' => 'Audio'],
+            'radio' => ['order' => 3, 'icon' => 'radio',     'name_ar' => 'الإذاعات',  'name_en' => 'Radio'],
+        ],
+        /** تصنيفات مشتركة بين الرفوف (id ← اسم). عنصر بتصنيف مش هنا بيترفض. */
+        'categories' => [
+            'quran'    => ['order' => 1, 'name_ar' => 'القرآن وعلومه',  'name_en' => 'Quran & its sciences'],
+            'tafsir'   => ['order' => 2, 'name_ar' => 'التفسير',        'name_en' => 'Tafsir'],
+            'aqeedah'  => ['order' => 3, 'name_ar' => 'العقيدة',        'name_en' => 'Creed'],
+            'hadith'   => ['order' => 4, 'name_ar' => 'الحديث وعلومه',  'name_en' => 'Hadith & its sciences'],
+            'fiqh'     => ['order' => 5, 'name_ar' => 'الفقه وأصوله',   'name_en' => 'Fiqh & usul'],
+            'seerah'   => ['order' => 6, 'name_ar' => 'السيرة والتاريخ', 'name_en' => 'Seerah & history'],
+            'tazkiyah' => ['order' => 7, 'name_ar' => 'الرقائق والتزكية', 'name_en' => 'Spirituality & manners'],
+            'lectures' => ['order' => 8, 'name_ar' => 'دروس ومحاضرات',  'name_en' => 'Lessons & lectures'],
+            'general'  => ['order' => 9, 'name_ar' => 'عام',            'name_en' => 'General'],
+        ],
+        /** المضيفات المسموحة لروابط الصوتيات (المضيف نفسه أو أي نطاق فرعي منه). فاضية = أي مضيف عام. */
+        'audio_hosts' => ['archive.org', 'islamhouse.com', 'mp3quran.net'],
+        'radio_hosts' => [],
+        'limits' => [
+            'max_books' => 300, 'max_chapters' => 200, 'max_blocks' => 80, 'max_links' => 6,
+            'max_series' => 300, 'max_episodes' => 500, 'max_stations' => 200,
+            'search_chars' => 8000,   // أقصى طول نص بيتحط في فهرس البحث لكل فصل
+        ],
+    ],
 ];

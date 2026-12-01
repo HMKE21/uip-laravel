@@ -395,6 +395,27 @@ class DeenReviewService
 
             return ['sections_count' => count($secs), 'index' => $i, 'data' => $gj['data']['data'] ?? null, 'section' => $secs[$i - 1] ?? null];
         }
+        if ($type === 'library') {
+            // بند 12: n = رقم العنصر (من 1) للكتب والصوتيات (كتاب بفصوله وروابطه ومراجعه / سلسلة بحلقاتها وروابطها)، ورقم الصفحة (20 إذاعة) للإذاعات.
+            // المراجع لازم يفتح كل رابط ويتأكد إنه شغّال وإن الترخيص بيسمح قبل الاعتماد (الروابط ما بتتجرّبش وقت البناء).
+            $shelf = (string) ($entry['code'] ?? '');
+            $cj = json_decode((string) file_get_contents($p), true);
+            $items = (array) ($cj['data']['items'] ?? []);
+            if ($shelf === 'radio') {
+                $per = 20;
+                $pages = max(1, (int) ceil(count($items) / $per));
+                $i = max(1, min($pages, $n));
+
+                return ['shelf' => $shelf, 'count' => count($items), 'categories' => $cj['data']['categories'] ?? null, 'pages' => $pages, 'index' => $i, 'stations' => array_slice($items, ($i - 1) * $per, $per)];
+            }
+            $i = max(1, min(max(1, count($items)), $n));
+            $id = (string) ($items[$i - 1]['id'] ?? '');
+            $rel2 = $shelf === 'audio' ? "library/audio/series/{$id}.json" : "library/books/{$id}/index.json";
+            $ip = DeenDomains::validCode($id) ? $this->store->file($rel2) : null;
+            $ij = $ip ? json_decode((string) file_get_contents($ip), true) : null;
+
+            return ['shelf' => $shelf, 'count' => count($items), 'categories' => $cj['data']['categories'] ?? null, 'index' => $i, 'item' => is_array($ij) ? ($ij['data'] ?? null) : null];
+        }
         if ($type === 'quiz') {
             // n = رقم الصفحة (20 سؤال في الصفحة): السؤال والخيارات والإجابة الصحيحة والتعليل.
             $qj = json_decode((string) file_get_contents($p), true);

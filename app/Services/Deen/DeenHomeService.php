@@ -102,6 +102,13 @@ class DeenHomeService
                 }
             }
         }
+        $library = [];
+        foreach ((array) ($this->store->manifestOf(DeenDomains::LIBRARY)['sources'] ?? []) as $s) {
+            $k = (string) ($s['key'] ?? '');
+            if ($k !== '' && $this->store->sourceServable($k)) {
+                $library[] = (string) ($s['code'] ?? substr($k, 8));
+            }
+        }
         $cat = DeenReminderCatalog::fromConfig();
 
         return [
@@ -115,6 +122,8 @@ class DeenHomeService
             'seasons'   => ['available' => $guides[DeenDomains::SEASONS] !== [], 'codes' => $guides[DeenDomains::SEASONS]],
             'learn'     => ['available' => $guides[DeenDomains::LEARN] !== [], 'codes' => $guides[DeenDomains::LEARN]],
             'quiz'      => ['available' => $guides[DeenDomains::QUIZ] !== [], 'sets' => $guides[DeenDomains::QUIZ]],
+            // بند 12: رفوف المكتبة المتاحة (books / audio / radio) — كل رف بيتراجع لوحده.
+            'library'   => ['available' => $library !== [], 'shelves' => $library],
             'tasbih'    => ['available' => $this->tool(DeenDomains::TOOLS_TASBIH)],
             'prayer'    => ['available' => $this->tool(DeenDomains::TOOLS_PRAYER)],
             'occasions' => ['available' => $this->tool(DeenDomains::TOOLS_OCCASIONS)],
