@@ -122,7 +122,7 @@ class DeenQuranController extends Controller
             return $this->apiError('Quran content is not available yet.', ['code' => 'deen_not_ready'], 503);
         }
         $raw = mb_substr(trim((string) $request->query('q', '')), 0, 60);
-        $q = DeenStore::normalizeArabic($raw);
+        $q = self::searchFold(DeenStore::normalizeArabic($raw));
         if (mb_strlen($q) < 2) {
             return $this->apiError('Query is too short.', ['q' => ['min 2 characters']], 422);
         }
@@ -146,7 +146,8 @@ class DeenQuranController extends Controller
             if ($p3 === false) {
                 continue;
             }
-            $norm = substr($line, $p2 + 1, $p3 - $p2 - 1);
+            // نفس الطي على النص المخزّن، فالبحث ما يعتمدش على شكل الهمزة (القرءان = القرآن = القران)
+            $norm = self::searchFold(substr($line, $p2 + 1, $p3 - $p2 - 1));
             foreach ($words as $w) {
                 if (strpos($norm, $w) === false) {
                     continue 2;
@@ -165,6 +166,15 @@ class DeenQuranController extends Controller
 
         return $this->apiSuccess(['q' => $raw, 'total' => $total, 'capped' => $capped, 'offset' => $offset, 'items' => $items])
             ->header('Cache-Control', 'private, max-age=3600');
+    }
+
+    /**
+     * طي إضافي للبحث فقط: الرسم العثماني بيكتب «القرآن» كـ «القرءان» (همزة + ألف)، والناس بتكتب «القران». بنشيل الهمزة المستقلة (ء)
+     * من الطرفين فالكلمتين يتطابقوا. الطي بيتعمل وقت البحث على النص المخزّن، فمفيش حاجة لازم تتعاد استيرادها.
+     */
+    private static function searchFold(string $s): string
+    {
+        return str_replace('ء', '', $s);
     }
 
     /** يقدّم ملف JSON جاهز كما هو (BinaryFileResponse) مع ETag من نسخة المحتوى ← 304 من غير أي قراءة. */
