@@ -367,6 +367,26 @@ class DeenReviewService
         if (!$p) {
             throw new DeenReviewException('file_missing', 'Content file is missing; rebuild this source.', 404);
         }
+        $type = (string) ($entry['type'] ?? '');
+        if ($type === 'hadith') {
+            // n = رقم الكتاب (من 1): فهرس الكتاب + أحاديث الكتاب ده (للمراجع يشوف النص والدرجة والتخريج).
+            $code = (string) ($entry['code'] ?? '');
+            $idx = json_decode((string) file_get_contents($p), true);
+            $books = (array) ($idx['data']['books'] ?? []);
+            $i = max(1, min(max(1, count($books)), $n));
+            $bp = $this->store->file("hadith/{$code}/book/{$i}.json");
+            $bj = $bp ? json_decode((string) file_get_contents($bp), true) : null;
+
+            return ['books_count' => count($books), 'index' => $i, 'grades' => $idx['data']['grades'] ?? null, 'book' => is_array($bj) ? ($bj['data'] ?? null) : null];
+        }
+        if ($type === 'knowledge') {
+            // n = رقم الموضوع (من 1): مواده كاملة بفقراتها ومراجعها.
+            $kj = json_decode((string) file_get_contents($p), true);
+            $topics = (array) ($kj['data']['topics'] ?? []);
+            $i = max(1, min(max(1, count($topics)), $n));
+
+            return ['topics_count' => count($topics), 'index' => $i, 'topic' => $topics[$i - 1] ?? null];
+        }
         $j = json_decode((string) file_get_contents($p), true);
         $data = is_array($j) ? ($j['data'] ?? $j) : [];
         if (isset($data['categories']) && is_array($data['categories'])) {

@@ -8,12 +8,15 @@ use App\Services\Deen\DeenDomains;
 use App\Services\Deen\DeenStore;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * قسم الدين — بند 2: التلاوات الصوتية.
  *   GET /api/v1/deen/audio/catalog              القرّاء المتاحين (المعتمدين لو require_approval) + السرعات وخيارات التكرار
  *   GET /api/v1/deen/audio/{reciter}/{s}/timeline  مدة كل آية في السورة (تقدير من حجم الملف ÷ معدل البت) لشريط التقديم
+ *   GET /api/v1/deen/audio/{reciter}/{s}/surah     رابط السورة كملف واحد متصل (موقّع) + بداية ومدة كل آية؛ لو لسه بتتجهّز: ready=false
+ *   GET /api/v1/deen/audio-stream/{reciter}/{s}    السورة كلها كملف mp3 واحد (Range) — بالرابط الموقّع، من غير توكن (عنصر الصوت ما بيبعتش هيدر)
  *   GET /api/v1/deen/audio/{reciter}/{s}/{a}    ملف الآية (mp3، بيدعم Range) — من كاش السيرفر، وأول مرة بيتجاب من المصدر
  * الملف بيتقدّم من عندنا (مش من المصدر الخارجي) عشان المصادقة والتحميل أوفلاين والـ CSP تفضل زي باقي القسم.
  */
@@ -132,6 +135,143 @@ class DeenAudioController extends Controller
         $res->header('Cache-Control', $complete ? $this->cacheControl() : 'private, max-age=20');
 
         return $res;
+    }
+
+    private function surahSignature(string $reciter, int $s, int $exp, int $total): string
+    {
+        return hash_hmac('sha256', $reciter . '|' . $s . '|' . $exp . '|' . $total, (string) config('app.key'));
+    }
+
+    /** يجهّز السورة كملف واحد: لو كل الآيات متخزّنة يرجّع رابط موقّع وتوقيتات الآيات، وإلا يبدأ تنزيل الناقص بعد الرد ويرجّع ready=false. */
+    public function surah(Request $request, string $reciter, int $s): Response
+    {
+        if (!config('deen_audio.enabled')) {
+            return $this->apiError('Recitations are not available.', ['code' => 'deen_audio_disabled'], 404);
+        }
+        $key = DeenDomains::validCode($reciter) ? DeenDomains::audioKey($reciter) : '';
+        if ($key === '' || !$this->store->sourceServable($key)) {
+            return $this->apiError('This recitation is not available.', ['code' => 'deen_source_unavailable'], 404);
+        }
+        if (DeenAudioCache::ayahCount($s) === null) {
+            return $this->apiError('Surah not found.', null, 404);
+        }
+        $layout = $this->cache->surahLayout($reciter, $s);
+        if ($layout === null) {
+            $folder = (string) ($this->store->sourceEntry($key)['folder'] ?? '');
+            $cache = $this->cache;
+            app()->terminating(function () use ($cache, $reciter, $folder, $s) {
+                $cache->warmSurah($reciter, $folder, $s);
+            });
+            $res = $this->apiSuccess(['ready' => false, 'retry_after' => 4]);
+            $res->header('Cache-Control', 'no-store');
+
+            return $res;
+        }
+        $exp = time() + 24 * 3600;
+        $sig = $this->surahSignature($reciter, $s, $exp, $layout['total']);
+        $res = $this->apiSuccess([
+            'ready'     => true,
+            'url'       => '/api/v1/deen/audio-stream/' . $reciter . '/' . $s . '?exp=' . $exp . '&sig=' . $sig,
+            'exp'       => $exp,
+            'starts'    => $layout['starts'],
+            'durations' => $layout['durations'],
+            'seconds'   => $layout['seconds'],
+        ]);
+        $res->header('Cache-Control', 'private, max-age=60');
+
+        return $res;
+    }
+
+    /** السورة كلها كملف mp3 واحد (بيدعم Range) من ملفات الآيات المتخزّنة. الوصول بالتوقيع (HMAC + انتهاء) لأن عنصر الصوت ما بيبعتش توكن. */
+    public function stream(Request $request, string $reciter, int $s): Response
+    {
+        if (!config('deen_audio.enabled')) {
+            return $this->apiError('Recitations are not available.', ['code' => 'deen_audio_disabled'], 404);
+        }
+        $exp = (int) $request->query('exp');
+        $sig = (string) $request->query('sig');
+        $key = DeenDomains::validCode($reciter) ? DeenDomains::audioKey($reciter) : '';
+        if ($key === '' || $exp < time() || !$this->store->sourceServable($key)) {
+            return $this->apiError('Link expired.', ['code' => 'deen_audio_link_expired'], 403);
+        }
+        $layout = $this->cache->surahLayout($reciter, $s);
+        if ($layout === null) {
+            return $this->apiError('The surah is not ready yet.', ['code' => 'deen_audio_unavailable'], 404);
+        }
+        $total = (int) $layout['total'];
+        if (!hash_equals($this->surahSignature($reciter, $s, $exp, $total), $sig)) {
+            return $this->apiError('Invalid link.', ['code' => 'deen_audio_link_invalid'], 403);
+        }
+
+        $from = 0;
+        $to = $total - 1;
+        $status = 200;
+        $range = trim((string) $request->header('Range', ''));
+        if ($range !== '' && preg_match('/^bytes=(\d*)-(\d*)$/', $range, $m) && ($m[1] !== '' || $m[2] !== '')) {
+            if ($m[1] === '') {
+                $from = max(0, $total - (int) $m[2]);
+            } else {
+                $from = (int) $m[1];
+                if ($m[2] !== '') {
+                    $to = min($to, (int) $m[2]);
+                }
+            }
+            if ($from > $to || $from >= $total) {
+                return new Response('', 416, ['Content-Range' => 'bytes */' . $total]);
+            }
+            $status = 206;
+        }
+        $length = $to - $from + 1;
+        $headers = [
+            'Content-Type'           => 'audio/mpeg',
+            'Content-Length'         => (string) $length,
+            'Accept-Ranges'          => 'bytes',
+            'Cache-Control'          => 'private, max-age=3600',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Disposition'    => 'inline',
+        ];
+        if ($status === 206) {
+            $headers['Content-Range'] = 'bytes ' . $from . '-' . $to . '/' . $total;
+        }
+        $segments = $layout['segments'];
+
+        return new StreamedResponse(function () use ($segments, $from, $to) {
+            while (ob_get_level() > 0) {
+                @ob_end_clean();
+            }
+            foreach ($segments as [$path, $st, $len, $off]) {
+                $segEnd = $off + $len - 1;
+                if ($segEnd < $from) {
+                    continue;
+                }
+                if ($off > $to) {
+                    break;
+                }
+                $a = max($from, $off);
+                $b = min($to, $segEnd);
+                $fh = @fopen($path, 'rb');
+                if (!$fh) {
+                    return;
+                }
+                fseek($fh, $st + ($a - $off));
+                $left = $b - $a + 1;
+                while ($left > 0 && !feof($fh)) {
+                    $chunk = fread($fh, min(65536, $left));
+                    if ($chunk === false || $chunk === '') {
+                        break;
+                    }
+                    echo $chunk;
+                    $left -= strlen($chunk);
+                    flush();
+                    if (connection_aborted()) {
+                        fclose($fh);
+
+                        return;
+                    }
+                }
+                fclose($fh);
+            }
+        }, $status, $headers);
     }
 
     private function cacheControl(): string

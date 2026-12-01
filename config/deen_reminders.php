@@ -22,7 +22,7 @@ return [
     'enabled' => (bool) env('DEEN_REMINDERS_ENABLED', true),
 
     /** بيتزوّد مع أي تعديل في الصياغة/الأنواع عشان الفرونت يعرف إن فيه تحديث (بيدخل في الـ ETag). */
-    'revision' => 3,
+    'revision' => 4,
 
     /**
      * المرحلة 1 (بند 5): تفعيل التذكيرات الذكية «قبل الصلاة» و«الأيام البيض». جدولتها على الجهاز من المواقيت المحسوبة والتاريخ الهجري،
@@ -103,6 +103,13 @@ return [
             'time' => '17:00', 'days' => [5], 'link' => 'worship/goals', 'requires' => null, 'available' => true,
             'title_ar' => 'راجع أهدافك', 'title_en' => 'Review your goals',
             'body_ar'  => 'راجع تقدّم أهدافك وخطة ختمتك هذا الأسبوع.', 'body_en' => 'Review your goals and Khatma plan for this week.',
+        ],
+        // ↓ بند 8: حديث اليوم. نص عام فقط؛ الحديث نفسه بيتعرض جوّه التطبيق من «حديث اليوم» في الرئيسية.
+        [
+            'id' => 'hadith_daily', 'group' => 'knowledge', 'kind' => 'daily', 'icon' => 'book-open',
+            'time' => '08:00', 'days' => [0, 1, 2, 3, 4, 5, 6], 'link' => 'hadith', 'requires' => null, 'available' => true,
+            'title_ar' => 'حديث اليوم', 'title_en' => 'Hadith of the day',
+            'body_ar'  => 'حديث اليوم في انتظارك.', 'body_en' => 'Your hadith of the day is waiting.',
         ],
         // ↓ تذكيرات ذكية (بند 5): بتفضل "قريبًا" لحد ما deen_reminders.smart_schedules يتفعّل.
         [

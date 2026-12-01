@@ -178,6 +178,237 @@ class DeenAudioCache
         return 'deen_audio_size:' . $reciterId . ':' . $surah . ':' . $ayah;
     }
 
+    // ------------------------------------------------------------------------------------------------------------
+    // السورة كملف واحد متصل: ملفات الآيات بتتجمّع عند التقديم (من غير نسخة تانية على الديسك) فالمتصفح يشغّل السورة كلها
+    // كأنها ملف واحد — من غير وقفة بين الآيات، وتقديم/تأخير سلس لأي نقطة (Range).
+    // ------------------------------------------------------------------------------------------------------------
+
+    private const MP3_BITRATES_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+    private const MP3_BITRATES_V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+
+    /** هيدر إطار MPEG Layer III → [طول الإطار بالبايت، المعدل بالبت/ث] أو null. */
+    private static function mp3Frame(string $h): ?array
+    {
+        if (strlen($h) < 4) {
+            return null;
+        }
+        $b1 = ord($h[1]);
+        $b2 = ord($h[2]);
+        if (ord($h[0]) !== 0xFF || ($b1 & 0xE0) !== 0xE0) {
+            return null;
+        }
+        $ver = ($b1 >> 3) & 3;      // 3 = MPEG1، 2 = MPEG2، 0 = MPEG2.5
+        $layer = ($b1 >> 1) & 3;    // 1 = Layer III
+        $bi = ($b2 >> 4) & 15;
+        $si = ($b2 >> 2) & 3;
+        if ($ver === 1 || $layer !== 1 || $bi === 0 || $bi === 15 || $si === 3) {
+            return null;
+        }
+        $v1 = $ver === 3;
+        $kbps = ($v1 ? self::MP3_BITRATES_V1 : self::MP3_BITRATES_V2)[$bi];
+        $rates = $v1 ? [44100, 48000, 32000] : ($ver === 2 ? [22050, 24000, 16000] : [11025, 12000, 8000]);
+        $sr = $rates[$si];
+        $pad = ($b2 >> 1) & 1;
+        $len = (int) floor(($v1 ? 144 : 72) * $kbps * 1000 / $sr) + $pad;
+
+        return $len > 4 ? [$len, $kbps * 1000] : null;
+    }
+
+    /**
+     * الجزء الصوتي الصافي من ملف mp3: [بداية، طول، معدل البت]. بيشيل وسم ID3 من الأول وإطار Xing/Info (لو فيه) ووسم ID3v1 من الآخر،
+     * عشان لما الملفات تتلصق ورا بعض المتصفح يشوفها ملف واحد ثابت المعدل ويحسب المدة والتقديم صح. null لو مش mp3 مفهوم.
+     */
+    public function mp3Span(string $path): ?array
+    {
+        $size = @filesize($path);
+        if (!$size || $size < 1024) {
+            return null;
+        }
+        $key = 'deen_audio_span:' . md5($path) . ':' . $size . ':' . (int) @filemtime($path);
+        $hit = Cache::get($key);
+        if (is_array($hit) && count($hit) === 3) {
+            return $hit;
+        }
+        $fh = @fopen($path, 'rb');
+        if (!$fh) {
+            return null;
+        }
+        try {
+            $head = (string) fread($fh, 10);
+            $start = 0;
+            if (strlen($head) === 10 && str_starts_with($head, 'ID3')) {
+                $sz = ((ord($head[6]) & 0x7F) << 21) | ((ord($head[7]) & 0x7F) << 14) | ((ord($head[8]) & 0x7F) << 7) | (ord($head[9]) & 0x7F);
+                $start = 10 + $sz + ((ord($head[5]) & 0x10) ? 10 : 0);
+            }
+            if ($start >= $size) {
+                return null;
+            }
+            fseek($fh, $start);
+            $buf = (string) fread($fh, 16384);
+            $frame = null;
+            $at = 0;
+            for ($i = 0, $n = strlen($buf) - 4; $i < $n; $i++) {
+                if ($buf[$i] !== "\xFF") {
+                    continue;
+                }
+                $f = self::mp3Frame(substr($buf, $i, 4));
+                if (!$f) {
+                    continue;
+                }
+                $nx = $i + $f[0];
+                // إطار حقيقي = بعده إطار تاني سليم (أو آخر الملف)
+                if ($nx + 4 <= strlen($buf) && !self::mp3Frame(substr($buf, $nx, 4))) {
+                    continue;
+                }
+                $frame = $f;
+                $at = $i;
+                break;
+            }
+            if (!$frame) {
+                return null;
+            }
+            $start += $at;
+            $bitrate = $frame[1];
+            // إطار معلومات (Xing / Info / VBRI): مش صوت
+            $first = substr($buf, $at, min($frame[0], 200));
+            if (str_contains(substr($first, 4, 60), 'Xing') || str_contains(substr($first, 4, 60), 'Info') || substr($first, 36, 4) === 'VBRI') {
+                $start += $frame[0];
+            }
+            $end = $size;
+            fseek($fh, $size - 128);
+            if ((string) fread($fh, 3) === 'TAG') {
+                $end = $size - 128;
+            }
+            $len = $end - $start;
+            if ($len < 512) {
+                return null;
+            }
+            $out = [$start, $len, $bitrate];
+            Cache::put($key, $out, now()->addDays(60));
+
+            return $out;
+        } catch (\Throwable $e) {
+            return null;
+        } finally {
+            fclose($fh);
+        }
+    }
+
+    /**
+     * ترتيب ملفات السورة كلها كملف واحد. null لو أي آية مش متخزّنة لسه.
+     *
+     * @return array{segments: array<int,array{0:string,1:int,2:int,3:int}>, total:int, starts: array<int,float>, durations: array<int,float>, seconds: float}|null
+     */
+    public function surahLayout(string $reciterId, int $surah): ?array
+    {
+        $n = self::ayahCount($surah);
+        if ($n === null) {
+            return null;
+        }
+        $segments = [];
+        $starts = [];
+        $durs = [];
+        $offset = 0;
+        $t = 0.0;
+        for ($a = 1; $a <= $n; $a++) {
+            $p = $this->cached($reciterId, $surah, $a);
+            $m = $p !== null ? $this->mp3Span($p) : null;
+            if ($m === null) {
+                return null;
+            }
+            [$st, $len, $bps] = $m;
+            $segments[] = [$p, $st, $len, $offset];
+            $offset += $len;
+            $d = ($len * 8) / max(8000, $bps);
+            $starts[] = round($t, 3);
+            $durs[] = round($d, 3);
+            $t += $d;
+        }
+
+        return ['segments' => $segments, 'total' => $offset, 'starts' => $starts, 'durations' => $durs, 'seconds' => round($t, 3)];
+    }
+
+    /**
+     * ينزّل ملفات الآيات الناقصة في السورة بالتوازي (ويحفظها في نفس الكاش). بيتشغّل بعد إرسال الرد، وقفل واحد لكل سورة.
+     * true = السورة كلها بقت متخزّنة.
+     */
+    public function warmSurah(string $reciterId, string $folder, int $surah, float $budgetSeconds = 150.0): bool
+    {
+        $n = self::ayahCount($surah);
+        if ($n === null || !DeenDomains::validCode($reciterId) || !preg_match('/^[A-Za-z0-9._-]{3,80}$/', $folder) || str_contains($folder, '..')) {
+            return false;
+        }
+        $failKey = 'deen_audio_warm_fail:' . $reciterId . ':' . $surah;
+        if (Cache::get($failKey)) {
+            return false;
+        }
+        File::ensureDirectoryExists($this->dir($reciterId));
+        $lock = @fopen($this->dir($reciterId) . '/warm-' . sprintf('%03d', $surah) . '.lock', 'c');
+        if (!$lock || !@flock($lock, LOCK_EX | LOCK_NB)) {
+            if ($lock) {
+                fclose($lock);
+            }
+
+            return false; // واحد تاني بيجهّزها
+        }
+        @set_time_limit((int) $budgetSeconds + 30);
+        @ignore_user_abort(true);
+        $started = microtime(true);
+        $max = (int) config('deen_audio.max_bytes', 8 * 1024 * 1024);
+        $timeout = max(5, (int) config('deen_audio.http_timeout', 25));
+        try {
+            $missing = [];
+            for ($a = 1; $a <= $n; $a++) {
+                if ($this->cached($reciterId, $surah, $a) === null) {
+                    $missing[] = $a;
+                }
+            }
+            foreach (array_chunk($missing, 12) as $chunk) {
+                if (microtime(true) - $started > $budgetSeconds) {
+                    break;
+                }
+                $responses = Http::pool(function ($pool) use ($chunk, $folder, $surah, $timeout) {
+                    $reqs = [];
+                    foreach ($chunk as $a) {
+                        $reqs[] = $pool->as((string) $a)->timeout($timeout)->withHeaders(['User-Agent' => 'UIPE-Deen'])->get($this->upstreamUrl($folder, $surah, $a));
+                    }
+
+                    return $reqs;
+                });
+                foreach ($chunk as $a) {
+                    $r = $responses[(string) $a] ?? null;
+                    if (!is_object($r) || !method_exists($r, 'successful') || !$r->successful()) {
+                        if (is_object($r) && method_exists($r, 'status') && $r->status() === 404) {
+                            Cache::put($failKey, 1, now()->addMinutes(30)); // المصدر مالوش الملف ده: ما نكرّرش المحاولة كل شوية
+                        }
+                        continue;
+                    }
+                    $body = (string) $r->body();
+                    if (strlen($body) < 1024 || strlen($body) > $max || !self::looksLikeMp3($body)) {
+                        continue;
+                    }
+                    $dest = $this->dir($reciterId) . '/' . self::fileName($surah, $a);
+                    $tmp = $dest . '.tmp' . getmypid();
+                    File::put($tmp, $body);
+                    rename($tmp, $dest);
+                }
+            }
+            for ($a = 1; $a <= $n; $a++) {
+                if ($this->cached($reciterId, $surah, $a) === null) {
+                    return false;
+                }
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        } finally {
+            @flock($lock, LOCK_UN);
+            fclose($lock);
+            @unlink($this->dir($reciterId) . '/warm-' . sprintf('%03d', $surah) . '.lock');
+        }
+    }
+
     /** ملف mp3 فعلًا؟ (وسم ID3 أو بداية إطار MPEG). بيمنع تخزين صفحة خطأ HTML على إنها صوت. */
     public static function looksLikeMp3(string $b): bool
     {

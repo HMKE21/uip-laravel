@@ -27,11 +27,11 @@ class DeenOfflineController extends Controller
 
     public function manifest(Request $request): Response
     {
-        $domainsReady = array_filter([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS], fn ($d) => $this->store->domainReady($d));
+        $domainsReady = array_filter([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS, DeenDomains::HADITH, DeenDomains::KNOWLEDGE], fn ($d) => $this->store->domainReady($d));
         if (!$this->store->ready() && !$domainsReady) {
             return $this->apiError('Deen content is not available yet.', ['code' => 'deen_not_ready'], 503);
         }
-        $etag = md5($this->rev() . '|offline|2');
+        $etag = md5($this->rev() . '|offline|3');
         // 304 قبل ما نعدّ الملفات.
         $probe = response('')->setEtag($etag);
         $probe->headers->set('Cache-Control', $this->cacheControl());
@@ -50,7 +50,7 @@ class DeenOfflineController extends Controller
     private function rev(): string
     {
         $parts = [$this->store->version() . '.' . $this->store->reviewRev()];
-        foreach ([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS] as $d) {
+        foreach ([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS, DeenDomains::HADITH, DeenDomains::KNOWLEDGE] as $d) {
             $parts[] = $this->store->domainVersion($d) . '.' . $this->store->domainReviewRev($d);
         }
 
@@ -108,7 +108,7 @@ class DeenOfflineController extends Controller
             ];
         }
 
-        return array_merge($packs, $this->adhkarPacks(), $this->toolsPacks(), $this->audioPacks());
+        return array_merge($packs, $this->adhkarPacks(), $this->toolsPacks(), $this->hadithPacks(), $this->knowledgePacks(), $this->audioPacks());
     }
 
     /** أذكار: ملف bundle واحد لكل مجموعة متاحة. @return list<array<string,mixed>> */
@@ -165,6 +165,66 @@ class DeenOfflineController extends Controller
             'version' => $this->domainRev(DeenDomains::TOOLS, 'tools'), 'bytes' => array_sum(array_column($files, 'bytes')),
             'files' => $files, 'series' => null,
         ]];
+    }
+
+    /**
+     * حديث: حزمة لكل كتاب متاح. الفهرس ملف ثابت، والأحاديث ملف لكل كتاب (series من 1 لعدد الكتب) فالفرونت يحمّل كتاب كتاب (التحميل يتكمّل لو اتقطع).
+     * بحث الأوفلاين بيتعمل على الجهاز من الأحاديث المحمّلة (مفيش فهرس بحث في الحزمة).
+     * @return list<array<string,mixed>>
+     */
+    private function hadithPacks(): array
+    {
+        $out = [];
+        foreach ((array) ($this->store->manifestOf(DeenDomains::HADITH)['sources'] ?? []) as $s) {
+            $key = (string) ($s['key'] ?? '');
+            $code = (string) ($s['code'] ?? substr($key, 7));
+            $books = (int) ($s['books'] ?? 0);
+            if ($key === '' || !DeenDomains::validCode($code) || $books < 1 || !$this->store->sourceServable($key)) {
+                continue;
+            }
+            $idx = $this->size("hadith/{$code}/index.json");
+            if ($idx === null) {
+                continue;
+            }
+            $bytes = $idx;
+            for ($i = 1; $i <= $books; $i++) {
+                $bytes += $this->size("hadith/{$code}/book/{$i}.json") ?? 0;
+            }
+            $out[] = [
+                'id' => "hadith:{$code}", 'type' => 'hadith', 'code' => $code,
+                'name_ar' => (string) ($s['name_ar'] ?? $code), 'name_en' => (string) ($s['name_en'] ?? $code),
+                'version' => $this->domainRev(DeenDomains::HADITH, $key), 'bytes' => $bytes,
+                'files' => [['path' => "hadith/{$code}/index", 'bytes' => $idx]],
+                'series' => ['template' => "hadith/{$code}/book/{n}", 'from' => 1, 'to' => $books],
+            ];
+        }
+
+        return $out;
+    }
+
+    /** معرفة إسلامية: حزمة لكل قسم متاح (bundle واحد فيه القسم كله). @return list<array<string,mixed>> */
+    private function knowledgePacks(): array
+    {
+        $out = [];
+        foreach ((array) ($this->store->manifestOf(DeenDomains::KNOWLEDGE)['sources'] ?? []) as $s) {
+            $key = (string) ($s['key'] ?? '');
+            $code = (string) ($s['code'] ?? substr($key, 10));
+            if ($key === '' || !DeenDomains::validCode($code) || !$this->store->sourceServable($key)) {
+                continue;
+            }
+            $bytes = $this->size("knowledge/{$code}/bundle.json");
+            if ($bytes === null) {
+                continue;
+            }
+            $out[] = [
+                'id' => "knowledge:{$code}", 'type' => 'knowledge', 'code' => $code,
+                'name_ar' => (string) ($s['name_ar'] ?? $code), 'name_en' => (string) ($s['name_en'] ?? $code),
+                'version' => $this->domainRev(DeenDomains::KNOWLEDGE, $key), 'bytes' => $bytes,
+                'files' => [['path' => "knowledge/{$code}/bundle", 'bytes' => $bytes]], 'series' => null,
+            ];
+        }
+
+        return $out;
     }
 
     /**

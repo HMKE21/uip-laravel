@@ -3,7 +3,9 @@
 use App\Http\Controllers\Api\DeenAdhkarController;
 use App\Http\Controllers\Api\DeenAdminController;
 use App\Http\Controllers\Api\DeenAudioController;
+use App\Http\Controllers\Api\DeenHadithController;
 use App\Http\Controllers\Api\DeenHomeController;
+use App\Http\Controllers\Api\DeenKnowledgeController;
 use App\Http\Controllers\Api\DeenOfflineController;
 use App\Http\Controllers\Api\DeenPrivacyController;
 use App\Http\Controllers\Api\DeenQuranController;
@@ -16,6 +18,10 @@ use Illuminate\Support\Facades\Route;
  * قسم الدين — F1. بيتحمّل من routes/api.php (فبيورث prefix /api). كله قراءة من ملفات ثابتة (صفر استعلام داتا بيز في المحتوى).
  * المسارات تحت v1/deen → مربوطة بميزة 'deen' في config/tenant_features.php.
  */
+// السورة كملف واحد (Range): بدون توكن لأن عنصر <audio> ما بيبعتش هيدر — الحماية بتوقيع HMAC وانتهاء (DeenAudioController::stream).
+Route::get('v1/deen/audio-stream/{reciter}/{s}', [DeenAudioController::class, 'stream'])
+    ->where(['reciter' => '[a-z0-9][a-z0-9-]{1,38}', 's' => '[0-9]{1,3}'])->middleware('throttle:900,1');
+
 Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(function () {
     Route::get('/meta', [DeenQuranController::class, 'meta'])->middleware('throttle:120,1');
 
@@ -40,6 +46,8 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::get('/catalog', [DeenAudioController::class, 'catalog'])->middleware('throttle:60,1');
         Route::get('/{reciter}/{s}/timeline', [DeenAudioController::class, 'timeline'])
             ->where(['reciter' => '[a-z0-9][a-z0-9-]{1,38}', 's' => '[0-9]{1,3}'])->middleware('throttle:60,1');
+        Route::get('/{reciter}/{s}/surah', [DeenAudioController::class, 'surah'])
+            ->where(['reciter' => '[a-z0-9][a-z0-9-]{1,38}', 's' => '[0-9]{1,3}'])->middleware('throttle:120,1');
         Route::get('/{reciter}/{s}/{a}', [DeenAudioController::class, 'ayah'])
             ->where(['reciter' => '[a-z0-9][a-z0-9-]{1,38}', 's' => '[0-9]{1,3}', 'a' => '[0-9]{1,3}'])->middleware('throttle:600,1');
     });
@@ -51,6 +59,27 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::get('/{code}/category/{id}', [DeenAdhkarController::class, 'category'])
             ->where(['code' => '[a-z0-9][a-z0-9-]{1,38}', 'id' => '[a-z0-9][a-z0-9-]{0,39}'])->middleware('throttle:240,1');
         Route::get('/{code}/bundle', [DeenAdhkarController::class, 'bundle'])->where('code', '[a-z0-9][a-z0-9-]{1,38}')->middleware('throttle:20,1');
+    });
+
+    // بند 8 — مكتبة الحديث (كتب بمصدرها ودرجة كل حديث وتخريجه). ثابتة: صفر استعلام داتا بيز.
+    Route::prefix('hadith')->group(function () {
+        Route::get('/catalog', [DeenHadithController::class, 'catalog'])->middleware('throttle:60,1');
+        Route::get('/search', [DeenHadithController::class, 'search'])->middleware('throttle:40,1');
+        Route::get('/{code}/index', [DeenHadithController::class, 'index'])->where('code', '[a-z0-9][a-z0-9-]{1,38}')->middleware('throttle:120,1');
+        Route::get('/{code}/book/{i}', [DeenHadithController::class, 'book'])
+            ->where(['code' => '[a-z0-9][a-z0-9-]{1,38}', 'i' => '[0-9]{1,4}'])->middleware('throttle:300,1');
+        Route::get('/{code}/n/{n}', [DeenHadithController::class, 'number'])
+            ->where(['code' => '[a-z0-9][a-z0-9-]{1,38}', 'n' => '[0-9A-Za-z.]{1,12}'])->middleware('throttle:300,1');
+    });
+
+    // بند 9 — المعرفة الإسلامية (فقه، سيرة، قصص الأنبياء، تاريخ) كنظام محتوى واحد؛ كل قسم له مراجعته.
+    Route::prefix('knowledge')->group(function () {
+        Route::get('/catalog', [DeenKnowledgeController::class, 'catalog'])->middleware('throttle:60,1');
+        Route::get('/search', [DeenKnowledgeController::class, 'search'])->middleware('throttle:40,1');
+        Route::get('/{section}/index', [DeenKnowledgeController::class, 'index'])->where('section', '[a-z0-9][a-z0-9-]{1,38}')->middleware('throttle:120,1');
+        Route::get('/{section}/bundle', [DeenKnowledgeController::class, 'bundle'])->where('section', '[a-z0-9][a-z0-9-]{1,38}')->middleware('throttle:20,1');
+        Route::get('/{section}/entry/{id}', [DeenKnowledgeController::class, 'entry'])
+            ->where(['section' => '[a-z0-9][a-z0-9-]{1,38}', 'id' => '[a-z0-9][a-z0-9-]{1,59}'])->middleware('throttle:300,1');
     });
 
     // بند 4 و5 و7 — الأدوات: السبحة، معطيات حساب المواقيت والقبلة والهجري، المناسبات (الحساب نفسه على الجهاز).

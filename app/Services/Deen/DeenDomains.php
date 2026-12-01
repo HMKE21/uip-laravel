@@ -8,7 +8,9 @@ namespace App\Services\Deen;
  *   audio  → audio/manifest.json   (بند 2: القرّاء)
  *   adhkar → adhkar/manifest.json  (بند 3: الأذكار والأدعية)
  *   tools  → tools/manifest.json   (بند 4 و5 و7: السبحة، طرق حساب المواقيت، المناسبات الهجرية، كتالوج العبادات)
- * مفتاح المصدر بيبدأ باسم المجال (quran-… / audio-… / adhkar-… / tools-…) فنعرف المجال من المفتاح من غير استعلام.
+ *   hadith → hadith/manifest.json  (بند 8: مكتبة الحديث — مصدر لكل كتاب: hadith-bukhari / hadith-muslim …)
+ *   knowledge → knowledge/manifest.json (بند 9: المعرفة الإسلامية — مصدر لكل قسم: knowledge-fiqh / -seerah / -prophets / -history)
+ * مفتاح المصدر بيبدأ باسم المجال (quran-… / audio-… / adhkar-… / tools-… / hadith-… / knowledge-…) فنعرف المجال من المفتاح من غير استعلام.
  * كل مصدر في أي مجال بيمشي على نفس سير المراجعة الشرعية (F3) ونفس بوابة التقديم (DeenStore::sourceServable).
  */
 final class DeenDomains
@@ -17,8 +19,10 @@ final class DeenDomains
     public const AUDIO = 'audio';
     public const ADHKAR = 'adhkar';
     public const TOOLS = 'tools';
+    public const HADITH = 'hadith';
+    public const KNOWLEDGE = 'knowledge';
 
-    public const ALL = [self::QURAN, self::AUDIO, self::ADHKAR, self::TOOLS];
+    public const ALL = [self::QURAN, self::AUDIO, self::ADHKAR, self::TOOLS, self::HADITH, self::KNOWLEDGE];
 
     /** مصادر مجال tools (ثابتة، اتبنت من config/deen_content.php). */
     public const TOOLS_TASBIH = 'tools-tasbih';
@@ -51,6 +55,18 @@ final class DeenDomains
     public static function adhkarKey(string $code): string
     {
         return 'adhkar-' . $code;
+    }
+
+    /** بند 8: مصدر كتاب حديث (كل كتاب بيتراجع ويتعتمد لوحده). */
+    public static function hadithKey(string $code): string
+    {
+        return 'hadith-' . $code;
+    }
+
+    /** بند 9: مصدر قسم معرفة (fiqh / seerah / prophets / history). كل قسم بيتراجع من مراجعه المتخصص. */
+    public static function knowledgeKey(string $section): string
+    {
+        return 'knowledge-' . $section;
     }
 
     /** معرّف قارئ/مجموعة أذكار: حروف صغيرة وأرقام وشرطات فقط (بيدخل في مسار ملف، فلازم يكون آمن). */

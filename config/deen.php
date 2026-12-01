@@ -94,6 +94,79 @@ return [
     ],
 
     /**
+     * بند 8: مكتبة الحديث. كل كتاب = مصدر (hadith-<code>) بيتستورد من ملف JSON عام (أو ملف محلي بـ --file) ويتسجّل في المراجعة الشرعية.
+     * الصيغ المقبولة في HadithNormalizer (hadith-api، hadith-json، وصيغة عامة). النص بيتحفظ كما هو، والدرجة والتخريج بيتاخدوا من الملف فقط — مفيش
+     * حكم على حديث بيتألّف هنا. ⚠ الرابط والترخيص ما اتجرّبوش (مفيش نت وقت الكتابة) → كل كتاب بيدخل مسودة والمراجع هو اللي يقرر.
+     *
+     * edition       اسم النسخة في fawazahmed0/hadith-api (بيتركّب منه الرابط)
+     * grade_default حكم عام على الكتاب كله (للصحيحين مثلًا) لو الملف مفيهوش درجة لكل حديث. بيظهر للمستخدم بعلامة scope=collection
+     *               عشان يتفرّق عن الحكم على الحديث نفسه. سيبه فاضي لو الكتاب فيه الصحيح وغيره.
+     */
+    'hadith' => [
+        'url_template' => 'https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/{edition}.json',
+        'timeout'      => (int) env('DEEN_HADITH_HTTP_TIMEOUT', 300),
+        'source_url'   => 'https://github.com/fawazahmed0/hadith-api',
+        'license'      => 'Unverified — review required',
+        'license_url'  => 'https://github.com/fawazahmed0/hadith-api',
+        'attribution'  => 'Free Hadith API — fawazahmed0/hadith-api',
+        'notice'       => 'Dataset license and text accuracy are unverified. Compare samples with the printed edition and verify the grading source before approving.',
+        /** أقل عدد أحاديث مقبول للكتاب (حماية من ملف ناقص/خاطئ). بيتخطى بـ --min-hadith للاختبار. */
+        'default_min_hadith' => 30,
+        'collections' => [
+            'bukhari'  => ['edition' => 'ara-bukhari',  'order' => 1, 'kind' => 'sahih', 'min_hadith' => 7000,
+                'name_ar' => 'صحيح البخاري', 'name_en' => 'Sahih al-Bukhari', 'author_ar' => 'الإمام محمد بن إسماعيل البخاري (ت 256 هـ)',
+                'grade_default' => ['k' => 'sahih', 'by' => 'حكم عام على الكتاب (صحيح البخاري)']],
+            'muslim'   => ['edition' => 'ara-muslim',   'order' => 2, 'kind' => 'sahih', 'min_hadith' => 5000,
+                'name_ar' => 'صحيح مسلم', 'name_en' => 'Sahih Muslim', 'author_ar' => 'الإمام مسلم بن الحجاج النيسابوري (ت 261 هـ)',
+                'grade_default' => ['k' => 'sahih', 'by' => 'حكم عام على الكتاب (صحيح مسلم)']],
+            'abudawud' => ['edition' => 'ara-abudawud', 'order' => 3, 'kind' => 'sunan', 'min_hadith' => 4000,
+                'name_ar' => 'سنن أبي داود', 'name_en' => 'Sunan Abi Dawud', 'author_ar' => 'الإمام أبو داود السجستاني (ت 275 هـ)'],
+            'tirmidhi' => ['edition' => 'ara-tirmidhi', 'order' => 4, 'kind' => 'sunan', 'min_hadith' => 3000,
+                'name_ar' => 'جامع الترمذي', 'name_en' => 'Jami at-Tirmidhi', 'author_ar' => 'الإمام أبو عيسى الترمذي (ت 279 هـ)'],
+            'nasai'    => ['edition' => 'ara-nasai',    'order' => 5, 'kind' => 'sunan', 'min_hadith' => 4500,
+                'name_ar' => 'سنن النسائي', 'name_en' => "Sunan an-Nasa'i", 'author_ar' => 'الإمام أحمد بن شعيب النسائي (ت 303 هـ)'],
+            'ibnmajah' => ['edition' => 'ara-ibnmajah', 'order' => 6, 'kind' => 'sunan', 'min_hadith' => 3500,
+                'name_ar' => 'سنن ابن ماجه', 'name_en' => 'Sunan Ibn Majah', 'author_ar' => 'الإمام محمد بن يزيد ابن ماجه (ت 273 هـ)'],
+            'malik'    => ['edition' => 'ara-malik',    'order' => 7, 'kind' => 'muwatta', 'min_hadith' => 1500,
+                'name_ar' => 'موطأ مالك', 'name_en' => 'Muwatta Malik', 'author_ar' => 'الإمام مالك بن أنس (ت 179 هـ)'],
+            'nawawi'   => ['edition' => 'ara-nawawi',   'order' => 8, 'kind' => 'arbaeen', 'min_hadith' => 40,
+                'name_ar' => 'الأربعون النووية', 'name_en' => "An-Nawawi's Forty Hadith", 'author_ar' => 'الإمام يحيى بن شرف النووي (ت 676 هـ)'],
+        ],
+        /** درجات الحديث المعروفة: المفتاح الداخلي ← الاسم المعروض. أي درجة خارجها بتتحوّل لـ other وبيتحفظ نصها الأصلي. */
+        'grades' => [
+            'sahih' => 'صحيح', 'hasan' => 'حسن', 'daif' => 'ضعيف', 'mawdu' => 'موضوع', 'other' => 'أخرى',
+        ],
+        /** لو الملف فيه أكتر من مُحكِّم على نفس الحديث، الترتيب ده بيحدد الأول (للعرض)؛ الباقي بيتحفظ في grades. أسماء بتتقارن بعد التطبيع. */
+        'grader_priority' => ['الألباني', 'albani', 'al-albani', 'zubair', 'الزبير', 'شعيب', 'shuaib', 'arnaut'],
+        /** بيانات الحديث اليومي: كتب بالترتيب، أقصى طول، والدرجات المقبولة. */
+        'daily' => ['collections' => ['nawawi', 'bukhari', 'muslim'], 'max_chars' => 400, 'grades' => ['sahih']],
+    ],
+
+    /**
+     * بند 9: المعرفة الإسلامية — نظام محتوى واحد بأربعة أقسام. كل قسم = مصدر (knowledge-<section>) بيتراجع لوحده من المراجع المتخصص،
+     * بس كلهم بنفس الشكل (موضوع ← مادة ← فقرات) وبنفس الـ endpoints والبحث. الاستيراد من ملف JSON (الافتراضي database/deen/knowledge/seed.json).
+     * require_sources: المادة لازم يكون ليها مرجع واحد على الأقل (أو فقرة آية، في قسم القصص). الغرض: مفيش محتوى شرعي من غير إسناد.
+     */
+    'knowledge' => [
+        'seed_file' => 'database/deen/knowledge/seed.json',
+        'source_url'  => '',
+        'license'     => 'Original compilation — Sharia review required',
+        'license_url' => '',
+        'attribution' => 'تجميع داخلي من مراجع معروفة (مذكورة مع كل مادة) — يحتاج مراجعة شرعية قبل الاعتماد.',
+        'notice'      => 'Starter content compiled in-house. Replace or extend it with your reviewed content via deen:import-knowledge --file=.',
+        'limits' => ['max_topics' => 60, 'max_entries' => 600, 'max_blocks' => 60, 'max_ayah_range' => 300, 'resolve_ayahs_max' => 40],
+        'sections' => [
+            'fiqh'     => ['order' => 1, 'icon' => 'scale',    'name_ar' => 'الفقه',         'name_en' => 'Fiqh',               'require_sources' => true,  'require_scope' => true],
+            'seerah'   => ['order' => 2, 'icon' => 'book-open', 'name_ar' => 'السيرة النبوية', 'name_en' => 'Prophetic biography', 'require_sources' => true,  'require_when' => true],
+            'prophets' => ['order' => 3, 'icon' => 'star',     'name_ar' => 'قصص الأنبياء',   'name_en' => 'Stories of the prophets', 'require_sources' => true, 'require_ayah' => true],
+            'history'  => ['order' => 4, 'icon' => 'landmark', 'name_ar' => 'التاريخ الإسلامي', 'name_en' => 'Islamic history',    'require_sources' => true,  'require_when' => true],
+        ],
+        /** نطاق الحكم في الفقه: اتفاق | مذهب معيّن | خلاف. */
+        'scopes' => ['consensus' => 'محل اتفاق', 'madhhab' => 'مذهب معيّن', 'khilaf' => 'محل خلاف'],
+        'madhhabs' => ['hanafi' => 'الحنفي', 'maliki' => 'المالكي', 'shafii' => 'الشافعي', 'hanbali' => 'الحنبلي'],
+    ],
+
+    /**
      * بند 6: الرئيسية. «آية اليوم» و«ذكر اليوم» بيتختاروا بترتيب ثابت حسب التاريخ (نفس اليوم ← نفس الاختيار لكل المستخدمين)،
      * من غير أي بيانات مستخدم. الآيات قصار معروفة [سورة، آية]؛ كل زوج بيتحقق منه رقم الآية قبل الاستخدام.
      * ذكر اليوم بيتاخد من أول مجموعة أذكار متاحة (معتمدة لو require_approval شغّال)، وبس من الأذكار اللي طولها ≤ dhikr_max_chars.

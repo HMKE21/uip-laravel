@@ -56,7 +56,7 @@ class DeenHomeService
         return [
             'date'    => $date,
             'modules' => $this->modules(),
-            'daily'   => ['ayah' => $this->dailyAyah($date), 'dhikr' => $this->dailyDhikr($date)],
+            'daily'   => ['ayah' => $this->dailyAyah($date), 'dhikr' => $this->dailyDhikr($date), 'hadith' => $this->dailyHadith($date)],
         ];
     }
 
@@ -78,12 +78,29 @@ class DeenHomeService
                 $adhkar[] = (string) ($s['code'] ?? substr($k, 6));
             }
         }
+        $hadith = [];
+        foreach ((array) ($this->store->manifestOf(DeenDomains::HADITH)['sources'] ?? []) as $s) {
+            $k = (string) ($s['key'] ?? '');
+            if ($k !== '' && $this->store->sourceServable($k)) {
+                $hadith[] = (string) ($s['code'] ?? substr($k, 7));
+            }
+        }
+        $knowledge = [];
+        foreach ((array) ($this->store->manifestOf(DeenDomains::KNOWLEDGE)['sources'] ?? []) as $s) {
+            $k = (string) ($s['key'] ?? '');
+            if ($k !== '' && $this->store->sourceServable($k)) {
+                $knowledge[] = (string) ($s['code'] ?? substr($k, 10));
+            }
+        }
         $cat = DeenReminderCatalog::fromConfig();
 
         return [
             'quran'     => ['ready' => $this->store->ready(), 'available' => $this->store->ready() && $this->store->allServable(DeenQuranKeys::TEXT)],
             'audio'     => ['enabled' => (bool) config('deen_audio.enabled'), 'available' => $reciters > 0, 'reciters' => $reciters],
             'adhkar'    => ['available' => $adhkar !== [], 'codes' => $adhkar],
+            // بند 8 و9: كتب الحديث المتاحة وأقسام المعرفة المتاحة (كل واحد بيتراجع لوحده).
+            'hadith'    => ['available' => $hadith !== [], 'codes' => $hadith],
+            'knowledge' => ['available' => $knowledge !== [], 'sections' => $knowledge],
             'tasbih'    => ['available' => $this->tool(DeenDomains::TOOLS_TASBIH)],
             'prayer'    => ['available' => $this->tool(DeenDomains::TOOLS_PRAYER)],
             'occasions' => ['available' => $this->tool(DeenDomains::TOOLS_OCCASIONS)],
@@ -157,6 +174,71 @@ class DeenHomeService
         $pick = $pool[self::dayNumber($date) % count($pool)];
 
         return $pick + ['code' => $code];
+    }
+
+    /**
+     * حديث اليوم: بترتيب ثابت حسب التاريخ من أول كتاب متاح في deen.hadith.daily.collections، وبس الأحاديث القصيرة اللي درجتها
+     * من الدرجات المسموحة (الافتراضي صحيح). الدرجة بتتعرض زي ما هي في الكتاب (مع scope)، ومفيش حديث من غير درجة بيتختار.
+     * @return array<string,mixed>|null
+     */
+    public function dailyHadith(string $date): ?array
+    {
+        $cfg = (array) config('deen.hadith.daily', []);
+        $code = null;
+        foreach ((array) ($cfg['collections'] ?? []) as $c) {
+            $c = (string) $c;
+            if (DeenDomains::validCode($c) && $this->store->sourceServable(DeenDomains::hadithKey($c)) && $this->store->file("hadith/{$c}/index.json")) {
+                $code = $c;
+                break;
+            }
+        }
+        if ($code === null) {
+            return null;
+        }
+        $ver = $this->store->domainVersion(DeenDomains::HADITH) . '.' . $this->store->domainReviewRev(DeenDomains::HADITH);
+        $max = max(80, (int) ($cfg['max_chars'] ?? 400));
+        $grades = array_values(array_filter((array) ($cfg['grades'] ?? ['sahih']), 'is_string'));
+        try {
+            $pool = Cache::remember("deen:daily-hadith:{$code}:{$ver}:{$max}:" . implode(',', $grades), 86400, fn () => $this->hadithPool($code, $max, $grades));
+        } catch (\Throwable $e) {
+            $pool = $this->hadithPool($code, $max, $grades);
+        }
+        if (!$pool) {
+            return null;
+        }
+        [$b, $n] = $pool[self::dayNumber($date) % count($pool)];
+        $p = $this->store->file("hadith/{$code}/book/{$b}.json");
+        $j = $p ? json_decode((string) file_get_contents($p), true) : null;
+        foreach ((array) ($j['data']['hadiths'] ?? []) as $h) {
+            if ((string) ($h['n'] ?? '') === $n) {
+                return ['code' => $code, 'book' => (int) $b, 'book_title' => (string) ($j['data']['book']['title'] ?? ''), 'hadith' => $h];
+            }
+        }
+
+        return null;
+    }
+
+    /** @param list<string> $grades @return list<array{0:int,1:string}> [رقم الكتاب، رقم الحديث] بترتيب ثابت. */
+    private function hadithPool(string $code, int $max, array $grades): array
+    {
+        $idx = $this->store->file("hadith/{$code}/index.json");
+        $ij = $idx ? json_decode((string) file_get_contents($idx), true) : null;
+        $out = [];
+        foreach ((array) ($ij['data']['books'] ?? []) as $b) {
+            $i = (int) ($b['i'] ?? 0);
+            $p = $i > 0 ? $this->store->file("hadith/{$code}/book/{$i}.json") : null;
+            $j = $p ? json_decode((string) file_get_contents($p), true) : null;
+            foreach ((array) ($j['data']['hadiths'] ?? []) as $h) {
+                if (in_array($h['g']['k'] ?? '', $grades, true) && mb_strlen((string) ($h['t'] ?? '')) <= $max) {
+                    $out[] = [$i, (string) $h['n']];
+                }
+            }
+            if (count($out) >= 2000) {
+                break;
+            }
+        }
+
+        return $out;
     }
 
     /** كل الأذكار القصيرة المؤهلة (من غير تكرار نص مكرر) بترتيب ثابت. @return list<array<string,mixed>> */

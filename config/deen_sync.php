@@ -25,6 +25,11 @@ return [
         'ibadah'    => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 2048],   // سجل العبادات: مستند لكل يوم، المفتاح 'YYYY-MM-DD'، المحتوى { عبادة: قيمة }
         'goals'     => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 2048],   // الأهداف: مستند لكل هدف، المفتاح = معرّف الهدف
         'khatma'    => ['keys' => 'many',   'sensitive' => true,  'max_bytes' => 4096],   // خطط الختمة: مستند لكل خطة، المفتاح = معرّف الخطة (البداية والأيام وتقدّم الصفحات)
+        // بند 8 و9 — غير حساسة (القراءة والمفضلة بس، مفيش سجل عبادات).
+        'hadith'    => ['keys' => 'single', 'sensitive' => false, 'max_bytes' => 2048],   // بند 8: إعدادات الحديث (آخر كتاب/باب/حديث، حجم الخط)
+        'hmarks'    => ['keys' => 'many',   'sensitive' => false, 'max_bytes' => 1024],   // بند 8: حديث مفضّل/علامة (المفتاح "كتاب:رقم" زي bukhari:1)
+        'knowledge' => ['keys' => 'single', 'sensitive' => false, 'max_bytes' => 2048],   // بند 9: إعدادات المعرفة (آخر قسم/مادة، حجم الخط)
+        'kmarks'    => ['keys' => 'many',   'sensitive' => false, 'max_bytes' => 1024],   // بند 9: مادة مفضّلة (المفتاح "قسم:معرّف")
     ],
 
     'limits' => [
