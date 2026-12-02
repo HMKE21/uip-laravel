@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\DeenAdhkarController;
 use App\Http\Controllers\Api\DeenAdminController;
 use App\Http\Controllers\Api\DeenAudioController;
+use App\Http\Controllers\Api\DeenContentAdminController;
 use App\Http\Controllers\Api\DeenHadithController;
 use App\Http\Controllers\Api\DeenHalaqatAdminController;
 use App\Http\Controllers\Api\DeenHalaqatController;
@@ -221,6 +222,20 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::get('/settings', [DeenSettingsController::class, 'show'])->middleware('throttle:60,1');
         Route::put('/settings/general', [DeenSettingsController::class, 'updateGeneral'])->middleware(['uip.can:deen.manage', 'throttle:20,1']);
         Route::put('/settings/review', [DeenSettingsController::class, 'updateReview'])->middleware(['uip.can:deen.review', 'throttle:20,1']);
+
+        // بند 4 — إدارة المحتوى: نسخ المصدر والمقارنة، إعادة الاستيراد (مهمة في الخلفية)، تقرير المصادر، وموديلات التسميع.
+        // المعاينة (sources/{key}/preview) موجودة فوق من F3. القراءة: manage أو review. التنفيذ: deen.manage.
+        Route::get('/sources/{key}/versions', [DeenContentAdminController::class, 'versions'])->where('key', $key)->middleware('throttle:60,1');
+        Route::get('/sources/{key}/compare', [DeenContentAdminController::class, 'compare'])->where('key', $key)->middleware('throttle:30,1');
+        Route::get('/sources/{key}/reimport-plan', [DeenContentAdminController::class, 'reimportPlan'])->where('key', $key)->middleware('throttle:60,1');
+        Route::post('/sources/{key}/snapshot', [DeenContentAdminController::class, 'snapshot'])->where('key', $key)->middleware(['uip.can:deen.manage', 'throttle:20,1']);
+        Route::post('/sources/{key}/reimport', [DeenContentAdminController::class, 'reimport'])->where('key', $key)->middleware(['uip.can:deen.manage', 'throttle:6,1']);
+        Route::get('/content/tasks', [DeenContentAdminController::class, 'tasks'])->middleware('throttle:120,1');
+        Route::get('/content/tasks/{id}', [DeenContentAdminController::class, 'task'])->whereNumber('id')->middleware('throttle:240,1');
+        Route::get('/content/report', [DeenContentAdminController::class, 'report'])->middleware('throttle:10,1');
+        Route::get('/recitation-models', [DeenContentAdminController::class, 'models'])->middleware('throttle:60,1');
+        Route::get('/recitation-models/{code}', [DeenContentAdminController::class, 'model'])->where('code', '[a-z0-9][a-z0-9-]{1,38}')->middleware('throttle:60,1');
+        Route::post('/recitation-models/{code}/verify', [DeenContentAdminController::class, 'verifyModel'])->where('code', '[a-z0-9][a-z0-9-]{1,38}')->middleware(['uip.can:deen.manage', 'throttle:6,1']);
 
         Route::post('/sources/{key}/submit', [DeenAdminController::class, 'submit'])->where('key', $key)->middleware(['uip.can:deen.manage', 'throttle:30,1']);
         Route::post('/sources/{key}/reopen', [DeenAdminController::class, 'reopen'])->where('key', $key)->middleware(['uip.can:deen.manage', 'throttle:30,1']);
