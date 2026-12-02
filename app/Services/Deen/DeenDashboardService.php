@@ -40,13 +40,31 @@ final class DeenDashboardService
     {
         return [
             'generated_at' => now()->toIso8601String(),
-            'sources'      => $this->sources(),
-            'users'        => $this->users(),
-            'halaqat'      => $this->halaqat(),
-            'recorded'     => $this->recorded(),
-            'reports'      => $this->reports(),
-            'activity'     => $this->activity(),
+            'sources'      => $this->safe('sources', fn () => $this->sources()),
+            'users'        => $this->safe('users', fn () => $this->users()),
+            'halaqat'      => $this->safe('halaqat', fn () => $this->halaqat()),
+            'recorded'     => $this->safe('recorded', fn () => $this->recorded()),
+            'reports'      => $this->safe('reports', fn () => $this->reports()),
+            'activity'     => $this->safe('activity', fn () => $this->activity()),
         ];
+    }
+
+    /**
+     * لو جزء واحد وقع (جدول ناقص، اختلاف عمود، إلخ) بنرجّع قيمه الافتراضية بـ ready=false
+     * بدل ما الداش بورد كله يطلع 500. الخطأ بيتسجّل في اللوج من غير أي بيانات مستخدمين.
+     *
+     * @param  callable():array<string,mixed>  $fn
+     * @return array<string,mixed>
+     */
+    private function safe(string $part, callable $fn): array
+    {
+        try {
+            return $fn();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ['ready' => false, 'error' => true, 'part' => $part];
+        }
     }
 
     // ------------------------------------------------------------------ المصادر
@@ -263,7 +281,8 @@ final class DeenDashboardService
 
         arsort($actions);
         $out['actions_7d'] = $actions;
-        $out['last_activity_at'] = max(array_filter([$out['last_content_review_at'], $out['last_halaqat_review_at']])) ?: null;
+        $dates = array_values(array_filter([$out['last_content_review_at'], $out['last_halaqat_review_at']]));
+        $out['last_activity_at'] = $dates ? max($dates) : null;
         foreach ($trend as $day => $n) {
             $out['trend'][] = ['date' => $day, 'count' => $n];
         }
