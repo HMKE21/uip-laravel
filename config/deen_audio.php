@@ -28,8 +28,15 @@ return [
     'max_bytes' => 8 * 1024 * 1024,
     'http_timeout' => (int) env('DEEN_AUDIO_HTTP_TIMEOUT', 25),
 
-    /** أقصى حجم لكاش الصوت على الديسك بالميجا؛ أمر  deen:audio prune  بيمسح الأقدم استخدامًا لحد ما ينزل تحت الرقم. 0 = من غير حد. */
-    'cache_max_mb' => (int) env('DEEN_AUDIO_CACHE_MAX_MB', 4096),
+    /**
+     * كاش الصوت على السيرفر "مؤقت" مش مخزن دايم: سقف صغير + مدة صلاحية، والتنضيف تلقائي (بنظام الأقدم استخدامًا) بعد أي تحميل جديد.
+     * اللي بيتمسح بيتحمّل تاني من المصدر عند أول سماع. اللي عايز يسمعه أوفلاين يحمّله على جهازه (تبويب أوفلاين)، والجهاز بيحتفظ بكاش مؤقت لوحده.
+     * cache_max_mb: أقصى حجم بالميجا (0 = من غير حد). cache_ttl_days: أي ملف محدّش سمعه من الأيام دي بيتمسح (0 = مفيش).
+     * auto_prune=false بيرجّع للتنضيف اليدوي بس (php artisan deen:audio prune).
+     */
+    'cache_max_mb'   => (int) env('DEEN_AUDIO_CACHE_MAX_MB', 300),
+    'cache_ttl_days' => (int) env('DEEN_AUDIO_CACHE_TTL_DAYS', 7),
+    'auto_prune'     => (bool) env('DEEN_AUDIO_AUTO_PRUNE', true),
 
     /** سرعات التشغيل وخيارات التكرار اللي الفرونت بيعرضها. */
     'speeds'  => [0.75, 1, 1.25, 1.5],

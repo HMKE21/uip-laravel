@@ -121,7 +121,7 @@ class DeenAudio extends Command
 
     private function prune(DeenAudioCache $cache): int
     {
-        $n = $cache->prune((int) config('deen_audio.cache_max_mb', 4096));
+        $n = $cache->prune((int) config('deen_audio.cache_max_mb', 300));
         $this->info("Removed {$n} file(s).");
 
         return self::SUCCESS;

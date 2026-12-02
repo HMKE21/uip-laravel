@@ -44,8 +44,40 @@ class DeenAudioCache
     public function cached(string $reciterId, int $surah, int $ayah): ?string
     {
         $p = $this->dir($reciterId) . '/' . self::fileName($surah, $ayah);
+        if (!is_file($p) || filesize($p) <= 0) {
+            return null;
+        }
+        // "آخر استخدام" = آخر تعديل للملف: بنحدّثه لو عدّى عليه أكتر من نص يوم، فالتنضيف بيمسح اللي محدّش سمعه من فترة مش اللي اتحمّل بدري.
+        // نص يوم بالظبط عشان كاش مدة السورة (مفتاحه فيه mtime) مايتحسبش تاني إلا مرة في اليوم.
+        $mt = (int) @filemtime($p);
+        if ($mt > 0 && time() - $mt > self::TOUCH_AFTER) {
+            @touch($p);
+        }
 
-        return is_file($p) && filesize($p) > 0 ? $p : null;
+        return $p;
+    }
+
+    private const TOUCH_AFTER = 12 * 3600;
+    private const AUTO_PRUNE_EVERY = 600;   // ثواني بين فحوصات التنضيف التلقائي
+
+    /**
+     * تنضيف تلقائي مخنوق (مرة كل ١٠ دقايق على الأكتر لكل السيرفرات اللي بتشارك الكاش): بيتنده بعد أي كتابة جديدة في الكاش.
+     * السقف من deen_audio.cache_max_mb ومدة الصلاحية من deen_audio.cache_ttl_days. أي فشل هنا مبيكسرش التشغيل.
+     */
+    public function autoPrune(): int
+    {
+        if (!(bool) config('deen_audio.auto_prune', true)) {
+            return 0;
+        }
+        try {
+            if (!Cache::add('deen_audio_autoprune', 1, self::AUTO_PRUNE_EVERY)) {
+                return 0;
+            }
+
+            return $this->prune((int) config('deen_audio.cache_max_mb', 0));
+        } catch (\Throwable $e) {
+            return 0;
+        }
     }
 
     public function upstreamUrl(string $folder, int $surah, int $ayah): string
@@ -96,6 +128,7 @@ class DeenAudioCache
             $tmp = $dest . '.tmp' . getmypid();
             File::put($tmp, $body);
             rename($tmp, $dest);
+            $this->autoPrune();
 
             return $dest;
         } catch (\Throwable $e) {
@@ -406,6 +439,7 @@ class DeenAudioCache
             @flock($lock, LOCK_UN);
             fclose($lock);
             @unlink($this->dir($reciterId) . '/warm-' . sprintf('%03d', $surah) . '.lock');
+            $this->autoPrune();
         }
     }
 
@@ -437,33 +471,45 @@ class DeenAudioCache
     }
 
     /**
-     * يمسح الأقدم استخدامًا (آخر تعديل/استخدام) لحد ما الحجم الكلي ينزل تحت $maxMb. بيرجّع عدد الملفات اللي اتمسحت.
+     * تنضيف الكاش: (١) أي ملف محدّش استخدمه من deen_audio.cache_ttl_days يوم بيتمسح، (٢) لو لسه الحجم فوق $maxMb بيمسح الأقدم استخدامًا
+     * لحد ما ينزل تحت الرقم، (٣) بيشيل ملفات .tmp/.lock اليتيمة (أقدم من ساعة). بيرجّع عدد ملفات الصوت اللي اتمسحت.
      */
     public function prune(int $maxMb): int
     {
-        if ($maxMb <= 0) {
+        $ttl = max(0, (int) config('deen_audio.cache_ttl_days', 0)) * 86400;
+        if ($maxMb <= 0 && $ttl <= 0) {
             return 0;
         }
-        $limit = $maxMb * 1024 * 1024;
+        $limit = max(0, $maxMb) * 1024 * 1024;
+        $now = time();
         $list = [];
         $total = 0;
+        $deleted = 0;
         foreach (glob($this->store->root() . '/audio-cache/*/*.mp3') ?: [] as $f) {
             $size = (int) @filesize($f);
-            $list[] = [$f, (int) @filemtime($f), $size];
+            $mt = (int) @filemtime($f);
+            if ($ttl > 0 && $mt > 0 && $now - $mt > $ttl && @unlink($f)) {
+                $deleted++;
+                continue;
+            }
+            $list[] = [$f, $mt, $size];
             $total += $size;
         }
-        if ($total <= $limit) {
-            return 0;
-        }
-        usort($list, fn ($a, $b) => $a[1] <=> $b[1]);
-        $deleted = 0;
-        foreach ($list as [$f, , $size]) {
-            if ($total <= $limit) {
-                break;
+        if ($limit > 0 && $total > $limit) {
+            usort($list, fn ($a, $b) => $a[1] <=> $b[1]);
+            foreach ($list as [$f, , $size]) {
+                if ($total <= $limit) {
+                    break;
+                }
+                if (@unlink($f)) {
+                    $total -= $size;
+                    $deleted++;
+                }
             }
-            if (@unlink($f)) {
-                $total -= $size;
-                $deleted++;
+        }
+        foreach (glob($this->store->root() . '/audio-cache/*/*.{tmp*,lock}', GLOB_BRACE) ?: [] as $f) {
+            if ($now - (int) @filemtime($f) > 3600) {
+                @unlink($f);
             }
         }
 
