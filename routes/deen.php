@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\DeenLearnController;
 use App\Http\Controllers\Api\DeenLibraryController;
 use App\Http\Controllers\Api\DeenPrivacyController;
 use App\Http\Controllers\Api\DeenRecordedAdminController;
+use App\Http\Controllers\Api\DeenSettingsController;
 use App\Http\Controllers\Api\DeenRecordedController;
 use App\Http\Controllers\Api\DeenQuizController;
 use App\Http\Controllers\Api\DeenSeasonsController;
@@ -215,6 +216,11 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::get('/sources/{key}', [DeenAdminController::class, 'show'])->where('key', $key)->middleware('throttle:60,1');
         Route::get('/sources/{key}/preview', [DeenAdminController::class, 'preview'])->where('key', $key)->middleware('throttle:60,1');
         Route::get('/revisions', [DeenAdminController::class, 'revisions'])->middleware('throttle:60,1');
+
+        // بند 3 — التحكم في الأقسام والإعدادات (مخزّنة في DB فوق .env). القراءة: manage أو review. general: deen.manage. review: deen.review.
+        Route::get('/settings', [DeenSettingsController::class, 'show'])->middleware('throttle:60,1');
+        Route::put('/settings/general', [DeenSettingsController::class, 'updateGeneral'])->middleware(['uip.can:deen.manage', 'throttle:20,1']);
+        Route::put('/settings/review', [DeenSettingsController::class, 'updateReview'])->middleware(['uip.can:deen.review', 'throttle:20,1']);
 
         Route::post('/sources/{key}/submit', [DeenAdminController::class, 'submit'])->where('key', $key)->middleware(['uip.can:deen.manage', 'throttle:30,1']);
         Route::post('/sources/{key}/reopen', [DeenAdminController::class, 'reopen'])->where('key', $key)->middleware(['uip.can:deen.manage', 'throttle:30,1']);

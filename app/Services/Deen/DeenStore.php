@@ -74,10 +74,18 @@ class DeenStore
         return (string) ($this->manifestOf($domain)['version'] ?? '0');
     }
 
+    /** بند 3: لاحقة بتتغيّر مع تعديل إعدادات القسم (اشتراط الاعتماد مثلًا) عشان الـ ETag مايرجعش 304 على حالة قديمة. فاضية لو مفيش تعديلات. */
+    private static function settingsSuffix(): string
+    {
+        $r = DeenSettings::rev();
+
+        return $r === '0' ? '' : '.s' . $r;
+    }
+
     /** بيتغيّر مع أي تغيير حالة في مجال. */
     public function domainReviewRev(string $domain): string
     {
-        return (string) ($this->manifestOf($domain)['review_rev'] ?? '0');
+        return (string) ($this->manifestOf($domain)['review_rev'] ?? '0') . self::settingsSuffix();
     }
 
     /** مصدر واحد من مانيفست مجاله (الحقول كلها زي ما اتكتبت وقت الاستيراد). @return array<string,mixed>|null */
@@ -114,7 +122,7 @@ class DeenStore
     /** بيتغيّر مع أي تغيير في حالة أي مصدر → بيدخل في ETag عشان الكاش عند العميل يتجدّد بعد الاعتماد/الإيقاف. */
     public function reviewRev(): string
     {
-        return (string) ($this->manifest()['review_rev'] ?? '0');
+        return (string) ($this->manifest()['review_rev'] ?? '0') . self::settingsSuffix();
     }
 
     /** حالة مصدر في manifest (draft | in_review | approved | suspended). الحالات القديمة من F2 (pending_review) بتتحوّل لـ draft. */

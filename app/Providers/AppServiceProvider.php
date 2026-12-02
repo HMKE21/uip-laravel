@@ -43,6 +43,9 @@ class AppServiceProvider extends ServiceProvider
             }
         }
 
+        // قسم الدين (بند 3): إعدادات القسم المخزّنة في DB بتتطبّق فوق .env/config. آمنة لو الجدول لسه مش موجود.
+        \App\Services\Deen\DeenSettings::apply();
+
         // الخطوة 5: الجوبز تتخزّن في المنصة الأم وتشيل tenant_id، والـ worker يفعّل العميل حوالين كل جوب.
         \App\Services\Tenancy\TenantQueue::register();
 
