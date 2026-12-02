@@ -14,12 +14,15 @@
  *   3. php artisan deen:review sync  ← وبعدين المراجع الشرعي/التقني يعتمده من صفحة الأدمن.
  * الأمر بيرفض التسجيل لو الترخيص أو الإسناد أو رابط المصدر فاضي، أو لو بصمة ملف مش مطابقة للمتوقع (لو اتحددت).
  *
- * quran-asr-tiny: الناشر والترخيص (MIT) واتأكدت منهم من صفحة الموديل على Hugging Face. الموديل الأدق (quran-asr-small) ما اتفحصش: بياناته فاضية
- *   لحد ما تتملا من صفحته الأصلية. نسبة الخطأ (WER) المنشورة رقم الناشر نفسه، مش قياس مستقل.
+ * quran-asr-tiny و quran-asr-small: الناشر والترخيص (MIT) من صفحة كل موديل على Hugging Face. شروط بيانات التدريب لازم تتقري من الصفحة قبل الاعتماد.
+ *   نسبة الخطأ (WER) المنشورة رقم الناشر نفسه، مش قياس مستقل.
  */
 return [
     /** مفتاح عام: false = المجال مبيتبنيش ولا بيتقدّم. */
     'enabled' => (bool) env('DEEN_RECITATION_ENABLED', true),
+
+    /** الموديل الافتراضي في الكتالوج (الأسرع): الفرونت بيبدأ بيه ويعرض الباقي كاختيار. تغييره = متغير env واحد من غير تعديل كود. */
+    'default_model' => env('DEEN_RECITATION_DEFAULT', 'quran-asr-tiny'),
 
     /** مجلد استلام ملفات الموديلات قبل التسجيل (بره storage/app/deen عشان مفيش حاجة تتقدّم قبل الاعتماد). */
     'incoming_path' => env('DEEN_RECITATION_INCOMING', storage_path('app/deen-incoming/recitation')),
@@ -83,12 +86,19 @@ return [
         'quran-asr-small' => [
             'name_ar'     => 'موديل التعرف على التلاوة (أدق)',
             'name_en'     => 'Quran recitation recognition model (small)',
-            'source_url'  => env('DEEN_ASR_SMALL_SOURCE_URL', ''),   // ما اتأكدتش منه لسه (مش اتفحص زي tiny)
-            'license'     => env('DEEN_ASR_SMALL_LICENSE', ''),            // مش متأكد من ترخيصه: لازم تتحقق من صفحة الناشر قبل التسجيل
-            'license_url' => env('DEEN_ASR_SMALL_LICENSE_URL', ''),
-            'attribution' => env('DEEN_ASR_SMALL_ATTRIBUTION', ''),
-            'notice'      => 'Runs on the user device only. Output is a suggestion, not a ruling, and does not replace a teacher.',
-            'files'       => [],
+            // من صفحة الموديل على Hugging Face: الناشر Abdou (Abdeladim Fadheli)، الترخيص MIT. بيانات التدريب ليها شروطها الخاصة (tlog: CC-BY-4.0 حسب الصفحة)،
+            // وفيه بيانات تانية لازم تتقري من قسم الـ datasets في الصفحة قبل أي استخدام تجاري: اتأكد منها بنفسك قبل ما تعتمد المصدر.
+            'source_url'  => env('DEEN_ASR_SMALL_SOURCE_URL', 'https://huggingface.co/Abdou/quran-asr-small'),
+            'license'     => env('DEEN_ASR_SMALL_LICENSE', 'MIT'),
+            'license_url' => env('DEEN_ASR_SMALL_LICENSE_URL', 'https://opensource.org/license/mit'),
+            'attribution' => env('DEEN_ASR_SMALL_ATTRIBUTION', 'quran-asr-small © Abdeladim Fadheli (Hugging Face: Abdou), MIT License — huggingface.co/Abdou/quran-asr-small'),
+            'notice'      => 'Code and weights are MIT; the training data keeps its own terms (see the model page). Runs on the user device only. Output is a suggestion, not a ruling, and does not replace a teacher.',
+            'files'       => [
+                // البصمات اختيارية: بعد ما تنزّل الملفين من الصفحة الأصلية احسبهم بـ sha256sum وحطهم في .env (أو هنا) عشان أي ملف غلط أو تالف يتكشف.
+                // ما تاخدش البصمة من نسخة منقولة (mirror): خدها من الملف اللي نزّلته من صفحة الناشر.
+                'model.int8.onnx' => ['sha256' => env('DEEN_ASR_SMALL_MODEL_SHA256', '')],
+                'tokens.txt'      => ['sha256' => env('DEEN_ASR_SMALL_TOKENS_SHA256', '')],
+            ],
             'runtime' => [
                 'engine'        => 'onnxruntime-web',
                 'format'        => 'onnx',
@@ -98,11 +108,15 @@ return [
                 'sample_rate'   => 16000,
                 'language'      => 'ar',
                 'riwaya'        => 'hafs',
+                // [غير مؤكد] نفس واجهة وfeatures الـ tiny (نفس عائلة الموديل ونفس tokens.txt). مش متحقق منها من الملف نفسه:
+                // صفحة الفحص بتعرض أسماء الدخل والخرج الفعلية لما المحرك يشتغل، وبتحذّر لو حجم المخرجات مش مطابق للرموز.
+                'io' => ['input' => 'x', 'input_lens' => 'x_lens', 'output' => 'log_probs', 'output_lens' => 'log_probs_len', 'decoder' => 'ctc-greedy', 'blank_id' => 0, 'word_token' => '▁', 'subsampling' => 4],
+                'features' => ['type' => 'kaldi-fbank', 'num_bins' => 80, 'frame_length' => 400, 'frame_shift' => 160, 'fft' => 512, 'window' => 'povey', 'preemphasis' => 0.97, 'dither' => 0, 'snip_edges' => false, 'low_freq' => 20, 'high_freq' => 7600, 'samples' => 'float[-1,1]', 'cmvn' => false],
             ],
-            'published_wer' => 0.045,
+            'published_wer' => 0.0449,   // رقم الناشر نفسه على benchmark الناشر: WER 4.49% / CER 2.17% (وعلى تسجيلات الموبايل ≈10.45%). مش قياس مستقل
             'limitations'   => [
-                'ar' => 'نسبة الخطأ مش صفر: ممكن تظهر علامات غلط أو صح بالغلط. النتيجة اقتراح مش حكم، والموديل مبيتحقق من التجويد ولا الحركات.',
-                'en' => 'The error rate is not zero. Results are suggestions, not rulings. The model does not check tajweed or vowel marks.',
+                'ar' => 'نسبة الخطأ مش صفر: ممكن تظهر علامات غلط أو صح بالغلط. النتيجة اقتراح مش حكم، والموديل مبيتحقق من التجويد ولا الحركات، وأتقل وأبطأ من الموديل الصغير على الموبايلات الضعيفة.',
+                'en' => 'The error rate is not zero. Results are suggestions, not rulings. The model does not check tajweed or vowel marks, and it is heavier and slower than the tiny model on weak phones.',
             ],
         ],
     ],

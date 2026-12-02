@@ -36,7 +36,9 @@ class DeenRecitationController extends Controller
         foreach ($this->servable() as $s) {
             $items[] = $this->publicEntry($s);
         }
-        $etag = md5($this->store->domainVersion(DeenDomains::RECITATION) . '|' . $this->store->domainReviewRev(DeenDomains::RECITATION) . '|catalog|' . (config('deen_recitation.enabled') ? '1' : '0'));
+        // الافتراضي (الأسرع) الأول، وبعده الأصغر حجمًا. الفرونت بيبدأ بالأول ويعرض الباقي كاختيار.
+        usort($items, fn ($a, $b) => [$b['default'] ? 1 : 0, $a['bytes']] <=> [$a['default'] ? 1 : 0, $b['bytes']]);
+        $etag = md5($this->store->domainVersion(DeenDomains::RECITATION) . '|' . $this->store->domainReviewRev(DeenDomains::RECITATION) . '|catalog|' . (string) config('deen_recitation.default_model', '') . '|' . (config('deen_recitation.enabled') ? '1' : '0'));
         $probe = response('')->setEtag($etag);
         $probe->headers->set('Cache-Control', $this->deenCacheControl());
         if ($probe->isNotModified($request)) {
@@ -141,6 +143,7 @@ class DeenRecitationController extends Controller
             'published_wer' => $meta['published_wer'] ?? null,
             'wer_source'    => 'publisher',
             'on_device'     => true,
+            'default'       => $code === (string) config('deen_recitation.default_model', ''),
         ];
     }
 }
