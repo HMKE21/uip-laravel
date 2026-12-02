@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\Deen\DeenDashboardService;
 use App\Services\Deen\DeenReview;
 use App\Services\Deen\DeenReviewException;
 use App\Services\Deen\DeenReviewService;
@@ -15,7 +16,7 @@ use Illuminate\Http\Request;
  */
 class DeenAdminController extends Controller
 {
-    public function __construct(private DeenReviewService $review)
+    public function __construct(private DeenReviewService $review, private DeenDashboardService $dashboard)
     {
     }
 
@@ -41,6 +42,15 @@ class DeenAdminController extends Controller
         $this->review->syncFromManifest();
 
         return $this->apiSuccess($this->review->overview());
+    }
+
+    /**
+     * بند 1 — الداش بورد: أرقام مجمّعة فقط (من غير أي بيانات شخصية). deen.manage أو deen.review.
+     * مفيش notReady() هنا: كل جزء في الخدمة بيفحص جداوله لوحده ويرجع ready=false بدل ما الصفحة كلها تقع.
+     */
+    public function dashboard(Request $request): JsonResponse
+    {
+        return $this->apiSuccess($this->dashboard->summary())->header('Cache-Control', 'no-store');
     }
 
     public function sources(Request $request): JsonResponse
