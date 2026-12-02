@@ -36,7 +36,11 @@ class DeenRecitationController extends Controller
         foreach ($this->servable() as $s) {
             $items[] = $this->publicEntry($s);
         }
-        // الافتراضي (الأسرع) الأول، وبعده الأصغر حجمًا. الفرونت بيبدأ بالأول ويعرض الباقي كاختيار.
+        // الافتراضي هو الوحيد اللي بيظهر. لو مش متاح دلوقتي (مش معتمد / موقوف / ملفاته ناقصة) بيتقدّم الباقي كاحتياطي.
+        $default = array_values(array_filter($items, fn ($i) => $i['default']));
+        if ($default) {
+            $items = $default;
+        }
         usort($items, fn ($a, $b) => [$b['default'] ? 1 : 0, $a['bytes']] <=> [$a['default'] ? 1 : 0, $b['bytes']]);
         $etag = md5($this->store->domainVersion(DeenDomains::RECITATION) . '|' . $this->store->domainReviewRev(DeenDomains::RECITATION) . '|catalog|' . (string) config('deen_recitation.default_model', '') . '|' . (config('deen_recitation.enabled') ? '1' : '0'));
         $probe = response('')->setEtag($etag);

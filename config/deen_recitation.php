@@ -21,8 +21,11 @@ return [
     /** مفتاح عام: false = المجال مبيتبنيش ولا بيتقدّم. */
     'enabled' => (bool) env('DEEN_RECITATION_ENABLED', true),
 
-    /** الموديل الافتراضي في الكتالوج (الأسرع): الفرونت بيبدأ بيه ويعرض الباقي كاختيار. تغييره = متغير env واحد من غير تعديل كود. */
-    'default_model' => env('DEEN_RECITATION_DEFAULT', 'quran-asr-tiny'),
+    /**
+     * الموديل الافتراضي، وهو الوحيد اللي بيظهر للناس. الموديل التاني (الأصغر) بيتقدّم احتياطي بس:
+     * لو الافتراضي مش متاح (مش معتمد / موقوف / مش مبني) الكتالوج بيرجّع الباقي بدله. تغييره = متغير env واحد من غير تعديل كود.
+     */
+    'default_model' => env('DEEN_RECITATION_DEFAULT', 'quran-asr-small'),
 
     /** مجلد استلام ملفات الموديلات قبل التسجيل (بره storage/app/deen عشان مفيش حاجة تتقدّم قبل الاعتماد). */
     'incoming_path' => env('DEEN_RECITATION_INCOMING', storage_path('app/deen-incoming/recitation')),
