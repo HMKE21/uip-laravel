@@ -57,8 +57,8 @@ return [
             'notice'      => 'Code and weights are MIT; the training data keeps its own terms. Runs on the user device only. Output is a suggestion, not a ruling, and does not replace a teacher.',
             'files'       => [
                 // الملفات اللي بنحتاجها بس من الريبو: model.int8.onnx (≈19MB) و tokens.txt. حط بصماتها هنا بعد ما تنزّلهم (sha256sum) لو عايز البناء يتحقق منها:
-                // 'model.int8.onnx' => ['sha256' => '...'],
-                // 'tokens.txt'      => ['sha256' => '...'],
+                'model.int8.onnx' => ['sha256' => '58de6db034bb4f6516b3bc1c68e7a0ac4e77abffe603a550ee87b39dcd0c7ac6'],
+                'tokens.txt'      => ['sha256' => '75b53814499cee84a07c7b7a318524d30bcaf84273c0f8b28a04176023e8c74f'],
             ],
             'runtime' => [
                 'engine'        => 'onnxruntime-web',
