@@ -24,18 +24,11 @@ return [
     'source_url'  => '',
     'books'       => [
         [
-            'id' => 'sahih-bukhari', 'title_ar' => 'صحيح البخاري', 'title_en' => 'Sahih al-Bukhari', 'author_ar' => 'الإمام محمد بن إسماعيل البخاري',
-            'category' => 'hadith', 'kind' => 'link', 'year_h' => 256, 'order' => 1,
-            'summary' => 'أصح كتب الحديث بعد كتاب الله، يُقرأ ويُبحث فيه على موقع sunnah.com.',
+            'id' => 'riyad-as-salihin', 'title_ar' => 'رياض الصالحين', 'title_en' => 'Riyad as-Salihin', 'author_ar' => 'الإمام يحيى بن شرف النووي',
+            'category' => 'tazkiyah', 'kind' => 'link', 'year_h' => 676, 'order' => 3,
+            'summary' => 'مختارات من الآيات والأحاديث في الآداب والرقائق والترغيب والترهيب.',
             'license' => 'رابط خارجي لموقع sunnah.com — لا نخزّن النص',
-            'links' => [['label' => 'قراءة على sunnah.com', 'url' => 'https://sunnah.com/bukhari', 'format' => 'html']],
-        ],
-        [
-            'id' => 'sahih-muslim', 'title_ar' => 'صحيح مسلم', 'title_en' => 'Sahih Muslim', 'author_ar' => 'الإمام مسلم بن الحجاج',
-            'category' => 'hadith', 'kind' => 'link', 'year_h' => 261, 'order' => 2,
-            'summary' => 'ثاني الصحيحين، مرتّب على الأبواب الفقهية، يُقرأ على موقع sunnah.com.',
-            'license' => 'رابط خارجي لموقع sunnah.com — لا نخزّن النص',
-            'links' => [['label' => 'قراءة على sunnah.com', 'url' => 'https://sunnah.com/muslim', 'format' => 'html']],
+            'links' => [['label' => 'قراءة على sunnah.com', 'url' => 'https://sunnah.com/riyadussalihin', 'format' => 'html']],
         ],
         [
             'id' => 'hadith-qudsi', 'title_ar' => 'الأربعون القدسية', 'title_en' => '40 Hadith Qudsi', 'author_ar' => 'مجموعة أحاديث قدسية',
