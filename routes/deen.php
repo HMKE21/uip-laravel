@@ -12,6 +12,8 @@ use App\Http\Controllers\Api\DeenOfflineController;
 use App\Http\Controllers\Api\DeenLearnController;
 use App\Http\Controllers\Api\DeenLibraryController;
 use App\Http\Controllers\Api\DeenPrivacyController;
+use App\Http\Controllers\Api\DeenRecordedAdminController;
+use App\Http\Controllers\Api\DeenRecordedController;
 use App\Http\Controllers\Api\DeenQuizController;
 use App\Http\Controllers\Api\DeenSeasonsController;
 use App\Http\Controllers\Api\DeenQuranController;
@@ -225,5 +227,34 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
             ->whereNumber('id')->where('action', 'approve|reject|suspend')->middleware(['uip.can:deen.review', 'throttle:30,1']);
         Route::post('/list/{id}/{action}', [DeenHalaqatAdminController::class, 'halaqaAction'])
             ->whereNumber('id')->where('action', 'reopen')->middleware(['uip.can:deen.manage', 'throttle:30,1']);
+    });
+
+    // الحلقات المسجّلة (سلاسل دروس من يوتيوب بتتعرض جوه المنصة) — للمستخدم. المسارات الثابتة قبل /{id}.
+    Route::prefix('recorded')->group(function () {
+        Route::get('/meta', [DeenRecordedController::class, 'meta'])->middleware('throttle:60,1');
+        Route::get('/continue', [DeenRecordedController::class, 'continueWatching'])->middleware('throttle:60,1');
+        Route::get('/', [DeenRecordedController::class, 'index'])->middleware('throttle:120,1');
+        Route::get('/{id}', [DeenRecordedController::class, 'show'])->whereNumber('id')->middleware('throttle:120,1');
+        Route::post('/lessons/{lessonId}/progress', [DeenRecordedController::class, 'progress'])->whereNumber('lessonId')->middleware('throttle:240,1');
+    });
+
+    // إدارة الحلقات المسجّلة. القراءة: deen.manage أو deen.review. أي تعديل: deen.manage. المسارات الثابتة قبل /{id}.
+    Route::prefix('recorded-admin')->middleware('uip.can:deen.manage,deen.review')->group(function () {
+        $w = fn (int $n) => ['uip.can:deen.manage', 'throttle:' . $n . ',1'];
+        Route::get('/overview', [DeenRecordedAdminController::class, 'overview'])->middleware('throttle:60,1');
+        Route::get('/series', [DeenRecordedAdminController::class, 'index'])->middleware('throttle:60,1');
+        Route::post('/series', [DeenRecordedAdminController::class, 'store'])->middleware($w(30));
+        Route::post('/series/import-playlist', [DeenRecordedAdminController::class, 'importNewSeries'])->middleware($w(6));
+        Route::post('/preview', [DeenRecordedAdminController::class, 'preview'])->middleware($w(20));
+
+        Route::get('/series/{id}', [DeenRecordedAdminController::class, 'show'])->whereNumber('id')->middleware('throttle:60,1');
+        Route::patch('/series/{id}', [DeenRecordedAdminController::class, 'update'])->whereNumber('id')->middleware($w(60));
+        Route::post('/series/{id}/lessons', [DeenRecordedAdminController::class, 'addLessons'])->whereNumber('id')->middleware($w(20));
+        Route::put('/series/{id}/lessons/order', [DeenRecordedAdminController::class, 'reorder'])->whereNumber('id')->middleware($w(60));
+        Route::post('/series/{id}/import-playlist', [DeenRecordedAdminController::class, 'importIntoSeries'])->whereNumber('id')->middleware($w(6));
+        Route::patch('/series/{id}/lessons/{lessonId}', [DeenRecordedAdminController::class, 'updateLesson'])->whereNumber(['id', 'lessonId'])->middleware($w(120));
+        Route::delete('/series/{id}/lessons/{lessonId}', [DeenRecordedAdminController::class, 'removeLesson'])->whereNumber(['id', 'lessonId'])->middleware($w(60));
+        Route::post('/series/{id}/{action}', [DeenRecordedAdminController::class, 'action'])
+            ->whereNumber('id')->where('action', 'publish|unpublish|archive|restore')->middleware($w(30));
     });
 });

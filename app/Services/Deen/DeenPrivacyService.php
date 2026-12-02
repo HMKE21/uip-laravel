@@ -100,6 +100,24 @@ class DeenPrivacyService
         ];
     }
 
+    /** الحلقات المسجّلة: تقدّم مشاهدة المستخدم (آخر نقطة + اكتمل ولا لأ) لتصدير بياناته. */
+    private function recordedExport(int $userId): array
+    {
+        if (!DeenRecorded::tablesReady()) {
+            return ['progress' => []];
+        }
+        $rows = DB::table('deen_recorded_progress')->where('user_id', $userId)->orderBy('id')->limit(5000)
+            ->get(['series_id', 'lesson_id', 'position_seconds', 'completed_at', 'last_watched_at'])->all();
+
+        return ['progress' => array_map(fn ($r) => (array) $r, $rows)];
+    }
+
+    /** الحلقات المسجّلة: يمسح تقدّم المشاهدة بتاع المستخدم. بيرجّع عدد الصفوف. */
+    private function recordedErase(int $userId): int
+    {
+        return DeenRecorded::tablesReady() ? (int) DB::table('deen_recorded_progress')->where('user_id', $userId)->delete() : 0;
+    }
+
     /** بند 14: عدد الحلقات اللي المستخدم مسجّل فيها / بلاغاته / هل هو معلّم (أرقام بس، من غير محتوى). */
     private function halaqatSummary(int $userId): array
     {
@@ -160,6 +178,7 @@ class DeenPrivacyService
             'unreadable'  => $unreadable,
             'collections' => $data,
             'halaqat'     => $this->halaqat->exportForUser($userId),
+            'recorded'    => $this->recordedExport($userId),
             'note'        => 'Reminders are scheduled on your device only and are not stored on the server. Data saved only on your devices is not included here.',
         ];
     }
@@ -216,9 +235,10 @@ class DeenPrivacyService
         $events = $this->purgeActivity($userId);
         // بند 14: تسجيلات الحلقات وبلاغات المستخدم بتتمسح (ملف المعلّم وحلقاته محتوى عام، بيتأرشف بس مع حذف الحساب).
         $halaqat = $this->halaqat->eraseForUser($userId, false);
-        $this->audit->record($userId, 'deen.privacy.erase', 'deen_sync', $userId, null, ['scope' => 'all', 'docs' => $docs, 'halaqat_enrollments' => $halaqat['enrollments']], $ip);
+        $recorded = $this->recordedErase($userId); // الحلقات المسجّلة: تقدّم المشاهدة خاص بالمستخدم فبيتمسح
+        $this->audit->record($userId, 'deen.privacy.erase', 'deen_sync', $userId, null, ['scope' => 'all', 'docs' => $docs, 'halaqat_enrollments' => $halaqat['enrollments'], 'recorded_progress' => $recorded], $ip);
 
-        return ['scope' => 'all', 'deleted' => $docs, 'activity_events' => $events, 'halaqat' => $halaqat];
+        return ['scope' => 'all', 'deleted' => $docs, 'activity_events' => $events, 'halaqat' => $halaqat, 'recorded_progress' => $recorded];
     }
 
     /** يُنادى من AccountLifecycleService::delete — مسح صامت (من غير audit بمحتوى) لما الحساب يتحذف. */
@@ -227,6 +247,11 @@ class DeenPrivacyService
         // بند 14: الحلقات (تسجيلات وبلاغات، وحلقات المعلّم بتتأرشف وجلساتها الجاية بتتلغي) — قبل ما نتأكد من وجود جداول المزامنة.
         try {
             $this->halaqat->eraseForUser($userId, true);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+        try {
+            $this->recordedErase($userId);
         } catch (\Throwable $e) {
             report($e);
         }

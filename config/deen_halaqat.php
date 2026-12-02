@@ -53,4 +53,25 @@ return [
         'max_enrollments_per_user' => 30,      // حلقات نشطة للطالب الواحد
         'session_title_max' => 120,
     ],
+
+    /**
+     * الحلقات المسجّلة (سلاسل دروس من يوتيوب يضيفها الأدمن). التصنيفات والمستويات واللغات هي نفسها فوق.
+     * - youtube_api_key: اختياري. بدونه: إضافة روابط فيديوهات فردية (العنوان من oEmbed) شغّالة، واستيراد قائمة تشغيل كاملة + مدة الدرس لأ.
+     * - privacy_domain: true = المشغّل بيستخدم youtube-nocookie.com (من غير كوكيز تتبّع لحد ما المستخدم يشغّل).
+     */
+    'recorded' => [
+        'enabled'         => (bool) env('DEEN_RECORDED_ENABLED', true),
+        'youtube_api_key' => env('DEEN_YOUTUBE_API_KEY'),
+        'privacy_domain'  => (bool) env('DEEN_RECORDED_NOCOOKIE', true),
+        'http_timeout'    => 8,
+        'limits' => [
+            'title_max' => 160, 'speaker_max' => 120, 'speaker_bio_max' => 1500, 'description_max' => 3000,
+            'lesson_title_max' => 200, 'lesson_description_max' => 2000,
+            'max_lessons_per_series' => 300,
+            'max_urls_per_request'   => 50,     // روابط في طلب إضافة واحد
+            'playlist_max_items'     => 200,    // أقصى عدد فيديوهات من قائمة تشغيل في استيراد واحد
+            'list_page' => 20, 'list_max_page' => 50,
+            'resume_completed_pct' => 92,       // لو المستخدم وصل للنسبة دي من الدرس يتحسب مكتمل
+        ],
+    ],
 ];
