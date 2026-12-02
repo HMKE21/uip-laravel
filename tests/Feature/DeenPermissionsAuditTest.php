@@ -101,4 +101,18 @@ class DeenPermissionsAuditTest extends TestCase
         $this->assertSame(['GET', 'HEAD'], $found[0]->methods());
         $this->assertContains('uip.can:deen.manage,deen.review', $found[0]->gatherMiddleware());
     }
+
+    #[Test]
+    public function user_details_are_read_only_and_manage_only(): void
+    {
+        $seen = 0;
+        foreach ($this->adminRoutes() as $r) {
+            if (preg_match('#/admin/users(/|$)#', $r->uri())) {
+                $seen++;
+                $this->assertSame(['GET', 'HEAD'], $r->methods());
+                $this->assertContains('uip.can:deen.manage', $this->can($r), $r->uri() . ' must be deen.manage only (emails / IPs)');
+            }
+        }
+        $this->assertSame(2, $seen);
+    }
 }

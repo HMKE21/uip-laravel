@@ -174,7 +174,7 @@ class DeenActivityLogTest extends TestCase
         $this->assertSame('s4', $p1['items'][0]['details']['source']);
         $this->assertCount(1, $p3['items']);
         $this->assertSame(200, $this->log()->list([], 1, 9999)['per_page']);
-        $this->assertCount(7, $p1['groups']);
+        $this->assertCount(8, $p1['groups']);
     }
 
     #[Test]

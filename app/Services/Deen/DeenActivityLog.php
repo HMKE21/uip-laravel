@@ -26,6 +26,7 @@ final class DeenActivityLog
         'report'      => 'deen.report.',
         'halaqat'     => 'deen.halaqat.',
         'recorded'    => 'deen.recorded.',
+        'users'       => 'deen.users.',
     ];
 
     public const GROUP_LABELS = [
@@ -36,6 +37,7 @@ final class DeenActivityLog
         'report'      => ['Reports', 'التقارير'],
         'halaqat'     => ['Circles', 'الحلقات'],
         'recorded'    => ['Recorded circles', 'الحلقات المسجّلة'],
+        'users'       => ['User details', 'تفاصيل المستخدمين'],
     ];
 
     /** تسميات الإجراءات المعروفة [en, ar]. أي إجراء مش هنا بيتعرض بصيغة مقروءة مشتقة من اسمه. */
@@ -52,6 +54,7 @@ final class DeenActivityLog
         'deen.maintenance.prune_audio'    => ['Trimmed the audio cache', 'نضّف كاش الصوت'],
         'deen.model.verify'               => ['Verified model fingerprints', 'فحص بصمات موديل'],
         'deen.report.export'              => ['Exported the sources report', 'صدّر تقرير المصادر'],
+        'deen.users.view'                 => ['Opened a user\'s details', 'فتح تفاصيل مستخدم'],
     ];
 
     /** الأفعال الشائعة في الحلقات (آخر جزء من الإجراء) [en, ar]. */
@@ -66,7 +69,7 @@ final class DeenActivityLog
     ];
 
     /** مفاتيح new_values / old_values المسموح تظهر في التفاصيل (قيم نصية/رقمية/منطقية قصيرة بس). */
-    private const DETAIL_KEYS = ['source', 'status', 'note', 'scope', 'cleared', 'deleted', 'limit_mb', 'model', 'ok', 'format', 'rows', 'task', 'command', 'sha256'];
+    private const DETAIL_KEYS = ['source', 'status', 'note', 'scope', 'cleared', 'deleted', 'limit_mb', 'model', 'ok', 'format', 'rows', 'task', 'command', 'sha256', 'target_user'];
 
     public static function ready(): bool
     {
