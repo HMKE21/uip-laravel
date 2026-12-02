@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\DeenAdhkarController;
 use App\Http\Controllers\Api\DeenAdminController;
 use App\Http\Controllers\Api\DeenAudioController;
 use App\Http\Controllers\Api\DeenContentAdminController;
+use App\Http\Controllers\Api\DeenMaintenanceController;
 use App\Http\Controllers\Api\DeenHadithController;
 use App\Http\Controllers\Api\DeenHalaqatAdminController;
 use App\Http\Controllers\Api\DeenHalaqatController;
@@ -236,6 +237,12 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::get('/recitation-models', [DeenContentAdminController::class, 'models'])->middleware('throttle:60,1');
         Route::get('/recitation-models/{code}', [DeenContentAdminController::class, 'model'])->where('code', '[a-z0-9][a-z0-9-]{1,38}')->middleware('throttle:60,1');
         Route::post('/recitation-models/{code}/verify', [DeenContentAdminController::class, 'verifyModel'])->where('code', '[a-z0-9][a-z0-9-]{1,38}')->middleware(['uip.can:deen.manage', 'throttle:6,1']);
+
+        // بند 5 — المراقبة والصيانة. القراءة: manage أو review. مسح الكاش وتنظيف الصوت: deen.manage.
+        Route::get('/maintenance', [DeenMaintenanceController::class, 'status'])->middleware('throttle:30,1');
+        Route::get('/maintenance/alerts', [DeenMaintenanceController::class, 'alerts'])->middleware('throttle:60,1');
+        Route::post('/maintenance/clear-cache', [DeenMaintenanceController::class, 'clearCache'])->middleware(['uip.can:deen.manage', 'throttle:10,1']);
+        Route::post('/maintenance/prune-audio', [DeenMaintenanceController::class, 'pruneAudio'])->middleware(['uip.can:deen.manage', 'throttle:4,1']);
 
         Route::post('/sources/{key}/submit', [DeenAdminController::class, 'submit'])->where('key', $key)->middleware(['uip.can:deen.manage', 'throttle:30,1']);
         Route::post('/sources/{key}/reopen', [DeenAdminController::class, 'reopen'])->where('key', $key)->middleware(['uip.can:deen.manage', 'throttle:30,1']);
