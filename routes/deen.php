@@ -4,6 +4,8 @@ use App\Http\Controllers\Api\DeenAdhkarController;
 use App\Http\Controllers\Api\DeenAdminController;
 use App\Http\Controllers\Api\DeenAudioController;
 use App\Http\Controllers\Api\DeenHadithController;
+use App\Http\Controllers\Api\DeenHalaqatAdminController;
+use App\Http\Controllers\Api\DeenHalaqatController;
 use App\Http\Controllers\Api\DeenHomeController;
 use App\Http\Controllers\Api\DeenKnowledgeController;
 use App\Http\Controllers\Api\DeenOfflineController;
@@ -150,6 +152,33 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::post('/erase', [DeenPrivacyController::class, 'erase'])->middleware('throttle:10,1');
     });
 
+    // بند 14 — الحلقات التعليمية المباشرة (كل جلسة اجتماع حقيقي في نظام الاجتماعات). المسارات الثابتة قبل /{id}.
+    Route::prefix('halaqat')->group(function () {
+        Route::get('/meta', [DeenHalaqatController::class, 'meta'])->middleware('throttle:60,1');
+        Route::get('/teacher', [DeenHalaqatController::class, 'teacherMe'])->middleware('throttle:60,1');
+        Route::post('/teacher', [DeenHalaqatController::class, 'applyTeacher'])->middleware('throttle:10,1');
+        Route::get('/mine', [DeenHalaqatController::class, 'mine'])->middleware('throttle:60,1');
+        Route::get('/teaching', [DeenHalaqatController::class, 'teaching'])->middleware('throttle:60,1');
+        Route::post('/reports', [DeenHalaqatController::class, 'report'])->middleware('throttle:10,1');
+        Route::get('/', [DeenHalaqatController::class, 'index'])->middleware('throttle:120,1');
+        Route::post('/', [DeenHalaqatController::class, 'store'])->middleware('throttle:20,1');
+
+        Route::get('/{id}', [DeenHalaqatController::class, 'show'])->whereNumber('id')->middleware('throttle:120,1');
+        Route::patch('/{id}', [DeenHalaqatController::class, 'update'])->whereNumber('id')->middleware('throttle:30,1');
+        Route::delete('/{id}', [DeenHalaqatController::class, 'archive'])->whereNumber('id')->middleware('throttle:20,1');
+        Route::post('/{id}/submit', [DeenHalaqatController::class, 'submit'])->whereNumber('id')->middleware('throttle:20,1');
+        Route::post('/{id}/pause', [DeenHalaqatController::class, 'pause'])->whereNumber('id')->middleware('throttle:20,1');
+        Route::post('/{id}/resume', [DeenHalaqatController::class, 'resume'])->whereNumber('id')->middleware('throttle:20,1');
+        Route::post('/{id}/enroll', [DeenHalaqatController::class, 'enroll'])->whereNumber('id')->middleware('throttle:30,1');
+        Route::post('/{id}/leave', [DeenHalaqatController::class, 'leave'])->whereNumber('id')->middleware('throttle:30,1');
+        Route::get('/{id}/members', [DeenHalaqatController::class, 'members'])->whereNumber('id')->middleware('throttle:60,1');
+        Route::delete('/{id}/members/{userId}', [DeenHalaqatController::class, 'removeMember'])->whereNumber(['id', 'userId'])->middleware('throttle:30,1');
+        Route::get('/{id}/sessions', [DeenHalaqatController::class, 'sessions'])->whereNumber('id')->middleware('throttle:120,1');
+        Route::post('/{id}/sessions', [DeenHalaqatController::class, 'createSessions'])->whereNumber('id')->middleware('throttle:20,1');
+        Route::delete('/{id}/sessions/{sessionId}', [DeenHalaqatController::class, 'cancelSession'])->whereNumber(['id', 'sessionId'])->middleware('throttle:30,1');
+        Route::get('/{id}/sessions/{sessionId}/join', [DeenHalaqatController::class, 'joinSession'])->whereNumber(['id', 'sessionId'])->middleware('throttle:60,1');
+    });
+
     // F3 — لوحة الإدارة والمراجعة الشرعية. القراءة: deen.manage أو deen.review. التقديم/إعادة الفتح: deen.manage. الاعتماد/الرفض/الإيقاف: deen.review.
     Route::prefix('admin')->middleware('uip.can:deen.manage,deen.review')->group(function () {
         $key = '[a-z0-9._-]{3,80}';
@@ -164,5 +193,26 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::post('/sources/{key}/approve', [DeenAdminController::class, 'approve'])->where('key', $key)->middleware(['uip.can:deen.review', 'throttle:30,1']);
         Route::post('/sources/{key}/reject', [DeenAdminController::class, 'reject'])->where('key', $key)->middleware(['uip.can:deen.review', 'throttle:30,1']);
         Route::post('/sources/{key}/suspend', [DeenAdminController::class, 'suspend'])->where('key', $key)->middleware(['uip.can:deen.review', 'throttle:30,1']);
+    });
+
+    // بند 14 — إدارة ومراجعة الحلقات. القراءة: deen.manage أو deen.review. الاعتماد/الرفض/الإيقاف: deen.review. إعادة الفتح: deen.manage.
+    Route::prefix('halaqat-admin')->middleware('uip.can:deen.manage,deen.review')->group(function () {
+        Route::get('/overview', [DeenHalaqatAdminController::class, 'overview'])->middleware('throttle:60,1');
+        Route::get('/teachers', [DeenHalaqatAdminController::class, 'teachers'])->middleware('throttle:60,1');
+        Route::get('/teachers/{id}', [DeenHalaqatAdminController::class, 'teacher'])->whereNumber('id')->middleware('throttle:60,1');
+        Route::get('/list', [DeenHalaqatAdminController::class, 'halaqat'])->middleware('throttle:60,1');
+        Route::get('/list/{id}', [DeenHalaqatAdminController::class, 'halaqa'])->whereNumber('id')->middleware('throttle:60,1');
+        Route::get('/revisions', [DeenHalaqatAdminController::class, 'revisions'])->middleware('throttle:60,1');
+        Route::get('/reports', [DeenHalaqatAdminController::class, 'reports'])->middleware('throttle:60,1');
+        Route::post('/reports/{id}/close', [DeenHalaqatAdminController::class, 'closeReport'])->whereNumber('id')->middleware(['uip.can:deen.review', 'throttle:30,1']);
+
+        Route::post('/teachers/{id}/{action}', [DeenHalaqatAdminController::class, 'teacherAction'])
+            ->whereNumber('id')->where('action', 'approve|reject|suspend')->middleware(['uip.can:deen.review', 'throttle:30,1']);
+        Route::post('/teachers/{id}/{action}', [DeenHalaqatAdminController::class, 'teacherAction'])
+            ->whereNumber('id')->where('action', 'reopen')->middleware(['uip.can:deen.manage', 'throttle:30,1']);
+        Route::post('/list/{id}/{action}', [DeenHalaqatAdminController::class, 'halaqaAction'])
+            ->whereNumber('id')->where('action', 'approve|reject|suspend')->middleware(['uip.can:deen.review', 'throttle:30,1']);
+        Route::post('/list/{id}/{action}', [DeenHalaqatAdminController::class, 'halaqaAction'])
+            ->whereNumber('id')->where('action', 'reopen')->middleware(['uip.can:deen.manage', 'throttle:30,1']);
     });
 });

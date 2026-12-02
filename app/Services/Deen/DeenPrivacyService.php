@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Schema;
  */
 class DeenPrivacyService
 {
-    public function __construct(private DeenSyncService $sync, private AuditLogService $audit)
+    public function __construct(private DeenSyncService $sync, private AuditLogService $audit, private DeenHalaqatService $halaqat)
     {
     }
 
@@ -62,6 +62,21 @@ class DeenPrivacyService
                 'reminders_on_server'                => false,
             ],
             'retention'           => ['tombstone_days' => $lim['tombstone_days'], 'sensitive_tombstone_days' => $lim['sensitive_tombstone_days']],
+            'halaqat'             => $this->halaqatSummary($userId),
+        ];
+    }
+
+    /** بند 14: عدد الحلقات اللي المستخدم مسجّل فيها / بلاغاته / هل هو معلّم (أرقام بس، من غير محتوى). */
+    private function halaqatSummary(int $userId): array
+    {
+        if (!DeenHalaqat::tablesReady()) {
+            return ['enrollments' => 0, 'reports' => 0, 'is_teacher' => false];
+        }
+
+        return [
+            'enrollments' => (int) DB::table('deen_halaqat_members')->where('user_id', $userId)->where('status', 'active')->count(),
+            'reports'     => (int) DB::table('deen_halaqat_reports')->where('reporter_id', $userId)->count(),
+            'is_teacher'  => DB::table('deen_halaqat_teachers')->where('user_id', $userId)->exists(),
         ];
     }
 
@@ -110,6 +125,7 @@ class DeenPrivacyService
             'counts'      => $counts,
             'unreadable'  => $unreadable,
             'collections' => $data,
+            'halaqat'     => $this->halaqat->exportForUser($userId),
             'note'        => 'Reminders are scheduled on your device only and are not stored on the server. Data saved only on your devices is not included here.',
         ];
     }
@@ -157,21 +173,29 @@ class DeenPrivacyService
     /**
      * حذف كل بيانات القسم الديني من السيرفر: مسح نهائي لكل المستندات + قفل المزامنة + epoch، ومسح أحداث النشاط القديمة عن القسم.
      *
-     * @return array{scope:string,deleted:int,activity_events:int}
+     * @return array{scope:string,deleted:int,activity_events:int,halaqat:array<string,int>}
      */
     public function eraseAll(int $userId, ?string $ip = null): array
     {
         $docs = (int) DB::table('deen_sync_docs')->where('user_id', $userId)->count();
         $this->sync->wipe($userId, $ip);
         $events = $this->purgeActivity($userId);
-        $this->audit->record($userId, 'deen.privacy.erase', 'deen_sync', $userId, null, ['scope' => 'all', 'docs' => $docs], $ip);
+        // بند 14: تسجيلات الحلقات وبلاغات المستخدم بتتمسح (ملف المعلّم وحلقاته محتوى عام، بيتأرشف بس مع حذف الحساب).
+        $halaqat = $this->halaqat->eraseForUser($userId, false);
+        $this->audit->record($userId, 'deen.privacy.erase', 'deen_sync', $userId, null, ['scope' => 'all', 'docs' => $docs, 'halaqat_enrollments' => $halaqat['enrollments']], $ip);
 
-        return ['scope' => 'all', 'deleted' => $docs, 'activity_events' => $events];
+        return ['scope' => 'all', 'deleted' => $docs, 'activity_events' => $events, 'halaqat' => $halaqat];
     }
 
     /** يُنادى من AccountLifecycleService::delete — مسح صامت (من غير audit بمحتوى) لما الحساب يتحذف. */
     public function eraseForDeletedAccount(int $userId): void
     {
+        // بند 14: الحلقات (تسجيلات وبلاغات، وحلقات المعلّم بتتأرشف وجلساتها الجاية بتتلغي) — قبل ما نتأكد من وجود جداول المزامنة.
+        try {
+            $this->halaqat->eraseForUser($userId, true);
+        } catch (\Throwable $e) {
+            report($e);
+        }
         if (!Schema::hasTable('deen_sync_docs')) {
             return;
         }

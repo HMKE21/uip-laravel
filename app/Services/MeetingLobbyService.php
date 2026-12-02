@@ -153,6 +153,14 @@ class MeetingLobbyService
             throw new \InvalidArgumentException('Incorrect meeting password.');
         }
 
+        // جلسة حلقة تعليمية (قسم الدين): المعلّم المعتمد أو الطالب المسجّل بس، حتى لو معاه اللينك. بيتفحص قبل مسار الهوست
+        // عشان معلّم موقوف أو حلقة موقوفة مايدخلوش، وبيمنع الضيوف.
+        if ($meeting->attachable_type === \App\Services\Deen\DeenHalaqat::ATTACHABLE_TYPE) {
+            if ($authUserId === null || !app(\App\Services\Deen\DeenHalaqatService::class)->userMayEnter($meeting, $authUserId)) {
+                throw new \InvalidArgumentException('This session is only for the teacher and the students enrolled in the study circle.');
+            }
+        }
+
         $devicePreferences = $data['device_preferences'] ?? null;
 
         // الهوست/co-host بيدخلوا على طول دايمًا — مفيش waiting room ليهم.

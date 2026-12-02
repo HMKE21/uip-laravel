@@ -190,7 +190,13 @@ class MeetingsApiController extends Controller
         }
 
         $payload = $request->all();
-        if ($request->filled('attachable_type')) {
+        // اجتماع تابع لحلقة تعليمية (قسم الدين): الربط والضيوف بيتحكم فيهم نظام الحلقات، مينفعش يتفكّ من هنا.
+        $isHalaqa = $meeting->attachable_type === \App\Services\Deen\DeenHalaqat::ATTACHABLE_TYPE;
+        if ($isHalaqa) {
+            unset($payload['attachable_type'], $payload['attachable_id']);
+            $payload['allow_guests'] = false;
+        }
+        if (!$isHalaqa && $request->filled('attachable_type')) {
             try {
                 $payload = array_merge($payload, $this->attachables->resolve($this->userId($request), $this->role($request), $payload));
             } catch (\RuntimeException $e) {
