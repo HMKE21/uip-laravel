@@ -120,20 +120,14 @@ final class DeenDashboardService
         }
         $out['ready'] = true;
 
-        $row = DB::table(self::T_SYNC)->selectRaw(
-            'COUNT(*) as ever, '
-            . 'SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END) as synced, '
-            . 'SUM(CASE WHEN enabled = 1 AND sensitive = 1 THEN 1 ELSE 0 END) as sens, '
-            . 'SUM(CASE WHEN enabled = 1 AND last_sync_at >= ? THEN 1 ELSE 0 END) as a7, '
-            . 'SUM(CASE WHEN enabled = 1 AND last_sync_at >= ? THEN 1 ELSE 0 END) as a30',
-            [now()->subDays(7), now()->subDays(30)]
-        )->first();
+        // عدّادات بالـ query builder (مش CASE WHEN enabled = 1): المقارنة boolean = integer بتفشل على PostgreSQL فكانت بتخلّي الجزء كله ready=false.
+        $enabled = fn () => DB::table(self::T_SYNC)->where('enabled', true);
 
-        $out['ever_enabled'] = (int) ($row->ever ?? 0);
-        $out['synced'] = (int) ($row->synced ?? 0);
-        $out['sensitive_opt_in'] = (int) ($row->sens ?? 0);
-        $out['active_7d'] = (int) ($row->a7 ?? 0);
-        $out['active_30d'] = (int) ($row->a30 ?? 0);
+        $out['ever_enabled'] = (int) DB::table(self::T_SYNC)->count();
+        $out['synced'] = (int) $enabled()->count();
+        $out['sensitive_opt_in'] = (int) $enabled()->where('sensitive', true)->count();
+        $out['active_7d'] = (int) $enabled()->where('last_sync_at', '>=', now()->subDays(7))->count();
+        $out['active_30d'] = (int) $enabled()->where('last_sync_at', '>=', now()->subDays(30))->count();
 
         return $out;
     }

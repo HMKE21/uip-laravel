@@ -192,14 +192,11 @@ final class DeenMaintenance
             return $out;
         }
         $out['ready'] = true;
-        $row = DB::table('deen_sync_state')->selectRaw(
-            'SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END) as en, '
-            . 'SUM(CASE WHEN enabled = 1 AND last_sync_at >= ? THEN 1 ELSE 0 END) as a24, MAX(last_sync_at) as last',
-            [now()->subDay()]
-        )->first();
-        $out['enabled_users'] = (int) ($row->en ?? 0);
-        $out['active_24h'] = (int) ($row->a24 ?? 0);
-        $out['last_sync_at'] = $row->last ?? null;
+        // query builder بدل CASE WHEN enabled = 1: المقارنة boolean = integer بتفشل على PostgreSQL.
+        $enabled = fn () => DB::table('deen_sync_state')->where('enabled', true);
+        $out['enabled_users'] = (int) $enabled()->count();
+        $out['active_24h'] = (int) $enabled()->where('last_sync_at', '>=', now()->subDay())->count();
+        $out['last_sync_at'] = DB::table('deen_sync_state')->max('last_sync_at');
 
         return $out;
     }
