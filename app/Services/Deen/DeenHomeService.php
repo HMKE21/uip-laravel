@@ -42,7 +42,7 @@ class DeenHomeService
     public function version(string $date): string
     {
         $cat = DeenReminderCatalog::fromConfig();
-        $parts = [$date, $cat->enabled() ? '1' : '0', $cat->smart() ? '1' : '0', config('deen_audio.enabled') ? '1' : '0', config('deen_sync.enabled') ? '1' : '0'];
+        $parts = [$date, $cat->enabled() ? '1' : '0', $cat->smart() ? '1' : '0', config('deen_audio.enabled') ? '1' : '0', config('deen_sync.enabled') ? '1' : '0', config('deen_recitation.enabled') ? '1' : '0'];
         foreach (DeenDomains::ALL as $d) {
             $parts[] = $this->store->domainVersion($d) . '.' . $this->store->domainReviewRev($d);
         }
@@ -109,6 +109,15 @@ class DeenHomeService
                 $library[] = (string) ($s['code'] ?? substr($k, 8));
             }
         }
+        $recitation = [];
+        if (config('deen_recitation.enabled')) {
+            foreach ((array) ($this->store->manifestOf(DeenDomains::RECITATION)['sources'] ?? []) as $s) {
+                $k = (string) ($s['key'] ?? '');
+                if ($k !== '' && $this->store->sourceServable($k)) {
+                    $recitation[] = (string) ($s['code'] ?? substr($k, 11));
+                }
+            }
+        }
         $cat = DeenReminderCatalog::fromConfig();
 
         return [
@@ -124,6 +133,8 @@ class DeenHomeService
             'quiz'      => ['available' => $guides[DeenDomains::QUIZ] !== [], 'sets' => $guides[DeenDomains::QUIZ]],
             // بند 12: رفوف المكتبة المتاحة (books / audio / radio) — كل رف بيتراجع لوحده.
             'library'   => ['available' => $library !== [], 'shelves' => $library],
+            // بند 13: مساعد التسميع والحفظ — متاح لما يكون فيه موديل معتمد (بيشتغل على الجهاز).
+            'recitation' => ['available' => $recitation !== [] && $this->store->ready(), 'models' => $recitation],
             'tasbih'    => ['available' => $this->tool(DeenDomains::TOOLS_TASBIH)],
             'prayer'    => ['available' => $this->tool(DeenDomains::TOOLS_PRAYER)],
             'occasions' => ['available' => $this->tool(DeenDomains::TOOLS_OCCASIONS)],

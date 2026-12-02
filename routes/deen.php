@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\DeenPrivacyController;
 use App\Http\Controllers\Api\DeenQuizController;
 use App\Http\Controllers\Api\DeenSeasonsController;
 use App\Http\Controllers\Api\DeenQuranController;
+use App\Http\Controllers\Api\DeenRecitationController;
 use App\Http\Controllers\Api\DeenReminderController;
 use App\Http\Controllers\Api\DeenSyncController;
 use App\Http\Controllers\Api\DeenToolsController;
@@ -56,6 +57,16 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
             ->where(['reciter' => '[a-z0-9][a-z0-9-]{1,38}', 's' => '[0-9]{1,3}'])->middleware('throttle:120,1');
         Route::get('/{reciter}/{s}/{a}', [DeenAudioController::class, 'ayah'])
             ->where(['reciter' => '[a-z0-9][a-z0-9-]{1,38}', 's' => '[0-9]{1,3}', 'a' => '[0-9]{1,3}'])->middleware('throttle:600,1');
+    });
+
+    // بند 13 — مساعد التسميع والحفظ: موديلات التعرف على التلاوة (بتشتغل على الجهاز). السيرفر بيقدّم الموديل بس: مفيش أي endpoint بيستقبل صوت أو نتايج.
+    // المسارات الثابتة (catalog) قبل /{code}. الملف بيدعم Range عشان التحميل يتكمّل لو اتقطع، وبنفس بوابة المراجعة (الموقوف/غير المعتمد = 404).
+    Route::prefix('recitation')->group(function () {
+        Route::get('/catalog', [DeenRecitationController::class, 'catalog'])->middleware('throttle:60,1');
+        Route::get('/{code}', [DeenRecitationController::class, 'card'])
+            ->where('code', '[a-z0-9][a-z0-9-]{1,38}')->middleware('throttle:60,1');
+        Route::get('/{code}/files/{name}', [DeenRecitationController::class, 'file'])
+            ->where(['code' => '[a-z0-9][a-z0-9-]{1,38}', 'name' => '[A-Za-z0-9][A-Za-z0-9._-]{0,79}'])->middleware('throttle:120,1');
     });
 
     // بند 3 — الأذكار والأدعية.

@@ -60,9 +60,43 @@ class DeenPrivacyService
                 'in_activity_log'                    => false,
                 'audit_log_has_content'              => false,
                 'reminders_on_server'                => false,
+                // بند 13: مساعد التسميع والحفظ — الصوت بيتعالج على الجهاز بس. مفيش endpoint على السيرفر بيستقبل صوت، ومفيش تسجيل بيتخزّن (لا هنا ولا على الجهاز).
+                'audio_recordings_stored'            => false,
+                'audio_sent_to_server'               => false,
+                'recitation_processed_on_device'     => true,
             ],
+            'recitation'          => $this->recitationSummary(),
             'retention'           => ['tombstone_days' => $lim['tombstone_days'], 'sensitive_tombstone_days' => $lim['sensitive_tombstone_days']],
             'halaqat'             => $this->halaqatSummary($userId),
+        ];
+    }
+
+    /**
+     * بند 13: ملخص شفاف لمساعد التسميع. بيتقال للمستخدم: الصوت مبيسيبش الجهاز ومبيتسجّلش، وسجل الحفظ (لو اتزامن) في مجموعة مشفّرة باسم المستخدم.
+     * "available" = فيه موديل معتمد متاح للتنزيل. مفيش أي رقم أو محتوى هنا عن استخدام المستخدم.
+     *
+     * @return array<string,mixed>
+     */
+    private function recitationSummary(): array
+    {
+        $available = false;
+        if (config('deen_recitation.enabled')) {
+            $store = app(DeenStore::class);
+            foreach ((array) ($store->manifestOf(DeenDomains::RECITATION)['sources'] ?? []) as $s) {
+                $k = (string) ($s['key'] ?? '');
+                if ($k !== '' && $store->sourceServable($k)) {
+                    $available = true;
+                    break;
+                }
+            }
+        }
+
+        return [
+            'available'            => $available,
+            'runs_on_device'       => true,
+            'audio_stored'         => false,
+            'audio_sent_to_server' => false,
+            'results_are_suggestions' => true,
         ];
     }
 

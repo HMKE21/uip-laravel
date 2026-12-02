@@ -27,11 +27,11 @@ class DeenOfflineController extends Controller
 
     public function manifest(Request $request): Response
     {
-        $domainsReady = array_filter([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS, DeenDomains::HADITH, DeenDomains::KNOWLEDGE, DeenDomains::SEASONS, DeenDomains::LEARN, DeenDomains::QUIZ, DeenDomains::LIBRARY], fn ($d) => $this->store->domainReady($d));
+        $domainsReady = array_filter([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS, DeenDomains::HADITH, DeenDomains::KNOWLEDGE, DeenDomains::SEASONS, DeenDomains::LEARN, DeenDomains::QUIZ, DeenDomains::LIBRARY, DeenDomains::RECITATION], fn ($d) => $this->store->domainReady($d));
         if (!$this->store->ready() && !$domainsReady) {
             return $this->apiError('Deen content is not available yet.', ['code' => 'deen_not_ready'], 503);
         }
-        $etag = md5($this->rev() . '|offline|5');
+        $etag = md5($this->rev() . '|offline|6');
         // 304 قبل ما نعدّ الملفات.
         $probe = response('')->setEtag($etag);
         $probe->headers->set('Cache-Control', $this->cacheControl());
@@ -50,7 +50,7 @@ class DeenOfflineController extends Controller
     private function rev(): string
     {
         $parts = [$this->store->version() . '.' . $this->store->reviewRev()];
-        foreach ([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS, DeenDomains::HADITH, DeenDomains::KNOWLEDGE, DeenDomains::SEASONS, DeenDomains::LEARN, DeenDomains::QUIZ, DeenDomains::LIBRARY] as $d) {
+        foreach ([DeenDomains::AUDIO, DeenDomains::ADHKAR, DeenDomains::TOOLS, DeenDomains::HADITH, DeenDomains::KNOWLEDGE, DeenDomains::SEASONS, DeenDomains::LEARN, DeenDomains::QUIZ, DeenDomains::LIBRARY, DeenDomains::RECITATION] as $d) {
             $parts[] = $this->store->domainVersion($d) . '.' . $this->store->domainReviewRev($d);
         }
 
@@ -108,7 +108,7 @@ class DeenOfflineController extends Controller
             ];
         }
 
-        return array_merge($packs, $this->adhkarPacks(), $this->toolsPacks(), $this->hadithPacks(), $this->knowledgePacks(), $this->guidePacks(), $this->quizPacks(), $this->libraryPacks(), $this->audioPacks());
+        return array_merge($packs, $this->adhkarPacks(), $this->toolsPacks(), $this->hadithPacks(), $this->knowledgePacks(), $this->guidePacks(), $this->quizPacks(), $this->libraryPacks(), $this->audioPacks(), $this->recitationPacks());
     }
 
     /** أذكار: ملف bundle واحد لكل مجموعة متاحة. @return list<array<string,mixed>> */
@@ -337,6 +337,46 @@ class DeenOfflineController extends Controller
                 'style' => $meta['style'] ?? null, 'bitrate' => (int) ($meta['bitrate'] ?? 0),
                 'version' => $this->domainRev(DeenDomains::AUDIO, $key), 'bytes' => null, 'files' => [],
                 'series' => ['template' => "audio/{$id}/{s}/{a}", 'per_surah' => true, 'counts' => DeenAudioCache::AYAH_COUNTS],
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * بند 13: موديلات التعرف على التلاوة (بتشتغل على الجهاز): حزمة لكل موديل متاح. الملفات كبيرة (ONNX)، فكل ملف له مسار وحجم وبصمة sha256
+     * والفرونت بيحمّلهم واحد واحد (بـ Range لو اتقطع) ويتحقق من البصمة بعد التحميل قبل ما يشغّل الموديل. الترخيص والإسناد جوّه الحزمة عشان صفحة "عن" تعرضهم أوفلاين.
+     * @return list<array<string,mixed>>
+     */
+    private function recitationPacks(): array
+    {
+        if (!config('deen_recitation.enabled')) {
+            return [];
+        }
+        $out = [];
+        foreach ((array) ($this->store->manifestOf(DeenDomains::RECITATION)['sources'] ?? []) as $s) {
+            $key = (string) ($s['key'] ?? '');
+            $code = (string) ($s['code'] ?? substr($key, 11));
+            $meta = (array) ($s['meta'] ?? []);
+            if ($key === '' || !DeenDomains::validCode($code) || !$this->store->sourceServable($key) || empty($meta['files'])) {
+                continue;
+            }
+            $files = [];
+            foreach ((array) $meta['files'] as $f) {
+                $files[] = ['path' => "recitation/{$code}/files/{$f['name']}", 'bytes' => (int) $f['bytes'], 'sha256' => (string) $f['sha256']];
+            }
+            if (!$files) {
+                continue;
+            }
+            $out[] = [
+                'id' => "recitation:{$code}", 'type' => 'recitation', 'code' => $code,
+                'name_ar' => (string) ($s['name_ar'] ?? $code), 'name_en' => (string) ($s['name_en'] ?? $code),
+                'version' => substr((string) ($s['sha256'] ?? ''), 0, 12), 'bytes' => array_sum(array_column($files, 'bytes')),
+                'files' => $files, 'series' => null,
+                'runtime' => (array) ($meta['runtime'] ?? []),
+                'license' => (string) ($s['license'] ?? ''), 'license_url' => (string) ($s['license_url'] ?? ''),
+                'attribution' => (string) ($s['attribution'] ?? ''), 'source_url' => (string) ($s['source_url'] ?? ''),
+                'on_device' => true,
             ];
         }
 

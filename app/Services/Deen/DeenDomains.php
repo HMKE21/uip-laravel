@@ -11,6 +11,7 @@ namespace App\Services\Deen;
  *   hadith → hadith/manifest.json  (بند 8: مكتبة الحديث — مصدر لكل كتاب: hadith-bukhari / hadith-muslim …)
  *   knowledge → knowledge/manifest.json (بند 9: المعرفة الإسلامية — مصدر لكل قسم: knowledge-fiqh / -seerah / -prophets / -history)
  *   library → library/manifest.json (بند 12: المكتبة الإسلامية — مصدر لكل رف: library-books / library-audio / library-radio)
+ *   recitation → recitation/manifest.json (بند 13: موديلات التعرف على التلاوة — بتشتغل على جهاز المستخدم، مصدر لكل موديل: recitation-quran-asr-tiny …)
  *   seasons → seasons/manifest.json (بند 10)   learn → learn/manifest.json (بند 11: دروس)   quiz → quiz/manifest.json (بند 11: مجموعات أسئلة)
  * مفتاح المصدر بيبدأ باسم المجال (quran-… / audio-… / adhkar-… / tools-… / hadith-… / knowledge-…) فنعرف المجال من المفتاح من غير استعلام.
  * كل مصدر في أي مجال بيمشي على نفس سير المراجعة الشرعية (F3) ونفس بوابة التقديم (DeenStore::sourceServable).
@@ -29,7 +30,10 @@ final class DeenDomains
 
     public const LIBRARY = 'library';   // بند 12: المكتبة الإسلامية (كتب + صوتيات + إذاعة)
 
-    public const ALL = [self::QURAN, self::AUDIO, self::ADHKAR, self::TOOLS, self::HADITH, self::KNOWLEDGE, self::SEASONS, self::LEARN, self::QUIZ, self::LIBRARY];
+    /** بند 13: مساعد التسميع والحفظ. المجال بيحمل موديلات التعرف على الصوت (ملفات ONNX) كحزم تتنزّل وتشتغل على الجهاز؛ السيرفر مبيستقبلش صوت أبدًا. */
+    public const RECITATION = 'recitation';
+
+    public const ALL = [self::QURAN, self::AUDIO, self::ADHKAR, self::TOOLS, self::HADITH, self::KNOWLEDGE, self::SEASONS, self::LEARN, self::QUIZ, self::LIBRARY, self::RECITATION];
 
     /** رفوف المكتبة (كل رف مصدر مراجعة مستقل). */
     public const SHELVES = ['books', 'audio', 'radio'];
@@ -98,6 +102,12 @@ final class DeenDomains
     public static function libraryKey(string $shelf): string
     {
         return 'library-' . $shelf;
+    }
+
+    /** بند 13: مصدر موديل تعرّف على التلاوة (recitation-quran-asr-tiny). كل موديل بيتراجع ويتعتمد لوحده. */
+    public static function recitationKey(string $model): string
+    {
+        return 'recitation-' . $model;
     }
 
     /** كود دليل/مجموعة أسئلة (بيدخل في مسار ملف). */
