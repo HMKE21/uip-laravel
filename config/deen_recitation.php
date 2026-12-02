@@ -14,8 +14,8 @@
  *   3. php artisan deen:review sync  ← وبعدين المراجع الشرعي/التقني يعتمده من صفحة الأدمن.
  * الأمر بيرفض التسجيل لو الترخيص أو الإسناد أو رابط المصدر فاضي، أو لو بصمة ملف مش مطابقة للمتوقع (لو اتحددت).
  *
- * ⚠ مهم: القيم الافتراضية للإسناد ورابط المصدر فاضية عمدًا. لازم تتملا من صفحة المصدر الأصلية (اسم الناشر بالظبط ورابط الموديل)
- *   من خلال متغيرات البيئة تحت أو تعديل الملف ده. نسبة الخطأ (WER) المنشورة رقم الناشر نفسه، مش قياس مستقل.
+ * quran-asr-tiny: الناشر والترخيص (MIT) واتأكدت منهم من صفحة الموديل على Hugging Face. الموديل الأدق (quran-asr-small) ما اتفحصش: بياناته فاضية
+ *   لحد ما تتملا من صفحته الأصلية. نسبة الخطأ (WER) المنشورة رقم الناشر نفسه، مش قياس مستقل.
  */
 return [
     /** مفتاح عام: false = المجال مبيتبنيش ولا بيتقدّم. */
@@ -49,34 +49,41 @@ return [
         'quran-asr-tiny' => [
             'name_ar'     => 'موديل التعرف على التلاوة (صغير)',
             'name_en'     => 'Quran recitation recognition model (tiny)',
-            'source_url'  => env('DEEN_ASR_TINY_SOURCE_URL', ''),
-            'license'     => env('DEEN_ASR_TINY_LICENSE', 'CC BY 4.0'),   // حسب ما نُشر عن الموديل؛ المراجع يتأكد من صفحة الناشر
-            'license_url' => env('DEEN_ASR_TINY_LICENSE_URL', 'https://creativecommons.org/licenses/by/4.0/'),
-            'attribution' => env('DEEN_ASR_TINY_ATTRIBUTION', ''),         // لازم تتملا باسم الناشر/المصدر الأصلي
-            'notice'      => 'Runs on the user device only. Output is a suggestion, not a ruling, and does not replace a teacher.',
+            // من صفحة الموديل على Hugging Face (اتأكدت منها): الناشر Abdou = Abdeladim Fadheli، الترخيص MIT للكود والأوزان.
+            'source_url'  => env('DEEN_ASR_TINY_SOURCE_URL', 'https://huggingface.co/Abdou/quran-asr-tiny'),
+            'license'     => env('DEEN_ASR_TINY_LICENSE', 'MIT'),
+            'license_url' => env('DEEN_ASR_TINY_LICENSE_URL', 'https://opensource.org/license/mit'),
+            'attribution' => env('DEEN_ASR_TINY_ATTRIBUTION', 'quran-asr-tiny © Abdeladim Fadheli (Hugging Face: Abdou), MIT License — huggingface.co/Abdou/quran-asr-tiny'),
+            'notice'      => 'Code and weights are MIT; the training data keeps its own terms. Runs on the user device only. Output is a suggestion, not a ruling, and does not replace a teacher.',
             'files'       => [
+                // الملفات اللي بنحتاجها بس من الريبو: model.int8.onnx (≈19MB) و tokens.txt. حط بصماتها هنا بعد ما تنزّلهم (sha256sum) لو عايز البناء يتحقق منها:
                 // 'model.int8.onnx' => ['sha256' => '...'],
+                // 'tokens.txt'      => ['sha256' => '...'],
             ],
             'runtime' => [
                 'engine'        => 'onnxruntime-web',
                 'format'        => 'onnx',
                 'quantization'  => 'int8',
-                'model_file'    => 'model.int8.onnx',   // الملف اللي الفرونت بيحمّله للـ Worker (لازم يكون ضمن files)
-                'vocab_file'    => 'vocab.json',        // قاموس الحروف (لو الموديل محتاجه)
+                'model_file'    => 'model.int8.onnx',
+                'vocab_file'    => 'tokens.txt',        // سطر لكل توكن بصيغة "<رمز> <رقم>" (الصفر = <blk>)
                 'sample_rate'   => 16000,
                 'language'      => 'ar',
                 'riwaya'        => 'hafs',
+                // واجهة الموديل (حسب كود التصدير في الريبو): دخل x [N,T,80] float32 + x_lens int64، خرج log_probs + log_probs_len، greedy CTC.
+                'io' => ['input' => 'x', 'input_lens' => 'x_lens', 'output' => 'log_probs', 'output_lens' => 'log_probs_len', 'decoder' => 'ctc-greedy', 'blank_id' => 0, 'word_token' => '▁', 'subsampling' => 4],
+                // وصفة الـ features (Kaldi fbank): الموديل بياخد features مش صوت خام، والفرونت بيحسبها على الجهاز.
+                'features' => ['type' => 'kaldi-fbank', 'num_bins' => 80, 'frame_length' => 400, 'frame_shift' => 160, 'fft' => 512, 'window' => 'povey', 'preemphasis' => 0.97, 'dither' => 0, 'snip_edges' => false, 'low_freq' => 20, 'high_freq' => 7600, 'samples' => 'float[-1,1]', 'cmvn' => false],
             ],
-            'published_wer' => 0.07,
+            'published_wer' => 0.0708,   // int8 على benchmark الناشر (600 مقطع): WER 7.08% / CER 2.86% — رقم الناشر مش قياس مستقل
             'limitations'   => [
-                'ar' => 'نسبة الخطأ مش صفر: ممكن تظهر علامات غلط أو صح بالغلط. النتيجة اقتراح مش حكم، والموديل مبيتحقق من التجويد ولا الحركات.',
-                'en' => 'The error rate is not zero. Results are suggestions, not rulings. The model does not check tajweed or vowel marks.',
+                'ar' => 'نسبة الخطأ مش صفر: ممكن تظهر علامات غلط أو صح بالغلط. النتيجة اقتراح مش حكم، والموديل مبيتحقق من التجويد ولا الحركات، وأضعف مع تسجيلات الموبايل المزعجة (الناشر نفسه نشر WER أعلى لها: ≈18%).',
+                'en' => 'The error rate is not zero. Results are suggestions, not rulings. The model does not check tajweed or vowel marks, and is weaker on noisy phone recordings (the publisher reports about 18% WER on them).',
             ],
         ],
         'quran-asr-small' => [
             'name_ar'     => 'موديل التعرف على التلاوة (أدق)',
             'name_en'     => 'Quran recitation recognition model (small)',
-            'source_url'  => env('DEEN_ASR_SMALL_SOURCE_URL', ''),
+            'source_url'  => env('DEEN_ASR_SMALL_SOURCE_URL', ''),   // ما اتأكدتش منه لسه (مش اتفحص زي tiny)
             'license'     => env('DEEN_ASR_SMALL_LICENSE', ''),            // مش متأكد من ترخيصه: لازم تتحقق من صفحة الناشر قبل التسجيل
             'license_url' => env('DEEN_ASR_SMALL_LICENSE_URL', ''),
             'attribution' => env('DEEN_ASR_SMALL_ATTRIBUTION', ''),
@@ -87,7 +94,7 @@ return [
                 'format'        => 'onnx',
                 'quantization'  => 'int8',
                 'model_file'    => 'model.int8.onnx',
-                'vocab_file'    => 'vocab.json',
+                'vocab_file'    => 'tokens.txt',
                 'sample_rate'   => 16000,
                 'language'      => 'ar',
                 'riwaya'        => 'hafs',

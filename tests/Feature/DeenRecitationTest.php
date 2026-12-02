@@ -33,7 +33,7 @@ class DeenRecitationTest extends TestCase
         File::ensureDirectoryExists($this->tmp . '/deen');
         File::ensureDirectoryExists($this->incoming . '/quran-asr-tiny');
         file_put_contents($this->incoming . '/quran-asr-tiny/model.int8.onnx', str_repeat('M', 2048));
-        file_put_contents($this->incoming . '/quran-asr-tiny/vocab.json', '{"a":1}');
+        file_put_contents($this->incoming . '/quran-asr-tiny/tokens.txt', '<blk> 0');
         config([
             'deen.path' => $this->tmp . '/deen',
             'deen.require_approval' => true,
@@ -75,7 +75,7 @@ class DeenRecitationTest extends TestCase
         $e = $this->build()[0];
         $this->assertSame('recitation-quran-asr-tiny', $e['key']);
         $this->assertSame('draft', $e['status']);
-        $this->assertSame('CC BY 4.0', $e['license']);
+        $this->assertSame('MIT', $e['license']);
         $this->assertSame('Test Publisher', $e['attribution']);
         $this->assertSame(hash('sha256', str_repeat('M', 2048)), collect($e['meta']['files'])->firstWhere('name', 'model.int8.onnx')['sha256']);
 
@@ -129,7 +129,7 @@ class DeenRecitationTest extends TestCase
         }
         unlink($this->incoming . '/quran-asr-tiny/run.sh');
 
-        unlink($this->incoming . '/quran-asr-tiny/vocab.json');
+        unlink($this->incoming . '/quran-asr-tiny/tokens.txt');
         try {
             $this->build();
             $this->fail('expected missing vocab');
@@ -196,7 +196,7 @@ class DeenRecitationTest extends TestCase
         $this->assertSame('recitation', $p['type']);
         $this->assertSame(2048 + 7, $p['bytes']);
         $this->assertSame('recitation/quran-asr-tiny/files/model.int8.onnx', collect($p['files'])->firstWhere('bytes', 2048)['path']);
-        $this->assertSame('CC BY 4.0', $p['license']);
+        $this->assertSame('MIT', $p['license']);
         $this->assertSame('Test Publisher', $p['attribution']);
     }
 
