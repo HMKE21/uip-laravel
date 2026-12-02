@@ -321,7 +321,7 @@ final class DeenMaintenance
                 if (isset($by[$st])) {
                     $by[$st][] = (string) $r->source_key;
                 }
-                if (trim((string) $r->license) === '' || trim((string) $r->source_url) === '' || trim((string) $r->attribution) === '') {
+                if ($this->licenseInfoMissing((string) $r->source_key, (string) $r->license, (string) $r->source_url, (string) $r->attribution)) {
                     $noLicense[] = (string) $r->source_key;
                 }
             }
@@ -487,5 +487,19 @@ final class DeenMaintenance
         }
 
         return $total;
+    }
+
+    /**
+     * هل بيانات الترخيص ناقصة فعلًا؟ المحتوى اللي اتألّف عندنا ("Original compilation…") مالوش رابط مصدر خارجي أصلًا، فالرابط مش مطلوب له.
+     * رف كتب المكتبة ترخيصه على مستوى كل كتاب (بيترفض أي كتاب نصي من غير ترخيص وقت البناء)، فمش بيتطلب ترخيص على مستوى الرف.
+     */
+    private function licenseInfoMissing(string $key, string $license, string $url, string $attribution): bool
+    {
+        if ($key === 'library-books') {
+            return false;
+        }
+        $original = stripos(trim($license), 'Original compilation') === 0;
+
+        return trim($license) === '' || trim($attribution) === '' || (!$original && trim($url) === '');
     }
 }

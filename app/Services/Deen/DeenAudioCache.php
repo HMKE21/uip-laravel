@@ -496,9 +496,11 @@ class DeenAudioCache
             $total += $size;
         }
         if ($limit > 0 && $total > $limit) {
+            // لما نعدّي السقف بننزل لحد ٨٠٪ منه (مش السقف بالظبط) عشان الكاش ما يفضلش واقف على ١٠٠٪ وكل تحميل جديد يفعّل تنضيف تاني.
+            $target = (int) floor($limit * 0.8);
             usort($list, fn ($a, $b) => $a[1] <=> $b[1]);
             foreach ($list as [$f, , $size]) {
-                if ($total <= $limit) {
+                if ($total <= $target) {
                     break;
                 }
                 if (@unlink($f)) {
