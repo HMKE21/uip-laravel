@@ -21,17 +21,21 @@ use App\Http\Controllers\Api\DeenRecitationController;
 use App\Http\Controllers\Api\DeenReminderController;
 use App\Http\Controllers\Api\DeenSyncController;
 use App\Http\Controllers\Api\DeenToolsController;
+use App\Http\Middleware\DeenPublicAccess;
 use Illuminate\Support\Facades\Route;
 
 /**
  * قسم الدين — F1. بيتحمّل من routes/api.php (فبيورث prefix /api). كله قراءة من ملفات ثابتة (صفر استعلام داتا بيز في المحتوى).
  * المسارات تحت v1/deen → مربوطة بميزة 'deen' في config/tenant_features.php.
+ * المحتوى مفتوح للزوار (DeenPublicAccess)، واللي بيخص حساب الشخص (مزامنة، خصوصية، حلقات مباشرة، تقدّم، إدارة) محتاج تسجيل دخول.
  */
 // السورة كملف واحد (Range): بدون توكن لأن عنصر <audio> ما بيبعتش هيدر — الحماية بتوقيع HMAC وانتهاء (DeenAudioController::stream).
 Route::get('v1/deen/audio-stream/{reciter}/{s}', [DeenAudioController::class, 'stream'])
     ->where(['reciter' => '[a-z0-9][a-z0-9-]{1,38}', 's' => '[0-9]{1,3}'])->middleware('throttle:900,1');
 
-Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(function () {
+// محتوى القسم المفتوح للزوار (DEEN_PUBLIC=true في config/deen.php): كله قراءة من ملفات ثابتة، من غير أي بيانات مستخدم.
+// DeenPublicAccess بيرجّع شرط الحساب + صلاحية deen.use لو الأدمن قفل الوضع العام.
+Route::prefix('v1/deen')->middleware([DeenPublicAccess::class])->group(function () {
     Route::get('/meta', [DeenQuranController::class, 'meta'])->middleware('throttle:120,1');
 
     Route::prefix('quran')->group(function () {
@@ -149,6 +153,16 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
     // F5 — الأوفلاين: قائمة الحزم القابلة للتحميل (من ملفات المحتوى، من غير بيانات مستخدم).
     Route::get('/offline/manifest', [DeenOfflineController::class, 'manifest'])->middleware('throttle:30,1');
 
+    // الحلقات المسجّلة — المشاهدة مفتوحة للزوار (من غير تقدّم محفوظ). المسارات الثابتة قبل /{id}.
+    Route::prefix('recorded')->group(function () {
+        Route::get('/meta', [DeenRecordedController::class, 'meta'])->middleware('throttle:60,1');
+        Route::get('/', [DeenRecordedController::class, 'index'])->middleware('throttle:120,1');
+        Route::get('/{id}', [DeenRecordedController::class, 'show'])->whereNumber('id')->middleware('throttle:120,1');
+    });
+});
+
+// اللي بيخص حساب الشخص: المزامنة، الخصوصية، الحلقات المباشرة، تقدّم المشاهدة، المراجعة والإدارة. لازم تسجيل دخول + deen.use.
+Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(function () {
     // F5 — المزامنة بين الأجهزة (اختيارية، لصاحب الحساب فقط). السيرفر مبيخزّنش حاجة قبل ما المستخدم يفعّلها.
     Route::prefix('sync')->group(function () {
         Route::get('/status', [DeenSyncController::class, 'status'])->middleware('throttle:60,1');
@@ -229,12 +243,9 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
             ->whereNumber('id')->where('action', 'reopen')->middleware(['uip.can:deen.manage', 'throttle:30,1']);
     });
 
-    // الحلقات المسجّلة (سلاسل دروس من يوتيوب بتتعرض جوه المنصة) — للمستخدم. المسارات الثابتة قبل /{id}.
+    // الحلقات المسجّلة — اللي بيخص حساب الشخص بس (كمّل من حيث وقفت + حفظ التقدّم). المشاهدة نفسها في المجموعة المفتوحة فوق.
     Route::prefix('recorded')->group(function () {
-        Route::get('/meta', [DeenRecordedController::class, 'meta'])->middleware('throttle:60,1');
         Route::get('/continue', [DeenRecordedController::class, 'continueWatching'])->middleware('throttle:60,1');
-        Route::get('/', [DeenRecordedController::class, 'index'])->middleware('throttle:120,1');
-        Route::get('/{id}', [DeenRecordedController::class, 'show'])->whereNumber('id')->middleware('throttle:120,1');
         Route::post('/lessons/{lessonId}/progress', [DeenRecordedController::class, 'progress'])->whereNumber('lessonId')->middleware('throttle:240,1');
     });
 
