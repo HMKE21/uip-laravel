@@ -209,6 +209,7 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
     // F3 — لوحة الإدارة والمراجعة الشرعية. القراءة: deen.manage أو deen.review. التقديم/إعادة الفتح: deen.manage. الاعتماد/الرفض/الإيقاف: deen.review.
     Route::prefix('admin')->middleware('uip.can:deen.manage,deen.review')->group(function () {
         $key = '[a-z0-9._-]{3,80}';
+        Route::get('/dashboard', [DeenAdminController::class, 'dashboard'])->middleware('throttle:60,1');   // بند 1: أرقام مجمّعة فقط
         Route::get('/overview', [DeenAdminController::class, 'overview'])->middleware('throttle:60,1');
         Route::get('/sources', [DeenAdminController::class, 'sources'])->middleware('throttle:60,1');
         Route::get('/sources/{key}', [DeenAdminController::class, 'show'])->where('key', $key)->middleware('throttle:60,1');
