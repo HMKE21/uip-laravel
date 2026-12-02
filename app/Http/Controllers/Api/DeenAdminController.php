@@ -94,7 +94,7 @@ class DeenAdminController extends Controller
             return $r;
         }
         $out = $this->review->revisions(
-            $request->only(['source', 'action', 'actor_id', 'from', 'to']),
+            $request->only(['source', 'domain', 'action', 'actor_id', 'from', 'to']),
             (int) $request->query('page', 1),
             (int) $request->query('per_page', 30)
         );

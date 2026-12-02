@@ -301,6 +301,10 @@ class DeenReviewService
         if (!empty($f['source'])) {
             $q->where('r.source_key', (string) $f['source']);
         }
+        // بند 2: فلتر القسم (المجال). المفتاح بيبدأ باسم المجال (quran-… / hadith-…)، والقيمة بتتقبل لو من DeenDomains::ALL بس (مفيش LIKE على إدخال حر).
+        if (!empty($f['domain']) && in_array((string) $f['domain'], DeenDomains::ALL, true)) {
+            $q->where('r.source_key', 'like', (string) $f['domain'] . '-%');
+        }
         if (!empty($f['action'])) {
             $q->where('r.action', (string) $f['action']);
         }
