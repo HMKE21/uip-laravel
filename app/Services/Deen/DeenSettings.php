@@ -275,12 +275,19 @@ final class DeenSettings
             config([$path => $value ?? (self::$originals[$path] ?? null)]);
         }
 
-        // سجل تدقيق خفيف (الربط بسجل نشاط الأدمن الكامل في بند 6): مفاتيح وقيم تشغيل بس.
+        // سجل تدقيق خفيف في اللوج: مفاتيح وقيم تشغيل بس.
         $changes = [];
         foreach ($clean as $key => $value) {
             $changes[$key] = ['from' => $before[$key] ?? null, 'to' => $value];
         }
         Log::info('deen.settings.changed', ['group' => $group, 'actor_id' => $actorId, 'ip' => $ip, 'changes' => $changes]);
+
+        // بند 6: نفس التغيير في سجل التدقيق الموحّد (بيظهر في سجل نشاط الأدمن). مفاتيح وقيم تشغيل بس. الفشل هنا مبيكسرش الحفظ.
+        try {
+            app(\App\Services\AuditLogService::class)->record($actorId, 'deen.settings.update', 'deen_settings', null, null, ['group' => $group, 'changes' => $changes], $ip);
+        } catch (\Throwable $e) {
+            Log::warning('deen.settings.audit_failed', ['error' => $e->getMessage()]);
+        }
 
         return self::describe();
     }

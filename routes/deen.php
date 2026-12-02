@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\DeenAdhkarController;
 use App\Http\Controllers\Api\DeenAdminController;
 use App\Http\Controllers\Api\DeenAudioController;
 use App\Http\Controllers\Api\DeenContentAdminController;
+use App\Http\Controllers\Api\DeenActivityController;
 use App\Http\Controllers\Api\DeenMaintenanceController;
 use App\Http\Controllers\Api\DeenHadithController;
 use App\Http\Controllers\Api\DeenHalaqatAdminController;
@@ -237,6 +238,9 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::get('/recitation-models', [DeenContentAdminController::class, 'models'])->middleware('throttle:60,1');
         Route::get('/recitation-models/{code}', [DeenContentAdminController::class, 'model'])->where('code', '[a-z0-9][a-z0-9-]{1,38}')->middleware('throttle:60,1');
         Route::post('/recitation-models/{code}/verify', [DeenContentAdminController::class, 'verifyModel'])->where('code', '[a-z0-9][a-z0-9-]{1,38}')->middleware(['uip.can:deen.manage', 'throttle:6,1']);
+
+        // بند 6 — سجل نشاط الأدمن (قراءة بس): إجراءات الأدمن من audit_logs. القراءة: manage أو review.
+        Route::get('/activity', [DeenActivityController::class, 'index'])->middleware('throttle:60,1');
 
         // بند 5 — المراقبة والصيانة. القراءة: manage أو review. مسح الكاش وتنظيف الصوت: deen.manage.
         Route::get('/maintenance', [DeenMaintenanceController::class, 'status'])->middleware('throttle:30,1');
