@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Deen\DeenBookTitlesAr;
 use App\Services\Deen\DeenContentBuilder;
 use App\Services\Deen\DeenLibraryBuilder;
 use App\Services\Deen\DeenReview;
@@ -80,13 +81,15 @@ class DeenImportLibraryBooks extends Command
                 if (!$nums) {
                     continue;
                 }
-                $title = trim((string) ($b['title'] ?? '')) ?: ('الباب ' . ($b['no'] ?? $i));
+                $en = trim((string) ($b['title'] ?? ''));
+                $title = ($en !== '' ? DeenBookTitlesAr::get($code, $en) : null) ?? ($en ?: ('الباب ' . ($b['no'] ?? $i)));
                 $parts = array_chunk($nums, self::PER_CHAPTER);
                 foreach ($parts as $k => $part) {
-                    $t = count($parts) > 1 ? $title . ' (' . ($k + 1) . '/' . count($parts) . ')' : $title;
+                    $t = count($parts) > 1 ? sprintf('%s — الجزء %d من %d', $title, $k + 1, count($parts)) : $title;
                     $chapters[] = [
                         'id' => 'b' . $i . (count($parts) > 1 ? '-p' . ($k + 1) : ''),
                         'title_ar' => mb_substr($t, 0, 200),
+                        'title_en' => mb_substr($en, 0, 200),
                         'summary' => mb_substr(sprintf('%s — الأحاديث من %s إلى %s (%d حديثًا).', $title, $part[0], $part[count($part) - 1], count($part)), 0, 600),
                         'blocks' => array_map(fn ($n) => ['type' => 'hadith', 'c' => $code, 'n' => $n], $part),
                         'order' => count($chapters) + 1,
