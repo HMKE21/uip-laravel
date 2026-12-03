@@ -182,6 +182,11 @@ class GoogleAuthController extends Controller
             return $this->deviceBlocked($request, $locale, 'student');
         }
 
+        // Legal Center: التسجيل عبر Google / Microsoft / GitHub بيحتاج نفس الموافقات الإلزامية قبل ما الحساب يتعمل.
+        if ($blocked = \App\Support\LegalConsent::reject($request, $locale === 'ar')) {
+            return $blocked;
+        }
+
         $v = Validator::make($request->all(), [
             'phone'              => 'nullable|string|max:30',
             'preferred_language' => 'nullable|in:ar,en',
@@ -230,6 +235,7 @@ class GoogleAuthController extends Controller
             }
             DB::table('students')->insert(['user_id' => $user->id]);
             $this->link($user, $g);
+            \App\Support\LegalConsent::record((int) $user->id, $request, 'social');
 
             if ($uid = $request->input('university_id')) {
                 try {

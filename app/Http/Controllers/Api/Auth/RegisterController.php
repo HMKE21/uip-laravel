@@ -90,6 +90,12 @@ class RegisterController extends Controller
             ], 422);
         }
 
+        // Legal Center: مفيش حساب بيتعمل من غير الموافقات الإلزامية (الشروط، الخصوصية، الاستخدام المقبول، العمر والأهلية).
+        // الفحص هنا قبل أي إنشاء أو استرجاع أو إرسال رمز، فمينفعش يتخطاه حد بالـ API.
+        if ($blocked = \App\Support\LegalConsent::reject($request, $request->header('X-Locale', 'en') === 'ar')) {
+            return $blocked;
+        }
+
         $data = $validator->validated();
         $data['full_name'] = $names['full_name'];
         $data['name_ar']   = $names['name_ar'];
@@ -226,6 +232,9 @@ class RegisterController extends Controller
                 $this->provisionRoleProfile($user->id, $data['role'], $data['name_ar'], $data['name_en']);
                 $this->passwordPolicy->recordPasswordChange($user->id, $newHash);
             }
+
+            // إثبات الموافقات (نفس الـ transaction: لو فشل التسجيل أو فشل الحفظ الحساب مش بيتعمل).
+            \App\Support\LegalConsent::record((int) $user->id, request(), 'register');
 
             // لو الدور student واختار جامعة في الفورم (مش "Decide later")،
             // ابعت طلب الانضمام على طول — best-effort زي القديم: فشل هنا
