@@ -1267,6 +1267,13 @@ Route::prefix('v1')->group(function () {
         Route::put('/faculties/{id}', [\App\Http\Controllers\Api\AdminAttendanceSettingsApiController::class, 'setFaculty'])->where('id', '[0-9]+')->middleware('throttle:60,1');
     });
 
+    // Admin → Privacy Policy Page: تعديل كل نص صفحة /privacy-policy من اللوحة (PrivacyPolicyContentController).
+    Route::prefix('admin/privacy-policy')->middleware(['uip.auth', 'uip.admin'])->group(function () {
+        Route::get('/', [\App\Http\Controllers\Api\PrivacyPolicyContentController::class, 'show']);
+        Route::put('/', [\App\Http\Controllers\Api\PrivacyPolicyContentController::class, 'update'])->middleware('throttle:30,1');
+        Route::delete('/', [\App\Http\Controllers\Api\PrivacyPolicyContentController::class, 'reset'])->middleware('throttle:10,1');
+    });
+
     // Admin → Platform Policy: حظر إيميلات/دومينات، قفل التسجيل، تشغيل/إيقاف تشفير الـ response.
     Route::prefix('admin/platform-policy')->middleware(['uip.auth', 'uip.admin'])->group(function () {
         Route::get('/', [\App\Http\Controllers\Api\AdminPlatformPolicyApiController::class, 'show']);
@@ -2655,6 +2662,7 @@ Route::prefix('v1')->group(function () {
     Route::prefix('public')->group(function () {
         Route::get('/landing', [PublicApiController::class, 'landing']);
         Route::get('/site-info', [PublicApiController::class, 'siteInfo']);
+        Route::get('/privacy-policy', [\App\Http\Controllers\Api\PrivacyPolicyContentController::class, 'publicShow'])->middleware('throttle:120,1');
         Route::get('/visits', [PublicApiController::class, 'visits'])->middleware('throttle:public-visits-read');
         Route::post('/visits', [PublicApiController::class, 'recordVisit'])->middleware('throttle:public-visits-write');
         Route::get('/verify-certificate', [PublicApiController::class, 'verifyCertificate']);
