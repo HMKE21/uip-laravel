@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\DeenAudioController;
 use App\Http\Controllers\Api\DeenContentAdminController;
 use App\Http\Controllers\Api\DeenActivityController;
 use App\Http\Controllers\Api\DeenAdminUsersController;
+use App\Http\Controllers\Api\DeenComplaintAdminController;
+use App\Http\Controllers\Api\DeenComplaintController;
 use App\Http\Controllers\Api\DeenMaintenanceController;
 use App\Http\Controllers\Api\DeenHadithController;
 use App\Http\Controllers\Api\DeenHalaqatAdminController;
@@ -164,6 +166,15 @@ Route::prefix('v1/deen')->middleware([DeenPublicAccess::class])->group(function 
         Route::get('/', [DeenRecordedController::class, 'index'])->middleware('throttle:120,1');
         Route::get('/{id}', [DeenRecordedController::class, 'show'])->whereNumber('id')->middleware('throttle:120,1');
     });
+
+    // الشكاوى والبلاغات — مفتوحة للزوار من غير حساب (مجهولة أو بهوية اختيارية). الحماية: throttle هنا + بصمة/حد يومي + honeypot في السيرفس والكنترولر.
+    // المسارات الثابتة (meta / track) قبل أي مسار بمتغيّر.
+    Route::prefix('complaints')->group(function () {
+        Route::get('/meta', [DeenComplaintController::class, 'meta'])->middleware('throttle:60,1');
+        Route::post('/', [DeenComplaintController::class, 'store'])->middleware('throttle:8,1');
+        Route::get('/track/{code}', [DeenComplaintController::class, 'track'])->where('code', 'DC-[A-Za-z0-9]{8}')->middleware('throttle:60,1');
+        Route::post('/track/{code}/reply', [DeenComplaintController::class, 'reply'])->where('code', 'DC-[A-Za-z0-9]{8}')->middleware('throttle:10,1');
+    });
 });
 
 // اللي بيخص حساب الشخص: المزامنة، الخصوصية، الحلقات المباشرة، تقدّم المشاهدة، المراجعة والإدارة. لازم تسجيل دخول + deen.use.
@@ -258,6 +269,17 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::post('/sources/{key}/approve', [DeenAdminController::class, 'approve'])->where('key', $key)->middleware(['uip.can:deen.review', 'throttle:30,1']);
         Route::post('/sources/{key}/reject', [DeenAdminController::class, 'reject'])->where('key', $key)->middleware(['uip.can:deen.review', 'throttle:30,1']);
         Route::post('/sources/{key}/suspend', [DeenAdminController::class, 'suspend'])->where('key', $key)->middleware(['uip.can:deen.review', 'throttle:30,1']);
+
+        // الشكاوى والبلاغات — صندوق الوارد، التفاصيل، تغيير الحالة/الأولوية/التعيين، الرد، والمرفقات. القراءة والإجراءات: deen.manage أو deen.review.
+        Route::prefix('complaints')->group(function () {
+            Route::get('/meta', [DeenComplaintAdminController::class, 'meta'])->middleware('throttle:60,1');
+            Route::get('/stats', [DeenComplaintAdminController::class, 'stats'])->middleware('throttle:120,1');
+            Route::get('/', [DeenComplaintAdminController::class, 'index'])->middleware('throttle:240,1');
+            Route::get('/{id}', [DeenComplaintAdminController::class, 'show'])->whereNumber('id')->middleware('throttle:240,1');
+            Route::patch('/{id}', [DeenComplaintAdminController::class, 'update'])->whereNumber('id')->middleware('throttle:60,1');
+            Route::post('/{id}/replies', [DeenComplaintAdminController::class, 'reply'])->whereNumber('id')->middleware('throttle:60,1');
+            Route::get('/{id}/attachments/{aid}', [DeenComplaintAdminController::class, 'attachment'])->whereNumber(['id', 'aid'])->middleware('throttle:240,1');
+        });
     });
 
     // بند 14 — إدارة ومراجعة الحلقات. القراءة: deen.manage أو deen.review. الاعتماد/الرفض/الإيقاف: deen.review. إعادة الفتح: deen.manage.
