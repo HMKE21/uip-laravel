@@ -158,6 +158,14 @@ return [
             'icon' => 'sparkles', 'urgent_default' => false, 'context_keys' => [],
             'fields' => [],
         ],
+        // ---- نموذج «تواصل معنا» في صفحة سياسة الخصوصية للمنصة كلها (scope = platform): نفس مسار الشكاوى — رقم متابعة، حالات، ردود، لوحة الأدمن.
+        // مش بتظهر في فورم قسم الدين (الفرونت بيفلتر scope=platform)، وبتظهر للأدمن في نفس الصندوق بعلامة «المنصة».
+        'platform_complaint' => ['scope' => 'platform', 'label' => ['Platform: Complaint', 'المنصة: شكوى'], 'hint' => ['A complaint about UIPE.', 'شكوى عن المنصة.'], 'icon' => 'alert-triangle', 'urgent_default' => false, 'context_keys' => [], 'fields' => []],
+        'platform_suggestion' => ['scope' => 'platform', 'label' => ['Platform: Suggestion', 'المنصة: اقتراح'], 'hint' => ['An idea for UIPE.', 'فكرة للمنصة.'], 'icon' => 'sparkles', 'urgent_default' => false, 'context_keys' => [], 'fields' => []],
+        'platform_privacy' => ['scope' => 'platform', 'label' => ['Platform: Privacy request', 'المنصة: طلب خصوصية'], 'hint' => ['A privacy question or data request.', 'سؤال أو طلب يخص الخصوصية والبيانات.'], 'icon' => 'lock', 'urgent_default' => true, 'context_keys' => [], 'fields' => []],
+        'platform_problem' => ['scope' => 'platform', 'label' => ['Platform: Problem report', 'المنصة: إبلاغ عن مشكلة'], 'hint' => ['Something is broken.', 'حاجة واقفة أو مش شغالة.'], 'icon' => 'wrench', 'urgent_default' => false, 'context_keys' => [], 'fields' => []],
+        'platform_question' => ['scope' => 'platform', 'label' => ['Platform: Question', 'المنصة: استفسار'], 'hint' => ['A question about UIPE.', 'سؤال عن المنصة.'], 'icon' => 'info', 'urgent_default' => false, 'context_keys' => [], 'fields' => []],
+        'platform_other' => ['scope' => 'platform', 'label' => ['Platform: Other', 'المنصة: أخرى'], 'hint' => ['Anything else.', 'أي حاجة تانية.'], 'icon' => 'mail', 'urgent_default' => false, 'context_keys' => [], 'fields' => []],
         'other' => [
             'label' => ['Something else', 'حاجة تانية'],
             'hint'  => ['Anything that does not fit above.', 'أي حاجة مش داخلة في اللي فوق.'],

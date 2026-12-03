@@ -39,7 +39,7 @@ class DeenComplaintService
         $templates = [];
         foreach ((array) config('deen_complaints.templates', []) as $key => $t) {
             $templates[] = [
-                'key' => $key, 'label' => $t['label'], 'hint' => $t['hint'], 'icon' => $t['icon'],
+                'key' => $key, 'scope' => (string) ($t['scope'] ?? 'deen'), 'label' => $t['label'], 'hint' => $t['hint'], 'icon' => $t['icon'],
                 'urgent_default' => (bool) ($t['urgent_default'] ?? false),
                 'fields' => array_map(fn ($f) => $f, (array) ($t['fields'] ?? [])),
             ];
