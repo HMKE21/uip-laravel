@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\DeenPrivacyController;
 use App\Http\Controllers\Api\DeenRecordedAdminController;
 use App\Http\Controllers\Api\DeenSettingsController;
 use App\Http\Controllers\Api\DeenRecordedController;
+use App\Http\Controllers\Api\DeenRecordedSocialController;
 use App\Http\Controllers\Api\DeenQuizController;
 use App\Http\Controllers\Api\DeenSeasonsController;
 use App\Http\Controllers\Api\DeenQuranController;
@@ -165,6 +166,8 @@ Route::prefix('v1/deen')->middleware([DeenPublicAccess::class])->group(function 
         Route::get('/meta', [DeenRecordedController::class, 'meta'])->middleware('throttle:60,1');
         Route::get('/', [DeenRecordedController::class, 'index'])->middleware('throttle:120,1');
         Route::get('/{id}', [DeenRecordedController::class, 'show'])->whereNumber('id')->middleware('throttle:120,1');
+        // إعجابات وتعليقات الدرس (قراءة مفتوحة للزوار؛ الكتابة في المجموعة المسجّلة تحت)
+        Route::get('/lessons/{lessonId}/social', [DeenRecordedSocialController::class, 'show'])->whereNumber('lessonId')->middleware('throttle:120,1');
     });
 
     // الشكاوى والبلاغات — مفتوحة للزوار من غير حساب (مجهولة أو بهوية اختيارية). الحماية: throttle هنا + بصمة/حد يومي + honeypot في السيرفس والكنترولر.
@@ -307,6 +310,11 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
     Route::prefix('recorded')->group(function () {
         Route::get('/continue', [DeenRecordedController::class, 'continueWatching'])->middleware('throttle:60,1');
         Route::post('/lessons/{lessonId}/progress', [DeenRecordedController::class, 'progress'])->whereNumber('lessonId')->middleware('throttle:240,1');
+        // التفاعل: إعجاب بالدرس، تعليق / رد، حذف تعليقي، إعجاب بتعليق
+        Route::post('/lessons/{lessonId}/like', [DeenRecordedSocialController::class, 'like'])->whereNumber('lessonId')->middleware('throttle:60,1');
+        Route::post('/lessons/{lessonId}/comments', [DeenRecordedSocialController::class, 'comment'])->whereNumber('lessonId')->middleware('throttle:20,1');
+        Route::delete('/comments/{commentId}', [DeenRecordedSocialController::class, 'deleteComment'])->whereNumber('commentId')->middleware('throttle:30,1');
+        Route::post('/comments/{commentId}/like', [DeenRecordedSocialController::class, 'likeComment'])->whereNumber('commentId')->middleware('throttle:60,1');
     });
 
     // إدارة الحلقات المسجّلة. القراءة: deen.manage أو deen.review. أي تعديل: deen.manage. المسارات الثابتة قبل /{id}.
@@ -327,5 +335,12 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::delete('/series/{id}/lessons/{lessonId}', [DeenRecordedAdminController::class, 'removeLesson'])->whereNumber(['id', 'lessonId'])->middleware($w(60));
         Route::post('/series/{id}/{action}', [DeenRecordedAdminController::class, 'action'])
             ->whereNumber('id')->where('action', 'publish|unpublish|archive|restore')->middleware($w(30));
+
+        // التفاعلات (إعجابات وتعليقات المستخدمين): المتابعة والإشراف لمن عنده deen.manage أو deen.review (من الـ group)
+        Route::get('/interactions/overview', [DeenRecordedSocialController::class, 'overview'])->middleware('throttle:60,1');
+        Route::get('/interactions/comments', [DeenRecordedSocialController::class, 'comments'])->middleware('throttle:60,1');
+        Route::get('/interactions/likes', [DeenRecordedSocialController::class, 'likes'])->middleware('throttle:60,1');
+        Route::post('/interactions/comments/{commentId}/{action}', [DeenRecordedSocialController::class, 'moderate'])
+            ->whereNumber('commentId')->where('action', 'hide|delete|restore')->middleware('throttle:60,1');
     });
 });
