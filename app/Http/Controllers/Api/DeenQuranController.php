@@ -7,6 +7,7 @@ use App\Services\Deen\DeenQuranKeys;
 use App\Services\Deen\DeenStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -19,6 +20,8 @@ class DeenQuranController extends Controller
     private const MAX_PAGE = 604;
     private const MAX_SURAH = 114;
     private const SEARCH_CAP = 400;
+    /** لو التطابق التام أقل من كده بنضيف نتايج قريبة (أخطاء إملائية / أغلب الكلمات). */
+    private const NEAR_BELOW = 8;
 
     public function __construct(private DeenStore $store)
     {
@@ -113,8 +116,11 @@ class DeenQuranController extends Controller
     }
 
     /**
-     * بحث في نص المصحف (من غير تشكيل). بيقرا search.txt سطر بسطر (≈1.5MB، من غير داتا بيز) ويقف عند أول SEARCH_CAP نتيجة.
-     * ?q=...&limit=30&offset=0 — كل الكلمات لازم تكون موجودة في الآية.
+     * بحث في نص المصحف (من غير تشكيل). بيقرا search.txt (≈1.5MB، من غير داتا بيز) ويرتّب النتائج بالأقرب:
+     *   1) تطابق تام: كل الكلمات موجودة في الآية (عبارة متتالية > كلمات مقطّعة "ال قران" > كلمات متفرقة، ومعاها بونص للكلمة الكاملة)
+     *   2) لو النتايج التامة قليلة (< NEAR_BELOW) بنضيف "نتائج قريبة": أخطاء إملائية (حرف أو حرفين)، رسم عثماني مختلف عن الإملاء
+     *      (الصلاة/الصلوة، إبراهيم/ابرهيم)، وآيات فيها أغلب الكلمات بس (٦٠٪ على الأقل).
+     * ?q=...&limit=30&offset=0 — الرد: { q, total, capped, near (عدد القريبة), hw (كلمات للتظليل), items:[{s,a,t,x}] }  (x=1 تام / x=0 قريب).
      */
     public function search(Request $request): JsonResponse
     {
@@ -128,6 +134,8 @@ class DeenQuranController extends Controller
         }
         $words = array_values(array_filter(explode(' ', $q), fn ($w) => $w !== ''));
         $words = array_slice($words, 0, 6);
+        $q = implode(' ', $words);
+        $compactQ = implode('', $words);
         $limit = max(1, min(50, (int) $request->query('limit', 30)));
         $offset = max(0, min(self::SEARCH_CAP, (int) $request->query('offset', 0)));
 
@@ -135,9 +143,9 @@ class DeenQuranController extends Controller
         if (!$path || !($fh = @fopen($path, 'rb'))) {
             return $this->apiError('Quran search index is missing.', ['code' => 'deen_not_ready'], 503);
         }
-        $items = [];
-        $total = 0;
-        $capped = false;
+
+        // 1) نقرا الفهرس مرة واحدة: [s, a, normalized(مطوي), original]
+        $lines = [];
         while (($line = fgets($fh)) !== false) {
             // السطر: surah|ayah|normalized|original
             $p1 = strpos($line, '|');
@@ -146,26 +154,173 @@ class DeenQuranController extends Controller
             if ($p3 === false) {
                 continue;
             }
-            // نفس الطي على النص المخزّن، فالبحث ما يعتمدش على شكل الهمزة (القرءان = القرآن = القران)
-            $norm = self::searchFold(substr($line, $p2 + 1, $p3 - $p2 - 1));
+            $lines[] = [
+                (int) substr($line, 0, $p1),
+                (int) substr($line, $p1 + 1, $p2 - $p1 - 1),
+                // نفس الطي على النص المخزّن، فالبحث ما يعتمدش على شكل الهمزة (القرءان = القرآن = القران)
+                self::searchFold(substr($line, $p2 + 1, $p3 - $p2 - 1)),
+                rtrim(substr($line, $p3 + 1), "\r\n"),
+            ];
+        }
+        fclose($fh);
+
+        // 2) التطابق التام
+        $exact = [];
+        $seen = [];
+        $multi = count($words) > 1;
+        foreach ($lines as $i => [$s, $a, $norm]) {
             foreach ($words as $w) {
                 if (strpos($norm, $w) === false) {
                     continue 2;
                 }
             }
-            $total++;
-            if ($total > $offset && count($items) < $limit) {
-                $items[] = ['s' => (int) substr($line, 0, $p1), 'a' => (int) substr($line, $p1 + 1, $p2 - $p1 - 1), 't' => rtrim(substr($line, $p3 + 1), "\r\n")];
+            $score = 200;
+            if ($multi && strpos($norm, $q) !== false) {
+                $score = 300;
+            } elseif ($multi && strpos(str_replace(' ', '', $norm), $compactQ) !== false) {
+                $score = 250;
             }
-            if ($total >= self::SEARCH_CAP) {
-                $capped = true;
-                break;
+            $padded = ' ' . $norm . ' ';
+            foreach ($words as $w) {
+                if (strpos($padded, ' ' . $w . ' ') !== false) {
+                    $score += 5;
+                }
+            }
+            $exact[] = [$score, $i];
+            $seen[$i] = true;
+        }
+        usort($exact, fn ($x, $y) => $y[0] <=> $x[0] ?: $x[1] <=> $y[1]);
+
+        // 3) النتايج القريبة (بس لو التامة قليلة)
+        $near = [];
+        $hw = $words;
+        if (count($exact) < self::NEAR_BELOW) {
+            $vocab = $this->vocabulary($lines);
+            $variants = [];
+            foreach ($words as $w) {
+                $variants[$w] = $this->wordVariants($w, $vocab);
+                foreach (array_keys($variants[$w]) as $v) {
+                    $hw[] = $v;
+                }
+            }
+            $n = count($words);
+            $need = max(1, (int) ceil($n * 0.6));
+            foreach ($lines as $i => [$s, $a, $norm]) {
+                if (isset($seen[$i])) {
+                    continue;
+                }
+                $aw = array_flip(explode(' ', $norm));
+                $hit = 0;
+                foreach ($words as $w) {
+                    foreach ($variants[$w] as $v => $_) {
+                        if (isset($aw[$v])) {
+                            $hit++;
+                            break;
+                        }
+                    }
+                }
+                if ($hit >= $need) {
+                    $near[] = [100 + $hit * 10 - ($n - $hit), $i];
+                }
+            }
+            usort($near, fn ($x, $y) => $y[0] <=> $x[0] ?: $x[1] <=> $y[1]);
+            $near = array_slice($near, 0, 100);
+        }
+
+        $all = [];
+        foreach ($exact as [$sc, $i]) {
+            $all[] = [$i, 1];
+        }
+        foreach ($near as [$sc, $i]) {
+            $all[] = [$i, 0];
+        }
+        $total = count($all);
+        $capped = $total > self::SEARCH_CAP;
+        if ($capped) {
+            $all = array_slice($all, 0, self::SEARCH_CAP);
+            $total = self::SEARCH_CAP;
+        }
+        $items = [];
+        foreach (array_slice($all, $offset, $limit) as [$i, $x]) {
+            $items[] = ['s' => $lines[$i][0], 'a' => $lines[$i][1], 't' => $lines[$i][3], 'x' => $x];
+        }
+        $nearShown = count(array_filter($all, fn ($r) => $r[1] === 0));
+
+        return $this->apiSuccess([
+            'q' => $raw, 'total' => $total, 'capped' => $capped, 'offset' => $offset, 'near' => $nearShown,
+            'hw' => array_slice(array_values(array_unique($hw)), 0, 40), 'items' => $items,
+        ])->header('Cache-Control', 'private, max-age=3600');
+    }
+
+    /** كل كلمات المصحف (مطوية، من غير تكرار) — بتتحسب مرة وتتخزّن في الكاش مربوطة بنسخة المحتوى. */
+    private function vocabulary(array $lines): array
+    {
+        $build = function () use ($lines): array {
+            $set = [];
+            foreach ($lines as [$s, $a, $norm]) {
+                foreach (explode(' ', $norm) as $w) {
+                    if ($w !== '') {
+                        $set[$w] = true;
+                    }
+                }
+            }
+            return array_keys($set);
+        };
+        try {
+            return Cache::remember('deen:quran:vocab:' . $this->store->version(), 86400, $build);
+        } catch (\Throwable) {
+            return $build();
+        }
+    }
+
+    /**
+     * كل كلمة في المصحف تعتبر "نفس الكلمة" المكتوبة: بتحتويها، أو هي بتحتوي الكلمة (بدون السوابق)، أو قريبة منها بحرف/حرفين
+     * (بعد إسقاط الألف، لأن الرسم العثماني بيحذفها: الصلاة→الصلوه، إبراهيم→ابرهيم، الكتاب→الكتب).
+     * @return array<string,true>
+     */
+    private function wordVariants(string $w, array $vocab): array
+    {
+        $out = [$w => true];
+        $len = mb_strlen($w);
+        $skW = str_replace('ا', '', $w);
+        $skLen = mb_strlen($skW);
+        $tol = $skLen <= 3 ? 0 : ($skLen <= 6 ? 1 : 2);
+        $pw = self::packAr($skW);
+        foreach ($vocab as $v) {
+            if (isset($out[$v])) {
+                continue;
+            }
+            $vl = mb_strlen($v);
+            if (($len >= 3 && strpos($v, $w) !== false) || ($vl >= 3 && $vl >= $len - 2 && $len > $vl && strpos($w, $v) !== false)) {
+                $out[$v] = true;
+                continue;
+            }
+            if ($tol === 0) {
+                continue;
+            }
+            $skV = str_replace('ا', '', $v);
+            $d = mb_strlen($skV) - $skLen;
+            if ($d > $tol || $d < -$tol) {
+                continue;
+            }
+            if ($skV === $skW || levenshtein($pw, self::packAr($skV)) <= $tol) {
+                $out[$v] = true;
             }
         }
-        fclose($fh);
+        return $out;
+    }
 
-        return $this->apiSuccess(['q' => $raw, 'total' => $total, 'capped' => $capped, 'offset' => $offset, 'items' => $items])
-            ->header('Cache-Control', 'private, max-age=3600');
+    /** يحوّل الحروف العربية لبايت واحد عشان levenshtein المدمجة (بتشتغل على البايتات) تحسبها صح وبسرعة. */
+    private static function packAr(string $s): string
+    {
+        static $map = null;
+        if ($map === null) {
+            $map = [];
+            for ($cp = 0x0621; $cp <= 0x064A; $cp++) {
+                $map[mb_chr($cp, 'UTF-8')] = chr(0x41 + ($cp - 0x0621));
+            }
+        }
+        return strtr($s, $map);
     }
 
     /**
