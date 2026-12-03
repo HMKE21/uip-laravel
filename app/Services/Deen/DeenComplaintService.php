@@ -241,6 +241,13 @@ class DeenComplaintService
         if (!empty($f['template']) && is_string($f['template']) && config('deen_complaints.templates.' . $f['template'])) {
             $q->where('c.template', $f['template']);
         }
+        // نطاق الصندوق: deen = شكاوى قسم الدين بس | platform = شكاوى المنصة بس (من غير scope = الاتنين زي الأول)
+        $scope = in_array($f['scope'] ?? '', ['deen', 'platform'], true) ? (string) $f['scope'] : null;
+        if ($scope === 'platform') {
+            $q->whereIn('c.template', $this->templatesOf('platform') ?: ['__none__']);
+        } elseif ($scope === 'deen') {
+            $q->whereNotIn('c.template', $this->templatesOf('platform') ?: ['__none__']);
+        }
         $assigned = (string) ($f['assigned'] ?? '');
         if ($assigned === 'me') {
             $q->where('c.assigned_to', $viewerId);
@@ -277,41 +284,62 @@ class DeenComplaintService
         return [
             'items' => $rows->map(fn ($r) => $this->row($r, $closed))->all(),
             'total' => $total, 'page' => $page, 'per_page' => $per,
-            'counts' => $this->counts(),
+            'counts' => $this->counts($scope),
         ];
     }
 
     /** أرقام التابات (كل الشكاوى، من غير فلاتر). */
-    public function counts(): array
+    public function counts(?string $scope = null): array
     {
         $closed = (array) config('deen_complaints.closed_statuses');
-        $byStatus = DB::table('deen_complaints')->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')->all();
+        $tq = function () use ($scope) {
+            $q = DB::table('deen_complaints');
+            if ($scope === 'platform') {
+                $q->whereIn('template', $this->templatesOf('platform') ?: ['__none__']);
+            } elseif ($scope === 'deen') {
+                $q->whereNotIn('template', $this->templatesOf('platform') ?: ['__none__']);
+            }
+
+            return $q;
+        };
+        $byStatus = $tq()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')->all();
         $out = ['all' => array_sum($byStatus), 'by_status' => array_map('intval', $byStatus)];
-        $open = DB::table('deen_complaints')->whereNotIn('status', $closed);
+        $open = $tq()->whereNotIn('status', $closed);
         $out['open'] = (clone $open)->count();
         $out['urgent_open'] = (clone $open)->where('priority', 'urgent')->count();
         $out['overdue'] = (clone $open)->whereNull('first_response_at')->where('sla_due_at', '<', now())->count();
-        $out['unread'] = DB::table('deen_complaints')->where('reporter_unread', 1)->count();
+        $out['unread'] = $tq()->where('reporter_unread', 1)->count();
         $out['unassigned'] = (clone $open)->whereNull('assigned_to')->count();
 
         return $out;
     }
 
     /** إحصائيات للوحة (آخر 30 يوم) + أكتر المواضع تكرارًا في الشكاوى المفتوحة. */
-    public function stats(): array
+    public function stats(?string $scope = null): array
     {
+        $scope = in_array($scope, ['deen', 'platform'], true) ? $scope : null;
+        $tq = function () use ($scope) {
+            $q = DB::table('deen_complaints');
+            if ($scope === 'platform') {
+                $q->whereIn('template', $this->templatesOf('platform') ?: ['__none__']);
+            } elseif ($scope === 'deen') {
+                $q->whereNotIn('template', $this->templatesOf('platform') ?: ['__none__']);
+            }
+
+            return $q;
+        };
         $since = now()->subDays(30);
         $closed = (array) config('deen_complaints.closed_statuses');
-        $new30 = DB::table('deen_complaints')->where('created_at', '>=', $since)->count();
-        $resolved30 = DB::table('deen_complaints')->where('resolved_at', '>=', $since)->where('status', 'resolved')->count();
-        $rows = DB::table('deen_complaints')->where('created_at', '>=', $since)->whereNotNull('first_response_at')->get(['created_at', 'first_response_at']);
+        $new30 = $tq()->where('created_at', '>=', $since)->count();
+        $resolved30 = $tq()->where('resolved_at', '>=', $since)->where('status', 'resolved')->count();
+        $rows = $tq()->where('created_at', '>=', $since)->whereNotNull('first_response_at')->get(['created_at', 'first_response_at']);
         $avgH = $rows->count() ? round($rows->avg(fn ($r) => max(0, strtotime($r->first_response_at) - strtotime($r->created_at)) / 3600), 1) : null;
-        $byTemplate = DB::table('deen_complaints')->where('created_at', '>=', $since)->selectRaw('template, count(*) as n')->groupBy('template')->orderByDesc('n')->pluck('n', 'template')->all();
-        $hot = DB::table('deen_complaints')->whereNotIn('status', $closed)->whereNotNull('context_key')
+        $byTemplate = $tq()->where('created_at', '>=', $since)->selectRaw('template, count(*) as n')->groupBy('template')->orderByDesc('n')->pluck('n', 'template')->all();
+        $hot = $tq()->whereNotIn('status', $closed)->whereNotNull('context_key')
             ->selectRaw('template, context_key, count(*) as n')->groupBy('template', 'context_key')->having('n', '>', 1)->orderByDesc('n')->limit(5)->get();
 
         return [
-            'counts' => $this->counts(), 'last_30_days' => ['received' => $new30, 'resolved' => $resolved30, 'avg_first_response_hours' => $avgH, 'by_template' => array_map('intval', $byTemplate)],
+            'counts' => $this->counts($scope), 'last_30_days' => ['received' => $new30, 'resolved' => $resolved30, 'avg_first_response_hours' => $avgH, 'by_template' => array_map('intval', $byTemplate)],
             'hot_spots' => $hot->map(fn ($h) => ['template' => $h->template, 'context_key' => $h->context_key, 'count' => (int) $h->n])->all(),
             'admins' => $this->adminOptions(),
         ];
@@ -410,7 +438,7 @@ class DeenComplaintService
                 $this->event($id, 'assigned', $c->assigned_to !== null ? (string) $c->assigned_to : null, $to !== null ? (string) $to : null, $actorId, false);
                 $this->audit->record($actorId, 'deen.complaints.assign', 'deen_complaints', $id, ['assigned_to' => $c->assigned_to], ['assigned_to' => $to]);
                 if ($to !== null && $to !== $actorId) {
-                    $this->notifications->notify($to, 'deen_complaint_assigned', 'اتعيّنت لك شكوى في قسم الدين', $c->title, $this->adminLink($id), $c->priority === 'urgent' ? 'high' : 'normal');
+                    $this->notifications->notify($to, 'deen_complaint_assigned', $this->isPlatform($c->template) ? 'اتعيّنت لك شكوى على المنصة' : 'اتعيّنت لك شكوى في قسم الدين', $c->title, $this->adminLink($id, $c->template), $c->priority === 'urgent' ? 'high' : 'normal');
                 }
             }
         }
@@ -423,7 +451,7 @@ class DeenComplaintService
             $this->ping($fresh, 'updated', $actorId);
             if (isset($upd['status']) && $fresh->reporter_user_id) {
                 $label = config('deen_complaints.statuses.' . $fresh->status)[1] ?? $fresh->status;
-                $this->notifications->notify((int) $fresh->reporter_user_id, 'deen_complaint_update', 'تحديث على شكواك', 'الحالة الآن: ' . $label, '/deen/complaints/track/' . $fresh->public_code);
+                $this->notifications->notify((int) $fresh->reporter_user_id, $this->isPlatform($fresh->template) ? 'platform_complaint_update' : 'deen_complaint_update', 'تحديث على شكواك', 'الحالة الآن: ' . $label, $this->trackLink($fresh));
             }
         }
 
@@ -466,7 +494,7 @@ class DeenComplaintService
             $this->ping(DB::table('deen_complaints')->where('id', $id)->first(), 'updated', $actorId);
         }
         if ($visibility === 'public' && $c->reporter_user_id) {
-            $this->notifications->notify((int) $c->reporter_user_id, 'deen_complaint_reply', 'رد جديد على شكواك', mb_substr($body, 0, 120), '/deen/complaints/track/' . $c->public_code);
+            $this->notifications->notify((int) $c->reporter_user_id, $this->isPlatform($c->template) ? 'platform_complaint_reply' : 'deen_complaint_reply', 'رد جديد على شكواك', mb_substr($body, 0, 120), $this->trackLink($c));
         }
 
         return $this->show($id);
@@ -528,11 +556,15 @@ class DeenComplaintService
     private function notifyAdmins(object $c, string $kind): void
     {
         $this->ping($c, $kind, null);
-        $title = $kind === 'reporter_reply' ? 'رد جديد من مقدّم الشكوى — قسم الدين' : ($c->priority === 'urgent' ? 'شكوى عاجلة جديدة — قسم الدين' : 'شكوى جديدة — قسم الدين');
+        // شكاوى «المنصة» (نموذج تواصل معنا في سياسة الخصوصية) مش من قسم الدين: عنوان وإشعار ولينك ومستلمين مختلفين.
+        $platform = $this->isPlatform($c->template ?? null);
+        $where = $platform ? 'المنصة' : 'قسم الدين';
+        $title = $kind === 'reporter_reply' ? "رد جديد من مقدّم الشكوى — $where" : ($c->priority === 'urgent' ? "شكوى عاجلة جديدة — $where" : "شكوى جديدة — $where");
         // كل أدمن بيتنبّه في الجرس (الإشعار بيتبعت لحظي وبيوصل push للموبايل زي باقي النظام). العاجلة بأولوية urgent.
         $prio = $c->priority === 'urgent' ? 'urgent' : 'normal';
-        foreach ($this->adminIds() as $uid) {
-            $this->notifications->notify($uid, 'deen_complaint', $title, mb_substr((string) $c->title, 0, 140), $this->adminLink((int) $c->id), $prio);
+        $type = $platform ? 'platform_complaint' : 'deen_complaint';
+        foreach ($platform ? $this->platformAdminIds() : $this->adminIds() as $uid) {
+            $this->notifications->notify($uid, $type, $title, mb_substr((string) $c->title, 0, 140), $this->adminLink((int) $c->id, $c->template ?? null), $prio);
         }
     }
 
@@ -541,13 +573,52 @@ class DeenComplaintService
         $ids = array_values(array_filter($this->adminIds(), fn ($id) => $id !== $exceptUserId));
         Realtime::toUsers($ids, 'deen_complaint', [
             'kind' => $kind, 'id' => (int) $c->id, 'code' => $c->public_code, 'priority' => $c->priority, 'status' => $c->status,
+            'scope' => $this->isPlatform($c->template ?? null) ? 'platform' : 'deen',
             'title' => mb_substr((string) $c->title, 0, 80),
         ]);
     }
 
-    private function adminLink(int $id): string
+    private function adminLink(int $id, ?string $template = null): string
     {
-        return '/admin/deen/admin/complaints/' . $id;
+        return $this->isPlatform($template) ? '/admin/complaints/' . $id : '/admin/deen/admin/complaints/' . $id;
+    }
+
+    /** لينك متابعة المشتكي: شكاوى المنصة ليها صفحة برّه قسم الدين. */
+    private function trackLink(object $c): string
+    {
+        return ($this->isPlatform($c->template ?? null) ? '/complaints/track/' : '/deen/complaints/track/') . $c->public_code;
+    }
+
+    /** القالب ده تابع للمنصة كلها (scope = platform) مش لقسم الدين. */
+    public function isPlatform(?string $template): bool
+    {
+        return $template !== null && $template !== '' && (string) config('deen_complaints.templates.' . $template . '.scope', 'deen') === 'platform';
+    }
+
+    /** مفاتيح القوالب حسب النطاق (deen | platform) للفلترة. */
+    private function templatesOf(string $scope): array
+    {
+        $out = [];
+        foreach ((array) config('deen_complaints.templates') as $k => $t) {
+            if ((string) ($t['scope'] ?? 'deen') === $scope) {
+                $out[] = (string) $k;
+            }
+        }
+
+        return $out;
+    }
+
+    /** مستلمو شكاوى المنصة: الأدمن (role admin) النشطين بس — مش مراجعي قسم الدين. @return int[] */
+    public function platformAdminIds(): array
+    {
+        return Cache::remember('deen:complaints:platform_admin_ids', 60, function () {
+            $ids = DB::table('user_roles as ur')->join('roles as r', 'r.id', '=', 'ur.role_id')->where('r.slug', 'admin')->pluck('ur.user_id')->map(fn ($v) => (int) $v)->unique()->values()->all();
+            if (!$ids) {
+                return [];
+            }
+
+            return DB::table('users')->whereIn('id', $ids)->where('status', 'active')->whereNull('deleted_at')->pluck('id')->map(fn ($v) => (int) $v)->all();
+        });
     }
 
     // ------------------------------------------------------------------ داخلي

@@ -49,7 +49,7 @@ class DeenComplaintAdminController extends Controller
     public function index(Request $request): JsonResponse
     {
         $v = Validator::make($request->query(), [
-            'status' => 'nullable|string|max:16', 'priority' => 'nullable|string|in:normal,urgent', 'template' => 'nullable|string|max:32',
+            'status' => 'nullable|string|max:16', 'priority' => 'nullable|string|in:normal,urgent', 'template' => 'nullable|string|max:32', 'scope' => 'nullable|string|in:deen,platform',
             'assigned' => 'nullable|string|max:12', 'overdue' => 'nullable|boolean', 'unread' => 'nullable|boolean', 'q' => 'nullable|string|max:120',
             'page' => 'nullable|integer|min:1|max:10000', 'per_page' => 'nullable|integer|min:1|max:100',
         ]);
@@ -63,7 +63,7 @@ class DeenComplaintAdminController extends Controller
     /** GET /stats — أرقام اللوحة (خفيفة، تنفع للـ badge والتحديث اللحظي). */
     public function stats(Request $request): JsonResponse
     {
-        return $this->run(fn () => $this->complaints->stats());
+        return $this->run(fn () => $this->complaints->stats(in_array($request->query('scope'), ['deen', 'platform'], true) ? (string) $request->query('scope') : null));
     }
 
     public function show(Request $request, int $id): JsonResponse
