@@ -199,7 +199,7 @@ class DeenHomeService
         $ver = $this->store->domainVersion(DeenDomains::ADHKAR);
         $max = max(40, (int) config('deen.daily.dhikr_max_chars', 240));
         try {
-            $pool = Cache::remember("deen:daily-pool:{$code}:{$ver}:{$max}", 86400, fn () => $this->pool($code, $max));
+            $pool = Cache::remember("deen:daily-pool:v2:{$code}:{$ver}:{$max}", 86400, fn () => $this->pool($code, $max));
         } catch (\Throwable $e) {
             $pool = $this->pool($code, $max);
         }
@@ -287,7 +287,7 @@ class DeenHomeService
             foreach ((array) ($c['items'] ?? []) as $it) {
                 $t = (string) ($it['text'] ?? '');
                 $norm = DeenStore::normalizeArabic($t);
-                if ($t === '' || mb_strlen($t) > $max || isset($seen[$norm])) {
+                if ($t === '' || mb_strlen($t) > $max || isset($seen[$norm]) || !self::isRealDhikr($t, $norm, (string) ($c['title'] ?? ''))) {
                     continue;
                 }
                 $seen[$norm] = true;
@@ -300,5 +300,26 @@ class DeenHomeService
         }
 
         return $out;
+    }
+
+    /**
+     * Some adhkar files contain heading rows such as ((الأذان)) or a bare name of a section, and whole categories that are not adhkar
+     * to recite (the call to prayer, the iqama). Those must never be shown as "dhikr of the day".
+     */
+    private static function isRealDhikr(string $text, string $norm, string $category): bool
+    {
+        $bare = trim(preg_replace('/^[\s\(\)\[\]\{\}«»"\'.،:؛\-–—]+|[\s\(\)\[\]\{\}«»"\'.،:؛\-–—]+$/u', '', $text) ?? $text);
+        $words = preg_split('/\s+/u', DeenStore::normalizeArabic($bare), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (count($words) < 3 || mb_strlen($bare) < 14) {
+            return false;
+        }
+        $title = DeenStore::normalizeArabic($category);
+        foreach (['الاذان', 'الاقامه', 'اذان', 'اقامه'] as $bad) {
+            if ($title === $bad || str_starts_with($title, $bad . ' ')) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
