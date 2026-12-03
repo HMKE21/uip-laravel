@@ -42,7 +42,7 @@ class DeenHomeService
     public function version(string $date): string
     {
         $cat = DeenReminderCatalog::fromConfig();
-        $parts = [$date, $cat->enabled() ? '1' : '0', $cat->smart() ? '1' : '0', config('deen_audio.enabled') ? '1' : '0', config('deen_sync.enabled') ? '1' : '0', config('deen_recitation.enabled') ? '1' : '0'];
+        $parts = [$date, $cat->enabled() ? '1' : '0', $cat->smart() ? '1' : '0', config('deen_audio.enabled') ? '1' : '0', config('deen_sync.enabled') ? '1' : '0', config('deen_recitation.enabled') ? '1' : '0', config('deen.notification_sound', true) ? '1' : '0'];
         foreach (DeenDomains::ALL as $d) {
             $parts[] = $this->store->domainVersion($d) . '.' . $this->store->domainReviewRev($d);
         }
@@ -142,6 +142,7 @@ class DeenHomeService
             'worship'   => ['available' => $this->tool(DeenDomains::TOOLS_WORSHIP), 'sync' => (bool) config('deen_sync.enabled')],
             'reminders' => ['enabled' => $cat->enabled(), 'smart' => $cat->smart()],
             'sync'      => ['available' => (bool) config('deen_sync.enabled')],
+            'sounds'    => ['notifications' => (bool) config('deen.notification_sound', true)],
         ];
     }
 

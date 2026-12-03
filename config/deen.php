@@ -23,6 +23,9 @@ return [
      */
     'require_approval' => (bool) env('DEEN_REQUIRE_APPROVAL', false),
 
+    /** true (الافتراضي) = إشعارات الدين بتشغّل صوت التنبيه. الأدمن يقدر يقفلها من إعدادات الدين (الأقسام). */
+    'notification_sound' => (bool) env('DEEN_NOTIFICATION_SOUND', true),
+
     /** true = نفس الشخص يقدر يقدّم ويعتمد (مناسب لأدمن واحد). false = لازم مراجع تاني غير اللي قدّم. */
     'allow_self_approve' => (bool) env('DEEN_ALLOW_SELF_APPROVE', true),
 

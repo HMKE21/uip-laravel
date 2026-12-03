@@ -66,6 +66,13 @@ final class DeenSettings
                 'hint_ar' => 'لو اتقفل: المزامنة مقفولة لكل المستخدمين (الأجهزة بتكمل محليًا).', 'hint_en' => 'When off: sync is closed for everyone (devices keep working locally).',
             ],
 
+            'notification_sound' => [
+                'path' => 'deen.notification_sound', 'type' => 'bool', 'group' => self::GROUP_GENERAL, 'section' => 'sections',
+                'label_ar' => 'صوت إشعارات الدين', 'label_en' => 'Deen notification sound',
+                'hint_ar' => 'لو اتقفل: إشعارات الدين تظهر من غير صوت تنبيه لكل المستخدمين (أصوات التذكير بالصلاة والأذكار مش بتتأثر).',
+                'hint_en' => 'When off: Deen notifications show without an alert sound for everyone (prayer and dhikr reminder sounds are not affected).',
+            ],
+
             // ───── الموديل الافتراضي للتسميع (deen.manage) ─────
             'recitation_default_model' => [
                 'path' => 'deen_recitation.default_model', 'type' => 'enum', 'group' => self::GROUP_GENERAL, 'section' => 'recitation',
