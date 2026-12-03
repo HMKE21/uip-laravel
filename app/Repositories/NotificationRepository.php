@@ -217,6 +217,10 @@ class NotificationRepository
         if (!empty($filters['type'])) {
             $query->where('type', $filters['type']);
         }
+        // بادئة النوع (مثلًا deen_ لإشعارات قسم الدين). حروف وأرقام و _ بس، فمفيش wildcard من المستخدم.
+        if (!empty($filters['type_prefix']) && preg_match('/^[a-z0-9_]{1,30}$/', (string) $filters['type_prefix'])) {
+            $query->where('type', 'like', str_replace('_', '\\_', (string) $filters['type_prefix']) . '%');
+        }
         if (!empty($filters['category'])) {
             $query->where('category', $filters['category']);
         }

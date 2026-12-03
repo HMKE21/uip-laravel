@@ -4,6 +4,7 @@ namespace App\Services\Deen;
 
 use App\Services\AuditLogService;
 use App\Services\ContentSafetyService;
+use App\Services\NotificationService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -35,7 +36,7 @@ class DeenRecordedSocialService
 
     private static ?bool $ready = null;
 
-    public function __construct(private AuditLogService $audit)
+    public function __construct(private AuditLogService $audit, private NotificationService $notifications)
     {
     }
 
@@ -251,6 +252,20 @@ class DeenRecordedSocialService
         ]);
         $c = DB::table(self::C)->where('id', $id)->first();
 
+        // رد على تعليق حد تاني: إشعار لصاحب التعليق الأصلي (مش لو رد على نفسه). الفشل مبيكسرش النشر.
+        if ($parent) {
+            try {
+                $owner = (int) DB::table(self::C)->where('id', $parent)->value('user_id');
+                if ($owner && $owner !== $uid) {
+                    $who = $this->names([$uid])[$uid] ?? '';
+                    $this->notifications->notify($owner, 'deen_recorded_reply', ($who !== '' ? $who . ' ' : '') . 'رد على تعليقك', mb_substr($text, 0, 140),
+                        '/deen/halaqat/recorded/' . (int) $l->series_id . '?l=' . $lessonId);
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         return [
             'comment' => $this->commentOut($c, $this->names([$uid]), [], $uid),
             'comments_total' => $this->visibleTotal($lessonId),
@@ -429,6 +444,16 @@ class DeenRecordedSocialService
             'status' => $to, 'moderated_by' => $actorId, 'moderation_note' => $note, 'moderated_at' => now(), 'updated_at' => now(),
         ]);
         $this->log($commentId, $action, $from, $to, $actorId, $note, $ip);
+
+        // صاحب التعليق يعرف إن الإدارة أخفت / حذفت تعليقه (والسبب لو اتكتب)
+        if (in_array($to, ['hidden', 'deleted'], true) && (int) $c->user_id !== (int) $actorId) {
+            try {
+                $this->notifications->notify((int) $c->user_id, 'deen_recorded_moderated', $to === 'hidden' ? 'الإدارة أخفت تعليقك' : 'الإدارة حذفت تعليقك',
+                    $note ?: mb_substr((string) $c->body, 0, 140), '/deen/halaqat/recorded/' . (int) $c->series_id . '?l=' . (int) $c->lesson_id);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         return ['id' => $commentId, 'status' => $to];
     }

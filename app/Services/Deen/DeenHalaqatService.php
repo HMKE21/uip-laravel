@@ -71,6 +71,20 @@ class DeenHalaqatService
         return ['ar' => $c['name_ar'] ?? $id, 'en' => $c['name_en'] ?? $id];
     }
 
+    /** تنبيه المراجعين (deen.manage / deen.review + الأدمن) بحاجة جديدة مستنية مراجعتهم. اللي عمل الإجراء نفسه بيتتخطى، والفشل مبيكسرش العملية. */
+    private function notifyReviewers(int $exceptUserId, string $type, string $title, ?string $body = null): void
+    {
+        try {
+            foreach (app(DeenComplaintService::class)->adminIds() as $rid) {
+                if ($rid !== $exceptUserId) {
+                    $this->notifications->notify($rid, $type, $title, $body, '/admin/deen/admin/halaqat', 'normal');
+                }
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
     private function notify(int $userId, string $type, string $title, ?string $body = null): void
     {
         try {
@@ -160,6 +174,9 @@ class DeenHalaqatService
                 'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now(),
             ]);
             $this->log('teacher', $id, 'create', null, $auto ? DeenHalaqat::T_APPROVED : DeenHalaqat::T_PENDING, $userId, null, $ip);
+            if (!$auto) {
+                $this->notifyReviewers($userId, 'deen_review_teacher', 'طلب معلّم جديد بانتظار المراجعة — قسم الدين', mb_substr((string) ($f['display_name'] ?? ''), 0, 140) ?: null);
+            }
 
             return $this->teacherOut($this->teacherRow($userId), true);
         }
@@ -178,6 +195,7 @@ class DeenHalaqatService
             if ($changed !== []) {
                 DB::table(self::T)->where('id', $t->id)->update(['pending_profile' => json_encode($changed, JSON_UNESCAPED_UNICODE), 'updated_at' => now()]);
                 $this->log('teacher', (int) $t->id, 'edit', DeenHalaqat::T_APPROVED, DeenHalaqat::T_APPROVED, $userId, 'profile edit awaiting review', $ip);
+                $this->notifyReviewers($userId, 'deen_review_teacher_edit', 'تعديل بيانات معلّم بانتظار المراجعة — قسم الدين', mb_substr((string) ($t->display_name ?? ''), 0, 140) ?: null);
             }
 
             return $this->teacherOut($this->teacherRow($userId), true);
@@ -189,6 +207,9 @@ class DeenHalaqatService
         ]);
         if ($t->status !== $to) {
             $this->log('teacher', (int) $t->id, 'submit', $t->status, $to, $userId, null, $ip);
+            if (!$auto) {
+                $this->notifyReviewers($userId, 'deen_review_teacher', 'طلب معلّم بانتظار المراجعة — قسم الدين', mb_substr((string) ($f['display_name'] ?? ''), 0, 140) ?: null);
+            }
         }
 
         return $this->teacherOut($this->teacherRow($userId), true);
@@ -515,6 +536,7 @@ class DeenHalaqatService
         if (config('deen_halaqat.require_review', true)) {
             DB::table(self::H)->where('id', $id)->update(['status' => DeenHalaqat::H_PENDING, 'submitted_at' => now(), 'review_note' => null, 'updated_at' => now()]);
             $this->log('halaqa', $id, 'submit', DeenHalaqat::H_DRAFT, DeenHalaqat::H_PENDING, $userId, null, $ip);
+            $this->notifyReviewers($userId, 'deen_review_halaqa', 'حلقة جديدة بانتظار المراجعة — قسم الدين', mb_substr((string) ($h->title ?? ''), 0, 140) ?: null);
         } else {
             DB::table(self::H)->where('id', $id)->update(['status' => DeenHalaqat::H_PUBLISHED, 'submitted_at' => now(), 'published_at' => now(), 'updated_at' => now()]);
             $this->log('halaqa', $id, 'approve', DeenHalaqat::H_DRAFT, DeenHalaqat::H_PUBLISHED, null, 'published without review (require_review=false)', $ip);

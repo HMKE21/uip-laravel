@@ -51,6 +51,7 @@ class NotificationsApiController extends Controller
         $filters = array_filter([
             'status'    => $request->input('status'),
             'type'      => $request->input('type'),
+            'type_prefix' => $request->input('type_prefix'),
             'category'  => $request->input('category'),
             'priority'  => $request->input('priority'),
             'search'    => $request->input('search'),
