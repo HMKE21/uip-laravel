@@ -199,7 +199,7 @@ class DeenHomeService
         $ver = $this->store->domainVersion(DeenDomains::ADHKAR);
         $max = max(40, (int) config('deen.daily.dhikr_max_chars', 240));
         try {
-            $pool = Cache::remember("deen:daily-pool:v2:{$code}:{$ver}:{$max}", 86400, fn () => $this->pool($code, $max));
+            $pool = Cache::remember("deen:daily-pool:v3:{$code}:{$ver}:{$max}", 86400, fn () => $this->pool($code, $max));
         } catch (\Throwable $e) {
             $pool = $this->pool($code, $max);
         }
@@ -283,9 +283,31 @@ class DeenHomeService
         $j = $p ? json_decode((string) file_get_contents($p), true) : null;
         $out = [];
         $seen = [];
-        foreach ((array) ($j['data']['categories'] ?? []) as $c) {
+        $cats = array_values(array_filter((array) ($j['data']['categories'] ?? []), 'is_array'));
+        // "Dhikr of the day" is taken only from the everyday adhkar (morning/evening, sleep, waking, after prayer, istighfar, tasbih, salawat…):
+        // the situational duas (prostration of recitation, entering the toilet, funerals, travel…) are not a dhikr for every day.
+        $prefixes = array_values(array_filter(array_map(
+            static fn ($x) => DeenStore::normalizeArabic((string) $x),
+            (array) config('deen.daily.dhikr_categories', []),
+        )));
+        if ($prefixes) {
+            $picked = array_values(array_filter($cats, static function ($c) use ($prefixes) {
+                $title = DeenStore::normalizeArabic((string) ($c['title'] ?? ''));
+                foreach ($prefixes as $pre) {
+                    if (str_starts_with($title, $pre)) {
+                        return true;
+                    }
+                }
+
+                return false;
+            }));
+            if ($picked) {
+                $cats = $picked;
+            }
+        }
+        foreach ($cats as $c) {
             foreach ((array) ($c['items'] ?? []) as $it) {
-                $t = (string) ($it['text'] ?? '');
+                $t = self::cleanDhikrText((string) ($it['text'] ?? ''));
                 $norm = DeenStore::normalizeArabic($t);
                 if ($t === '' || mb_strlen($t) > $max || isset($seen[$norm]) || !self::isRealDhikr($t, $norm, (string) ($c['title'] ?? ''))) {
                     continue;
@@ -321,5 +343,16 @@ class DeenHomeService
         }
 
         return true;
+    }
+
+    /** The source wraps many texts as ((...)). — drop that wrapper (only when it wraps the whole text), keep the wording as it is. */
+    public static function cleanDhikrText(string $t): string
+    {
+        $t = trim($t);
+        if (preg_match('/^\(\((.+)\)\)\s*[.،]?$/us', $t, $m) && !str_contains($m[1], '((') && !str_contains($m[1], '))')) {
+            return trim($m[1]);
+        }
+
+        return $t;
     }
 }
