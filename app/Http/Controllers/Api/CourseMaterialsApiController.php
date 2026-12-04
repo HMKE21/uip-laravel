@@ -89,7 +89,8 @@ class CourseMaterialsApiController extends Controller
         $req = $partial ? 'sometimes|required' : 'required';
         return [
             'kind'              => ($partial ? 'nullable' : 'required') . '|in:' . implode(',', CourseMaterialService::KINDS),
-            'title'             => $req . '|string|max:200',
+            // العنوان اختياري لو فيه ملف — الـ Service بياخده من اسم الملف.
+            'title'             => ($partial ? 'sometimes|nullable' : 'nullable') . '|string|max:200',
             'body'              => 'nullable|string|max:20000',
             // http(s) بس — بيمنع javascript:/data: اللي ممكن تتحوّل لـ XSS لما الفرونت يعرضه كلينك.
             'external_url'      => ['nullable', 'string', 'max:500', 'regex:/^https?:\/\/\S+$/i'],
@@ -175,6 +176,8 @@ class CourseMaterialsApiController extends Controller
             'Content-Type'           => $res['mime'],
             'Content-Disposition'    => $disposition,
             'X-Content-Type-Options' => 'nosniff',
+            // حتى لو حد فتح الرابط مباشرة: ممنوع أي سكربت/تحميل موارد/إطارات من الملف (ملفات الكود والـ PDF مرفوعة من أعضاء هيئة تدريس).
+            'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src 'self'; sandbox",
             'Cache-Control'          => 'private, max-age=0, must-revalidate',
         ]);
     }

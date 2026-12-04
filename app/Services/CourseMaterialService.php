@@ -19,16 +19,43 @@ class CourseMaterialService
 {
     public const KINDS = ['lecture', 'video', 'image', 'file', 'post', 'result', 'exam'];
 
-    /** الامتدادات المسموحة لكل نوع (بتتقاطع بعد كده مع سياسة الأدمن في FileUploadService). */
-    public const ALLOWED = [
-        'lecture' => ['pdf', 'ppt', 'pptx', 'doc', 'docx', 'zip'],
-        'video'   => \App\Services\MediaProbeService::VIDEO_EXTENSIONS,
-        'image'   => ['jpg', 'jpeg', 'png', 'gif', 'webp'],
-        'file'    => ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'csv', 'txt', 'zip'],
-        'result'  => ['pdf', 'xls', 'xlsx', 'csv', 'doc', 'docx', 'jpg', 'jpeg', 'png'],
-        'post'    => ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'zip', 'jpg', 'jpeg', 'png', 'gif', 'webp', ...\App\Services\MediaProbeService::VIDEO_EXTENSIONS],
-        'exam'    => ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'],
+    /**
+     * مجموعات الامتدادات. الملفات التنفيذية (exe/bat/sh/msi...) وصفحات الويب (html/php/js/svg) مرفوضة عمدًا — بتتنفّذ/بتتعرض من نفس الأوريجن.
+     * @var array<string,string[]>
+     */
+    public const GROUPS = [
+        'document'     => ['pdf', 'doc', 'docx', 'dot', 'dotx', 'rtf', 'odt', 'txt', 'md', 'epub', 'pages'],
+        'presentation' => ['ppt', 'pptx', 'pps', 'ppsx', 'pot', 'potx', 'odp', 'key'],
+        'spreadsheet'  => ['xls', 'xlsx', 'xlsm', 'xlt', 'xltx', 'csv', 'tsv', 'ods', 'numbers'],
+        'archive'      => ['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2'],
+        'image'        => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff', 'heic'],
+        'audio'        => ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'flac', 'opus'],
+        'code'         => ['json', 'ipynb', 'sql', 'py', 'java', 'c', 'cpp', 'h', 'cs', 'ts', 'jsx', 'tsx', 'css', 'yml', 'yaml', 'log', 'tex', 'm', 'r', 'ino', 'v', 'vhd'],
+        'design'       => ['psd', 'ai', 'fig', 'sketch', 'dwg', 'dxf', 'vsd', 'vsdx', 'drawio', 'mpp'],
     ];
+
+    /** كل الامتدادات غير الفيديو اللي بتتقبل كملف (lecture/file/post). */
+    public static function anyFileExtensions(): array
+    {
+        return array_values(array_unique(array_merge(...array_values(self::GROUPS))));
+    }
+
+    /** الامتدادات المسموحة لكل نوع (بتتقاطع بعد كده مع سياسة الأدمن في FileUploadService). */
+    public static function allowedFor(string $kind): array
+    {
+        $any = self::anyFileExtensions();
+        $video = \App\Services\MediaProbeService::VIDEO_EXTENSIONS;
+        return match ($kind) {
+            'lecture' => array_values(array_unique(array_merge(self::GROUPS['document'], self::GROUPS['presentation'], self::GROUPS['archive'], self::GROUPS['code'], self::GROUPS['spreadsheet'], self::GROUPS['design']))),
+            'video'   => $video,
+            'image'   => self::GROUPS['image'],
+            'file'    => $any,
+            'result'  => array_values(array_unique(array_merge(self::GROUPS['document'], self::GROUPS['spreadsheet'], self::GROUPS['image'], self::GROUPS['archive']))),
+            'post'    => array_values(array_unique(array_merge($any, $video))),
+            'exam'    => array_values(array_unique(array_merge(self::GROUPS['document'], self::GROUPS['image'], self::GROUPS['spreadsheet']))),
+            default   => [],
+        };
+    }
 
     /** امتداد => [نوع المعاينة, Content-Type]. اللي مش هنا بيتنزّل بس (attachment). */
     private const PREVIEW = [
@@ -42,12 +69,68 @@ class CourseMaterialService
         'webm' => ['video', 'video/webm'],
         'mov'  => ['video', 'video/mp4'],
         'txt'  => ['text', 'text/plain; charset=UTF-8'],
+        'md'   => ['text', 'text/plain; charset=UTF-8'],
+        'csv'  => ['text', 'text/plain; charset=UTF-8'],
+        'log'  => ['text', 'text/plain; charset=UTF-8'],
+        'json' => ['text', 'text/plain; charset=UTF-8'],
+        // ملفات الكود (بايثون/جافا/C/SQL ...): بتتعرض كنص خام فقط (text/plain + nosniff) — مابتتنفّذ ولا بتتفسّر كصفحة أبدًا.
+        'tsv'   => ['text', 'text/plain; charset=UTF-8'],
+        'py'    => ['text', 'text/plain; charset=UTF-8'],
+        'java'  => ['text', 'text/plain; charset=UTF-8'],
+        'c'     => ['text', 'text/plain; charset=UTF-8'],
+        'cpp'   => ['text', 'text/plain; charset=UTF-8'],
+        'h'     => ['text', 'text/plain; charset=UTF-8'],
+        'cs'    => ['text', 'text/plain; charset=UTF-8'],
+        'ts'    => ['text', 'text/plain; charset=UTF-8'],
+        'jsx'   => ['text', 'text/plain; charset=UTF-8'],
+        'tsx'   => ['text', 'text/plain; charset=UTF-8'],
+        'css'   => ['text', 'text/plain; charset=UTF-8'],
+        'sql'   => ['text', 'text/plain; charset=UTF-8'],
+        'yml'   => ['text', 'text/plain; charset=UTF-8'],
+        'yaml'  => ['text', 'text/plain; charset=UTF-8'],
+        'tex'   => ['text', 'text/plain; charset=UTF-8'],
+        'ipynb' => ['text', 'text/plain; charset=UTF-8'],
+        'm'     => ['text', 'text/plain; charset=UTF-8'],
+        'r'     => ['text', 'text/plain; charset=UTF-8'],
+        'ino'   => ['text', 'text/plain; charset=UTF-8'],
+        'v'     => ['text', 'text/plain; charset=UTF-8'],
+        'vhd'   => ['text', 'text/plain; charset=UTF-8'],
+        'mp3'  => ['audio', 'audio/mpeg'],
+        'wav'  => ['audio', 'audio/wav'],
+        'm4a'  => ['audio', 'audio/mp4'],
+        'aac'  => ['audio', 'audio/aac'],
+        'ogg'  => ['audio', 'audio/ogg'],
+        'oga'  => ['audio', 'audio/ogg'],
+        'opus' => ['audio', 'audio/ogg'],
+        'flac' => ['audio', 'audio/flac'],
     ];
+
+    /** امتداد => تصنيف العرض (أيقونة/لون في الفرونت). */
+    public static function categoryOf(?string $ext, ?string $name = null): string
+    {
+        $ext = strtolower((string) ($ext ?: pathinfo((string) $name, PATHINFO_EXTENSION)));
+        if ($ext === '') {
+            return 'other';
+        }
+        if (\App\Services\MediaProbeService::isVideoExtension($ext)) {
+            return 'video';
+        }
+        foreach (self::GROUPS as $cat => $list) {
+            if (in_array($ext, $list, true)) {
+                return $cat;
+            }
+        }
+        return 'other';
+    }
+
+    /** مين بيشوف القائمة دلوقتي (لاحترام خصوصية صورة المؤلف). */
+    private ?int $viewerId = null;
 
     public function __construct(
         private CourseService $courses,
         private FileUploadService $uploader,
-        private NotificationService $notifications
+        private NotificationService $notifications,
+        private AvatarPrivacyService $avatars
     ) {
     }
 
@@ -136,6 +219,8 @@ class CourseMaterialService
             'has_file'          => !empty($m->file_path),
             'file_name'         => $m->file_name,
             'file_ext'          => $ext ?: null,
+            'file_category'     => $m->file_path ? self::categoryOf($ext) : null,
+            'file_mime'         => $m->file_mime ?? null,
             'file_size'         => $m->file_size !== null ? (int) $m->file_size : null,
             'preview_type'      => $preview,                       // pdf | image | video | text | none
             'exam_at'           => $m->exam_at ? date('c', strtotime($m->exam_at)) : null,
@@ -145,12 +230,43 @@ class CourseMaterialService
             'status'            => $m->status,
             'author_name'       => $m->author_name ?? null,
             'author_role'       => $m->author_role,
+            'author'            => $this->presentAuthor($m),
             'created_at'        => $m->created_at ? date('c', strtotime($m->created_at)) : null,
             'updated_at'        => $m->updated_at ? date('c', strtotime($m->updated_at)) : null,
             'saved'             => isset($savedIds[(int) $m->id]),
             'can_edit'          => $canManage,
         ], $extra);
     }
+
+    /** المؤلف (دكتور/معيد/كلية/جامعة): الاسم بالعربي والإنجليزي + الرتبة العلمية + الصورة (لو صاحبها مسمح بيها). */
+    private function presentAuthor(object $m): ?array
+    {
+        $uid = (int) ($m->created_by_user_id ?? 0);
+        if (!$uid) {
+            return null;
+        }
+        $avatar = !empty($m->author_avatar) ? $this->avatars->apply($m->author_avatar, $uid, $this->viewerId) : null;
+        return [
+            'id'        => $uid,
+            'name'      => $m->author_name ?? null,
+            'name_ar'   => $m->author_name_ar ?? null,
+            'name_en'   => $m->author_name_en ?? null,
+            'role'      => $m->author_role,
+            'rank_ar'   => $m->author_rank_ar ?? null,
+            'rank_en'   => $m->author_rank_en ?? null,
+            'avatar_path' => $avatar,
+        ];
+    }
+
+    /** أعمدة المؤلف + joins (المستخدم، وصف عضو هيئة التدريس ورتبته). */
+    private function withAuthor($q)
+    {
+        return $q->leftJoin('users as u', 'u.id', '=', 'm.created_by_user_id')
+            ->leftJoin('academic_staff as ast', 'ast.user_id', '=', 'm.created_by_user_id')
+            ->leftJoin('academic_ranks as rk', 'rk.id', '=', 'ast.academic_rank_id');
+    }
+
+    private const AUTHOR_COLS = ['u.full_name as author_name', 'u.name_ar as author_name_ar', 'u.name_en as author_name_en', 'u.avatar_path as author_avatar', 'rk.name_ar as author_rank_ar', 'rk.name_en as author_rank_en'];
 
     private function savedMap(array $scope, array $ids): array
     {
@@ -172,10 +288,10 @@ class CourseMaterialService
         }
         [$course, $canManage] = $acc;
 
-        $q = DB::table('course_materials as m')
-            ->leftJoin('users as u', 'u.id', '=', 'm.created_by_user_id')
+        $this->viewerId = (int) ($scope['userId'] ?? 0) ?: null;
+        $q = $this->withAuthor(DB::table('course_materials as m'))
             ->where('m.course_id', $course->id)
-            ->select('m.*', 'u.full_name as author_name');
+            ->select(array_merge(['m.*'], self::AUTHOR_COLS));
         if (!$canManage) {
             $q->where('m.status', 'published');
         }
@@ -205,17 +321,17 @@ class CourseMaterialService
         if ($scope['role'] !== 'student') {
             return ['success' => true, 'message' => 'OK', 'data' => ['items' => []]];
         }
-        $rows = DB::table('course_material_saves as s')
-            ->join('course_materials as m', 'm.id', '=', 's.material_id')
+        $this->viewerId = (int) ($scope['userId'] ?? 0) ?: null;
+        $rows = $this->withAuthor(DB::table('course_material_saves as s')
+            ->join('course_materials as m', 'm.id', '=', 's.material_id'))
             ->join('courses as c', 'c.id', '=', 'm.course_id')
             ->join('course_enrollments as e', function ($j) use ($scope) {
                 $j->on('e.course_id', '=', 'c.id')->where('e.student_id', '=', $scope['studentId']);
             })
-            ->leftJoin('users as u', 'u.id', '=', 'm.created_by_user_id')
             ->where('s.student_id', $scope['studentId'])
             ->where('m.status', 'published')
             ->where('c.status', 'active')
-            ->select('m.*', 'u.full_name as author_name', 'c.code as course_code', 'c.name_en as c_en', 'c.name_ar as c_ar')
+            ->select(array_merge(['m.*', 'c.code as course_code', 'c.name_en as c_en', 'c.name_ar as c_ar'], self::AUTHOR_COLS))
             ->orderByDesc('s.created_at')->limit(500)->get();
 
         $items = $rows->map(function ($m) use ($l) {
@@ -252,13 +368,21 @@ class CourseMaterialService
         return $need('نوع غير مدعوم.', 'Unsupported type.');
     }
 
+    /** «Lecture_3-Functions.v2.pdf» → «Lecture 3 Functions.v2». */
+    public static function titleFromFileName(string $name): string
+    {
+        $base = pathinfo(basename($name), PATHINFO_FILENAME);
+        $base = trim((string) preg_replace('/[_\s]+/u', ' ', $base));
+        return mb_substr($base, 0, 200);
+    }
+
     private function storeFile($file, Course $course, string $kind, string $l)
     {
         $maxKb = $kind === 'video'
             ? (int) config('upload.course_materials_video_max_kb', 204800)
             : ($kind === 'image' ? null : (int) config('upload.course_materials_max_kb', 51200));
         try {
-            return $this->uploader->store($file, 'course_materials', 'c' . $course->id, null, self::ALLOWED[$kind] ?? [], $maxKb);
+            return $this->uploader->store($file, 'course_materials', 'c' . $course->id, null, self::allowedFor($kind), $maxKb);
         } catch (\RuntimeException $e) {
             return $this->fail($l, 'تعذّر رفع الملف: ' . $e->getMessage(), $e->getMessage());
         }
@@ -289,6 +413,15 @@ class CourseMaterialService
         }
 
         $kind = (string) $d['kind'];
+        // العنوان اختياري لو فيه ملف: بنخده من اسم الملف (من غير الامتداد).
+        $titleIn = trim((string) ($d['title'] ?? ''));
+        if ($titleIn === '' && $file) {
+            $titleIn = self::titleFromFileName((string) $file->getClientOriginalName());
+        }
+        if ($titleIn === '') {
+            return $this->fail($l, 'اكتب عنوانًا أو ارفع ملفًا.', 'Enter a title or upload a file.');
+        }
+        $d['title'] = $titleIn;
         $url = trim((string) ($d['external_url'] ?? ''));
         $body = trim((string) ($d['body'] ?? ''));
         $examAt = !empty($d['exam_at']) ? date('Y-m-d H:i:s', strtotime($d['exam_at'])) : null;
@@ -351,6 +484,12 @@ class CourseMaterialService
 
         $kind = $m->kind; // النوع ثابت بعد الإنشاء
         $title = array_key_exists('title', $d) ? trim((string) $d['title']) : $m->title;
+        if ($title === '' && $file) {
+            $title = self::titleFromFileName((string) $file->getClientOriginalName());
+        }
+        if ($title === '') {
+            return $this->fail($l, 'اكتب عنوانًا.', 'Enter a title.');
+        }
         $body = array_key_exists('body', $d) ? trim((string) $d['body']) : (string) $m->body;
         $url = array_key_exists('external_url', $d) ? trim((string) $d['external_url']) : (string) $m->external_url;
         $examAt = array_key_exists('exam_at', $d)

@@ -69,13 +69,18 @@ class CourseService
         $rows = DB::table('course_staff as cs')
             ->join('academic_staff as a', 'a.id', '=', 'cs.academic_staff_id')
             ->join('users as u', 'u.id', '=', 'a.user_id')
+            ->leftJoin('academic_ranks as rk', 'rk.id', '=', 'a.academic_rank_id')
             ->whereIn('cs.course_id', $courseIds)
-            ->select('cs.course_id', 'a.id', 'u.full_name')
+            ->select('cs.course_id', 'a.id', 'a.user_id', 'u.full_name', 'u.name_ar', 'u.name_en', 'u.avatar_path', 'rk.name_ar as rank_ar', 'rk.name_en as rank_en')
             ->orderBy('u.full_name')
             ->get();
         $out = [];
         foreach ($rows as $r) {
-            $out[$r->course_id][] = ['id' => (int) $r->id, 'full_name' => $r->full_name];
+            $out[$r->course_id][] = [
+                'id' => (int) $r->id, 'user_id' => (int) $r->user_id, 'full_name' => $r->full_name, 'name_ar' => $r->name_ar, 'name_en' => $r->name_en,
+                'rank_ar' => $r->rank_ar, 'rank_en' => $r->rank_en,
+                'avatar_path' => !empty($r->avatar_path) ? app(\App\Services\AvatarPrivacyService::class)->apply($r->avatar_path, (int) $r->user_id, null) : null,
+            ];
         }
         return $out;
     }

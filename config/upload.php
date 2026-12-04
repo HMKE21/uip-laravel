@@ -133,7 +133,7 @@ return [
         ],
         // Course enrol / drop requests: the student's supporting document (medical note, form, screenshot...).
         'course_requests' => ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'webp', 'zip'],
-        // Course materials: التضييق per-kind بيحصل في CourseMaterialService::ALLOWED.
+        // Course materials: التضييق per-kind بيحصل في CourseMaterialService::allowedFor().
         // مكتبة فيديوهات الشرح (خاصة: بتتخدم بس من الرابط الموقّع بعد فحص التسجيل/الباسورد).
         'course_videos' => $videoExt,
         'course_materials' => [
