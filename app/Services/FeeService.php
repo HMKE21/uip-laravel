@@ -149,7 +149,7 @@ class FeeService
         if (!$this->isManager($scope)) {
             return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
         }
-        $items = $this->items($scope)->orderByDesc('id')->get();
+        $items = $this->items($scope)->whereNull('source')->orderByDesc('id')->get(); // بنود كروت الهوية (source = id_card) بتظهر في سجل المستحقات مش هنا
         $stats = DB::table('student_fees')->whereIn('fee_item_id', $items->pluck('id'))
             ->selectRaw("fee_item_id, count(*) as n, sum(amount) as total, sum(paid_amount) as paid, sum(status = 'paid') as paid_n, sum(status in ('unpaid','partial') and (due_at < ? or (due_at is null and due_on < ?))) as late_n", [gmdate('Y-m-d H:i:s'), gmdate('Y-m-d')])
             ->groupBy('fee_item_id')->get()->keyBy('fee_item_id');

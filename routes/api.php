@@ -57,6 +57,7 @@ use App\Http\Controllers\Api\AdminRequestApiController;
 use App\Http\Controllers\Api\RegistrationApiController;
 use App\Http\Controllers\Api\SummerApiController;
 use App\Http\Controllers\Api\FeeApiController;
+use App\Http\Controllers\Api\IdCardApiController;
 use App\Http\Controllers\Api\UniversityEmailApiController;
 use App\Http\Controllers\Api\AcademicCalendarApiController;
 use App\Http\Controllers\Api\CourseAttendanceApiController;
@@ -1610,6 +1611,22 @@ Route::prefix('v1')->group(function () {
         Route::get('/courses/{id}/export', [GradingApiController::class, 'export'])->where($ids);
     });
 
+    // كروت الهوية الجامعية: إعدادات/رسوم + قائمة الطلاب بحالة الكارت + إصدار فردي وجماعي + بدل فاقد/تالف (مطالبة في المصاريف) + طباعة + إلغاء.
+    // الدور بيتحدد جوه IdCardApiController::scope() (جامعة/كلية = إدارة، طالب = كارته هو بس).
+    Route::prefix('id-cards')->middleware(['uip.auth', 'uip.staff_alias'])->group(function () {
+        Route::get('/', [IdCardApiController::class, 'index'])->middleware('throttle:120,1');
+        Route::get('/settings', [IdCardApiController::class, 'settings']);
+        Route::put('/settings', [IdCardApiController::class, 'saveSettings'])->middleware('throttle:30,1');
+        Route::get('/mine', [IdCardApiController::class, 'mine']);
+        Route::post('/mine/request', [IdCardApiController::class, 'requestMine'])->middleware('throttle:10,1');
+        Route::post('/bulk-issue', [IdCardApiController::class, 'bulkIssue'])->middleware('throttle:10,1');
+        Route::post('/print', [IdCardApiController::class, 'print'])->middleware('throttle:30,1');
+        Route::get('/student/{studentId}', [IdCardApiController::class, 'history'])->where('studentId', '[0-9]+');
+        Route::post('/student/{studentId}/request', [IdCardApiController::class, 'request'])->where('studentId', '[0-9]+')->middleware('throttle:30,1');
+        Route::get('/{id}/preview', [IdCardApiController::class, 'preview'])->where('id', '[0-9]+')->middleware('throttle:120,1');
+        Route::post('/{id}/void', [IdCardApiController::class, 'void'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+    });
+
     // المصاريف: بنود رسوم + إصدار + دفعات (إخطار الطالب يتأكد من الإدارة) + إيصال PDF. مفيش بوابة دفع أونلاين.
     Route::prefix('fees')->middleware(['uip.auth', 'uip.staff_alias'])->group(function () {
         Route::get('/mine', [FeeApiController::class, 'mine']);
@@ -2694,6 +2711,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/visits', [PublicApiController::class, 'visits'])->middleware('throttle:public-visits-read');
         Route::post('/visits', [PublicApiController::class, 'recordVisit'])->middleware('throttle:public-visits-write');
         Route::get('/verify-certificate', [PublicApiController::class, 'verifyCertificate']);
+        // تحقق من كارت الهوية عن طريق الـ QR المطبوع عليه — بيانات محدودة (اسم/كلية/صلاحية) من غير صورة أو إيميل.
+        Route::get('/id-card/{token}', [IdCardApiController::class, 'verify'])->where('token', '[0-9a-f]{32}')->middleware('throttle:60,1');
         // رابط مشاركة ملف/مجلد من "جهازي" — من غير تسجيل دخول؛ الصلاحية = معرفة الـ token (راجع DriveShareService).
         Route::prefix('drive-share/{token}')->where(['token' => '[A-Za-z0-9]{8,64}'])->middleware('throttle:120,1')->group(function () {
             // البوابة (باسورد / بيانات الزائر). uip.auth.optional عشان نعرف لو الزائر مسجّل دخول في UIP (بيتسجّل مع بياناته).

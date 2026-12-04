@@ -1,0 +1,183 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Repositories\FacultyRepository;
+use App\Repositories\StudentRepository;
+use App\Repositories\UniversityRepository;
+use App\Services\IdCardService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+
+/**
+ * /api/v1/id-cards — كروت الهوية الجامعية.
+ *   الإدارة (جامعة/كلية): الإعدادات والرسوم، قائمة الطلاب بحالة الكارت، إصدار فردي/جماعي، بدل فاقد/تالف (بمطالبة في المصاريف)،
+ *   الطباعة، الإلغاء، وسجل الطالب.   الطالب: حالة كارته وطلب البدل.   عام: تحقق الـ QR.
+ */
+class IdCardApiController extends Controller
+{
+    public function __construct(
+        private IdCardService $cards,
+        private UniversityRepository $universities,
+        private FacultyRepository $faculties,
+        private StudentRepository $students
+    ) {
+    }
+
+    private function scope(Request $request): ?array
+    {
+        $role = $request->attributes->get('uip_role');
+        $userId = (int) $request->attributes->get('uip_user_id');
+        $base = ['role' => $role, 'userId' => $userId, 'facultyId' => null, 'studentId' => null];
+
+        switch ($role) {
+            case 'university':
+                $user = User::find($userId);
+                $u = $this->universities->getOrCreate($userId, (string) ($user->full_name ?? ''));
+                return $base + ['universityId' => $u->id];
+            case 'faculty':
+                $f = $this->faculties->findByUserId($userId);
+                return $f ? array_merge($base, ['universityId' => $f->university_id, 'facultyId' => (int) $f->id]) : null;
+            case 'student':
+                $s = $this->students->findByUserId($userId);
+                return ($s && $s->university_id)
+                    ? array_merge($base, ['universityId' => $s->university_id, 'facultyId' => $s->faculty_id ? (int) $s->faculty_id : null, 'studentId' => (int) $s->id])
+                    : null;
+        }
+        return null;
+    }
+
+    private function locale(Request $r): string
+    {
+        return $r->input('locale') === 'en' ? 'en' : 'ar';
+    }
+
+    private function respond(array $res, int $okStatus = 200)
+    {
+        if ($res['success']) {
+            // meta (لو موجودة) بتروح في نفس مكان باقي الـ list endpoints: json.meta
+            return $this->apiSuccess($res['data'] ?? null, $res['message'] ?? 'OK', $okStatus, $res['meta'] ?? null);
+        }
+        return $this->apiError($res['message'] ?? 'Error', null, $res['code'] ?? 422);
+    }
+
+    private function denied()
+    {
+        return $this->apiError('Your account is not linked to a university.', null, 403);
+    }
+
+    private function check(Request $request, array $rules)
+    {
+        $v = Validator::make($request->all(), $rules);
+        return $v->fails() ? $this->apiError($v->errors()->first(), $v->errors()->toArray(), 422) : null;
+    }
+
+    private function with(Request $request, callable $fn)
+    {
+        $scope = $this->scope($request);
+        return $scope ? $this->respond($fn($scope, $this->locale($request))) : $this->denied();
+    }
+
+    // ------------------------------------------------------------ management
+
+    public function index(Request $request)
+    {
+        if ($e = $this->check($request, ['status' => 'nullable|in:none,needs_renewal,awaiting_payment,ready,printed', 'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:5|max:100', 'academic_year' => 'nullable|integer|min:1|max:8', 'faculty_id' => 'nullable|integer'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->cards->roster($s, $request->only(['q', 'status', 'faculty_id', 'academic_year', 'page', 'per_page']), $l));
+    }
+
+    public function settings(Request $request)
+    {
+        return $this->with($request, fn ($s, $l) => $this->cards->settings($s, $request->integer('faculty_id') ?: null, $l));
+    }
+
+    public function saveSettings(Request $request)
+    {
+        if ($e = $this->check($request, [
+            'faculty_id' => 'nullable|integer',
+            'first_issue_fee' => 'nullable|numeric|min:0|max:100000', 'lost_fee' => 'nullable|numeric|min:0|max:100000',
+            'damaged_fee' => 'nullable|numeric|min:0|max:100000', 'stolen_fee' => 'nullable|numeric|min:0|max:100000',
+            'require_payment' => 'nullable|boolean', 'payment_due_days' => 'nullable|integer|min:1|max:60', 'validity_years' => 'nullable|integer|min:1|max:8',
+            'primary_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'], 'accent_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'back_text_ar' => 'nullable|string|max:600', 'back_text_en' => 'nullable|string|max:600', 'return_address' => 'nullable|string|max:300',
+        ])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->cards->saveSettings($s, $request->all(), $l));
+    }
+
+    public function history(Request $request, $studentId)
+    {
+        return $this->with($request, fn ($s, $l) => $this->cards->history($s, (int) $studentId, $l));
+    }
+
+    /** طلب كارت لطالب (إدارة) أو بدل لكارت الطالب نفسه. */
+    public function request(Request $request, $studentId)
+    {
+        if ($e = $this->check($request, ['reason' => 'required|in:' . implode(',', IdCardService::REASONS), 'note' => 'nullable|string|max:500'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->cards->request($s, (int) $studentId, (string) $request->input('reason'), $request->input('note'), $l));
+    }
+
+    public function bulkIssue(Request $request)
+    {
+        if ($e = $this->check($request, ['student_ids' => 'nullable|array|max:2000', 'student_ids.*' => 'integer', 'all_needing' => 'nullable|boolean', 'reason' => 'nullable|in:initial,new_year'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->cards->bulkIssue($s, (array) $request->input('student_ids', []), (bool) $request->boolean('all_needing'), (string) $request->input('reason', 'new_year'), $l));
+    }
+
+    public function print(Request $request)
+    {
+        if ($e = $this->check($request, ['card_ids' => 'required|array|min:1|max:500', 'card_ids.*' => 'integer'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->cards->print($s, (array) $request->input('card_ids'), $l));
+    }
+
+    public function preview(Request $request, $id)
+    {
+        return $this->with($request, fn ($s, $l) => $this->cards->preview($s, (int) $id, $l));
+    }
+
+    public function void(Request $request, $id)
+    {
+        if ($e = $this->check($request, ['reason' => 'nullable|string|max:300'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->cards->void($s, (int) $id, $request->input('reason'), $l));
+    }
+
+    // ------------------------------------------------------------ student
+
+    public function mine(Request $request)
+    {
+        return $this->with($request, fn ($s, $l) => $this->cards->mine($s, $l));
+    }
+
+    public function requestMine(Request $request)
+    {
+        if ($e = $this->check($request, ['reason' => 'required|in:lost,damaged,stolen', 'note' => 'nullable|string|max:500'])) {
+            return $e;
+        }
+        return $this->with($request, function ($s, $l) use ($request) {
+            if (($s['role'] ?? null) !== 'student' || empty($s['studentId'])) {
+                return ['success' => false, 'message' => $l === 'ar' ? 'للطلاب بس.' : 'Students only.', 'code' => 403];
+            }
+            return $this->cards->request($s, (int) $s['studentId'], (string) $request->input('reason'), $request->input('note'), $l);
+        });
+    }
+
+    // ------------------------------------------------------------ public
+
+    public function verify(Request $request, string $token)
+    {
+        $res = $this->cards->verify($token, $this->locale($request));
+        return $this->respond($res);
+    }
+}
