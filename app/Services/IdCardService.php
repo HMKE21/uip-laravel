@@ -879,6 +879,24 @@ class IdCardService
         return ['fee_status' => $f->status, 'fee_balance' => round($bal / 100, 2), 'fee_due_at' => $f->due_at ? Carbon::parse($f->due_at, 'UTC')->toIso8601String() : null];
     }
 
+    /** تحقق يدوي: الموظف/الحارس يكتب رقم الكارت (IDC-2026-000004) أو الكود/اللينك اللي في الـ QR. */
+    public function verifyManual(string $code, string $l): array
+    {
+        $code = trim($code);
+        if (preg_match('~([0-9a-f]{32})~i', $code, $m)) {
+            return $this->verify(strtolower($m[1]), $l);
+        }
+        $serial = strtoupper(preg_replace('/\s+/', '', $code));
+        if (!preg_match('/^IDC-\d{4}-\d{6}$/', $serial)) {
+            return $this->fail($l, 'رقم الكارت غير صحيح. الشكل: IDC-2026-000004', 'Invalid card number. Expected format: IDC-2026-000004', 422);
+        }
+        $token = DB::table('student_id_cards')->where('serial', $serial)->value('qr_token');
+        if (!$token) {
+            return $this->fail($l, 'الكارت غير موجود.', 'Card not found.', 404);
+        }
+        return $this->verify($token, $l);
+    }
+
     /** تحقق عام من الـ QR: بيرجّع بيانات محدودة (اسم + كلية + صلاحية) من غير صورة ولا إيميل. */
     public function verify(string $token, string $l): array
     {

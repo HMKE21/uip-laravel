@@ -267,4 +267,14 @@ class IdCardApiController extends Controller
         $res = $this->cards->verify($token, $this->locale($request));
         return $this->respond($res);
     }
+
+    /** GET /public/id-card?code=IDC-2026-000004 (أو الكود/اللينك من الـ QR) */
+    public function verifyManual(Request $request)
+    {
+        $code = (string) $request->query('code', '');
+        if ($code === '' || mb_strlen($code) > 200) {
+            return $this->respond($this->cards->verifyManual('', $this->locale($request)));
+        }
+        return $this->respond($this->cards->verifyManual($code, $this->locale($request)));
+    }
 }
