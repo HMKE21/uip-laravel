@@ -174,11 +174,14 @@ class AcademicStaffRepository
      * forUniversityWithDetails()/forFacultyWithDetails() (من غير password_encrypted).
      * @return array{rows: array<int,array<string,mixed>>, total: int}
      */
-    public function paginateWithDetails(string $scope, $scopeId, string $search, int $page, int $perPage): array
+    public function paginateWithDetails(string $scope, $scopeId, string $search, int $page, int $perPage, ?int $facultyId = null): array
     {
         $base = DB::table('academic_staff as s')
             ->join('users as u', 'u.id', '=', 's.user_id')
             ->where($scope === 'faculty' ? 's.faculty_id' : 's.university_id', $scopeId);
+        if ($scope !== 'faculty' && $facultyId) {
+            $base->where('s.faculty_id', $facultyId);   // university scope: one faculty's staff (faculty portfolio drill-down)
+        }
         if ($search !== '') {
             \App\Support\SearchLike::apply($base, ['u.full_name', 'u.name_ar', 'u.name_en', 'u.email'], $search);
         }

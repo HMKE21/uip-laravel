@@ -1497,6 +1497,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/my/tree', [FacultyApiController::class, 'myTree']);
 
         Route::get('/{id}', [FacultyApiController::class, 'show']);
+        Route::get('/{id}/projects', [FacultyApiController::class, 'projects']);
         Route::patch('/{id}', [FacultyApiController::class, 'update']);
         Route::post('/{id}/archive', [FacultyApiController::class, 'archive']);
         Route::post('/{id}/unarchive', [FacultyApiController::class, 'unarchive']);

@@ -149,7 +149,7 @@ class AcademicStaffApiController extends Controller
         if ($request->attributes->get('uip_role') === 'university') {
             $university = $this->universities->getOrCreate((int) $request->attributes->get('uip_user_id'));
             [$page, $perPage] = $this->pageParams($request);
-            $res = $this->staff->paginateWithDetails('university', $university->id, $this->searchTerm($request), $page, $perPage);
+            $res = $this->staff->paginateWithDetails('university', $university->id, $this->searchTerm($request), $page, $perPage, $request->filled('faculty_id') ? (int) $request->input('faculty_id') : null);
             $total = $res['total'];
             $items = $this->withStatus($res['rows']);
             return $this->apiSuccess($items, 'Academic staff retrieved successfully.', 200, $this->meta($page, $perPage, $total));

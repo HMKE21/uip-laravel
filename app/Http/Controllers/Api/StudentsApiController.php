@@ -221,6 +221,7 @@ class StudentsApiController extends Controller
             [
                 'search'     => trim((string) $request->input('search', (string) $request->input('q', ''))),
                 'faculty'    => $request->input('faculty'),
+                'faculty_id' => $request->input('faculty_id'),
                 'group_id'   => $request->input('group_id'),
                 'department' => $request->input('department'),
                 'status'     => $request->input('status'),

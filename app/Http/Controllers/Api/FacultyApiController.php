@@ -590,6 +590,46 @@ class FacultyApiController extends Controller
     }
 
     /**
+     * GET /api/v1/faculty/{id}/projects — مشاريع طلاب الكلية (الجامعة بس). ?status=published|draft|…  ?search=  ?page=&per_page=
+     * بيغذّي كارت "مشاريع منشورة" في بورتفوليو الكلية.
+     */
+    public function projects(Request $request, $id)
+    {
+        if ($request->attributes->get('uip_role') !== 'university') {
+            return $this->apiError('Only university accounts can view a faculty this way.', null, 403);
+        }
+        $university = $this->universities->getOrCreate((int) $request->attributes->get('uip_user_id'));
+        $faculty = $this->faculties->findOwned($id, $university->id);
+        if (!$faculty) {
+            return $this->apiError('Faculty not found.', null, 404);
+        }
+
+        [$page, $perPage] = $this->pageParams($request);
+        $status = trim((string) $request->input('status', 'published'));
+        $search = trim((string) $request->input('search', (string) $request->input('q', '')));
+
+        $base = DB::table('projects as pr')
+            ->join('students as s', 's.user_id', '=', 'pr.owner_id')
+            ->join('users as u', 'u.id', '=', 'pr.owner_id')
+            ->where('s.faculty_id', (int) $faculty->id);
+        if ($status !== '' && $status !== 'all') {
+            $base->where('pr.status', $status);
+        }
+        if ($search !== '') {
+            $like = '%' . addcslashes($search, '\\%_') . '%';
+            $base->where(function ($w) use ($like) {
+                $w->where('pr.title_ar', 'like', $like)->orWhere('pr.title_en', 'like', $like)->orWhere('u.full_name', 'like', $like);
+            });
+        }
+        $total = (int) (clone $base)->count();
+        $rows = $base->select('pr.id', 'pr.slug', 'pr.title_ar', 'pr.title_en', 'pr.status', 'pr.visibility', 'pr.published_at', 'pr.created_at', 'pr.views_count',
+                'u.full_name as owner_name', 's.id as student_id', 's.student_number')
+            ->orderByDesc('pr.id')->limit($perPage)->offset(($page - 1) * $perPage)->get()->map(fn ($r) => (array) $r)->all();
+
+        return $this->apiSuccess($rows, 'Faculty projects retrieved successfully.', 200, $this->meta($page, $perPage, $total));
+    }
+
+    /**
      * GET /api/v1/departments/{id} — يقابل faculty/{id} show() بالظبط،
      * لصفحة Department Portfolio الجديدة (كانت الصفحة والـ endpoint
      * مفقودين خالص — الرابط من faculty-portfolio.jsx كان بيودّي لـ 404).

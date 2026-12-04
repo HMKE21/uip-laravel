@@ -133,6 +133,10 @@ class StudentRepository
         if ($scope !== 'faculty' && isset($f['faculty']) && $f['faculty'] !== '') {
             $base->where('s.faculty', (string) $f['faculty']);
         }
+        // University scope: exact faculty by id (the faculty portfolio drill-down uses this instead of the display name).
+        if ($scope !== 'faculty' && isset($f['faculty_id']) && $f['faculty_id'] !== '') {
+            $base->where('s.faculty_id', (int) $f['faculty_id']);
+        }
         if (isset($f['group_id']) && $f['group_id'] !== '') {
             $base->where('s.group_id', (int) $f['group_id']);
         }
