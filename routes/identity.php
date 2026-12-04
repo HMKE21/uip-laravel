@@ -44,6 +44,7 @@ Route::prefix('v1/academic-staff/directory')->middleware('uip.auth')->group(func
     Route::get('/', [AcademicStaffDirectoryApiController::class, 'index'])->middleware('throttle:120,1');
     Route::get('/{id}', [AcademicStaffDirectoryApiController::class, 'show'])->whereNumber('id')->middleware('throttle:120,1');
     Route::patch('/{id}/details', [AcademicStaffDirectoryApiController::class, 'updateDetails'])->whereNumber('id')->middleware('throttle:60,1');
+    Route::put('/{id}/personal', [AcademicStaffDirectoryApiController::class, 'savePersonal'])->whereNumber('id')->middleware('throttle:60,1');
     Route::post('/{id}/avatar', [AcademicStaffDirectoryApiController::class, 'avatar'])->whereNumber('id')->middleware('throttle:30,1');
     Route::get('/{id}/course-candidates', [AcademicStaffDirectoryApiController::class, 'courseCandidates'])->whereNumber('id')->middleware('throttle:120,1');
     Route::post('/{id}/courses', [AcademicStaffDirectoryApiController::class, 'attachCourse'])->whereNumber('id')->middleware('throttle:60,1');

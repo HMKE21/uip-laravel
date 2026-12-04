@@ -188,7 +188,7 @@ class AcademicStaffManagementService
         return ['success' => true, 'message' => $locale === 'ar'
             ? 'تمت دعوة عضو هيئة التدريس وإرسال بيانات الدخول له بالبريد الإلكتروني.'
             : 'Academic staff member invited — login details were emailed to them.',
-            'password' => $tempPassword];
+            'password' => $tempPassword, 'staff_id' => (int) $staff->id];
     }
 
     /**

@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
  *   GET    /academic-staff/directory                     قايمة بإحصائيات وفلاتر وصور
  *   GET    /academic-staff/directory/{id}                الملف الكامل (بيانات + مواد + مناصب + إحصائيات)
  *   PATCH  /academic-staff/directory/{id}/details        الاسم/الهاتف/رقم العضو/التخصص/المكتب/الساعات/نوع التعيين
+ *   PUT    /academic-staff/directory/{id}/personal       البيانات الشخصية والوظيفية والعلمية (الرقم القومي، الميلاد، المؤهل، التعيين...)
  *   POST   /academic-staff/directory/{id}/avatar         صورة العضو (multipart: avatar)
  *   GET    /academic-staff/directory/{id}/course-candidates?search=
  *   POST   /academic-staff/directory/{id}/courses        {course_id}
@@ -89,6 +90,30 @@ class AcademicStaffDirectoryApiController extends Controller
         $r = $this->directory->updateDetails((int) $id, $universityId, $facultyId, (int) $request->attributes->get('uip_user_id'), $data, \App\Support\BilingualName::localeOf($request));
 
         return $r['success'] ? $this->apiSuccess(null, $r['message']) : $this->apiError($r['message'], null, 422);
+    }
+
+    public function savePersonal(Request $request, $id)
+    {
+        [$universityId, $facultyId, $error] = $this->scope($request);
+        if ($error) {
+            return $error;
+        }
+        $v = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'national_id' => 'nullable|string|max:30', 'birth_date' => 'nullable|date_format:Y-m-d',
+            'hire_date' => 'nullable|date_format:Y-m-d', 'contract_end_date' => 'nullable|date_format:Y-m-d',
+            'degree_year' => 'nullable|integer', 'notes' => 'nullable|string|max:3000', 'research_interests' => 'nullable|string|max:3000',
+        ]);
+        if ($v->fails()) {
+            return $this->apiError($v->errors()->first(), $v->errors()->toArray(), 422);
+        }
+        $locale = \App\Support\BilingualName::localeOf($request);
+        $r = $this->directory->savePersonal((int) $id, $universityId, $facultyId, (int) $request->attributes->get('uip_user_id'), $request->except(['locale']), $locale);
+        if (!$r['success']) {
+            return $this->apiError($r['message'], null, $r['code'] ?? 422);
+        }
+        $profile = $this->directory->profile((int) $id, $universityId, $facultyId);
+
+        return $this->apiSuccess($profile, $r['message']);
     }
 
     public function avatar(Request $request, $id)

@@ -259,7 +259,7 @@ class AcademicStaffApiController extends Controller
         }
 
         return $result['success']
-            ? $this->apiSuccess(['password' => $result['password'] ?? null], $result['message'], 201)
+            ? $this->apiSuccess(['password' => $result['password'] ?? null, 'id' => $result['staff_id'] ?? null], $result['message'], 201)
             : $this->apiError($result['message'], null, 422);
     }
 

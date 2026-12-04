@@ -19,7 +19,8 @@ class AcademicStaffDirectoryService
 
     public function __construct(
         private AuditLogService $auditLog,
-        private FileUploadService $uploads
+        private FileUploadService $uploads,
+        private StaffPersonalDataService $personal
     ) {
     }
 
@@ -149,6 +150,8 @@ class AcademicStaffDirectoryService
         }
         $p = (array) $row;
         $p['effective_invitation_status'] = AcademicStaffManagementService::effectiveInvitationStatus($p);
+        // البيانات الشخصية والوظيفية والعلمية (الرقم القومي، الميلاد، المؤهل، التعيين...) + نسبة اكتمال الملف.
+        $p['personal'] = $this->personal->get($id, $p['phone'] ?? null);
 
         $courses = $this->courses($id);
         $p['courses'] = $courses;
@@ -321,6 +324,12 @@ class AcademicStaffDirectoryService
         $this->auditLog->record($actingUserId, 'academic_staff.details_update', 'AcademicStaff', $id, null, $userChanges + $staffChanges);
 
         return ['success' => true, 'message' => 'تم حفظ البيانات.'];
+    }
+
+    /** حفظ البيانات الشخصية والوظيفية والعلمية (PUT /directory/{id}/personal). */
+    public function savePersonal(int $id, int $universityId, ?int $facultyId, int $actingUserId, array $data, string $locale = 'ar'): array
+    {
+        return $this->personal->save($id, $universityId, $facultyId, $actingUserId, $data, $locale);
     }
 
     /** @return array{success:bool, message:string, avatar_path?:string} */
