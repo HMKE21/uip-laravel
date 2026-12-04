@@ -1541,6 +1541,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/me/avatar', [StudentsApiController::class, 'uploadAvatar']);
         Route::post('/me/join-request', [StudentsApiController::class, 'joinRequest']);
         Route::get('/me/access', [\App\Http\Controllers\Api\AccountAccessApiController::class, 'myAccess']);
+        // ملف الطالب لنفسه (قراءة + تحديث التواصل وولي الأمر) — لازم قبل /{id}.
+        Route::get('/me/file', [\App\Http\Controllers\Api\StudentFileApiController::class, 'meFile']);
+        Route::put('/me/personal', [\App\Http\Controllers\Api\StudentFileApiController::class, 'meSavePersonal'])->middleware('throttle:30,1');
 
         Route::get('/{id}', [StudentsApiController::class, 'show']);
         Route::patch('/{id}', [StudentsApiController::class, 'update']);

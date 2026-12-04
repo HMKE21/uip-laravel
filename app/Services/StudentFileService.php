@@ -62,24 +62,21 @@ class StudentFileService
 
     // ------------------------------------------------------------------ read
 
-    public function show(array $scope, int $id, string $l): array
+    /** صف الطالب الكامل (من غير جدول programs — اتشال خلاص، القسم هو الوحدة). */
+    private function fetchStudent(array $scope, int $id)
     {
-        if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
-        }
-        $s = $this->base($scope)
+        return $this->base($scope)
             ->leftJoin('faculties as fc', 'fc.id', '=', 's.faculty_id')->leftJoin('departments as dp', 'dp.id', '=', 's.department_id')
-            ->leftJoin('programs as pg', 'pg.id', '=', 's.program_id')->leftJoin('student_groups as g', 'g.id', '=', 's.group_id')
+            ->leftJoin('student_groups as g', 'g.id', '=', 's.group_id')
             ->where('s.id', $id)
             ->first(['s.*', 'u.full_name', 'u.name_ar', 'u.name_en', 'u.email', 'u.phone', 'u.avatar_path', 'u.status as account_status', 'u.last_login_at',
                 'u.created_at as user_created_at', 'u.email_verified_at',
-                'fc.name_ar as fac_ar', 'fc.name_en as fac_en', 'dp.name_ar as dep_ar', 'dp.name_en as dep_en',
-                'pg.name_ar as prog_ar', 'pg.name_en as prog_en', 'pg.degree_type', 'pg.duration_years', 'g.name as group_name']);
-        if (!$s) {
-            return $this->fail($l, 'الطالب غير موجود.', 'Student not found.', 404);
-        }
+                'fc.name_ar as fac_ar', 'fc.name_en as fac_en', 'dp.name_ar as dep_ar', 'dp.name_en as dep_en', 'g.name as group_name']);
+    }
 
-        return ['success' => true, 'message' => 'OK', 'data' => [
+    private function build(array $scope, object $s, string $l): array
+    {
+        return [
             'identity' => [
                 'id' => (int) $s->id, 'user_id' => (int) $s->user_id, 'full_name' => $s->full_name, 'name_ar' => $s->name_ar, 'name_en' => $s->name_en,
                 'student_number' => $s->student_number, 'university_email' => $s->university_email ?? null, 'avatar_path' => $s->avatar_path,
@@ -87,13 +84,78 @@ class StudentFileService
             'account' => [
                 'email' => $s->email, 'phone' => $s->phone, 'status' => $s->account_status, 'email_verified' => (bool) $s->email_verified_at,
                 'last_login_at' => $s->last_login_at, 'created_at' => $s->user_created_at,
-                'invitation_status' => $s->invitation_status, 'invited_at' => $s->invited_at, 'accepted_at' => $s->accepted_at,
+                'invitation_status' => $s->invitation_status ?? null, 'invited_at' => $s->invited_at ?? null, 'accepted_at' => $s->accepted_at ?? null,
             ],
             'academic' => $this->academic($s, $l),
             'personal' => $this->personal((int) $s->id, $s->phone),
             'courses' => $this->courses($scope, (int) $s->id, $l),
-            'fees' => $this->feesBlock($scope, (int) $s->id, $l),
-        ]];
+        ];
+    }
+
+    public function show(array $scope, int $id, string $l): array
+    {
+        if (!$this->isManager($scope)) {
+            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+        }
+        $s = $this->fetchStudent($scope, $id);
+        if (!$s) {
+            return $this->fail($l, 'الطالب غير موجود.', 'Student not found.', 404);
+        }
+        $data = $this->build($scope, $s, $l);
+        $data['fees'] = $this->feesBlock($scope, (int) $s->id, $l);
+        $data['self'] = false;
+        return ['success' => true, 'message' => 'OK', 'data' => $data];
+    }
+
+    /** ملف الطالب نفسه (قراءة): نفس البيانات من غير الملاحظات الإدارية وملاحظات الإعفاء والخصومات الداخلية. */
+    public function showSelf(array $scope, string $l): array
+    {
+        if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
+            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+        }
+        $s = $this->fetchStudent($scope, (int) $scope['studentId']);
+        if (!$s) {
+            return $this->fail($l, 'ملف الطالب غير موجود.', 'Student file not found.', 404);
+        }
+        $data = $this->build($scope, $s, $l);
+        $data['personal']['notes'] = null; // ملاحظات إدارية — مش للطالب
+        $fees = $this->feesBlock($this->managerScope($scope), (int) $s->id, $l);
+        $fees['rows'] = array_map(function ($r) {
+            unset($r['waive_note']);
+            return $r;
+        }, $fees['rows']);
+        $fees['discounts'] = null;
+        $data['fees'] = $fees;
+        $data['self'] = true;
+        $data['editable'] = self::SELF_EDITABLE;
+        return ['success' => true, 'message' => 'OK', 'data' => $data];
+    }
+
+    /** الحقول اللي الطالب يقدر يحدّثها بنفسه (تواصل وإقامة وولي الأمر). الباقي (هوية/أسماء/قومي/تجنيد/قبول) للإدارة بس. */
+    public const SELF_EDITABLE = ['phone', 'alt_phone', 'address', 'city', 'residence_governorate', 'emergency_name', 'emergency_phone',
+        'father_phone', 'mother_phone', 'guardian_name', 'guardian_relation', 'guardian_phone'];
+
+    public function saveSelf(array $scope, array $d, string $l): array
+    {
+        if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
+            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+        }
+        $d = array_intersect_key($d, array_flip(self::SELF_EDITABLE));
+        if (!$d) {
+            return $this->fail($l, 'مفيش بيانات للتحديث.', 'Nothing to update.');
+        }
+        $r = $this->savePersonal($this->managerScope($scope), (int) $scope['studentId'], $d, $l);
+        if (!$r['success']) {
+            return $r;
+        }
+        $out = $this->showSelf($scope, $l);
+        return $out['success'] ? $this->msg($out, $this->ar($l) ? 'تم تحديث بياناتك.' : 'Your details were updated.') : $out;
+    }
+
+    /** نطاق إداري داخلي بحدود جامعة الطالب بس — بنستخدمه لقراءة المصاريف/حفظ التواصل للطالب نفسه (الـ id بيتثبّت من الحساب مش من الطلب). */
+    private function managerScope(array $scope): array
+    {
+        return ['role' => 'university', 'userId' => (int) $scope['userId'], 'universityId' => (int) $scope['universityId'], 'facultyId' => null];
     }
 
     private function academic(object $s, string $l): array
@@ -101,7 +163,6 @@ class StudentFileService
         return [
             'faculty_id' => $s->faculty_id ? (int) $s->faculty_id : null, 'faculty' => $this->nm($l, $s->fac_ar, $s->fac_en),
             'department_id' => $s->department_id ? (int) $s->department_id : null, 'department' => $this->nm($l, $s->dep_ar, $s->dep_en),
-            'program' => $this->nm($l, $s->prog_ar, $s->prog_en), 'degree_type' => $s->degree_type, 'duration_years' => $s->duration_years !== null ? (float) $s->duration_years : null,
             'academic_year' => $s->academic_year !== null ? (int) $s->academic_year : null, 'current_semester' => $s->current_semester !== null ? (int) $s->current_semester : null,
             'gpa' => $s->gpa !== null ? (float) $s->gpa : null,
             'study_start_date' => $s->study_start_date, 'expected_graduation_date' => $s->expected_graduation_date,
@@ -152,24 +213,30 @@ class StudentFileService
 
     private function feesBlock(array $scope, int $studentId, string $l): array
     {
-        $ledger = $this->fees->ledger($scope, ['student_id' => $studentId], $l);
-        $rows = $ledger['success'] ? ($ledger['data'] ?? []) : [];
-        $tot = ['total' => 0.0, 'paid' => 0.0, 'balance' => 0.0, 'overdue' => 0, 'open' => 0];
-        foreach ($rows as $r) {
-            if ($r['status'] === 'waived') {
-                continue;
+        $empty = ['totals' => ['total' => 0.0, 'paid' => 0.0, 'balance' => 0.0, 'overdue' => 0, 'open' => 0], 'rows' => [], 'discounts' => null];
+        try {
+            $ledger = $this->fees->ledger($scope, ['student_id' => $studentId], $l);
+            $rows = $ledger['success'] ? ($ledger['data'] ?? []) : [];
+            $tot = $empty['totals'];
+            foreach ($rows as $r) {
+                if ($r['status'] === 'waived') {
+                    continue;
+                }
+                $tot['total'] += $r['amount'];
+                $tot['paid'] += $r['paid'];
+                $tot['balance'] += $r['balance'];
+                $tot['overdue'] += $r['overdue'] ? 1 : 0;
+                $tot['open'] += in_array($r['status'], ['unpaid', 'partial'], true) ? 1 : 0;
             }
-            $tot['total'] += $r['amount'];
-            $tot['paid'] += $r['paid'];
-            $tot['balance'] += $r['balance'];
-            $tot['overdue'] += $r['overdue'] ? 1 : 0;
-            $tot['open'] += in_array($r['status'], ['unpaid', 'partial'], true) ? 1 : 0;
+            foreach (['total', 'paid', 'balance'] as $k) {
+                $tot[$k] = round($tot[$k], 2);
+            }
+            $disc = $this->fees->studentDiscounts($scope, $studentId, $l);
+            return ['totals' => $tot, 'rows' => array_values($rows), 'discounts' => $disc['success'] ? $disc['data'] : null];
+        } catch (\Throwable $e) {
+            report($e);
+            return $empty;
         }
-        foreach (['total', 'paid', 'balance'] as $k) {
-            $tot[$k] = round($tot[$k], 2);
-        }
-        $disc = $this->fees->studentDiscounts($scope, $studentId, $l);
-        return ['totals' => $tot, 'rows' => $rows, 'discounts' => $disc['success'] ? $disc['data'] : null];
     }
 
     // ------------------------------------------------------------------ personal / legal

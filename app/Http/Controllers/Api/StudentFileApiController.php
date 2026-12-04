@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Repositories\FacultyRepository;
+use App\Repositories\StudentRepository;
 use App\Repositories\UniversityRepository;
 use App\Services\FeeService;
 use App\Services\StudentFileService;
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\Validator;
  *  GET  /{id}/discounts                  خصومات الطالب + المتاح يتمنحله
  *  POST /{id}/discounts                  منح خصم (موجود أو جديد مخصّص) مباشرة من لوحة الطلبة
  *  DELETE /{id}/discounts/{did}          سحب خصم
+ *  GET  /me/file                         (طالب) ملفي — نفس البيانات قراءة فقط
+ *  PUT  /me/personal                     (طالب) تحديث بيانات التواصل والإقامة وولي الأمر بس
  */
 class StudentFileApiController extends Controller
 {
@@ -25,7 +28,8 @@ class StudentFileApiController extends Controller
         private StudentFileService $files,
         private FeeService $fees,
         private UniversityRepository $universities,
-        private FacultyRepository $faculties
+        private FacultyRepository $faculties,
+        private StudentRepository $students
     ) {
     }
 
@@ -66,6 +70,47 @@ class StudentFileApiController extends Controller
             return $this->apiError('Only university or faculty accounts can open student files.', null, 403);
         }
         return $this->respond($fn($scope, $this->locale($request)));
+    }
+
+    /** نطاق الطالب نفسه: الـ id بيتحدد من الحساب (token) مش من الطلب، فمفيش طريق يفتح ملف حد تاني. */
+    private function studentScope(Request $request): ?array
+    {
+        if ($request->attributes->get('uip_role') !== 'student') {
+            return null;
+        }
+        $userId = (int) $request->attributes->get('uip_user_id');
+        $s = $this->students->findByUserId($userId);
+        return ($s && $s->university_id)
+            ? ['role' => 'student', 'userId' => $userId, 'universityId' => (int) $s->university_id, 'facultyId' => $s->faculty_id ? (int) $s->faculty_id : null, 'studentId' => (int) $s->id]
+            : null;
+    }
+
+    public function meFile(Request $request)
+    {
+        $scope = $this->studentScope($request);
+        if (!$scope) {
+            return $this->apiError('Only linked student accounts have a student file.', null, 403);
+        }
+        return $this->respond($this->files->showSelf($scope, $this->locale($request)));
+    }
+
+    public function meSavePersonal(Request $request)
+    {
+        $scope = $this->studentScope($request);
+        if (!$scope) {
+            return $this->apiError('Only linked student accounts have a student file.', null, 403);
+        }
+        $v = Validator::make($request->all(), [
+            'phone' => 'nullable|string|max:30', 'alt_phone' => 'nullable|string|max:30',
+            'address' => 'nullable|string|max:300', 'city' => 'nullable|string|max:100', 'residence_governorate' => 'nullable|string|max:80',
+            'emergency_name' => 'nullable|string|max:150', 'emergency_phone' => 'nullable|string|max:30',
+            'father_phone' => 'nullable|string|max:30', 'mother_phone' => 'nullable|string|max:30',
+            'guardian_name' => 'nullable|string|max:150', 'guardian_relation' => 'nullable|string|max:60', 'guardian_phone' => 'nullable|string|max:30',
+        ]);
+        if ($v->fails()) {
+            return $this->apiError($v->errors()->first(), $v->errors()->toArray(), 422);
+        }
+        return $this->respond($this->files->saveSelf($scope, $request->except(['locale']), $this->locale($request)));
     }
 
     public function show(Request $request, $id)
