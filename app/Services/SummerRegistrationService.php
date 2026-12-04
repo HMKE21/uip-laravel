@@ -44,6 +44,29 @@ class SummerRegistrationService
         return ($scope['role'] === 'faculty') ? $q->where('faculty_id', (int) $scope['facultyId']) : $q;
     }
 
+    /** سعر المادة: السعر الثابت للمادة لو موجود، وإلا (سعر الساعة × ساعات المادة) لو الفصل ليه سعر ساعة. */
+    private function priceFor(object $term, object $offering, $creditHours): ?float
+    {
+        if ($offering->fee_amount !== null && (float) $offering->fee_amount > 0) {
+            return round((float) $offering->fee_amount, 2);
+        }
+        if ($term->fee_per_credit !== null && (float) $term->fee_per_credit > 0 && $creditHours) {
+            return round((float) $term->fee_per_credit * (int) $creditHours, 2);
+        }
+        return null;
+    }
+
+    /** @param array<int,int> $staffIds @return array<int,string> academic_staff.id => full_name */
+    private function instructorNames(array $staffIds): array
+    {
+        $staffIds = array_values(array_unique(array_filter($staffIds)));
+        if (!$staffIds) {
+            return [];
+        }
+        return DB::table('academic_staff as a')->join('users as u', 'u.id', '=', 'a.user_id')
+            ->whereIn('a.id', $staffIds)->pluck('u.full_name', 'a.id')->all();
+    }
+
     private function approvedCount(int $termId, int $courseId): int
     {
         return (int) DB::table('summer_registrations')->where('term_id', $termId)->where('course_id', $courseId)->where('status', 'approved')->count();
@@ -59,9 +82,11 @@ class SummerRegistrationService
         $terms = $this->managedTerms($scope)->orderByDesc('opens_at')->get();
         $offerings = DB::table('summer_offerings as o')->join('courses as c', 'c.id', '=', 'o.course_id')
             ->whereIn('o.term_id', $terms->pluck('id'))->get(['o.*', 'c.code', 'c.name_ar', 'c.name_en', 'c.credit_hours'])->groupBy('term_id');
-        $out = $terms->map(function ($t) use ($offerings, $l) {
+        $names = $this->instructorNames($offerings->flatten(1)->pluck('instructor_id')->all());
+        $out = $terms->map(function ($t) use ($offerings, $l, $names) {
             $now = now()->toDateTimeString();
             return [
+                'fee_per_credit' => $t->fee_per_credit !== null ? (float) $t->fee_per_credit : null, 'fee_due_on' => $t->fee_due_on,
                 'id' => (int) $t->id, 'name' => $t->name, 'faculty_id' => $t->faculty_id ? (int) $t->faculty_id : null,
                 'opens_at' => $t->opens_at, 'closes_at' => $t->closes_at, 'starts_on' => $t->starts_on, 'ends_on' => $t->ends_on,
                 'max_hours' => (int) $t->max_hours, 'only_failed' => (bool) $t->only_failed,
@@ -71,6 +96,11 @@ class SummerRegistrationService
                     'course_id' => (int) $o->course_id, 'code' => $o->code, 'name' => $this->name($o, $l),
                     'credit_hours' => $o->credit_hours !== null ? (int) $o->credit_hours : null,
                     'capacity' => $o->capacity !== null ? (int) $o->capacity : null,
+                    'fee_amount' => $o->fee_amount !== null ? (float) $o->fee_amount : null,
+                    'price' => $this->priceFor($t, $o, $o->credit_hours),
+                    'instructor_id' => $o->instructor_id ? (int) $o->instructor_id : null,
+                    'instructor' => $o->instructor_id ? ($names[(int) $o->instructor_id] ?? null) : null,
+                    'schedule' => $o->schedule,
                     'approved' => $this->approvedCount((int) $t->id, (int) $o->course_id),
                 ])->values()->all(),
             ];
@@ -92,7 +122,9 @@ class SummerRegistrationService
         $row = [
             'name' => trim($d['name']), 'opens_at' => $d['opens_at'], 'closes_at' => $d['closes_at'],
             'starts_on' => $d['starts_on'] ?: null, 'ends_on' => $d['ends_on'] ?: null,
-            'max_hours' => (int) ($d['max_hours'] ?? 9), 'only_failed' => (bool) ($d['only_failed'] ?? false), 'updated_at' => now(),
+            'max_hours' => (int) ($d['max_hours'] ?? 9), 'only_failed' => (bool) ($d['only_failed'] ?? false),
+            'fee_per_credit' => isset($d['fee_per_credit']) && $d['fee_per_credit'] !== '' ? max(0, round((float) $d['fee_per_credit'], 2)) : null,
+            'fee_due_on' => !empty($d['fee_due_on']) ? $d['fee_due_on'] : null, 'updated_at' => now(),
         ];
         if ($termId) {
             if (!$this->managedTerms($scope)->where('id', $termId)->exists()) {
@@ -138,7 +170,20 @@ class SummerRegistrationService
         foreach ($items as $it) {
             $cid = (int) ($it['course_id'] ?? 0);
             if ($cid) {
-                $clean[$cid] = isset($it['capacity']) && $it['capacity'] !== '' && $it['capacity'] !== null ? max(1, (int) $it['capacity']) : null;
+                $clean[$cid] = [
+                    'capacity' => isset($it['capacity']) && $it['capacity'] !== '' && $it['capacity'] !== null ? max(1, (int) $it['capacity']) : null,
+                    'fee_amount' => isset($it['fee_amount']) && $it['fee_amount'] !== '' && $it['fee_amount'] !== null ? max(0, round((float) $it['fee_amount'], 2)) : null,
+                    'instructor_id' => !empty($it['instructor_id']) ? (int) $it['instructor_id'] : null,
+                    'schedule' => isset($it['schedule']) && trim((string) $it['schedule']) !== '' ? mb_substr(trim((string) $it['schedule']), 0, 160) : null,
+                ];
+            }
+        }
+        $staffIds = array_values(array_unique(array_filter(array_column($clean, 'instructor_id'))));
+        if ($staffIds) {
+            $okStaff = DB::table('academic_staff')->whereIn('id', $staffIds)->where('university_id', $scope['universityId'])
+                ->when($scope['role'] === 'faculty', fn ($q) => $q->where('faculty_id', (int) $scope['facultyId']))->count();
+            if ($okStaff !== count($staffIds)) {
+                return $this->fail($l, 'دكتور غير صالح (لازم يكون من نفس الجامعة/الكلية).', 'Invalid instructor (must belong to your university/faculty).');
             }
         }
         $courses = DB::table('courses')->whereIn('id', array_keys($clean))->where('university_id', $scope['universityId'])->get()->keyBy('id');
@@ -158,14 +203,23 @@ class SummerRegistrationService
             if (!array_key_exists((int) $o->course_id, $clean) && $ap > 0) {
                 return $this->fail($l, 'مادة عليها تسجيلات معتمدة مش ممكن تتشال.', 'A course with approved registrations cannot be removed.', 409);
             }
-            if (isset($clean[(int) $o->course_id]) && $clean[(int) $o->course_id] < $ap) {
+            if (isset($clean[(int) $o->course_id]) && $clean[(int) $o->course_id]['capacity'] !== null && $clean[(int) $o->course_id]['capacity'] < $ap) {
                 return $this->fail($l, 'السعة أقل من عدد المعتمدين.', 'Capacity is lower than the approved count.', 409);
             }
         }
         DB::transaction(function () use ($termId, $clean) {
+            $itemIds = DB::table('summer_offerings')->where('term_id', $termId)->pluck('fee_item_id', 'course_id')->all();
             DB::table('summer_offerings')->where('term_id', $termId)->delete();
-            foreach ($clean as $cid => $cap) {
-                DB::table('summer_offerings')->insert(['term_id' => $termId, 'course_id' => $cid, 'capacity' => $cap, 'created_at' => now(), 'updated_at' => now()]);
+            foreach ($clean as $cid => $o) {
+                DB::table('summer_offerings')->insert([
+                    'term_id' => $termId, 'course_id' => $cid, 'capacity' => $o['capacity'], 'fee_amount' => $o['fee_amount'],
+                    'instructor_id' => $o['instructor_id'], 'schedule' => $o['schedule'], 'fee_item_id' => $itemIds[$cid] ?? null,
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+                // الدكتور المعيّن يبقى ضمن طاقم المادة عشان يشوف الطلاب المسجلين ويتعامل معاهم.
+                if ($o['instructor_id']) {
+                    DB::table('course_staff')->insertOrIgnore(['course_id' => $cid, 'academic_staff_id' => $o['instructor_id'], 'created_at' => now(), 'updated_at' => now()]);
+                }
             }
         });
         return $this->manage($scope, $l) + ['message' => $this->ar($l) ? 'تم حفظ المواد المعروضة.' : 'Offered courses saved.'];
@@ -247,6 +301,7 @@ class SummerRegistrationService
                 if (!DB::table('course_enrollments')->where('course_id', $r->course_id)->where('student_id', $r->student_id)->exists()) {
                     DB::table('course_enrollments')->insert(['course_id' => $r->course_id, 'student_id' => $r->student_id, 'source' => 'summer', 'enrolled_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
                 }
+                $this->issueFee($r, $o, $scope);
             }
             DB::table('summer_registrations')->where('id', $r->id)->update([
                 'status' => $decision, 'decision_note' => $note, 'decided_by_user_id' => $scope['userId'], 'decided_by_role' => $scope['role'],
@@ -257,6 +312,34 @@ class SummerRegistrationService
                 ? ($this->ar($l) ? 'تمت الموافقة وتسجيل الطالب في المادة.' : 'Approved — the student was enrolled.')
                 : ($this->ar($l) ? 'تم رفض الطلب.' : 'Request rejected.')];
         });
+    }
+
+    /** عند الموافقة: يطلع للطالب مستحق مالي بسعر المادة (لو للمادة/الفصل سعر)، مرة واحدة بس. */
+    private function issueFee(object $r, object $o, array $scope): void
+    {
+        $term = DB::table('summer_terms')->where('id', $r->term_id)->first();
+        $course = DB::table('courses')->where('id', $r->course_id)->first(['id', 'code', 'credit_hours', 'name_ar', 'name_en']);
+        if (!$term || !$course) {
+            return;
+        }
+        $price = $this->priceFor($term, $o, $course->credit_hours);
+        if ($price === null || $price <= 0) {
+            return;
+        }
+        $itemId = $o->fee_item_id ? (int) $o->fee_item_id : 0;
+        if (!$itemId || !DB::table('fee_items')->where('id', $itemId)->exists()) {
+            $itemId = (int) DB::table('fee_items')->insertGetId([
+                'university_id' => $term->university_id, 'faculty_id' => $term->faculty_id,
+                'name' => mb_substr('Summer — ' . $course->code . ' — ' . $term->name, 0, 160), 'kind' => 'tuition',
+                'amount' => $price, 'currency' => 'EGP', 'due_on' => $term->fee_due_on,
+                'created_by_user_id' => $scope['userId'], 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('summer_offerings')->where('id', $o->id)->update(['fee_item_id' => $itemId]);
+        }
+        DB::table('student_fees')->insertOrIgnore([
+            'fee_item_id' => $itemId, 'student_id' => $r->student_id, 'amount' => $price, 'paid_amount' => 0,
+            'due_on' => $term->fee_due_on, 'status' => 'unpaid', 'created_at' => now(), 'updated_at' => now(),
+        ]);
     }
 
     // ---------------------------------------------------------------- student
@@ -313,7 +396,8 @@ class SummerRegistrationService
         $passed = $grades->filter(fn ($g) => !$g->is_fail && !$g->deprived)->pluck('course_id')->map(fn ($v) => (int) $v)->all();
         $failed = $grades->filter(fn ($g) => $g->is_fail || $g->deprived)->pluck('course_id')->map(fn ($v) => (int) $v)->all();
 
-        $out = $terms->map(function ($t) use ($offerings, $mine, $enrolled, $passed, $failed, $scope, $sid, $l) {
+        $names = $this->instructorNames($offerings->flatten(1)->pluck('instructor_id')->all());
+        $out = $terms->map(function ($t) use ($offerings, $mine, $enrolled, $passed, $failed, $scope, $sid, $l, $names) {
             $myT = $mine->where('term_id', $t->id);
             $active = $myT->whereIn('status', ['pending', 'approved']);
             $hours = (int) DB::table('courses')->whereIn('id', $active->pluck('course_id'))->sum('credit_hours');
@@ -327,6 +411,9 @@ class SummerRegistrationService
                     'course_id' => (int) $o->cid, 'code' => $o->code, 'name' => $this->name($o, $l),
                     'credit_hours' => $o->credit_hours !== null ? (int) $o->credit_hours : null,
                     'capacity' => $o->capacity !== null ? (int) $o->capacity : null,
+                    'price' => $this->priceFor($t, $o, $o->credit_hours), 'currency' => 'EGP',
+                    'instructor' => $o->instructor_id ? ($names[(int) $o->instructor_id] ?? null) : null,
+                    'schedule' => $o->schedule,
                     'seats_left' => $o->capacity !== null ? max(0, (int) $o->capacity - $this->approvedCount((int) $t->id, (int) $o->cid)) : null,
                     'registration' => $reg ? ['id' => (int) $reg->id, 'status' => $reg->status] : null,
                     'eligible' => $e['ok'], 'reasons' => $e['reasons'],
@@ -336,6 +423,7 @@ class SummerRegistrationService
             return [
                 'id' => (int) $t->id, 'name' => $t->name, 'opens_at' => $t->opens_at, 'closes_at' => $t->closes_at,
                 'starts_on' => $t->starts_on, 'ends_on' => $t->ends_on, 'max_hours' => (int) $t->max_hours, 'only_failed' => (bool) $t->only_failed,
+                'fee_due_on' => $t->fee_due_on,
                 'open' => $t->opens_at <= $now && $t->closes_at >= $now, 'hours_used' => $hours, 'offerings' => $items,
                 'history' => $myT->where('status', 'rejected')->map(fn ($r) => ['course_id' => (int) $r->course_id, 'note' => $r->decision_note])->values()->all(),
             ];

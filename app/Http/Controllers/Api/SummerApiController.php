@@ -113,6 +113,7 @@ class SummerApiController extends Controller
             'name' => 'required|string|max:160', 'opens_at' => 'required|date', 'closes_at' => 'required|date',
             'starts_on' => 'nullable|date', 'ends_on' => 'nullable|date',
             'max_hours' => 'nullable|integer|min:1|max:30', 'only_failed' => 'nullable|boolean',
+            'fee_per_credit' => 'nullable|numeric|min:0|max:100000', 'fee_due_on' => 'nullable|date',
         ];
     }
 
@@ -152,7 +153,7 @@ class SummerApiController extends Controller
         if (!$scope) {
             return $this->denied();
         }
-        if ($e = $this->validate($request, ['offerings' => 'present|array|max:200', 'offerings.*.course_id' => 'required|integer', 'offerings.*.capacity' => 'nullable|integer|min:1|max:5000'])) {
+        if ($e = $this->validate($request, ['offerings' => 'present|array|max:200', 'offerings.*.course_id' => 'required|integer', 'offerings.*.capacity' => 'nullable|integer|min:1|max:5000', 'offerings.*.fee_amount' => 'nullable|numeric|min:0|max:1000000', 'offerings.*.instructor_id' => 'nullable|integer', 'offerings.*.schedule' => 'nullable|string|max:160'])) {
             return $e;
         }
         return $this->respond($this->requests->saveOfferings($scope, (int) $id, (array) $request->input('offerings'), $this->locale($request)));
