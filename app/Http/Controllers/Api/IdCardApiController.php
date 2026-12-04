@@ -7,8 +7,12 @@ use App\Models\User;
 use App\Repositories\FacultyRepository;
 use App\Repositories\StudentRepository;
 use App\Repositories\UniversityRepository;
+use App\Services\AuditLogService;
+use App\Services\FileUploadService;
 use App\Services\IdCardService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -22,7 +26,9 @@ class IdCardApiController extends Controller
         private IdCardService $cards,
         private UniversityRepository $universities,
         private FacultyRepository $faculties,
-        private StudentRepository $students
+        private StudentRepository $students,
+        private FileUploadService $uploads,
+        private AuditLogService $auditLog
     ) {
     }
 
@@ -151,6 +157,71 @@ class IdCardApiController extends Controller
             return $e;
         }
         return $this->with($request, fn ($s, $l) => $this->cards->void($s, (int) $id, $request->input('reason'), $l));
+    }
+
+    // ------------------------------------------------------------ logos (بتتطبع على الكارت)
+
+    /** يحدد مين اللي هيتغيّر شعاره: الجامعة (حساب جامعة بس) أو كلية (الكلية نفسها، أو الجامعة لأي كلية تابعة لها). */
+    private function resolveLogoTarget(Request $request)
+    {
+        $scope = $this->scope($request);
+        if (!$scope || !in_array($scope['role'], ['university', 'faculty'], true)) {
+            return $this->apiError('للجامعة والكلية بس.', null, 403);
+        }
+        if ($request->input('target') === 'university') {
+            if ($scope['role'] !== 'university') {
+                return $this->apiError('شعار الجامعة بيتغيّر من حساب الجامعة بس.', null, 403);
+            }
+            return ['universities', (int) $scope['universityId'], $scope, 'university.logo_update', 'University'];
+        }
+        $fid = $scope['role'] === 'faculty' ? (int) $scope['facultyId'] : (int) $request->input('faculty_id');
+        if (!$fid || !DB::table('faculties')->where('id', $fid)->where('university_id', $scope['universityId'])->exists()) {
+            return $this->apiError('اختار الكلية الأول.', null, 422);
+        }
+        return ['faculties', $fid, $scope, 'faculty.logo_update', 'Faculty'];
+    }
+
+    public function uploadLogo(Request $request)
+    {
+        if ($e = $this->check($request, ['logo' => 'required|file|max:4096', 'target' => 'required|in:university,faculty', 'faculty_id' => 'nullable|integer'])) {
+            return $e;
+        }
+        $t = $this->resolveLogoTarget($request);
+        if ($t instanceof JsonResponse) {
+            return $t;
+        }
+        [$table, $id, $scope, $action, $subject] = $t;
+        $old = DB::table($table)->where('id', $id)->value('logo_path');
+        try {
+            $stored = $this->uploads->store($request->file('logo'), 'logos', (string) $id);
+        } catch (\RuntimeException $ex) {
+            return $this->apiError($ex->getMessage(), null, 422);
+        }
+        if ($old) {
+            $this->uploads->delete($old);
+        }
+        DB::table($table)->where('id', $id)->update(['logo_path' => $stored['stored_path']]);
+        $this->auditLog->record((int) $scope['userId'], $action, $subject, $id, null, ['logo_path' => $stored['stored_path'], 'via' => 'id_cards']);
+        return $this->apiSuccess(['logo_path' => $stored['stored_path']], 'تم تحديث الشعار.');
+    }
+
+    public function deleteLogo(Request $request)
+    {
+        if ($e = $this->check($request, ['target' => 'required|in:university,faculty', 'faculty_id' => 'nullable|integer'])) {
+            return $e;
+        }
+        $t = $this->resolveLogoTarget($request);
+        if ($t instanceof JsonResponse) {
+            return $t;
+        }
+        [$table, $id, $scope, $action, $subject] = $t;
+        $old = DB::table($table)->where('id', $id)->value('logo_path');
+        if ($old) {
+            $this->uploads->delete($old);
+            DB::table($table)->where('id', $id)->update(['logo_path' => null]);
+            $this->auditLog->record((int) $scope['userId'], $action, $subject, $id, ['logo_path' => $old], ['logo_path' => null, 'via' => 'id_cards']);
+        }
+        return $this->apiSuccess(['logo_path' => null], 'تم حذف الشعار.');
     }
 
     // ------------------------------------------------------------ student

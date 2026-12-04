@@ -219,6 +219,12 @@ class IdCardService
             'settings' => $this->settingsFor((int) $scope['universityId'], $fid),
             'faculties' => $faculties,
             'study_year' => $this->studyYearLabel(),
+            // الشعارات اللي بتتطبع على الكارت: شعار الجامعة (خلفية + الهيدر) وشعار الكلية المختارة (الهيدر).
+            'logos' => [
+                'university' => DB::table('universities')->where('id', $scope['universityId'])->value('logo_path'),
+                'faculty' => $fid ? DB::table('faculties')->where('id', $fid)->value('logo_path') : null,
+                'faculty_id' => $fid,
+            ],
         ]);
     }
 
