@@ -547,6 +547,9 @@ class FeeService
         if (!empty($f['department_id'])) {
             $q->where('s.department_id', (int) $f['department_id']);
         }
+        if (!empty($f['student_id'])) {
+            $q->where('f.student_id', (int) $f['student_id']);
+        }
         if (!empty($f['q'])) {
             SearchLike::apply($q, ['u.full_name', 's.student_number'], trim($f['q']));
         }
@@ -1134,6 +1137,119 @@ class FeeService
         return $this->msg($this->discountStudents($scope, $id, $l), $this->ar($l)
             ? 'تم سحب الخصم من الطالب' . ($changed ? " — واتحدّث مبلغ {$changed} مستحق غير مسدّد." : '.')
             : 'Discount removed from the student' . ($changed ? " — {$changed} unpaid fee(s) updated." : '.'));
+    }
+
+    // ---------------------------------------------------------------- student file: discounts from the students board
+
+    /** صف الطالب (في نطاق المدير) لتقييم الخصومات. */
+    private function scopedStudent(array $scope, int $studentId): ?object
+    {
+        return $this->studentsBase($scope)->where('s.id', $studentId)
+            ->first(array_merge(self::STUDENT_COLS, ['s.faculty_id', 's.department_id']));
+    }
+
+    /** هل الطالب مستحق للخصم ده (بالشرط أو بالمنح اليدوي)؟ */
+    private function discountQualifies(object $d, object $student, bool $granted): bool
+    {
+        if ($d->faculty_id && (int) $d->faculty_id !== (int) $student->faculty_id) {
+            return false;
+        }
+        return match ($d->condition) {
+            'none' => true,
+            'min_gpa' => $student->gpa !== null && (float) $student->gpa >= (float) $d->condition_value,
+            'academic_year' => $student->academic_year !== null && (int) $student->academic_year === (int) $d->condition_value,
+            'department' => $d->department_id && (int) $student->department_id === (int) $d->department_id,
+            'manual' => $granted,
+            default => false,
+        };
+    }
+
+    /**
+     * خصومات طالب: اللي واخده فعلًا (بشرط أو يدوي) + الخصومات اليدوية المتاحة تتمنحله.
+     * بيتعرض في ملف الطالب وفي نافذة «خصم» في لوحة الطلبة.
+     */
+    public function studentDiscounts(array $scope, int $studentId, string $l): array
+    {
+        if (!$this->isManager($scope)) {
+            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+        }
+        $student = $this->scopedStudent($scope, $studentId);
+        if (!$student) {
+            return $this->fail($l, 'الطالب غير موجود في نطاقك.', 'Student not found in your scope.', 404);
+        }
+        $all = $this->discounts($scope, $l)['data'] ?? [];
+        $grantedSet = DB::table('fee_discount_students')->where('student_id', $studentId)->pluck('discount_id')->map(fn ($v) => (int) $v)->flip()->all();
+        $applied = [];
+        $available = [];
+        foreach ($all as $d) {
+            $row = (object) ['faculty_id' => $d['faculty_id'], 'condition' => $d['condition'], 'condition_value' => $d['condition_value'], 'department_id' => $d['department_id']];
+            $granted = isset($grantedSet[$d['id']]);
+            $qualifies = $this->discountQualifies($row, $student, $granted);
+            $d['granted'] = $granted;
+            $d['qualifies'] = $qualifies;
+            if ($qualifies) {
+                $applied[] = $d;
+            } elseif ($d['condition'] === 'manual' && $d['active']) {
+                $available[] = $d;
+            }
+        }
+        return ['success' => true, 'message' => 'OK', 'data' => [
+            'student' => $this->presentStudentRow($student, $l),
+            'applied' => $applied,
+            'available' => $available,
+            'items' => $this->items($scope)->orderByDesc('id')->get(['id', 'name', 'kind'])->map(fn ($i) => ['id' => (int) $i->id, 'name' => $i->name, 'kind' => $i->kind])->values()->all(),
+        ]];
+    }
+
+    /**
+     * منح خصم لطالب مباشرة من لوحة الطلبة: إما خصم يدوي موجود (discount_id)، أو خصم جديد مخصّص للطالب ده
+     * (الاسم/النوع/القيمة/نوع أو بنود/سبب) بيتعمل يدوي وبيتمنح للطالب في نفس الخطوة. وبعدها بيتعاد حساب مستحقاته غير المسدّدة.
+     */
+    public function grantStudentDiscount(array $scope, int $studentId, array $d, string $l): array
+    {
+        if (!$this->isManager($scope)) {
+            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+        }
+        $student = $this->scopedStudent($scope, $studentId);
+        if (!$student) {
+            return $this->fail($l, 'الطالب غير موجود في نطاقك.', 'Student not found in your scope.', 404);
+        }
+        $discountId = (int) ($d['discount_id'] ?? 0);
+        if ($discountId > 0) {
+            $m = $this->discountsQuery($scope)->where('id', $discountId)->first();
+            if (!$m) {
+                return $this->fail($l, 'الخصم غير موجود.', 'Discount not found.', 404);
+            }
+            if ($m->condition !== 'manual') {
+                return $this->fail($l, 'الخصم ده بشرط (مش يدوي) — بيتطبّق أوتوماتيك على اللي بيحقّق الشرط.', 'This discount is rule-based; it applies automatically to qualifying students.');
+            }
+            if ($m->faculty_id && (int) $m->faculty_id !== (int) $student->faculty_id) {
+                return $this->fail($l, 'الخصم ده خاص بكلية تانية.', 'This discount belongs to another faculty.');
+            }
+        } else {
+            $made = $this->saveDiscount($scope, null, array_merge($d, ['condition' => 'manual', 'active' => true]), $l);
+            if (!$made['success']) {
+                return $made;
+            }
+            $discountId = (int) DB::table('fee_discounts')->where('university_id', $scope['universityId'])->where('created_by_user_id', $scope['userId'])->max('id');
+        }
+        $res = $this->grantDiscount($scope, $discountId, '', $l, [$studentId]);
+        if (!$res['success']) {
+            return $res;
+        }
+        return $this->msg($this->studentDiscounts($scope, $studentId, $l), $res['message']);
+    }
+
+    public function revokeStudentDiscount(array $scope, int $studentId, int $discountId, string $l): array
+    {
+        if (!$this->isManager($scope) || !$this->scopedStudent($scope, $studentId)) {
+            return $this->fail($l, 'الطالب غير موجود في نطاقك.', 'Student not found in your scope.', 404);
+        }
+        $res = $this->revokeDiscount($scope, $discountId, $studentId, $l);
+        if (!$res['success']) {
+            return $res;
+        }
+        return $this->msg($this->studentDiscounts($scope, $studentId, $l), $res['message']);
     }
 
     // ---------------------------------------------------------------- notifications

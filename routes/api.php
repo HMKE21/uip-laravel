@@ -1547,6 +1547,13 @@ Route::prefix('v1')->group(function () {
         Route::delete('/{id}', [StudentsApiController::class, 'delete']);
         Route::post('/{id}/resend', [StudentsApiController::class, 'resend']);
         Route::patch('/{id}/password', [StudentsApiController::class, 'setPassword'])->where('id', '[0-9]+');
+
+        // ملف الطالب (جامعة/كلية): بيانات شخصية وقانونية + أكاديمي + مصاريف + خصومات مباشرة من لوحة الطلبة.
+        Route::get('/{id}/file', [\App\Http\Controllers\Api\StudentFileApiController::class, 'show'])->where('id', '[0-9]+');
+        Route::put('/{id}/personal', [\App\Http\Controllers\Api\StudentFileApiController::class, 'savePersonal'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::get('/{id}/discounts', [\App\Http\Controllers\Api\StudentFileApiController::class, 'discounts'])->where('id', '[0-9]+');
+        Route::post('/{id}/discounts', [\App\Http\Controllers\Api\StudentFileApiController::class, 'grantDiscount'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::delete('/{id}/discounts/{did}', [\App\Http\Controllers\Api\StudentFileApiController::class, 'revokeDiscount'])->where(['id' => '[0-9]+', 'did' => '[0-9]+']);
     });
 
     // التكليفات والتسليمات: مديرو المادة ينزّلوا ويصحّحوا، والطالب يسلّم ويشوف درجته.

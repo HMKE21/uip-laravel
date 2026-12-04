@@ -270,7 +270,7 @@ class FeeApiController extends Controller
 
     public function ledger(Request $request)
     {
-        return $this->with($request, fn ($s, $l) => $this->fees->ledger($s, $request->only(['status', 'item_id', 'q', 'overdue', 'faculty_id', 'department_id']), $l));
+        return $this->with($request, fn ($s, $l) => $this->fees->ledger($s, $request->only(['status', 'item_id', 'q', 'overdue', 'faculty_id', 'department_id', 'student_id']), $l));
     }
 
     public function record(Request $request, $id)
