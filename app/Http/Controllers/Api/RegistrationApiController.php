@@ -115,7 +115,7 @@ class RegistrationApiController extends Controller
             'name' => 'required|string|max:160',
             'kind' => 'nullable|in:enroll,drop,both',
             'opens_at' => 'required|date',
-            'closes_at' => 'required|date',
+            'closes_at' => 'required|date|after:opens_at',
         ];
     }
 

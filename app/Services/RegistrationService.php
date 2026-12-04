@@ -92,6 +92,20 @@ class RegistrationService
             })->get()->all();
     }
 
+    /** أقرب فترة تسجيل لسه مفتحتش (للتايمر عند الطالب) أو null. */
+    public function nextPeriod(?int $facultyId, ?int $universityId): ?array
+    {
+        $p = DB::table('registration_periods')
+            ->where('opens_at', '>', now())
+            ->where(function ($q) use ($facultyId, $universityId) {
+                $q->where(fn ($w) => $w->where('scope_type', 'university')->where('scope_id', (int) $universityId));
+                if ($facultyId) {
+                    $q->orWhere(fn ($w) => $w->where('scope_type', 'faculty')->where('scope_id', $facultyId));
+                }
+            })->orderBy('opens_at')->first();
+        return $p ? ['id' => (int) $p->id, 'name' => $p->name, 'opens_at' => $p->opens_at, 'closes_at' => $p->closes_at] : null;
+    }
+
     // ---------------------------------------------------------------- student state
 
     private function cumulativeGpa(int $studentId, string $l): ?float
@@ -267,6 +281,8 @@ class RegistrationService
             'period' => [
                 'enforced' => $policy['enforce_period'], 'open' => (bool) $periods || !$policy['enforce_period'],
                 'current' => array_map(fn ($p) => ['id' => (int) $p->id, 'name' => $p->name, 'opens_at' => $p->opens_at, 'closes_at' => $p->closes_at], $periods),
+                'next' => $this->nextPeriod($scope['facultyId'] ?? null, $scope['universityId'] ?? null),
+                'server_now' => gmdate('Y-m-d H:i:s'),
             ],
             'hours' => $hours + ['max' => $this->maxHoursFor($policy, $gpa), 'gpa' => $gpa],
             'policy' => $policy,
@@ -306,6 +322,7 @@ class RegistrationService
             'level' => $type, 'own_policy' => $own,
             'effective_policy' => $this->effectivePolicy($type === 'faculty' ? $id : null, $type === 'university' ? $id : (int) $scope['universityId']),
             'periods' => $periods,
+            'server_now' => gmdate('Y-m-d H:i:s'),
         ]];
     }
 
@@ -345,9 +362,29 @@ class RegistrationService
             return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
         }
         [$type, $id] = $lv;
-        if (strtotime((string) $d['closes_at']) <= strtotime((string) $d['opens_at'])) {
+        // التواريخ بتوصل UTC (الفرونت بيحوّل من توقيت المتصفح). مفيش فترة قديمة: القفل لازم يكون في المستقبل،
+        // والفتح مينفعش يكون في الماضي (سماح 5 دقايق) إلا لو بتعدّل فترة بدأت فعلًا ومعدّلتش وقت فتحها.
+        $opensTs = strtotime((string) $d['opens_at'] . ' UTC');
+        $closesTs = strtotime((string) $d['closes_at'] . ' UTC');
+        if (!$opensTs || !$closesTs) {
+            return $this->fail($l, 'تاريخ الفتح أو القفل غير صالح.', 'Invalid opening or closing date.');
+        }
+        if ($closesTs <= $opensTs) {
             return $this->fail($l, 'وقت القفل لازم يكون بعد وقت الفتح.', 'The closing time must be after the opening time.');
         }
+        if ($closesTs <= time()) {
+            return $this->fail($l, 'وقت القفل لازم يكون في المستقبل — مينفعش فترة قديمة.', 'The closing time must be in the future — a period cannot be in the past.');
+        }
+        $keepsOldOpen = false;
+        if ($periodId) {
+            $cur = DB::table('registration_periods')->where('id', $periodId)->where('scope_type', $type)->where('scope_id', $id)->first();
+            $keepsOldOpen = $cur && strtotime((string) $cur->opens_at . ' UTC') === $opensTs;
+        }
+        if (!$keepsOldOpen && $opensTs < time() - 300) {
+            return $this->fail($l, 'وقت الفتح مينفعش يكون في الماضي — اختار من دلوقتي فما بعد.', 'The opening time cannot be in the past — pick now or later.');
+        }
+        $d['opens_at'] = gmdate('Y-m-d H:i:s', $opensTs);
+        $d['closes_at'] = gmdate('Y-m-d H:i:s', $closesTs);
         $row = ['name' => trim($d['name']), 'kind' => $d['kind'] ?? 'both', 'opens_at' => $d['opens_at'], 'closes_at' => $d['closes_at'], 'updated_at' => now()];
         if ($periodId) {
             $n = DB::table('registration_periods')->where('id', $periodId)->where('scope_type', $type)->where('scope_id', $id)->update($row);
