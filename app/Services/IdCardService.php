@@ -154,10 +154,50 @@ class IdCardService
             'return_address' => null,
             'require_academic_year' => true,
             'levels' => $this->defaultLevels(),
+            'card_design' => 'classic',
+            'design_opts' => $this->emptyOpts(),
         ];
     }
 
-    private function presentSettings(?object $r, ?int $facultyId, bool $inherited, ?array $fallbackLevels = null): array
+    // ---------------------------------------------------------------- تصميم الكارت (classic = القديم | holo = الهولوجرام)
+
+    public const DESIGNS = ['classic', 'holo'];
+
+    /** بيانات التصميم الهولوجرام اللي بتتكتب على الكارت: الحروف المختصرة اللامعة، الشعارات النصية، الموقع، الإيميل. */
+    private function emptyOpts(): array
+    {
+        return ['short_name' => '', 'tagline_en' => '', 'tagline_ar' => '', 'slogan' => '', 'website' => '', 'email' => ''];
+    }
+
+    private function cleanDesign($v): ?string
+    {
+        return is_string($v) && in_array($v, self::DESIGNS, true) ? $v : null;
+    }
+
+    private function normalizeOpts($raw): array
+    {
+        $raw = is_array($raw) ? $raw : [];
+        $out = $this->emptyOpts();
+        $txt = fn ($k, $n) => mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($raw[$k] ?? ''))), 0, $n);
+        $out['short_name'] = mb_strtoupper(mb_substr(preg_replace('/[^\p{L}\p{N}]/u', '', (string) ($raw['short_name'] ?? '')), 0, 8));
+        $out['tagline_en'] = $txt('tagline_en', 60);
+        $out['tagline_ar'] = $txt('tagline_ar', 60);
+        $out['slogan'] = $txt('slogan', 60);
+        $out['website'] = $txt('website', 80);
+        $email = $txt('email', 80);
+        $out['email'] = filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '';
+        return $out;
+    }
+
+    private function decodeOpts($v): ?array
+    {
+        if (is_string($v) && $v !== '') {
+            $v = json_decode($v, true);
+        }
+        return is_array($v) ? $this->normalizeOpts($v) : null;
+    }
+
+    private function presentSettings(?object $r, ?int $facultyId, bool $inherited, ?array $fallbackLevels = null, ?array $fallbackDesign = null): array
     {
         $d = $this->defaults();
         if ($r) {
@@ -169,6 +209,8 @@ class IdCardService
             $d['validity_years'] = max(1, (int) $r->validity_years);
             $d['require_academic_year'] = isset($r->require_academic_year) ? (bool) $r->require_academic_year : true;
             $d['levels'] = $this->decodeLevels($r->levels ?? null) ?? $fallbackLevels ?? $d['levels'];
+            $d['card_design'] = $this->cleanDesign($r->card_design ?? null) ?? ($fallbackDesign['card_design'] ?? $d['card_design']);
+            $d['design_opts'] = $this->decodeOpts($r->design_opts ?? null) ?? ($fallbackDesign['design_opts'] ?? $d['design_opts']);
             foreach (['primary_color', 'accent_color', 'back_text_ar', 'back_text_en', 'return_address'] as $k) {
                 if ($r->{$k} !== null && $r->{$k} !== '') {
                     $d[$k] = $r->{$k};
@@ -178,6 +220,10 @@ class IdCardService
         if (!$r && $fallbackLevels) {
             $d['levels'] = $fallbackLevels;
         }
+        if (!$r && $fallbackDesign) {
+            $d['card_design'] = $fallbackDesign['card_design'] ?? $d['card_design'];
+            $d['design_opts'] = $fallbackDesign['design_opts'] ?? $d['design_opts'];
+        }
         return $d + ['faculty_id' => $facultyId, 'inherited' => $inherited];
     }
 
@@ -185,10 +231,15 @@ class IdCardService
     public function settingsFor(int $universityId, ?int $facultyId): array
     {
         $uni = DB::table('id_card_settings')->where('university_id', $universityId)->whereNull('faculty_id')->first();
+        // التصميم (classic/holo) وبياناته بتورّث من الجامعة زي أسماء السنين لو الكلية ماحدّدتهاش.
+        $uniDesign = $uni ? [
+            'card_design' => $this->cleanDesign($uni->card_design ?? null) ?? 'classic',
+            'design_opts' => $this->decodeOpts($uni->design_opts ?? null) ?? $this->emptyOpts(),
+        ] : null;
         if ($facultyId) {
             $r = DB::table('id_card_settings')->where('university_id', $universityId)->where('faculty_id', $facultyId)->first();
             if ($r) {
-                return $this->presentSettings($r, $facultyId, false, $this->decodeLevels($uni->levels ?? null));
+                return $this->presentSettings($r, $facultyId, false, $this->decodeLevels($uni->levels ?? null), $uniDesign);
             }
         }
         return $this->presentSettings($uni, $facultyId, (bool) $facultyId);
@@ -294,6 +345,11 @@ class IdCardService
             'faculties' => $faculties,
             'study_year' => $this->studyYearLabel(),
             'default_levels' => $this->defaultLevels(),
+            'designs' => self::DESIGNS,
+            'university' => (function () use ($scope) {
+                $u = DB::table('universities')->where('id', $scope['universityId'])->first(['official_name_ar', 'official_name_en', 'website']);
+                return ['name_ar' => $u->official_name_ar ?? null, 'name_en' => $u->official_name_en ?? null, 'website' => $u->website ?? null];
+            })(),
             // الشعارات اللي بتتطبع على الكارت: شعار الجامعة (خلفية + الهيدر) وشعار الكلية المختارة (الهيدر).
             'logos' => [
                 'university' => DB::table('universities')->where('id', $scope['universityId'])->value('logo_path'),
@@ -361,6 +417,13 @@ class IdCardService
             'updated_by_user_id' => $scope['userId'] ?? null,
             'updated_at' => now(),
         ];
+        // تصميم الكارت: بيتحفظ بس لو الواجهة بعتته (عشان أي عميل قديم يحفظ القواعد من غير ما يصفّر التصميم).
+        if (array_key_exists('card_design', $d)) {
+            $row['card_design'] = $this->cleanDesign($d['card_design']) ?? 'classic';
+        }
+        if (array_key_exists('design_opts', $d)) {
+            $row['design_opts'] = json_encode($this->normalizeOpts($d['design_opts']), JSON_UNESCAPED_UNICODE);
+        }
         $exists = DB::table('id_card_settings')->where('university_id', $uid)
             ->when($fid, fn ($q) => $q->where('faculty_id', $fid), fn ($q) => $q->whereNull('faculty_id'))->first();
         if ($exists) {
@@ -679,7 +742,7 @@ class IdCardService
             ->where('s.id', $c->student_id)
             ->first(['s.user_id', 's.student_number', 's.academic_year', 's.faculty as faculty_text', 'u.full_name', 'u.name_ar', 'u.name_en', 'u.avatar_path',
                 'fc.name_ar as fac_ar', 'fc.name_en as fac_en', 'fc.logo_path as fac_logo', 'd.name_ar as dep_ar', 'd.name_en as dep_en']);
-        $uni = DB::table('universities')->where('id', $c->university_id)->first(['official_name_ar', 'official_name_en', 'logo_path']);
+        $uni = DB::table('universities')->where('id', $c->university_id)->first(['official_name_ar', 'official_name_en', 'logo_path', 'website']);
         $settings = $this->settingsFor((int) $c->university_id, $c->faculty_id ? (int) $c->faculty_id : null);
         // الكارت المطبوع بيثبّت فرقة وقت الطباعة؛ اللي لسه ما اتطبعش بياخد فرقة الطالب الحالية.
         $frozen = in_array($c->status, ['printed', 'void'], true);
@@ -694,7 +757,7 @@ class IdCardService
             'student_number' => $s->student_number, 'avatar_path' => $s->avatar_path, 'photo_path' => $this->photos()->idPhotoFor((int) $s->user_id),
             'faculty_ar' => $s->fac_ar ?: $s->faculty_text, 'faculty_en' => $s->fac_en ?: $s->faculty_text,
             'department_ar' => $s->dep_ar, 'department_en' => $s->dep_en, 'faculty_logo' => $s->fac_logo,
-            'university_ar' => $uni->official_name_ar ?? null, 'university_en' => $uni->official_name_en ?? null, 'university_logo' => $uni->logo_path ?? null,
+            'university_ar' => $uni->official_name_ar ?? null, 'university_en' => $uni->official_name_en ?? null, 'university_logo' => $uni->logo_path ?? null, 'university_website' => $uni->website ?? null,
             'level' => $this->level($year, $l, $settings['levels']), 'study_year' => $c->study_year_label ?: $this->studyYearLabel(),
             'valid_until' => $validUntil, 'print_count' => (int) $c->print_count, 'settings' => $settings,
         ];

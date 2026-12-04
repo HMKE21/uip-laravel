@@ -426,7 +426,7 @@ class StaffIdCardService
     private function printPayload(object $c, string $l): array
     {
         $s = $this->staffRow((int) $c->staff_id);
-        $uni = DB::table('universities')->where('id', $c->university_id)->first(['official_name_ar', 'official_name_en', 'logo_path']);
+        $uni = DB::table('universities')->where('id', $c->university_id)->first(['official_name_ar', 'official_name_en', 'logo_path', 'website']);
         $settings = $this->cards->settingsFor((int) $c->university_id, $c->faculty_id ? (int) $c->faculty_id : null);
         $k = $this->kindOf($s ?: (object) ['rank_en' => null, 'rank_ar' => null, 'rank_cat' => null], $s ? ($this->leadershipOf([(int) $s->id])[(int) $s->id] ?? null) : null, $l);
         // الكارت المطبوع بيثبّت النوع وقت الطباعة؛ اللي لسه ما اتطبعش بياخد النوع الحالي.
@@ -443,7 +443,7 @@ class StaffIdCardService
             'avatar_path' => $s->avatar_path ?? null, 'photo_path' => $s ? $this->photos()->idPhotoFor((int) $s->user_id) : null,
             'faculty_ar' => $s->fac_ar ?? null, 'faculty_en' => $s->fac_en ?? null, 'faculty_logo' => $s->fac_logo ?? null,
             'department_ar' => $s->dep_ar ?? null, 'department_en' => $s->dep_en ?? null,
-            'university_ar' => $uni->official_name_ar ?? null, 'university_en' => $uni->official_name_en ?? null, 'university_logo' => $uni->logo_path ?? null,
+            'university_ar' => $uni->official_name_ar ?? null, 'university_en' => $uni->official_name_en ?? null, 'university_logo' => $uni->logo_path ?? null, 'university_website' => $uni->website ?? null,
             'title_ar' => $k['title_ar'], 'title_en' => $k['title_en'],
             'kind' => ['key' => $k['key'], 'ar' => self::KINDS[$k['key']]['ar'], 'en' => self::KINDS[$k['key']]['en'], 'color' => $k['color']],
             'level' => ['key' => 'k_' . $k['key'], 'en' => $k['title_en'], 'ar' => $k['title_ar'], 'color' => $k['color'], 'label' => $this->ar($l) ? $k['title_ar'] : $k['title_en'], 'year' => null],
