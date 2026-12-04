@@ -60,7 +60,15 @@ class FeePricingService
         $rows = DB::table('fee_discounts')->where('university_id', $item->university_id)->where('active', true)
             ->where(fn ($q) => $q->whereNull('faculty_id')->when($item->faculty_id, fn ($w) => $w->orWhere('faculty_id', $item->faculty_id)))
             ->where(fn ($q) => $q->whereNull('applies_kind')->orWhere('applies_kind', $item->kind))
-            ->get();
+            ->get()
+            // خصم مخصّص لبنود معينة (item_ids) بيتطبّق على البنود دي بس
+            ->filter(function ($d) use ($item) {
+                if (!property_exists($d, 'item_ids') || $d->item_ids === null || $d->item_ids === '') {
+                    return true;
+                }
+                $ids = array_map('intval', (array) json_decode((string) $d->item_ids, true));
+                return !$ids || in_array((int) $item->id, $ids, true);
+            })->values();
         $manual = [];
         foreach ($rows->where('condition', 'manual') as $d) {
             $manual[(int) $d->id] = DB::table('fee_discount_students')->where('discount_id', $d->id)->pluck('student_id')->map(fn ($v) => (int) $v)->flip()->all();
@@ -137,7 +145,7 @@ class FeePricingService
                 continue;
             }
             $off += $cut;
-            $lines[] = ['kind' => 'discount', 'label' => $d->name, 'amount' => -$cut, 'meta' => ['discount_id' => (int) $d->id, 'type' => $d->type, 'value' => (float) $d->value]];
+            $lines[] = ['kind' => 'discount', 'label' => $d->name, 'amount' => -$cut, 'meta' => ['discount_id' => (int) $d->id, 'type' => $d->type, 'value' => (float) $d->value, 'note' => property_exists($d, 'note') ? $d->note : null]];
         }
 
         return ['hours' => $usedHours, 'lines' => $lines, 'gross' => $gross, 'net' => $gross - $off];

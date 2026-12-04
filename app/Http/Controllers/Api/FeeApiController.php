@@ -194,7 +194,8 @@ class FeeApiController extends Controller
     {
         return ['name' => 'required|string|max:160', 'type' => 'nullable|in:percent,fixed', 'value' => 'required|numeric|min:0.01|max:10000000',
             'applies_kind' => 'nullable|in:tuition,registration,service,other', 'condition' => 'nullable|in:none,min_gpa,academic_year,department,manual',
-            'condition_value' => 'nullable|string|max:40', 'department_id' => 'nullable|integer', 'active' => 'nullable|boolean'];
+            'condition_value' => 'nullable|string|max:40', 'department_id' => 'nullable|integer', 'active' => 'nullable|boolean',
+            'item_ids' => 'nullable|array|max:100', 'item_ids.*' => 'integer', 'note' => 'nullable|string|max:500'];
     }
 
     public function discounts(Request $request)
@@ -223,6 +224,12 @@ class FeeApiController extends Controller
         return $this->with($request, fn ($s, $l) => $this->fees->deleteDiscount($s, (int) $id, $l));
     }
 
+    /** تطبيق الخصم على المستحقات غير المسدّدة الموجودة. */
+    public function applyDiscount(Request $request, $id)
+    {
+        return $this->with($request, fn ($s, $l) => $this->fees->applyDiscount($s, (int) $id, $l));
+    }
+
     public function discountStudents(Request $request, $id)
     {
         return $this->with($request, fn ($s, $l) => $this->fees->discountStudents($s, (int) $id, $l));
@@ -230,10 +237,25 @@ class FeeApiController extends Controller
 
     public function grantDiscount(Request $request, $id)
     {
-        if ($e = $this->check($request, ['numbers' => 'required|string|max:20000'])) {
+        if ($e = $this->check($request, ['numbers' => 'nullable|string|max:20000', 'student_ids' => 'nullable|array|max:500', 'student_ids.*' => 'integer'])) {
             return $e;
         }
-        return $this->with($request, fn ($s, $l) => $this->fees->grantDiscount($s, (int) $id, (string) $request->input('numbers'), $l));
+        return $this->with($request, fn ($s, $l) => $this->fees->grantDiscount($s, (int) $id, (string) $request->input('numbers', ''), $l, (array) $request->input('student_ids', [])));
+    }
+
+    /** بحث لايف عن طالب (اسم / رقم جامعي) لمنح خصم يدوي. */
+    public function searchDiscountStudents(Request $request)
+    {
+        if ($e = $this->check($request, ['q' => 'required|string|max:100', 'discount_id' => 'nullable|integer'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->fees->searchStudents($s, (string) $request->input('q'), $request->input('discount_id') ? (int) $request->input('discount_id') : null, $l));
+    }
+
+    /** مين المستفيد من الخصم (بالاسم والرقم الجامعي). */
+    public function discountEligible(Request $request, $id)
+    {
+        return $this->with($request, fn ($s, $l) => $this->fees->discountEligible($s, (int) $id, (string) $request->query('q', ''), $l));
     }
 
     public function revokeDiscount(Request $request, $id, $sid)

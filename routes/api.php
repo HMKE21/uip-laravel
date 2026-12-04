@@ -1619,9 +1619,12 @@ Route::prefix('v1')->group(function () {
         Route::put('/methods/{id}', [FeeApiController::class, 'updateMethod'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         Route::delete('/methods/{id}', [FeeApiController::class, 'deleteMethod'])->where('id', '[0-9]+');
         Route::get('/discounts', [FeeApiController::class, 'discounts']);
+        Route::get('/discounts/student-search', [FeeApiController::class, 'searchDiscountStudents'])->middleware('throttle:120,1');
+        Route::get('/discounts/{id}/eligible', [FeeApiController::class, 'discountEligible'])->where('id', '[0-9]+')->middleware('throttle:60,1');
         Route::post('/discounts', [FeeApiController::class, 'createDiscount'])->middleware('throttle:30,1');
         Route::put('/discounts/{id}', [FeeApiController::class, 'updateDiscount'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         Route::delete('/discounts/{id}', [FeeApiController::class, 'deleteDiscount'])->where('id', '[0-9]+');
+        Route::post('/discounts/{id}/apply', [FeeApiController::class, 'applyDiscount'])->where('id', '[0-9]+')->middleware('throttle:10,1');
         Route::get('/discounts/{id}/students', [FeeApiController::class, 'discountStudents'])->where('id', '[0-9]+');
         Route::post('/discounts/{id}/students', [FeeApiController::class, 'grantDiscount'])->where('id', '[0-9]+')->middleware('throttle:20,1');
         Route::delete('/discounts/{id}/students/{sid}', [FeeApiController::class, 'revokeDiscount'])->where(['id' => '[0-9]+', 'sid' => '[0-9]+']);
