@@ -68,22 +68,79 @@ class IdCardService
         return $start . '/' . ($start + 1);
     }
 
-    /** المستوى الدراسي من الفرقة: Freshman / Sophomore / Junior / Senior… */
-    public function level(?int $year, string $l): array
+    /** أسماء السنين الافتراضية: [سنة => [إنجليزي, عربي, لون]]. الجامعة/الكلية بتعدّلها من صفحة «قواعد الكارت». */
+    public const DEFAULT_LEVELS = [
+        1 => ['Freshman', 'الفرقة الأولى', '#1f9d6b'],
+        2 => ['Sophomore', 'الفرقة الثانية', '#2c7be5'],
+        3 => ['Junior', 'الفرقة الثالثة', '#8a4fd6'],
+        4 => ['Senior', 'الفرقة الرابعة', '#d2751a'],
+        5 => ['Fifth Year', 'الفرقة الخامسة', '#b0243d'],
+        6 => ['Sixth Year', 'الفرقة السادسة', '#0f766e'],
+        7 => ['Seventh Year', 'الفرقة السابعة', '#6b7280'],
+    ];
+
+    public function defaultLevels(): array
     {
-        $map = [
-            1 => ['freshman', 'Freshman', 'الفرقة الأولى'],
-            2 => ['sophomore', 'Sophomore', 'الفرقة الثانية'],
-            3 => ['junior', 'Junior', 'الفرقة الثالثة'],
-            4 => ['senior', 'Senior', 'الفرقة الرابعة'],
-            5 => ['fifth', 'Fifth Year', 'الفرقة الخامسة'],
-            6 => ['sixth', 'Sixth Year', 'الفرقة السادسة'],
-        ];
-        if (!$year || !isset($map[$year])) {
-            return ['key' => null, 'en' => null, 'ar' => null, 'label' => null, 'year' => $year ?: null];
+        $out = [];
+        foreach (self::DEFAULT_LEVELS as $y => [$en, $ar, $color]) {
+            $out[$y] = ['en' => $en, 'ar' => $ar, 'color' => $color];
         }
-        [$key, $en, $ar] = $map[$year];
-        return ['key' => $key, 'en' => $en, 'ar' => $ar, 'label' => $this->ar($l) ? $ar : $en, 'year' => $year];
+        return $out;
+    }
+
+    /** يدمج اللي اتكتب مع الافتراضي ويضمن 7 سنين بأسماء قصيرة وألوان صحيحة. */
+    private function normalizeLevels($raw): array
+    {
+        $raw = is_array($raw) ? $raw : [];
+        $out = $this->defaultLevels();
+        foreach ($out as $y => $def) {
+            $in = $raw[$y] ?? $raw[(string) $y] ?? null;
+            if (!is_array($in)) {
+                continue;
+            }
+            $en = isset($in['en']) ? trim((string) $in['en']) : '';
+            $ar = isset($in['ar']) ? trim((string) $in['ar']) : '';
+            $color = $in['color'] ?? null;
+            $out[$y] = [
+                'en' => $en !== '' ? mb_substr($en, 0, 40) : $def['en'],
+                'ar' => $ar !== '' ? mb_substr($ar, 0, 40) : $def['ar'],
+                'color' => (is_string($color) && preg_match('/^#[0-9a-fA-F]{6}$/', $color)) ? $color : $def['color'],
+            ];
+        }
+        return $out;
+    }
+
+    private function decodeLevels($v): ?array
+    {
+        if (is_string($v) && $v !== '') {
+            $v = json_decode($v, true);
+        }
+        return is_array($v) ? $this->normalizeLevels($v) : null;
+    }
+
+    /** المستوى الدراسي من الفرقة حسب قواعد الكارت (Freshman / Sophomore / Junior / Senior… أو أي اسم الإدارة كتبه). */
+    public function level(?int $year, string $l, ?array $levels = null): array
+    {
+        $empty = ['key' => null, 'en' => null, 'ar' => null, 'label' => null, 'color' => null, 'year' => $year ?: null];
+        if (!$year) {
+            return $empty;
+        }
+        $row = ($levels ?? $this->defaultLevels())[$year] ?? null;
+        if (!$row) {
+            return $empty;
+        }
+        return [
+            'key' => 'y' . $year, 'en' => $row['en'], 'ar' => $row['ar'], 'color' => $row['color'], 'year' => $year,
+            'label' => $this->ar($l) ? ($row['ar'] ?: $row['en']) : ($row['en'] ?: $row['ar']),
+        ];
+    }
+
+    private array $levelCache = [];
+
+    private function levelsOf(int $universityId, ?int $facultyId): array
+    {
+        $k = $universityId . ':' . (int) $facultyId;
+        return $this->levelCache[$k] ??= $this->settingsFor($universityId, $facultyId)['levels'];
     }
 
     private function defaults(): array
@@ -95,10 +152,12 @@ class IdCardService
             'back_text_ar' => 'هذا الكارت ملك للجامعة ويُستخدم لإثبات شخصية حامله داخل الحرم الجامعي. في حال العثور عليه يُرجى تسليمه لإدارة الجامعة.',
             'back_text_en' => 'This card is the property of the university and identifies its holder on campus. If found, please return it to the university administration.',
             'return_address' => null,
+            'require_academic_year' => true,
+            'levels' => $this->defaultLevels(),
         ];
     }
 
-    private function presentSettings(?object $r, ?int $facultyId, bool $inherited): array
+    private function presentSettings(?object $r, ?int $facultyId, bool $inherited, ?array $fallbackLevels = null): array
     {
         $d = $this->defaults();
         if ($r) {
@@ -108,26 +167,31 @@ class IdCardService
             $d['require_payment'] = (bool) $r->require_payment;
             $d['payment_due_days'] = (int) $r->payment_due_days;
             $d['validity_years'] = max(1, (int) $r->validity_years);
+            $d['require_academic_year'] = isset($r->require_academic_year) ? (bool) $r->require_academic_year : true;
+            $d['levels'] = $this->decodeLevels($r->levels ?? null) ?? $fallbackLevels ?? $d['levels'];
             foreach (['primary_color', 'accent_color', 'back_text_ar', 'back_text_en', 'return_address'] as $k) {
                 if ($r->{$k} !== null && $r->{$k} !== '') {
                     $d[$k] = $r->{$k};
                 }
             }
         }
+        if (!$r && $fallbackLevels) {
+            $d['levels'] = $fallbackLevels;
+        }
         return $d + ['faculty_id' => $facultyId, 'inherited' => $inherited];
     }
 
-    /** إعدادات الكلية لو ليها override، وإلا إعدادات الجامعة، وإلا الافتراضي. */
+    /** إعدادات الكلية لو ليها override، وإلا إعدادات الجامعة، وإلا الافتراضي. أسماء السنين بتورث من الجامعة لو الكلية ماحدّدتهاش. */
     public function settingsFor(int $universityId, ?int $facultyId): array
     {
+        $uni = DB::table('id_card_settings')->where('university_id', $universityId)->whereNull('faculty_id')->first();
         if ($facultyId) {
             $r = DB::table('id_card_settings')->where('university_id', $universityId)->where('faculty_id', $facultyId)->first();
             if ($r) {
-                return $this->presentSettings($r, $facultyId, false);
+                return $this->presentSettings($r, $facultyId, false, $this->decodeLevels($uni->levels ?? null));
             }
         }
-        $r = DB::table('id_card_settings')->where('university_id', $universityId)->whereNull('faculty_id')->first();
-        return $this->presentSettings($r, $facultyId, (bool) $facultyId);
+        return $this->presentSettings($uni, $facultyId, (bool) $facultyId);
     }
 
     private function feeFor(array $settings, string $reason): float
@@ -219,6 +283,7 @@ class IdCardService
             'settings' => $this->settingsFor((int) $scope['universityId'], $fid),
             'faculties' => $faculties,
             'study_year' => $this->studyYearLabel(),
+            'default_levels' => $this->defaultLevels(),
             // الشعارات اللي بتتطبع على الكارت: شعار الجامعة (خلفية + الهيدر) وشعار الكلية المختارة (الهيدر).
             'logos' => [
                 'university' => DB::table('universities')->where('id', $scope['universityId'])->value('logo_path'),
@@ -265,6 +330,44 @@ class IdCardService
         return $this->ok($this->settingsFor((int) $scope['universityId'], $fid), $this->ar($l) ? 'تم حفظ إعدادات الكروت.' : 'ID card settings saved.');
     }
 
+    /**
+     * قواعد الكارت: اسم ولون كل سنة دراسية + هل الفرقة الناقصة بتمنع الطباعة.
+     * لو الكلية معندهاش صف إعدادات لسه، بنعمل صف جديد منسوخ فيه الإعدادات الفعّالة (رسوم/ألوان…) عشان قواعد السنين
+     * ما تصفّرش الرسوم اللي كانت موروثة من الجامعة.
+     */
+    public function saveRules(array $scope, array $d, string $l): array
+    {
+        if (!$this->isManager($scope)) {
+            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+        }
+        $uid = (int) $scope['universityId'];
+        $fid = ($scope['role'] === 'faculty') ? (int) $scope['facultyId'] : (!empty($d['faculty_id']) ? (int) $d['faculty_id'] : null);
+        if ($fid && !DB::table('faculties')->where('id', $fid)->where('university_id', $uid)->exists()) {
+            return $this->fail($l, 'الكلية غير موجودة.', 'Faculty not found.', 404);
+        }
+        $row = [
+            'levels' => json_encode($this->normalizeLevels($d['levels'] ?? null), JSON_UNESCAPED_UNICODE),
+            'require_academic_year' => !empty($d['require_academic_year']),
+            'updated_by_user_id' => $scope['userId'] ?? null,
+            'updated_at' => now(),
+        ];
+        $exists = DB::table('id_card_settings')->where('university_id', $uid)
+            ->when($fid, fn ($q) => $q->where('faculty_id', $fid), fn ($q) => $q->whereNull('faculty_id'))->first();
+        if ($exists) {
+            DB::table('id_card_settings')->where('id', $exists->id)->update($row);
+        } else {
+            $eff = $this->settingsFor($uid, $fid);
+            $copy = [];
+            foreach (['first_issue_fee', 'lost_fee', 'damaged_fee', 'stolen_fee', 'payment_due_days', 'validity_years', 'primary_color', 'accent_color', 'back_text_ar', 'back_text_en', 'return_address'] as $k) {
+                $copy[$k] = $eff[$k];
+            }
+            $copy['require_payment'] = (bool) $eff['require_payment'];
+            DB::table('id_card_settings')->insert(['university_id' => $uid, 'faculty_id' => $fid] + $copy + $row + ['created_at' => now()]);
+        }
+        $this->levelCache = [];
+        return $this->ok($this->settingsFor($uid, $fid), $this->ar($l) ? 'تم حفظ قواعد الكارت.' : 'Card rules saved.');
+    }
+
     // ---------------------------------------------------------------- roster
 
     private const LATEST_CARD = "(select max(c2.id) from student_id_cards c2 where c2.student_id = s.id and c2.status <> 'void')";
@@ -299,7 +402,7 @@ class IdCardService
 
         $agg = $this->rosterBase($scope)->selectRaw(
             "count(*) as total, sum(c.id is null) as none, sum(c.status = 'awaiting_payment') as awaiting, sum(c.status = 'ready') as ready, "
-            . "sum(c.status = 'printed') as printed, sum(c.id is null or c.study_year_label is null or c.study_year_label <> ?) as renew",
+            . "sum(c.status = 'printed') as printed, sum(c.id is null or c.study_year_label is null or c.study_year_label <> ?) as renew, sum(s.academic_year is null) as noyear",
             [$label]
         )->first();
 
@@ -320,6 +423,8 @@ class IdCardService
         $status = (string) ($f['status'] ?? '');
         if ($status === 'none') {
             $q->whereNull('c.id');
+        } elseif ($status === 'missing_year') {
+            $q->whereNull('s.academic_year');
         } elseif ($status === 'needs_renewal') {
             $q->where(fn ($w) => $w->whereNull('c.id')->orWhereNull('c.study_year_label')->orWhere('c.study_year_label', '<>', $label));
         } elseif (in_array($status, ['awaiting_payment', 'ready', 'printed'], true)) {
@@ -337,8 +442,9 @@ class IdCardService
             'c.valid_until', 'c.printed_at', 'c.print_count', 'c.fee_amount', 'c.student_fee_id',
         ]);
 
-        $data = $rows->map(function ($r) use ($l, $label) {
-            $lv = $this->level($r->academic_year !== null ? (int) $r->academic_year : null, $l);
+        $uid = (int) $scope['universityId'];
+        $data = $rows->map(function ($r) use ($l, $label, $uid) {
+            $lv = $this->level($r->academic_year !== null ? (int) $r->academic_year : null, $l, $this->levelsOf((int) $uid, $r->faculty_id ? (int) $r->faculty_id : null));
             return [
                 'id' => (int) $r->id, 'name' => $this->nameOf($r, $l), 'name_ar' => $r->name_ar ?: $r->full_name, 'name_en' => $r->name_en ?: $r->full_name,
                 'email' => $r->email, 'student_number' => $r->student_number, 'avatar_path' => $r->avatar_path,
@@ -354,6 +460,7 @@ class IdCardService
                 ] : null,
                 'needs_renewal' => !$r->card_id || $r->study_year_label !== $label,
                 'has_photo' => !empty($r->avatar_path),
+                'missing_year' => $r->academic_year === null,
             ];
         })->values()->all();
 
@@ -361,7 +468,7 @@ class IdCardService
             'total' => $total, 'page' => $page, 'per_page' => $per, 'study_year' => $label,
             'counts' => [
                 'total' => (int) ($agg->total ?? 0), 'none' => (int) ($agg->none ?? 0), 'awaiting_payment' => (int) ($agg->awaiting ?? 0),
-                'ready' => (int) ($agg->ready ?? 0), 'printed' => (int) ($agg->printed ?? 0), 'needs_renewal' => (int) ($agg->renew ?? 0),
+                'ready' => (int) ($agg->ready ?? 0), 'printed' => (int) ($agg->printed ?? 0), 'needs_renewal' => (int) ($agg->renew ?? 0), 'missing_year' => (int) ($agg->noyear ?? 0),
             ],
         ]];
     }
@@ -562,7 +669,10 @@ class IdCardService
                 'fc.name_ar as fac_ar', 'fc.name_en as fac_en', 'fc.logo_path as fac_logo', 'd.name_ar as dep_ar', 'd.name_en as dep_en']);
         $uni = DB::table('universities')->where('id', $c->university_id)->first(['official_name_ar', 'official_name_en', 'logo_path']);
         $settings = $this->settingsFor((int) $c->university_id, $c->faculty_id ? (int) $c->faculty_id : null);
-        $year = $c->academic_year !== null ? (int) $c->academic_year : ($s->academic_year !== null ? (int) $s->academic_year : null);
+        // الكارت المطبوع بيثبّت فرقة وقت الطباعة؛ اللي لسه ما اتطبعش بياخد فرقة الطالب الحالية.
+        $frozen = in_array($c->status, ['printed', 'void'], true);
+        $pick = $frozen ? ($c->academic_year ?? $s->academic_year) : ($s->academic_year ?? $c->academic_year);
+        $year = $pick !== null ? (int) $pick : null;
         $validUntil = $c->valid_until ?: Carbon::now('UTC')->addYears((int) $settings['validity_years'])->format('Y-m-d');
         return [
             'card_id' => (int) $c->id, 'serial' => $c->serial, 'qr_token' => $c->qr_token, 'reason' => $c->reason, 'status' => $c->status,
@@ -571,7 +681,7 @@ class IdCardService
             'faculty_ar' => $s->fac_ar ?: $s->faculty_text, 'faculty_en' => $s->fac_en ?: $s->faculty_text,
             'department_ar' => $s->dep_ar, 'department_en' => $s->dep_en, 'faculty_logo' => $s->fac_logo,
             'university_ar' => $uni->official_name_ar ?? null, 'university_en' => $uni->official_name_en ?? null, 'university_logo' => $uni->logo_path ?? null,
-            'level' => $this->level($year, $l), 'study_year' => $c->study_year_label ?: $this->studyYearLabel(),
+            'level' => $this->level($year, $l, $settings['levels']), 'study_year' => $c->study_year_label ?: $this->studyYearLabel(),
             'valid_until' => $validUntil, 'print_count' => (int) $c->print_count, 'settings' => $settings,
         ];
     }
@@ -610,12 +720,19 @@ class IdCardService
                 $blocked[] = ['card_id' => (int) $c->id, 'serial' => $c->serial, 'reason' => 'awaiting_payment'];
                 continue;
             }
-            $validUntil = $c->valid_until ?: Carbon::now('UTC')->addYears((int) $this->settingsFor((int) $c->university_id, $c->faculty_id ? (int) $c->faculty_id : null)['validity_years'])->format('Y-m-d');
-            DB::transaction(function () use ($c, $scope, $now, $validUntil) {
+            $cardSettings = $this->settingsFor((int) $c->university_id, $c->faculty_id ? (int) $c->faculty_id : null);
+            $studentYear = DB::table('students')->where('id', $c->student_id)->value('academic_year');
+            $yearForCard = $c->status === 'printed' ? ($c->academic_year ?? $studentYear) : ($studentYear ?? $c->academic_year);
+            if ($yearForCard === null && $cardSettings['require_academic_year']) {
+                $blocked[] = ['card_id' => (int) $c->id, 'serial' => $c->serial, 'reason' => 'no_year'];
+                continue;
+            }
+            $validUntil = $c->valid_until ?: Carbon::now('UTC')->addYears((int) $cardSettings['validity_years'])->format('Y-m-d');
+            DB::transaction(function () use ($c, $scope, $now, $validUntil, $yearForCard) {
                 DB::table('student_id_cards')->where('student_id', $c->student_id)->where('status', 'printed')->where('id', '<>', $c->id)
                     ->update(['status' => 'void', 'voided_at' => $now, 'void_reason' => 'اتحل محله كارت جديد', 'updated_at' => $now]);
                 DB::table('student_id_cards')->where('id', $c->id)->update([
-                    'status' => 'printed', 'valid_until' => $validUntil, 'printed_by_user_id' => $scope['userId'] ?? null,
+                    'status' => 'printed', 'valid_until' => $validUntil, 'academic_year' => $yearForCard, 'printed_by_user_id' => $scope['userId'] ?? null,
                     'printed_at' => $now, 'print_count' => DB::raw('print_count + 1'), 'updated_at' => $now,
                 ]);
             });
@@ -629,8 +746,8 @@ class IdCardService
         if (!$payloads) {
             return $this->fail(
                 $l,
-                $blocked ? 'مفيش كارت جاهز للطباعة — الكروت المحدّدة منتظرة السداد أو ملغية.' : 'الكروت المحدّدة غير موجودة.',
-                $blocked ? 'No card is ready — the selected cards await payment or are void.' : 'Selected cards not found.',
+                $blocked ? 'مفيش كارت جاهز للطباعة — الكروت المحدّدة منتظرة السداد أو ملغية أو فرقة الطالب غير محددة.' : 'الكروت المحدّدة غير موجودة.',
+                $blocked ? 'No card is ready — the selected cards await payment, are void, or the student has no academic year.' : 'Selected cards not found.',
                 $blocked ? 409 : 404
             );
         }
@@ -709,7 +826,7 @@ class IdCardService
         return $this->ok([
             'student' => [
                 'id' => (int) $s->id, 'name' => $this->nameOf($s, $l), 'student_number' => $s->student_number, 'avatar_path' => $s->avatar_path,
-                'faculty' => $this->ar($l) ? ($s->fac_ar ?: $s->faculty) : ($s->fac_en ?: $s->faculty), 'level' => $this->level($s->academic_year !== null ? (int) $s->academic_year : null, $l),
+                'faculty' => $this->ar($l) ? ($s->fac_ar ?: $s->faculty) : ($s->fac_en ?: $s->faculty), 'level' => $this->level($s->academic_year !== null ? (int) $s->academic_year : null, $l, $this->levelsOf((int) $scope['universityId'], $s->faculty_id ? (int) $s->faculty_id : null)),
             ],
             'cards' => $cards->map(function ($c) use ($l, $fees) {
                 $f = $c->student_fee_id ? $fees->get($c->student_fee_id) : null;
@@ -742,7 +859,7 @@ class IdCardService
             'student' => [
                 'id' => $sid, 'name' => $this->nameOf($s, $l), 'student_number' => $s->student_number, 'avatar_path' => $s->avatar_path,
                 'faculty' => $this->ar($l) ? ($s->fac_ar ?: $s->faculty) : ($s->fac_en ?: $s->faculty),
-                'level' => $this->level($s->academic_year !== null ? (int) $s->academic_year : null, $l),
+                'level' => $this->level($s->academic_year !== null ? (int) $s->academic_year : null, $l, $this->levelsOf((int) $scope['universityId'], $s->faculty_id ? (int) $s->faculty_id : null)),
             ],
             'current' => $current ? $this->presentCard($current, $l) + $this->feeInfo($fees->get($current->student_fee_id)) : null,
             'history' => $cards->map(fn ($c) => $this->presentCard($c, $l) + $this->feeInfo($fees->get($c->student_fee_id)))->values()->all(),

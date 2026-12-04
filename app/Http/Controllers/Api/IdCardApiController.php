@@ -90,7 +90,7 @@ class IdCardApiController extends Controller
 
     public function index(Request $request)
     {
-        if ($e = $this->check($request, ['status' => 'nullable|in:none,needs_renewal,awaiting_payment,ready,printed', 'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:5|max:100', 'academic_year' => 'nullable|integer|min:1|max:8', 'faculty_id' => 'nullable|integer'])) {
+        if ($e = $this->check($request, ['status' => 'nullable|in:none,needs_renewal,missing_year,awaiting_payment,ready,printed', 'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:5|max:100', 'academic_year' => 'nullable|integer|min:1|max:8', 'faculty_id' => 'nullable|integer'])) {
             return $e;
         }
         return $this->with($request, fn ($s, $l) => $this->cards->roster($s, $request->only(['q', 'status', 'faculty_id', 'academic_year', 'page', 'per_page']), $l));
@@ -114,6 +114,22 @@ class IdCardApiController extends Controller
             return $e;
         }
         return $this->with($request, fn ($s, $l) => $this->cards->saveSettings($s, $request->all(), $l));
+    }
+
+    /** قواعد الكارت: اسم ولون كل سنة دراسية (1..7) + هل الفرقة الناقصة بتمنع الطباعة. */
+    public function saveRules(Request $request)
+    {
+        if ($e = $this->check($request, [
+            'faculty_id' => 'nullable|integer',
+            'require_academic_year' => 'nullable|boolean',
+            'levels' => 'required|array',
+            'levels.*.en' => 'nullable|string|max:40',
+            'levels.*.ar' => 'nullable|string|max:40',
+            'levels.*.color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        ])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->cards->saveRules($s, $request->all(), $l));
     }
 
     public function history(Request $request, $studentId)
