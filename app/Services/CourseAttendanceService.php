@@ -267,6 +267,7 @@ class CourseAttendanceService
             }
         }
 
+        $lowAccuracy = false;
         $hasLoc = isset($d['lat'], $d['lng']) && $d['lat'] !== null && $d['lng'] !== null;
         $campus = $this->campusFor($c, $scope);
         if ($this->cfg('geofence_enabled') && !$hasLoc && !$campus) {
@@ -279,8 +280,16 @@ class CourseAttendanceService
         if ($hasLoc) {
             $acc = isset($d['accuracy']) ? (int) round((float) $d['accuracy']) : null;
             if ($acc !== null && $acc > (int) $this->cfg('max_accuracy_m')) {
-                return $this->fail($l, 'دقة الموقع ضعيفة (' . $acc . 'م). اطلع مكان مفتوح أو فعّل GPS وحاول تاني.', 'Location accuracy is too low (' . $acc . ' m). Try again with GPS on.');
+                // موقع الدكتور ضعيف (كمبيوتر/واي فاي مثلًا). لو للكلية موقع مرجعي مسجّل نفتح التحضير بنطاق الكلية بس
+                // (من غير نقطة مرجعية حوالين الدكتور) بدل ما نرفض. لو مفيش موقع كلية مفيش مرجع نعتمد عليه فنرفض.
+                if (!$campus) {
+                    return $this->fail($l, 'دقة الموقع ضعيفة (' . $acc . 'م) ومفيش موقع مسجّل للكلية. افتح من موبايل بـ GPS في مكان مفتوح، أو اطلب من الكلية تحديد موقعها.', 'Location accuracy is too low (' . $acc . ' m) and the faculty has no campus location set. Open from a phone with GPS, or ask the faculty to set its campus location.');
+                }
+                $lowAccuracy = true;
+                $hasLoc = false;
             }
+        }
+        if ($hasLoc) {
             if ($campus && $this->cfg('geofence_enabled')) {
                 $dist = self::distanceM((float) $d['lat'], (float) $d['lng'], $campus->lat, $campus->lng);
                 if ($dist > $campus->radius + 100) {
@@ -310,6 +319,9 @@ class CourseAttendanceService
         ]);
 
         $this->notifyOpen($c, $id);
+        if ($lowAccuracy) {
+            return $this->detail($scope, $id, $l, 'تم فتح التحضير. دقة موقعك ضعيفة فاتسجّل التحضير بنطاق الكلية فقط (من غير نقطة مرجعية حواليك).');
+        }
         return $this->detail($scope, $id, $l, 'تم فتح التحضير.');
     }
 

@@ -212,6 +212,10 @@ class MailTenantService
         }
         DB::table('mail_domains')->where('id', $domainId)->update(['status' => $status, 'activated_at' => $status === 'active' ? ($d->activated_at ?: now()) : $d->activated_at, 'updated_at' => now()]);
         $t = DB::table('mail_tenants')->where('id', $d->tenant_id)->first();
+        // أول نطاق يتفعّل للجامعة بيبقى الأساسي تلقائيًا (من غير خطوة "اجعله أساسي" اليدوية) عشان إنشاء الصناديق يشتغل على طول.
+        if ($status === 'active' && $t && !DB::table('mail_domains')->where('tenant_id', $t->id)->where('is_primary', 1)->where('status', 'active')->exists()) {
+            $this->setPrimary((int) $t->university_id, $domainId);
+        }
         return collect($this->domains($t))->firstWhere('id', $domainId);
     }
 
