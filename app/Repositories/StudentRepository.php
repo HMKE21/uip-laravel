@@ -103,15 +103,10 @@ class StudentRepository
     }
 
     /**
-     * One PAGE of the roster, filtered + sorted + counted in SQL (index() used to load every student of the university with
-     * their project counts, then search / filter / sort / slice them in PHP on every request — a 20k-student university paid
-     * for 20k rows each time somebody opened the list).
-     *
-     * @param  'university'|'faculty'  $scope
-     * @param  array{search?:string,faculty?:mixed,group_id?:mixed,department?:mixed,status?:mixed,sort?:string,order?:string}  $f
-     * @return array{rows: array<int,array<string,mixed>>, total: int}
+     * نفس فلاتر الروستر (بحث/كلية/مجموعة/قسم/حالة). $withStatus=false بيشيل فلتر الحالة — لعدّادات التابات
+     * (الكل/نشط/غير نشط/موقوف) اللي لازم تفضل بنفس البحث والفلاتر.
      */
-    public function paginateWithStats(string $scope, $scopeId, array $f, int $page, int $perPage): array
+    private function filteredBase(string $scope, $scopeId, array $f, bool $withStatus)
     {
         $col = $scope === 'faculty' ? 's.faculty_id' : 's.university_id';
         $base = DB::table('students as s')
@@ -148,9 +143,40 @@ class StudentRepository
                 $base->where('s.department', (string) $f['department']);
             }
         }
-        if (isset($f['status']) && $f['status'] !== '') {
+        if ($withStatus && isset($f['status']) && $f['status'] !== '') {
             $base->where('u.status', (string) $f['status']);
         }
+
+        return $base;
+    }
+
+    /** @return array{total:int, active:int, inactive:int, suspended:int} عدّادات حالة الحساب بنفس البحث والفلاتر (من غير فلتر الحالة). */
+    public function statusCounts(string $scope, $scopeId, array $f): array
+    {
+        $rows = $this->filteredBase($scope, $scopeId, $f, false)
+            ->selectRaw('u.status as st, COUNT(*) as n')->groupBy('u.status')->get();
+        $out = ['total' => 0, 'active' => 0, 'inactive' => 0, 'suspended' => 0];
+        foreach ($rows as $r) {
+            $out['total'] += (int) $r->n;
+            if (isset($out[$r->st])) {
+                $out[$r->st] = (int) $r->n;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * One PAGE of the roster, filtered + sorted + counted in SQL (index() used to load every student of the university with
+     * their project counts, then search / filter / sort / slice them in PHP on every request — a 20k-student university paid
+     * for 20k rows each time somebody opened the list).
+     *
+     * @param  'university'|'faculty'  $scope
+     * @param  array{search?:string,faculty?:mixed,group_id?:mixed,department?:mixed,status?:mixed,sort?:string,order?:string}  $f
+     * @return array{rows: array<int,array<string,mixed>>, total: int}
+     */
+    public function paginateWithStats(string $scope, $scopeId, array $f, int $page, int $perPage): array
+    {
+        $base = $this->filteredBase($scope, $scopeId, $f, true);
 
         $total = (int) (clone $base)->count();
 
@@ -163,7 +189,7 @@ class StudentRepository
 
         $rows = (clone $base)
             ->leftJoin('student_groups as g', 'g.id', '=', 's.group_id')
-            ->select('s.*', 'u.full_name', 'u.name_ar', 'u.name_en', 'u.email', 'u.status as account_status', 'g.name as group_name')
+            ->select('s.*', 'u.full_name', 'u.name_ar', 'u.name_en', 'u.email', 'u.phone', 'u.avatar_path', 'u.status as account_status', 'g.name as group_name')
             ->selectSub(function ($q) {
                 $q->selectRaw('COUNT(*)')->from('projects as p')->whereColumn('p.owner_id', 's.user_id');
             }, 'projects_count')

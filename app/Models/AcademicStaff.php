@@ -28,6 +28,7 @@ class AcademicStaff extends Model
         'academic_rank_id', 'staff_number', 'bio', 'status',
         'invitation_status', 'invited_at', 'accepted_at', 'expires_at',
         'password_encrypted',
+        'specialization', 'office_location', 'office_hours', 'employment_type',
     ];
 
     protected $hidden = ['password_encrypted'];
@@ -37,6 +38,14 @@ class AcademicStaff extends Model
         'accepted_at' => 'datetime',
         'expires_at'  => 'datetime',
     ];
+
+    /** رقم عضو هيئة التدريس بيتولّد تلقائيًا لو فاضي (IdNumberingService). */
+    protected static function booted(): void
+    {
+        static::saving(function (AcademicStaff $staff) {
+            \App\Services\IdNumberingService::autoFill('staff', $staff);
+        });
+    }
 
     public function isActive(): bool
     {

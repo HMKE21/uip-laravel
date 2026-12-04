@@ -25,6 +25,17 @@ class Student extends Model
         'group_id', 'invitation_status', 'invited_at', 'accepted_at', 'expires_at',
     ];
 
+    /**
+     * الرقم الجامعي بيتولّد تلقائيًا (لو الجامعة مفعّلة التوليد) أول ما الطالب يبقى تابع لجامعة وهو من غير رقم —
+     * إضافة، استيراد، ربط حساب موجود، قبول طلب انضمام... كلها بتعدي من هنا. شوف IdNumberingService.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Student $student) {
+            \App\Services\IdNumberingService::autoFill('student', $student);
+        });
+    }
+
     protected $casts = [
         'skills'                   => 'array',
         'social_links'             => 'array',

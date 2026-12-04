@@ -239,11 +239,25 @@ class StudentsApiController extends Controller
         unset($row);
         $total = $result['total'];
 
+        // عدّادات التابات (الكل/نشط/غير نشط/موقوف) بنفس البحث والفلاتر، من غير فلتر الحالة.
+        $counts = $this->students->statusCounts(
+            $scope['role'] === 'faculty' ? 'faculty' : 'university',
+            $scope['role'] === 'faculty' ? $scope['facultyId'] : $scope['universityId'],
+            [
+                'search'     => trim((string) $request->input('search', (string) $request->input('q', ''))),
+                'faculty'    => $request->input('faculty'),
+                'faculty_id' => $request->input('faculty_id'),
+                'group_id'   => $request->input('group_id'),
+                'department' => $request->input('department'),
+            ]
+        );
+
         return $this->apiSuccess(array_map([$this, 'toRow'], $items), 'Students retrieved successfully.', 200, [
             'page'       => $page,
             'perPage'    => $perPage,
             'total'      => $total,
             'totalPages' => $perPage > 0 ? (int) ceil($total / $perPage) : 0,
+            'counts'     => $counts,
         ]);
     }
 
@@ -617,6 +631,45 @@ class StudentsApiController extends Controller
     }
 
     /**
+     * POST /api/v1/students/{id}/avatar — صورة الطالب من حساب الجامعة/الكلية (multipart: avatar).
+     * الطالب نفسه عنده POST /students/me/avatar؛ ده للأدمن (محكوم بملكية الجامعة/الكلية زي باقي التعديلات).
+     */
+    public function adminAvatar(Request $request, $id)
+    {
+        $scope = $this->resolveScope($request);
+        if (!$scope) {
+            return $this->apiError('Only university or faculty accounts can update a student photo.', null, 403);
+        }
+        $student = $this->students->findOwned($id, $scope['universityId'], $scope['facultyId']);
+        if (!$student) {
+            return $this->apiError('Student not found.', null, 404);
+        }
+        $user = User::find($student->user_id);
+        if (!$user) {
+            return $this->apiError('Student not found.', null, 404);
+        }
+        $avatar = $request->file('avatar');
+        if (!$avatar) {
+            return $this->apiError('avatar file is required.', ['avatar' => 'Required.'], 422);
+        }
+
+        try {
+            $stored = $this->uploads->store($avatar, 'avatars', (string) $user->id);
+        } catch (\RuntimeException $e) {
+            return $this->apiError($e->getMessage(), null, 422);
+        }
+        if ($user->avatar_path) {
+            $this->uploads->delete($user->avatar_path);
+        }
+        $before = ['avatar_path' => $user->avatar_path];
+        $user->fill(['avatar_path' => $stored['stored_path']]);
+        $user->save();
+        app(\App\Services\AuditLogService::class)->record((int) $request->attributes->get('uip_user_id'), 'university.student_avatar_update', 'Student', $student->id, $before, ['avatar_path' => $stored['stored_path']]);
+
+        return $this->apiSuccess(['avatar_path' => $stored['stored_path']], 'Profile photo updated successfully.');
+    }
+
+    /**
      * DELETE /api/v1/students/{id}
      * University/faculty only — StudentManagementService::delete()'s
      * docblock: a faculty-scoped delete removes the student from that
@@ -817,6 +870,9 @@ class StudentsApiController extends Controller
             'name_ar'                  => $s['name_ar'] ?? null,
             'name_en'                  => $s['name_en'] ?? null,
             'email'                    => $s['email'],
+            'phone'                    => $s['phone'] ?? null,
+            'avatar_path'              => $s['avatar_path'] ?? null,
+            'gpa'                      => isset($s['gpa']) && $s['gpa'] !== null ? (float) $s['gpa'] : null,
             'student_number'           => $s['student_number'],
             'academic_year'            => $s['academic_year'] !== null ? (int) $s['academic_year'] : null,
             'current_semester'         => isset($s['current_semester']) && $s['current_semester'] !== null ? (int) $s['current_semester'] : null,
