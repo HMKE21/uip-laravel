@@ -1,0 +1,1187 @@
+[
+  {
+    "slug": "copy-code-page",
+    "category": "account",
+    "audience": null,
+    "title_ar": "فتحت رابط من الإيميل وطلب مني أنسخ كود، إيه ده؟",
+    "title_en": "An email link asked me to copy a code. What is this?",
+    "answer_ar": "صفحة «نسخ الكود» بتظهر من رابط في إيميل المنصة. دوس الزر عشان تنسخ الكود، وبعدين الصقه في الخانة المطلوبة في الخطوة اللي بعدها (بتتحول لوحدها بعد النسخ). لو ظهرت «الكود ناقص أو غير صالح» افتح الرابط من الإيميل تاني، ولو انتهت صلاحيته اطلب إيميل جديد. متشاركش الكود مع حد.",
+    "answer_en": "The \"copy code\" page opens from a link in a UIPE email. Tap the button to copy the code, then paste it where it's asked in the next step (it moves you on automatically after copying). If it says \"The code is missing or invalid\", open the link from the email again, and if it expired request a new email. Never share the code with anyone.",
+    "questions_ar": [
+      "انسخ الكود",
+      "رابط الايميل بيطلب كود",
+      "الكود ناقص او غير صالح",
+      "copy code"
+    ],
+    "questions_en": [
+      "copy code page",
+      "email link asks for a code",
+      "code is missing or invalid"
+    ],
+    "keywords": [
+      "كود",
+      "code",
+      "نسخ",
+      "copy",
+      "ايميل",
+      "email",
+      "رابط",
+      "link",
+      "غير صالح",
+      "invalid"
+    ],
+    "links": [],
+    "related": [
+      "verify-email",
+      "forgot-password"
+    ],
+    "priority": 60
+  },
+  {
+    "slug": "google-complete-signup",
+    "category": "account",
+    "audience": null,
+    "title_ar": "سجلت بجوجل وطلب مني أكمل بيانات، ليه؟",
+    "title_en": "I signed up with Google and was asked to confirm details. Why?",
+    "answer_ar": "بعد الدخول بجوجل لأول مرة بتأكد كام بيان عشان يتعمل حساب طالب، وبتوافق على كل الاتفاقيات المطلوبة (من غير ما توافق مش هيتعمل الحساب). لو كان عندك حساب بنفس الإيميل واتحذف، هتظهر لك رسالة: تقدر تسترجعه بكل بياناته أو تعمل حساب جديد من الفورم. لو الاسترجاع لازم يتم من الدعم هتتعمل حساب جديد وتكلم الدعم.",
+    "answer_en": "After your first Google sign-in you confirm a few details to create a student account and accept all required agreements (the account isn't created without them). If you had an account with the same email that was deleted, a message offers to restore it with all its data or to fill in the form to create a new account. If restoring has to be done by support, create a new account and contact support.",
+    "questions_ar": [
+      "سجلت بجوجل",
+      "اكمل بياناتك بعد جوجل",
+      "الدخول بجوجل",
+      "حساب محذوف بنفس الايميل"
+    ],
+    "questions_en": [
+      "signed up with google",
+      "complete google sign-up",
+      "google login asks details",
+      "deleted account same email google"
+    ],
+    "keywords": [
+      "جوجل",
+      "google",
+      "تسجيل",
+      "signup",
+      "اكمال",
+      "complete",
+      "موافقه",
+      "agreements",
+      "استرجاع",
+      "restore"
+    ],
+    "links": [],
+    "related": [
+      "how-to-register",
+      "restore-deleted-account",
+      "terms-of-service"
+    ],
+    "priority": 64
+  },
+  {
+    "slug": "recover-old-account-data",
+    "category": "account",
+    "audience": null,
+    "title_ar": "أنقل بيانات حسابي القديم المحذوف لحسابي الجديد ازاي؟",
+    "title_en": "How do I move data from my old deleted account into my new one?",
+    "answer_ar": "لو في حساب بإيميلك اتحذف قبل كده، تقدر تنقل بياناته لحسابك الحالي من صفحة «استرجاع بيانات حساب قديم» (/account/recover-data). الحساب القديم بيفضل محذوف. اللي مش بيتنقل أبدًا: كلمات السر والتحقق بخطوتين والجلسات والأدوار وسجلات الأمان. لو مفيش حساب محذوف قابل للاسترجاع هتظهر رسالة بكده، وتكلم الدعم لو شايف إن لازم يكون فيه.",
+    "answer_en": "If an account with your email was deleted before, you can move its data into your current account from \"Recover old account data\" (/account/recover-data). The old account stays deleted. Never moved: passwords, two-factor, sessions, roles and security logs. If there's no recoverable deleted account a message says so; contact support if you think there should be one.",
+    "questions_ar": [
+      "انقل بيانات الحساب القديم",
+      "استرجاع بيانات حساب محذوف",
+      "دمج حساب قديم",
+      "recover old data"
+    ],
+    "questions_en": [
+      "move data from old account",
+      "recover old account data",
+      "merge deleted account"
+    ],
+    "keywords": [
+      "استرجاع",
+      "recover",
+      "قديم",
+      "old",
+      "دمج",
+      "merge",
+      "محذوف",
+      "deleted",
+      "بيانات",
+      "data"
+    ],
+    "links": [
+      {
+        "path": "/account/recover-data",
+        "label_ar": "استرجاع بيانات قديمة",
+        "label_en": "Recover old data"
+      }
+    ],
+    "related": [
+      "restore-deleted-account",
+      "account-recovery",
+      "data-deletion-policy"
+    ],
+    "priority": 66
+  },
+  {
+    "slug": "two-factor-login-codes",
+    "category": "account",
+    "audience": null,
+    "title_ar": "طلب مني كود 6 أرقام وقت الدخول، وفقدت جهازي",
+    "title_en": "I'm asked for a 6-digit code at sign-in and lost my device",
+    "answer_ar": "افتح تطبيق المصادقة (Authenticator) واكتب الكود المكوّن من 6 أرقام. تقدر تفعّل «تذكّر الجهاز 30 يوم» عشان مايطلبوش منك الكود وقتها. لو فقدت جهازك استخدم واحد من أكواد الاسترجاع بدل الكود. ولو غيّرت رأيك دوس «إلغاء والدخول بحساب تاني». لو مفيش أكواد استرجاع ولا جهاز، كلّم الدعم أو أدمن الجهة لإعادة ضبط التحقق.",
+    "answer_en": "Open your authenticator app and enter the 6-digit code. You can turn on \"Remember this device for 30 days\" so the code isn't asked for then. If you lost your device use one of your recovery codes instead. If you change your mind tap \"Cancel and sign in as someone else\". If you have no recovery codes and no device, contact support or your institution's admin to reset verification.",
+    "questions_ar": [
+      "فقدت جهاز المصادقه",
+      "كود 6 ارقام",
+      "اكواد الاسترجاع",
+      "تذكر الجهاز 30 يوم",
+      "authenticator"
+    ],
+    "questions_en": [
+      "lost authenticator device",
+      "6-digit code",
+      "recovery codes",
+      "remember device 30 days"
+    ],
+    "keywords": [
+      "كود",
+      "code",
+      "6",
+      "مصادقه",
+      "authenticator",
+      "استرجاع",
+      "recovery",
+      "جهاز",
+      "device",
+      "30 يوم"
+    ],
+    "links": [
+      {
+        "path": "/auth/two-factor",
+        "label_ar": "التحقق بخطوتين",
+        "label_en": "Two-factor"
+      }
+    ],
+    "related": [
+      "two-factor",
+      "account-locked",
+      "troubleshoot-cant-login"
+    ],
+    "priority": 78
+  },
+  {
+    "slug": "oauth-consent",
+    "category": "dev",
+    "audience": null,
+    "title_ar": "تطبيق طلب الوصول لحسابي في UIPE (شاشة الموافقة)، أوافق؟",
+    "title_en": "An app asks for access to my UIPE account (consent screen). Should I approve?",
+    "answer_ar": "الشاشة بتقولك اسم التطبيق وإنه «عايز يوصل لحسابك»، وبتعرض الصلاحيات المطلوبة بالتفصيل، مثل: رؤية اسمك وعناوين بريدك، تعليم رسايل البريد وأرشفتها وحذفها، مشاركة بريد في الشات، حفظ بريد ومرفقات في درايفك، واستخدام المساعد الذكي على بريدك. وبتظهر علامة «معتمد من جامعتك» أو «لم تراجعه جامعتك». وافق بس لو بتثق في التطبيق ولكل صلاحية محتاجها، ومتوافقش لو مش عارفه. تقدر تلغي أي تطبيق وصّلته بعدين.",
+    "answer_en": "The screen shows the app name saying it \"wants access to your UIPE account\" and lists the permissions in detail, such as seeing your name and mailbox addresses, marking, starring, archiving and deleting mail, sharing mail into chats, saving mail and attachments to your Drive, and using the AI assistant on your mail. It marks the app as \"Approved by your university\" or \"Not reviewed by your university\". Approve only if you trust the app and each permission is needed; decline if unsure. You can revoke any connected app later.",
+    "questions_ar": [
+      "تطبيق عايز يوصل لحسابي",
+      "شاشه الموافقه",
+      "oauth",
+      "تسجيل الدخول بحساب UIPE في تطبيق تاني",
+      "صلاحيات التطبيق"
+    ],
+    "questions_en": [
+      "app wants access to my account",
+      "consent screen",
+      "oauth approve",
+      "sign in with uipe",
+      "app permissions"
+    ],
+    "keywords": [
+      "oauth",
+      "موافقه",
+      "consent",
+      "تطبيق",
+      "app",
+      "صلاحيات",
+      "permissions",
+      "وصول",
+      "access",
+      "بريد"
+    ],
+    "links": [],
+    "related": [
+      "access-grants-manage",
+      "third-party-providers",
+      "dev-center-what"
+    ],
+    "priority": 72
+  },
+  {
+    "slug": "error-403-500",
+    "category": "troubleshooting",
+    "audience": null,
+    "title_ar": "ظهرت لي صفحة 403 أو 500 أو \"حاجة باظت\"، يعني إيه؟",
+    "title_en": "I see a 403 or 500 page or \"something broke\". What does it mean?",
+    "answer_ar": "- 403 (ممنوع): دورك أو صلاحيتك مش بتسمح بفتح الصفحة دي. اتأكد إنك داخل بالحساب والبوابة الصح، واطلب الصلاحية من أدمن جهتك لو محتاجها.\n- 500 («حاجة باظت من عندنا»): مشكلة في السيرفر مش منك. استنى شوية وحدّث الصفحة. لو مستمرة بلّغ الدعم واذكر الصفحة والوقت.\nفي الحالتين جرّب تسجّل خروج ودخول ومسح كاش الموقع.",
+    "answer_en": "- 403 (forbidden): your role or permission doesn't allow opening this page. Check you're signed in with the right account and portal, and ask your institution's admin for the permission if needed.\n- 500 (\"Something broke on our end\"): a server problem, not yours. Wait a little and refresh. If it persists tell support with the page and time.\nIn both cases try signing out and in, and clearing the site's cache.",
+    "questions_ar": [
+      "صفحه 403",
+      "صفحه 500",
+      "ممنوع الدخول",
+      "حاجه باظت من عندنا",
+      "مش مسموح لي افتح الصفحه"
+    ],
+    "questions_en": [
+      "403 forbidden",
+      "500 error",
+      "something broke on our end",
+      "access denied page"
+    ],
+    "keywords": [
+      "403",
+      "500",
+      "forbidden",
+      "ممنوع",
+      "error",
+      "خطا",
+      "صلاحيه",
+      "permission",
+      "سيرفر",
+      "server"
+    ],
+    "links": [],
+    "related": [
+      "troubleshoot-errors",
+      "troubleshoot-cant-login",
+      "contact-team"
+    ],
+    "priority": 74
+  },
+  {
+    "slug": "sec-compliance",
+    "category": "security",
+    "audience": "security_admin,security_officer,admin",
+    "title_ar": "إيه صفحة الامتثال والتدقيق (Compliance) وسلسلة السجلات؟",
+    "title_en": "What is the Compliance page and the audit log chain?",
+    "answer_ar": "«الامتثال» (/security/compliance) فيها سجلات تدقيق مقاومة للتلاعب، والاحتفاظ، ومراجعات الوصول، وقوائم الامتثال. كل قيد تدقيق مختوم بهاش القيد اللي قبله، فأي تعديل أو حذف أو إدخال في النص بيكسر السلسلة ويتكشف. الختم والتحقق أوتوماتيك (ختم كل ساعة وتحقق كل يوم). لو الحالة «السلسلة سليمة» يبقى مفيش تعديل ولا حذف ولا إدخال. لو لسه ما اتحققتش شغّل فحص. تقدر تضبط مدة الاحتفاظ بملفات سجلات الأمان (حد أدنى 180 يوم لسجلات التدقيق و30 يوم لسجلات الأمان). الصفحة للقراءة فقط لو ما عندكش صلاحية التعديل.",
+    "answer_en": "Compliance (/security/compliance) has tamper-evident audit logs, retention, access reviews and compliance checklists. Each audit entry is sealed with the hash of the previous one, so any edit, deletion or insertion in the middle breaks the chain and is detected. Sealing and verification run automatically (hourly seal, daily verify). \"The audit log chain is intact\" means no modification, deletion or insertion was detected; if not verified yet, run a check. You can set how long security log files are kept (minimum 180 days for audit logs and 30 days for security logs). The page is read-only if you lack edit permission.",
+    "questions_ar": [
+      "الامتثال",
+      "سلسله السجلات",
+      "تدقيق السجلات",
+      "هل السجلات اتعدلت",
+      "tamper",
+      "compliance"
+    ],
+    "questions_en": [
+      "compliance page",
+      "audit log chain",
+      "tamper evident logs",
+      "verify audit logs"
+    ],
+    "keywords": [
+      "امتثال",
+      "compliance",
+      "تدقيق",
+      "audit",
+      "hash",
+      "هاش",
+      "سلسله",
+      "chain",
+      "احتفاظ",
+      "retention"
+    ],
+    "links": [
+      {
+        "path": "/security/compliance",
+        "label_ar": "الامتثال",
+        "label_en": "Compliance"
+      }
+    ],
+    "related": [
+      "sec-sessions-logs",
+      "data-retention"
+    ],
+    "priority": 68
+  },
+  {
+    "slug": "sec-detection-rules",
+    "category": "security",
+    "audience": "security_admin,security_officer,admin",
+    "title_ar": "قواعد الكشف التلقائي في الأمان بتشتغل على إيه وبتعمل إيه؟",
+    "title_en": "What do the automatic detection rules cover and do?",
+    "answer_ar": "«الكشف» (/security/detection) فيها قواعد بتراقب: فشل دخول كتير من IP واحد، فشل دخول ضد حساب واحد، محاولات هجوم من IP (SQLi / XSS / traversal)، حشو بيانات الاعتماد (فشل موزّع)، مهام الطابور اللي مستنية كتير، وارتفاع مفاجئ في أخطاء 5xx. وكل قاعدة ممكن ترد تلقائيًا: تحجب الـ IP، أو تنهي كل جلسات الحساب، أو تفتح حادثة تلقائيًا.",
+    "answer_en": "Detection (/security/detection) has rules watching: many failed sign-ins from one IP, failed sign-ins against one account, attack attempts from one IP (SQLi / XSS / traversal), credential stuffing (distributed failed sign-ins), queue jobs waiting too long, and a sudden surge of 5xx errors. Each rule can respond automatically: block the IP, end all sessions of the account, or open an incident automatically.",
+    "questions_ar": [
+      "قواعد الكشف",
+      "الحجب التلقائي",
+      "credential stuffing",
+      "هجوم sql injection",
+      "الرد التلقائي"
+    ],
+    "questions_en": [
+      "detection rules",
+      "automatic blocking",
+      "credential stuffing",
+      "sqli xss detection",
+      "automatic response"
+    ],
+    "keywords": [
+      "كشف",
+      "detection",
+      "قواعد",
+      "rules",
+      "حجب",
+      "block",
+      "sqli",
+      "xss",
+      "credential stuffing",
+      "5xx",
+      "طابور",
+      "queue"
+    ],
+    "links": [
+      {
+        "path": "/security/detection",
+        "label_ar": "الكشف",
+        "label_en": "Detection"
+      }
+    ],
+    "related": [
+      "sec-intrusion-defense",
+      "sec-incidents"
+    ],
+    "priority": 66
+  },
+  {
+    "slug": "sec-escalation",
+    "category": "security",
+    "audience": "security_admin,security_officer,admin",
+    "title_ar": "ازاي أبعت التنبيهات الحرجة لإيميل أو Slack أو تليجرام وأظبط المناوبة؟",
+    "title_en": "How do I send critical alerts to email/Slack/Telegram and set the on-call rota?",
+    "answer_ar": "«التصعيد» (/security/escalation): ابعت الأحداث الحرجة لإيميل أو Slack أو Telegram أو webhook، وأدر جدول المناوبة، وابعت ملخصات أمنية مجدولة.\n1. أضف قناة (Slack webhook مثلًا). الأسرار بتتخزن مشفرة ومبتظهرش تاني، وسيب الخانة فاضية لتحتفظ بالقيمة المحفوظة.\n2. أضف سياسة تحدد مين يتنبه.\n3. حدّد المناوب. لو مفيش مناوب حاليًا السياسات اللي بتنبّه المناوب هتتخطاه.\nمن غير قناة وسياسة، التنبيهات والحوادث بتفضل داخل المنصة. جداول التقارير بتشتغل كل 15 دقيقة. حذف قناة بيشيلها من السياسات والملخصات. القراءة فقط لو ما عندكش صلاحية التعديل.",
+    "answer_en": "Escalation (/security/escalation): send critical events to email, Slack, Telegram or a webhook, manage the on-call rota and send scheduled security digests.\n1. Add a channel (e.g. a Slack webhook). Secrets are stored encrypted and never shown again; leave the field empty to keep the saved value.\n2. Add a policy defining who is notified.\n3. Set who is on call. If nobody is on call, policies that notify the on-call person skip them.\nWithout a channel and policy, alerts and incidents stay inside the platform. Report schedules run every 15 minutes. Deleting a channel removes it from policies and digests. Read-only if you lack edit permission.",
+    "questions_ar": [
+      "تصعيد التنبيهات",
+      "slack للتنبيهات",
+      "المناوب",
+      "webhook الامن",
+      "ارسال التنبيهات الحرجه"
+    ],
+    "questions_en": [
+      "escalation",
+      "send alerts to slack",
+      "on-call rota",
+      "security digest",
+      "critical alert notifications"
+    ],
+    "keywords": [
+      "تصعيد",
+      "escalation",
+      "slack",
+      "telegram",
+      "webhook",
+      "مناوب",
+      "on call",
+      "ملخص",
+      "digest",
+      "قناه",
+      "channel",
+      "سياسه"
+    ],
+    "links": [
+      {
+        "path": "/security/escalation",
+        "label_ar": "التصعيد",
+        "label_en": "Escalation"
+      }
+    ],
+    "related": [
+      "sec-severity-alerts",
+      "sec-incidents"
+    ],
+    "priority": 68
+  },
+  {
+    "slug": "sec-exam-monitoring",
+    "category": "security",
+    "audience": "security_admin,security_officer,admin",
+    "title_ar": "إزاي أراجع نشاط الامتحانات المشبوه في بوابة الأمان؟",
+    "title_en": "How do I review suspicious exam activity in the security portal?",
+    "answer_ar": "«مراقبة الامتحانات» (/security/exam-monitoring) بتجمع أحداث الأمان المسجّلة لكل محاولة امتحان من كل الامتحانات عشان الحالات المشبوهة تبان. فيها بحث بالطالب أو الإيميل أو رقم الطالب أو الامتحان، ورسم لنشاط مشبوه عبر الزمن (أحداث ومخالفات محسوبة يوميًا)، ودرجة موزونة لكل محاولة، وأحداث حسب النوع (الوزن هو مقدار ما يضيفه كل نوع)، وإجابات مقالية متشابهة بين طلاب مختلفين (من فحص التشابه).\nمهم: الإشارات دي جاية من متصفح الطالب ومقصود بيها المراجعة البشرية مش الإثبات؛ انقطاع الاتصال أو شبكة الجامعة المشتركة ممكن يطلّعها.",
+    "answer_en": "Exam monitoring (/security/exam-monitoring) gathers security events recorded for every exam attempt across all exams so suspicious cases stand out. It has search by student, email, student number or exam; a chart of suspicious activity over time (events and counted violations per day); a weighted score per attempt; events by type (the weight is how much each adds); and essay answers that look alike across different students (from the similarity check).\nImportant: these signals come from the student's browser and are meant for human review, not as proof; a dropped connection or a shared campus network can trigger them.",
+    "questions_ar": [
+      "مراقبه الامتحانات",
+      "نشاط مشبوه في الامتحان",
+      "غش الامتحان",
+      "تشابه الاجابات",
+      "exam proctoring review"
+    ],
+    "questions_en": [
+      "exam monitoring portal",
+      "suspicious exam activity",
+      "cheating review",
+      "similar essay answers"
+    ],
+    "keywords": [
+      "مراقبه",
+      "monitoring",
+      "امتحان",
+      "exam",
+      "مشبوه",
+      "suspicious",
+      "غش",
+      "cheating",
+      "تشابه",
+      "similarity",
+      "درجه موزونه"
+    ],
+    "links": [
+      {
+        "path": "/security/exam-monitoring",
+        "label_ar": "مراقبة الامتحانات",
+        "label_en": "Exam monitoring"
+      }
+    ],
+    "related": [
+      "exam-proctoring",
+      "sec-incidents"
+    ],
+    "priority": 70
+  },
+  {
+    "slug": "sec-intrusion-defense",
+    "category": "security",
+    "audience": "security_admin,security_officer,admin",
+    "title_ar": "إيه لوحة الدفاع ضد الاختراق ومعنى تنبيهاتها؟",
+    "title_en": "What is the intrusion defense dashboard and what do its alerts mean?",
+    "answer_ar": "«الدفاع ضد الاختراق» (/security/intrusion-defense) بتجمع في مكان واحد كشف الهجمات ومراقبة السيرفر وإيه اللي عمله الرد التلقائي. التنبيهات الرئيسية: محرك الكشف مقفول (مفيش رد تلقائي هيشتغل)، تنبيهات حرجة أو عالية مفتوحة، نشاط عدائي كتير في آخر 5 دقايق أو في ارتفاع مقارنة بالـ5 اللي قبلها، توقف مأخذ صحة السيرفر، وتنبيهات صحة سيرفر مفتوحة. لو الوضع سليم هتشوف: مفيش تنبيهات حرجة ولا نشاط عدائي غير عادي والسيرفر سليم والرد التلقائي شغال. وبتعرض كمان الحسابات اللي اتقفلت أوتوماتيك.",
+    "answer_en": "Intrusion defense (/security/intrusion-defense) brings attack detection, server watching and what the automatic response did into one place. Main warnings: the detection engine is switched off (no automatic response will run), open critical or high alerts, a lot of hostile activity in the last 5 minutes or surging compared with the previous 5, the server health sampler stopped reporting, and open server health alerts. When all is well you see: no open critical alerts, no unusual hostile activity, server healthy and automatic response on. It also shows accounts locked automatically.",
+    "questions_ar": [
+      "الدفاع ضد الاختراق",
+      "intrusion defense",
+      "محرك الكشف مقفول",
+      "نشاط عدائي",
+      "الحسابات المقفوله اوتوماتيك"
+    ],
+    "questions_en": [
+      "intrusion defense",
+      "detection engine off",
+      "hostile activity surge",
+      "accounts locked automatically"
+    ],
+    "keywords": [
+      "اختراق",
+      "intrusion",
+      "دفاع",
+      "defense",
+      "عدائي",
+      "hostile",
+      "محرك",
+      "engine",
+      "رد تلقائي",
+      "automatic response"
+    ],
+    "links": [
+      {
+        "path": "/security/intrusion-defense",
+        "label_ar": "الدفاع ضد الاختراق",
+        "label_en": "Intrusion defense"
+      }
+    ],
+    "related": [
+      "sec-detection-rules",
+      "sec-server-health",
+      "sec-threat-monitor"
+    ],
+    "priority": 68
+  },
+  {
+    "slug": "sec-investigation",
+    "category": "security",
+    "audience": "security_admin,security_officer,admin",
+    "title_ar": "ازاي أحقق في حساب مشبوه وأقفله أو أعيد ضبطه؟",
+    "title_en": "How do I investigate a suspicious account and lock or reset it?",
+    "answer_ar": "«التحقيق» (/security/investigate): ابحث بالاسم أو الإيميل أو معرّف المستخدم (حرفين على الأقل) وافتح الحساب. بتشوف علامات زي: حساب بصلاحيات عالية من غير MFA، أو MFA مطلوب بالسياسة لكن مش مفعّل، وسجل الدخول، وحسابات تانية دخلت من نفس الـ IP (ممكن شبكة مشتركة أو IP مخترق). الإجراءات (قفل/فتح/إعادة ضبط) لمسؤولي الأمان فقط، ومينفعش تقفل أو تعيد ضبط حسابك أنت. لو سجل الدخول مش متاح فجدوله ناقص في الإعداد.",
+    "answer_en": "Investigation (/security/investigate): search by name, email or user ID (at least 2 characters) and open the account. You see flags such as a privileged account without MFA, or MFA required by policy but not set up, the sign-in history, and other accounts signed in from the same IP (could be a shared network or a compromised IP). Actions (lock/unlock/reset) are for Security Administrators only, and you can't lock or reset your own account. If sign-in history is unavailable, its table is missing in the setup.",
+    "questions_ar": [
+      "اتحقق من حساب",
+      "اقفل حساب مشبوه",
+      "اعاده ضبط حساب",
+      "investigate account",
+      "MFA مش مفعل"
+    ],
+    "questions_en": [
+      "investigate an account",
+      "lock a suspicious account",
+      "reset account",
+      "privileged account without MFA"
+    ],
+    "keywords": [
+      "تحقيق",
+      "investigate",
+      "قفل",
+      "lock",
+      "اعاده ضبط",
+      "reset",
+      "mfa",
+      "حساب مشبوه",
+      "ip"
+    ],
+    "links": [
+      {
+        "path": "/security/investigate",
+        "label_ar": "التحقيق",
+        "label_en": "Investigation"
+      }
+    ],
+    "related": [
+      "sec-incidents",
+      "sec-sessions-logs",
+      "sec-ip-check"
+    ],
+    "priority": 68
+  },
+  {
+    "slug": "sec-server-health",
+    "category": "security",
+    "audience": "security_admin,security_officer,admin",
+    "title_ar": "ازاي أتابع صحة السيرفر (CPU والذاكرة والطابور)؟",
+    "title_en": "How do I monitor server health (CPU, memory, queue)?",
+    "answer_ar": "«صحة السيرفر» (/security/server-health) بتعرض CPU والذاكرة والقرص وقاعدة البيانات وطابور المهام وأخطاء السيرفر، مع تنبيهات لما حاجة ترتفع فجأة. فيها: طلبات انتهت بخطأ سيرفر، أعلى استخدام للقرص عبر الزمن، عدد المهام المنتظرة وعمر أقدمها، وحجم قاعدة البيانات (بيتحدّث كل 5 دقايق). لو شفت «مفيش قياسات» أو «آخر قياس عدّى 3 دقايق» اتأكد إن الـ scheduler شغال كل دقيقة. ولو الطابور بدون بيانات فالـ driver ممكن مبيرجّعش الحجم.",
+    "answer_en": "Server health (/security/server-health) shows CPU, memory, disk, database, job queue and server errors, with alerts when something spikes. It includes requests that ended in a server error, highest disk usage over time, jobs waiting and how long the oldest has waited, and the platform database size (refreshed every 5 minutes). If you see \"No measurements yet\" or \"last measurement is more than 3 minutes old\", make sure the server scheduler runs every minute. If the queue shows no data, the queue driver may not report its size.",
+    "questions_ar": [
+      "صحة السيرفر",
+      "cpu والذاكره",
+      "الطابور واقف",
+      "مفيش قياسات",
+      "server health"
+    ],
+    "questions_en": [
+      "server health",
+      "cpu memory disk",
+      "job queue stuck",
+      "no measurements",
+      "scheduler not running"
+    ],
+    "keywords": [
+      "سيرفر",
+      "server",
+      "cpu",
+      "ذاكره",
+      "memory",
+      "قرص",
+      "disk",
+      "طابور",
+      "queue",
+      "scheduler",
+      "قياسات"
+    ],
+    "links": [
+      {
+        "path": "/security/server-health",
+        "label_ar": "صحة السيرفر",
+        "label_en": "Server health"
+      }
+    ],
+    "related": [
+      "sec-intrusion-defense"
+    ],
+    "priority": 62
+  },
+  {
+    "slug": "sec-threat-monitor",
+    "category": "security",
+    "audience": "security_admin,security_officer,admin",
+    "title_ar": "إيه رصد التهديدات الحي والخريطة؟",
+    "title_en": "What is the live threat monitor and the map?",
+    "answer_ar": "«رصد التهديدات» (/security/threat-monitor) بيعرض تدفق مباشر للنشاط العدائي، ومصدره، واتجاه الهجمات. فيه خريطة عالمية لمصادر التهديد (حسب مدينة الـ IP؛ اسحب للتحريك وكبّر بالسكرول وبدّل الطبقات لقمر صناعي أو شوارع)، ورسم للأحداث عبر الزمن حسب النوع (من ضمنها SSRF وغيره)، وقائمة العناوين المهاجمة. لو الفترة فيها أحداث أكتر من اللي يقدر يجمعه بيعرض الأحدث بس.",
+    "answer_en": "The threat monitor (/security/threat-monitor) shows a live stream of hostile activity, where it comes from and how attacks are trending. It has a world map of threat sources (by the city of the source IP; drag to pan, scroll to zoom, switch layers for satellite or street maps), a chart of events over time by type (including SSRF and more), and a list of attacking addresses. If the period has more events than it can aggregate it shows only the most recent.",
+    "questions_ar": [
+      "رصد التهديدات",
+      "خريطه الهجمات",
+      "live threat",
+      "مصادر الهجمات"
+    ],
+    "questions_en": [
+      "threat monitor",
+      "attack map",
+      "live threats",
+      "sources of attacks"
+    ],
+    "keywords": [
+      "تهديدات",
+      "threat",
+      "خريطه",
+      "map",
+      "هجمات",
+      "attacks",
+      "ssrf",
+      "ip",
+      "مصدر"
+    ],
+    "links": [
+      {
+        "path": "/security/threat-monitor",
+        "label_ar": "رصد التهديدات",
+        "label_en": "Threat monitor"
+      }
+    ],
+    "related": [
+      "sec-intrusion-defense",
+      "sec-detection-rules"
+    ],
+    "priority": 62
+  },
+  {
+    "slug": "admin-content-safety",
+    "category": "admin",
+    "audience": "admin",
+    "title_ar": "ازاي أدير سلامة المحتوى وسجل المحاولات المحظورة؟",
+    "title_en": "How do I manage content safety and the blocked-attempts log?",
+    "answer_ar": "«سلامة المحتوى» (/admin/content-safety): المحتوى غير اللائق أو الحساس بيتحظر في كل المنصة. السجل بيسجّل المحاولات المحظورة (النوع مش النص). تقدر تحذف قيد، أو كل القيود المطابقة للفلتر، أو السجل كله، أو «تسمح» بمحتوى بعينه (الملف/النص ده بس مش الكلمة) فيقدر المستخدم يرفعه تاني. النص وأسماء الملفات والـ GIFs من Giphy بتتفلتر. فحص الصور والفيديو يحتاج مفتاح خدمة فحص (زي نقطة moderation أو Sightengine)، ولو ffmpeg مش موجود الفيديو مبيتفحصش.",
+    "answer_en": "Content safety (/admin/content-safety): inappropriate or sensitive content is blocked everywhere on the platform. The log records blocked attempts (the category, not the text). You can delete one entry, all entries matching the filter, or the entire log, or \"allow\" a specific item (that exact file/text, not the word) so the user can upload it again. Text, file names and Giphy GIFs are filtered. Scanning images and video needs a moderation service key (such as a moderation endpoint or Sightengine), and if ffmpeg is missing videos aren't scanned.",
+    "questions_ar": [
+      "سلامه المحتوى",
+      "المحاولات المحظوره",
+      "اسمح بمحتوى محظور",
+      "فلتر الصور",
+      "content safety admin"
+    ],
+    "questions_en": [
+      "content safety admin",
+      "blocked attempts log",
+      "allow blocked content",
+      "image moderation key",
+      "ffmpeg video scan"
+    ],
+    "keywords": [
+      "سلامه",
+      "safety",
+      "محظور",
+      "blocked",
+      "سجل",
+      "log",
+      "moderation",
+      "ffmpeg",
+      "sightengine",
+      "سماح",
+      "allow"
+    ],
+    "links": [
+      {
+        "path": "/admin/content-safety",
+        "label_ar": "سلامة المحتوى",
+        "label_en": "Content safety"
+      }
+    ],
+    "related": [
+      "content-blocked",
+      "admin-content-appeals"
+    ],
+    "priority": 70
+  },
+  {
+    "slug": "admin-content-appeals",
+    "category": "admin",
+    "audience": "admin",
+    "title_ar": "ازاي أرد على طعون المحتوى؟",
+    "title_en": "How do I reply to content appeals?",
+    "answer_ar": "«طعون المحتوى» (/admin/content-appeals): رسايل ناس محتواهم اتحظر، والردود بتوصلهم كإشعار. اختار رسالة واقرأها ورد. فيه ردود جاهزة: الحظر اتطبّق صح حسب سياسة الاستخدام الآمن (يعدّل الصياغة ويحاول)، أو فهمنا السياق ويعيد الصياغة من غير الكلمة المعلّمة، أو الحظر كان بالغلط وتعتذر وتسمحله يجرّب تاني. وتقدر تقفل المحادثة. ولو الحظر غلط استخدم «اسمح» في سلامة المحتوى.",
+    "answer_en": "Content appeals (/admin/content-appeals): messages from people whose content was blocked; replies reach them as a notification. Select a message, read and reply. There are canned replies: the block was applied correctly under the safe-use policy (rephrase and retry), we understand the context so rephrase avoiding the flagged wording, or it was blocked by mistake so apologise and let them retry. You can close the conversation. If the block was wrong use \"allow\" in Content safety.",
+    "questions_ar": [
+      "طعون المحتوى للادمن",
+      "رد على اعتراض الحظر",
+      "محتوى اتحظر غلط",
+      "admin appeals"
+    ],
+    "questions_en": [
+      "reply to appeals",
+      "content appeals admin",
+      "blocked by mistake reply"
+    ],
+    "keywords": [
+      "طعن",
+      "appeal",
+      "اعتراض",
+      "رد",
+      "reply",
+      "حظر",
+      "block",
+      "محتوى"
+    ],
+    "links": [
+      {
+        "path": "/admin/content-appeals",
+        "label_ar": "طعون المحتوى",
+        "label_en": "Content appeals"
+      }
+    ],
+    "related": [
+      "admin-content-safety",
+      "content-blocked"
+    ],
+    "priority": 64
+  },
+  {
+    "slug": "admin-tenant-features",
+    "category": "admin",
+    "audience": "admin",
+    "title_ar": "ازاي أتحكم في ميزات مساحات العمل (الطلبات والموافقة)؟",
+    "title_en": "How do I control workspace features (requests and approvals)?",
+    "answer_ar": "للعملاء (مساحات العمل): صفحة «الميزات» (/admin/features) بتبدأ بالأساسيات، وتطلب الميزات اللي محتاجها (وتكتب السبب اختياري)، وبتفتح أول ما فريق المنصة يوافق. الصفحة دي لمساحات العملاء؛ على المنصة نفسها كل الميزات متاحة.\nلفريق المنصة: «طلبات ميزات المساحات» (/admin/tenant-features): وافق على اللي تسمح بيه لكل مساحة، وأي حاجة مش موافق عليها تفضل مقفولة. تقدر تكتب ملاحظة تظهر لأدمن المساحة جنب قرارك (مثل «مشمولة في خطتك»)، وتفتح أو تقفل ميزات لمساحة واحدة مباشرة.",
+    "answer_en": "For clients (workspaces): the \"Features\" page (/admin/features) starts with the basics; request the features you need (reason optional) and they open as soon as the platform team approves. This page is for client workspaces; on the platform itself every feature is available.\nFor the platform team: \"Workspace feature requests\" (/admin/tenant-features): approve what each workspace may use, and anything not approved stays closed. You can write a note shown to the workspace admin next to your decision (e.g. \"Included in your plan\"), and open or close features for one workspace directly.",
+    "questions_ar": [
+      "ميزات مساحه العمل",
+      "اطلب ميزه",
+      "طلبات الميزات",
+      "approve workspace feature",
+      "white label features"
+    ],
+    "questions_en": [
+      "workspace features",
+      "request a feature",
+      "approve feature requests",
+      "tenant features"
+    ],
+    "keywords": [
+      "ميزات",
+      "features",
+      "مساحه",
+      "workspace",
+      "tenant",
+      "طلب",
+      "request",
+      "موافقه",
+      "approve",
+      "عميل"
+    ],
+    "links": [
+      {
+        "path": "/admin/features",
+        "label_ar": "الميزات",
+        "label_en": "Features"
+      },
+      {
+        "path": "/admin/tenant-features",
+        "label_ar": "طلبات الميزات",
+        "label_en": "Feature requests"
+      }
+    ],
+    "related": [
+      "workspace-site",
+      "workspace-login"
+    ],
+    "priority": 64
+  },
+  {
+    "slug": "admin-posts-control",
+    "category": "admin",
+    "audience": "admin",
+    "title_ar": "ازاي أتحكم في ترتيب البوستات والموافقة على بوستات الطلاب؟",
+    "title_en": "How do I control post ranking and approval of student posts?",
+    "answer_ar": "«التحكم في البوستات» (/admin/posts-control): إعدادات ترتيب الفيد: كام ساعة لحد ما حداثة البوست تقل للنص، وإزاحة البوستات اللي اتشافت لتحت، وتجنّب كتير من كاتب واحد. وكمان «بوستات الطلاب تستنى الموافقة»، وفيه قايمة الاعتماد (أو «مفيش حاجة مستنية»). بعض ميزات المستندات (زي عرض ملفات الأوفيس) بتحتاج LibreOffice على السيرفر.",
+    "answer_en": "Posts control (/admin/posts-control): feed ranking settings: hours until a post's recency halves, pushing down posts already seen, and avoiding many posts from one author. Also \"Student posts wait for approval\", with an approval queue (or \"Nothing waiting for approval\"). Some document features (like previewing office files) need LibreOffice on the server.",
+    "questions_ar": [
+      "ترتيب البوستات",
+      "موافقه على بوستات الطلاب",
+      "التحكم في الفيد",
+      "posts control"
+    ],
+    "questions_en": [
+      "post ranking",
+      "approve student posts",
+      "feed control",
+      "posts moderation settings"
+    ],
+    "keywords": [
+      "بوستات",
+      "posts",
+      "فيد",
+      "feed",
+      "ترتيب",
+      "ranking",
+      "موافقه",
+      "approval",
+      "libreoffice"
+    ],
+    "links": [
+      {
+        "path": "/admin/posts-control",
+        "label_ar": "التحكم في البوستات",
+        "label_en": "Posts control"
+      }
+    ],
+    "related": [
+      "community-groups",
+      "stories-post"
+    ],
+    "priority": 62
+  },
+  {
+    "slug": "admin-mail-platform",
+    "category": "admin",
+    "audience": "admin",
+    "title_ar": "ازاي أدير بريد المنصة (الوصول والأمان والجامعات)؟",
+    "title_en": "How do I manage platform mail (access, security, universities)?",
+    "answer_ar": "ثلاث صفحات:\n- «وصول البريد» (/admin/mail): مين يستخدم البريد ومين ياخد صندوق ومين يراسل مين، والدومينات المحظورة أو المسموحة.\n- «أمن البريد» (/admin/mail-security): أمن البريد على مستوى المنصة، أو ادخل على جامعة بعينها.\n- «جامعات البريد» (/admin/mail-tenants): كل جامعة لها مستأجر بريد: فعّل الدومينات المعلّقة، أوقف أو استأنف بريد جامعة بالكامل (مع سبب يظهر للجامعة).\nوأدمن الكلية والجامعة عندهم «إدارة البريد» الخاصة بهم.",
+    "answer_en": "Three pages:\n- \"Mail access\" (/admin/mail): who can use mail, who gets a mailbox, who can email whom, and which domains are blocked or allowed.\n- \"Mail security\" (/admin/mail-security): platform-wide mail security, or drill into one university.\n- \"Mail tenants\" (/admin/mail-tenants): every university's mail tenant: activate pending domains, suspend or resume a whole university's mail (with a reason shown to the university).\nFaculty and university admins have their own \"Mail admin\".",
+    "questions_ar": [
+      "ادارة البريد",
+      "ايقاف بريد جامعه",
+      "دومين البريد",
+      "mail admin platform"
+    ],
+    "questions_en": [
+      "manage mail platform",
+      "suspend a university mail",
+      "mail domains",
+      "mail tenants"
+    ],
+    "keywords": [
+      "بريد",
+      "mail",
+      "دومين",
+      "domain",
+      "جامعه",
+      "university",
+      "tenant",
+      "ايقاف",
+      "suspend",
+      "وصول"
+    ],
+    "links": [
+      {
+        "path": "/admin/mail",
+        "label_ar": "وصول البريد",
+        "label_en": "Mail access"
+      },
+      {
+        "path": "/admin/mail-security",
+        "label_ar": "أمن البريد",
+        "label_en": "Mail security"
+      },
+      {
+        "path": "/admin/mail-tenants",
+        "label_ar": "جامعات البريد",
+        "label_en": "Mail tenants"
+      }
+    ],
+    "related": [
+      "mail-access-admin",
+      "email-policy"
+    ],
+    "priority": 64
+  },
+  {
+    "slug": "admin-gif-media",
+    "category": "admin",
+    "audience": "admin",
+    "title_ar": "ازاي أتحكم في الـ GIFs والستيكرز وربط Giphy؟",
+    "title_en": "How do I control GIFs, stickers and the Giphy connection?",
+    "answer_ar": "«وسائط الشات» (/admin/messaging/media): تحكم مين يستخدم GIFs وستيكرز وإيه يظهر، وربط Giphy من غير إعادة نشر. الـ GIFs والترند من Giphy: ألصق مفتاح API هنا (بيتخزن مشفر ومبيظهرش كامل تاني؛ سيب الخانة فاضية للإبقاء على القديم). مفيش مفتاح = تاب GIF بيقول «غير مُعدّ». المفتاح الرئيسي لو اتقفل بيخفي تاب GIF للكل ويمنع الإرسال. وتقدر تسمح بالبحث بالكلمات. التغييرات بتسري فورًا، وفيه رجوع للافتراضي.",
+    "answer_en": "Chat media (/admin/messaging/media): control who can use GIFs and stickers, what shows up, and the Giphy connection without redeploying. GIF search and trending come from Giphy: paste your API key here (stored encrypted and never shown in full again; leave empty to keep the current one). No key means the GIF tab says \"not set up\". The master switch off hides the GIF tab for everyone and blocks sending. You can allow keyword search. Changes apply immediately, and there's a back-to-defaults option.",
+    "questions_ar": [
+      "اعدادات الGIF",
+      "مفتاح giphy",
+      "اقفل الستيكرز",
+      "وسائط الشات",
+      "gif tab not set up"
+    ],
+    "questions_en": [
+      "gif settings",
+      "giphy api key",
+      "turn off stickers",
+      "chat media settings"
+    ],
+    "keywords": [
+      "gif",
+      "giphy",
+      "ستيكر",
+      "sticker",
+      "مفتاح",
+      "api key",
+      "وسائط",
+      "media",
+      "شات"
+    ],
+    "links": [
+      {
+        "path": "/admin/messaging/media",
+        "label_ar": "وسائط الشات",
+        "label_en": "Chat media"
+      }
+    ],
+    "related": [
+      "admin-content-safety",
+      "content-blocked"
+    ],
+    "priority": 60
+  },
+  {
+    "slug": "admin-developer-admin",
+    "category": "admin",
+    "audience": "admin",
+    "title_ar": "ازاي أتحكم في المطورين والتطبيقات في جامعتي؟",
+    "title_en": "How do I control developers and apps in my university?",
+    "answer_ar": "«إدارة المطورين» (/admin/developer-admin) فيها تحكم كامل: السياسة، الأدوار، الإيميلات، استثناءات فردية، التطبيقات، المفاتيح، والـ webhooks. على مستوى المنصة اختار جامعة أو «لا شيء» لضبط السقف العام لكل الجامعات. وعلى مستوى الجامعة (/university/developer-admin) والكلية (/faculty/developer-admin): تحكم مين يقدر يبني وبأي نطاقات وحدود. التطبيقات اللي بتطلب صلاحيات حساسة بتتراجع قبل الموافقة.",
+    "answer_en": "Developer admin (/admin/developer-admin) gives full control: policy, roles, emails, individual exceptions, apps, keys and webhooks. At platform level pick a university, or none to set the platform-wide ceiling for all universities. At university (/university/developer-admin) and faculty (/faculty/developer-admin) level: control who can build, with which scopes and limits. Apps requesting sensitive permissions are reviewed before approval.",
+    "questions_ar": [
+      "ادارة المطورين",
+      "مين يقدر يبني تطبيقات",
+      "سياسه المطورين",
+      "مفاتيح api للمطورين"
+    ],
+    "questions_en": [
+      "developer admin",
+      "who can build apps",
+      "developer policy",
+      "api keys webhooks admin"
+    ],
+    "keywords": [
+      "مطورين",
+      "developers",
+      "تطبيقات",
+      "apps",
+      "مفاتيح",
+      "keys",
+      "webhooks",
+      "سياسه",
+      "نطاقات",
+      "scopes"
+    ],
+    "links": [
+      {
+        "path": "/admin/developer-admin",
+        "label_ar": "إدارة المطورين",
+        "label_en": "Developer admin"
+      }
+    ],
+    "related": [
+      "dev-center-what",
+      "dev-app-review",
+      "third-party-providers"
+    ],
+    "priority": 62
+  },
+  {
+    "slug": "admin-privacy-editor",
+    "category": "admin",
+    "audience": "admin",
+    "title_ar": "ازاي أعدّل نص سياسة الخصوصية العامة؟",
+    "title_en": "How do I edit the public privacy policy text?",
+    "answer_ar": "«سياسة الخصوصية» في الأدمن (/admin/privacy-policy): عدّل كل كلمة في صفحة السياسة العامة من غير كود. لازم يفضل قسم واحد على الأقل، وكل قسم له عنوان، وإيميل التواصل صحيح، ورابط LinkedIn يبدأ بـ https://، وتاريخ التحديث صالح. بعد الحفظ الصفحة العامة بتعرض نصك. وفيه رجوع للنص الافتراضي المدمج. باقي المستندات القانونية في المركز القانوني ليها نسخ وتواريخ في ملفات المحتوى.",
+    "answer_en": "Admin \"Privacy policy\" (/admin/privacy-policy): edit every word of the public policy page without code. At least one section must remain, every section needs a title, the contact email must look right, the LinkedIn link must start with https://, and the update date must be valid. After saving, the public page shows your text. There's a restore to the built-in default text. The other legal documents in the Legal Center have versions and dates in the content files.",
+    "questions_ar": [
+      "تعديل سياسه الخصوصيه",
+      "غير نص الخصوصيه",
+      "ادارة سياسه الخصوصيه"
+    ],
+    "questions_en": [
+      "edit privacy policy",
+      "change privacy text",
+      "admin privacy policy"
+    ],
+    "keywords": [
+      "خصوصيه",
+      "privacy",
+      "تعديل",
+      "edit",
+      "سياسه",
+      "policy",
+      "linkedin"
+    ],
+    "links": [
+      {
+        "path": "/admin/privacy-policy",
+        "label_ar": "تعديل سياسة الخصوصية",
+        "label_en": "Edit privacy policy"
+      }
+    ],
+    "related": [
+      "privacy-policy",
+      "legal-center"
+    ],
+    "priority": 56
+  },
+  {
+    "slug": "da-engagement-insights",
+    "category": "data-analysis",
+    "audience": "data_analyst,admin",
+    "title_ar": "إيه صفحات Engagement وExam insights وProject insights في تحليل البيانات؟",
+    "title_en": "What are the Engagement, Exam insights and Project insights pages?",
+    "answer_ar": "تلات صفحات تحليل عميقة، كلها بتعرض كروت تضغط عليها لتفتح قسمها، وتختار مقياس تشوف حجمه اليومي، وبتقول «لا بيانات لسه» أو «المصدر مش متاح على التنصيب ده» لو مفيش:\n- المشاركة (/data-analysis/engagement): استخدام الفيد والإعلانات والإشعارات والنشاط وتسجيلات الدخول والزيارات والاجتماعات والمكالمات والفورمات (إعجابات وتعليقات ومشاركات وحفظ، وبلاغات الإشراف).\n- رؤى الامتحانات (/data-analysis/exam-insights): الاستهداف، تغييرات الدرجات، تصحيح الذكاء الاصطناعي (ومنها نسبة الاتفاق مع الدرجة النهائية)، المراقبة، مجموعات الأسئلة، المعايير، وتجاوزات الطلاب، وأكتر امتحانات سجلات.\n- رؤى المشاريع (/data-analysis/project-insights): الموافقات والتقييم والفرق والمواعيد والمشرفين وجاهزية AI وبراءات الاختراع وGitHub، وزمن قرار المراجعين. الدرجات فقط — تعليقات المراجعين وأسباب إعادة الفتح مبتظهرش أبدًا.",
+    "answer_en": "Three deep analysis pages; each shows cards you click to open their section, a metric picker for its daily volume, and \"No data for this period yet\" or \"This data source is not available on this installation\" when empty:\n- Engagement (/data-analysis/engagement): feed, announcements, notifications, activity, logins, visits, meetings, calls and forms (likes, comments, shares, saves, and moderation reports).\n- Exam insights (/data-analysis/exam-insights): targeting, grade changes, AI grading (including agreement with the final grade), proctoring, question pools, rubrics and student overrides, and exams with the most records.\n- Project insights (/data-analysis/project-insights): approvals, grading, teams, deadlines, supervisors, AI readiness, patents and GitHub, and how long reviewers take to decide. Scores only — reviewer comments and reopen reasons are never shown.",
+    "questions_ar": [
+      "engagement",
+      "رؤى الامتحانات",
+      "رؤى المشاريع",
+      "تحليل المشاركه",
+      "exam insights",
+      "project insights"
+    ],
+    "questions_en": [
+      "engagement analytics",
+      "exam insights",
+      "project insights",
+      "data source not available"
+    ],
+    "keywords": [
+      "engagement",
+      "مشاركه",
+      "insights",
+      "رؤى",
+      "امتحانات",
+      "مشاريع",
+      "تحليل",
+      "analytics",
+      "ai grading",
+      "proctoring"
+    ],
+    "links": [
+      {
+        "path": "/data-analysis/engagement",
+        "label_ar": "المشاركة",
+        "label_en": "Engagement"
+      },
+      {
+        "path": "/data-analysis/exam-insights",
+        "label_ar": "رؤى الامتحانات",
+        "label_en": "Exam insights"
+      },
+      {
+        "path": "/data-analysis/project-insights",
+        "label_ar": "رؤى المشاريع",
+        "label_en": "Project insights"
+      }
+    ],
+    "related": [
+      "da-overview"
+    ],
+    "priority": 64
+  },
+  {
+    "slug": "uni-feed-reports",
+    "category": "university",
+    "audience": null,
+    "title_ar": "ازاي أراجع بلاغات الطلاب على بوستات جامعتي؟",
+    "title_en": "How do I review student reports on my university feed posts?",
+    "answer_ar": "من «بلاغات الفيد» (/university/feed/reports) بتشوف بلاغات الطلاب على بوستات فيد جامعتك وتراجعها. وبوستات الفيد نفسها من /university/feed.",
+    "answer_en": "From \"Feed reports\" (/university/feed/reports) you see student reports on your university feed posts and review them. The feed itself is at /university/feed.",
+    "questions_ar": [
+      "بلاغات الفيد",
+      "بلاغات الطلاب على البوستات",
+      "مراجعه بلاغات الجامعه"
+    ],
+    "questions_en": [
+      "feed reports",
+      "student reports on posts",
+      "review reports university"
+    ],
+    "keywords": [
+      "بلاغات",
+      "reports",
+      "فيد",
+      "feed",
+      "جامعه",
+      "university",
+      "بوست"
+    ],
+    "links": [
+      {
+        "path": "/university/feed/reports",
+        "label_ar": "بلاغات الفيد",
+        "label_en": "Feed reports"
+      }
+    ],
+    "related": [
+      "uni-announcements",
+      "acceptable-use-enforcement"
+    ],
+    "priority": 54
+  },
+  {
+    "slug": "student-transcript",
+    "category": "student",
+    "audience": null,
+    "title_ar": "فين كشف الدرجات (Transcript) الخاص بالتخرج؟",
+    "title_en": "Where is my graduation transcript?",
+    "answer_ar": "من بوابة الطالب افتح التخرج ثم الكشف (/student/graduation/transcript)، وجنبه الشهادة (/student/graduation/certificate). لو ظهرت «تعذّر العثور على بيانات الطالب» فمعناها إن سجلك لسه مش مكتمل أو مش مربوط بجهتك؛ راجع ربط الجامعة وتواصل مع جهتك.",
+    "answer_en": "From the student portal open Graduation then the transcript (/student/graduation/transcript), with the certificate next to it (/student/graduation/certificate). If it says \"Student data could not be found\" your record isn't complete yet or isn't linked to your institution; check your university link and contact your institution.",
+    "questions_ar": [
+      "كشف الدرجات",
+      "ترانسكربت",
+      "شهاده التخرج فين",
+      "transcript"
+    ],
+    "questions_en": [
+      "graduation transcript",
+      "where is my transcript",
+      "student data could not be found"
+    ],
+    "keywords": [
+      "كشف",
+      "transcript",
+      "درجات",
+      "grades",
+      "تخرج",
+      "graduation",
+      "شهاده",
+      "certificate"
+    ],
+    "links": [
+      {
+        "path": "/student/graduation/transcript",
+        "label_ar": "كشف الدرجات",
+        "label_en": "Transcript"
+      }
+    ],
+    "related": [
+      "graduation-requirements",
+      "link-university"
+    ],
+    "priority": 64
+  },
+  {
+    "slug": "about-founder-page",
+    "category": "platform",
+    "audience": null,
+    "title_ar": "فين صفحة مؤسس المنصة وازاي أبعتله رسالة؟",
+    "title_en": "Where is the founder page and how do I message the founder?",
+    "answer_ar": "صفحة «عن المؤسس» (/about-founder) بتحكي رحلة بناء UIPE، وفيها زر بيفتح إيميل «رسالة لمؤسس UIPE» لو عندك ملاحظات أو أفكار أو مشكلة لقيتها أو رغبة في التعاون. ومنصة UIPE اتأسست سنة 2026 على يد {{founder.name_ar}}. وللأمور القانونية استخدم صفحة التواصل والإشعار القانوني.",
+    "answer_en": "The \"About the founder\" page (/about-founder) tells the journey of building UIPE and has a button that opens an email \"Message to the UIPE founder\" for feedback, ideas, a problem you found or a wish to collaborate. UIPE was founded in 2026 by {{founder.name_en}}. For legal matters use the Contact & Legal Notice page.",
+    "questions_ar": [
+      "مؤسس المنصه",
+      "عن المؤسس",
+      "ابعت رساله للمؤسس",
+      "مين صاحب المنصه",
+      "رحله بناء المنصه"
+    ],
+    "questions_en": [
+      "about the founder",
+      "message the founder",
+      "who founded uipe",
+      "journey of building uipe"
+    ],
+    "keywords": [
+      "مؤسس",
+      "founder",
+      "رساله",
+      "message",
+      "about",
+      "عن",
+      "هيثم",
+      "haitham",
+      "تعاون",
+      "collaborate"
+    ],
+    "links": [
+      {
+        "path": "/about-founder",
+        "label_ar": "عن المؤسس",
+        "label_en": "About the founder"
+      }
+    ],
+    "related": [
+      "who-built-uipe",
+      "contact-team",
+      "contact-legal"
+    ],
+    "priority": 66
+  }
+]

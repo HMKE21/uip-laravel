@@ -1,0 +1,1490 @@
+[
+  {
+    "slug": "deen-what",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "إيه هو قسم الدين (UIPE Deen) وفيه إيه؟",
+    "title_en": "What is UIPE Deen and what does it include?",
+    "answer_ar": "UIPE Deen (قسم الدين) مساحة هادية للقراءة والتعلّم والتأمل جوّه المنصة. بتجمع في تجربة واحدة: المصحف، الاستماع للتلاوات، الأذكار، السبحة، مواقيت الصلاة والقبلة والتقويم الهجري، متتبّع العبادات، الحديث، مكتبة المعرفة (فقه وسيرة وقصص أنبياء وتاريخ)، المكتبة الإسلامية (كتب وسلاسل صوتية وراديو)، المواسم (زكاة وصيام ورمضان وحج وعمرة)، التعلّم (تجويد واختبارات وسؤال يومي)، حلقات العلم (مباشر ومسجّل)، وأداة «سمّع» اللي بتتابع تلاوتك على المصحف.\n\nمفتوح للكل ومجاني ومن غير حساب على /deen، وكمان موجود جوّه كل بوابة (مثلًا /student/deen). الحساب بس مطلوب لأجزاء زي المزامنة بين الأجهزة والحلقات المباشرة والإدارة.\n\nمهم: القسم أداة قراءة وتعلّم، مش مصدر فتاوى ومبيحلش محل سؤال العلماء المؤهلين.",
+    "answer_en": "UIPE Deen is a calm space for reading, learning and reflection inside the platform. It brings together: the Quran, listening to recitations, adhkar, tasbih, prayer times with Qibla and the Hijri calendar, a worship tracker, hadith, a knowledge library (fiqh, seerah, stories of the prophets, history), the Islamic library (books, audio series, radio), seasons guides (zakat, fasting, Ramadan, Hajj and Umrah), learning (tajweed, quizzes, a daily question), study circles (live and recorded), and the \"Recite\" tool that follows your recitation on the Mushaf.\n\nIt is open to everyone, free and without an account at /deen, and also inside every portal (for example /student/deen). An account is only needed for parts like syncing between devices, live circles and management.\n\nImportant: the section is a reading and learning aid. It is not a source of fatwas and doesn't replace asking qualified scholars.",
+    "questions_ar": [
+      "قسم الدين",
+      "ايه هو قسم الدين",
+      "uipe deen",
+      "الدين في المنصه",
+      "فيه ايه في قسم الدين",
+      "قسم القران",
+      "التطبيق الاسلامي",
+      "deen"
+    ],
+    "questions_en": [
+      "what is uipe deen",
+      "what is the deen section",
+      "islamic section",
+      "what does deen include",
+      "quran section on uipe",
+      "religious section"
+    ],
+    "keywords": [
+      "deen",
+      "دين",
+      "الدين",
+      "قسم الدين",
+      "اسلامي",
+      "islamic",
+      "قران",
+      "quran",
+      "اذكار",
+      "adhkar",
+      "مصحف",
+      "uipe deen"
+    ],
+    "links": [
+      {
+        "path": "/deen",
+        "label_ar": "UIPE Deen",
+        "label_en": "UIPE Deen"
+      },
+      {
+        "path": "/deen/quran",
+        "label_ar": "المصحف",
+        "label_en": "Quran"
+      }
+    ],
+    "related": [
+      "deen-access",
+      "deen-sections-map",
+      "deen-not-fatwa",
+      "deen-mission"
+    ],
+    "priority": 97
+  },
+  {
+    "slug": "deen-access",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "هل قسم الدين محتاج حساب؟ وفين ألاقيه؟",
+    "title_en": "Does Deen need an account and where do I find it?",
+    "answer_ar": "لأ، المحتوى (المصحف، الأذكار، المواقيت، الحديث، المعرفة، المكتبة، الحلقات المسجّلة…) مفتوح مجانًا للكل من غير حساب على الرابط /deen.\n\nلو داخل بحسابك هتلاقيه كمان جوّه بوابتك على /<البوابة>/deen، مثلًا /student/deen. وفي الزاوية زر «رجوع لـ UIPE» بيسألك قبل ما يخرجك.\n\nمحتاج حساب مجاني لـ: مزامنة العلامات والإعدادات بين أجهزتك (اختيارية)، والحلقات المباشرة مع المدرّسين، وصفحة إدارة القسم للمراجعين.",
+    "answer_en": "No. The content (Quran, adhkar, prayer times, hadith, knowledge, library, recorded circles…) is open to everyone for free without an account at /deen.\n\nIf you are signed in you also find it inside your portal at /<portal>/deen, for example /student/deen. A \"Back to UIPE\" button in the corner asks before it takes you out.\n\nA free account is needed for: syncing bookmarks and settings between your devices (optional), live circles with teachers, and the section's management page for reviewers.",
+    "questions_ar": [
+      "هل محتاج حساب للقران",
+      "قسم الدين من غير تسجيل",
+      "فين الاقي قسم الدين",
+      "رابط قسم الدين",
+      "ادخل ع الدين ازاي",
+      "deen بدون حساب"
+    ],
+    "questions_en": [
+      "do I need an account for deen",
+      "where is deen",
+      "deen link",
+      "use quran without login",
+      "open deen section",
+      "is deen public"
+    ],
+    "keywords": [
+      "حساب",
+      "account",
+      "تسجيل",
+      "login",
+      "رابط",
+      "link",
+      "مجاني",
+      "free",
+      "public",
+      "مفتوح",
+      "portal",
+      "بوابه"
+    ],
+    "links": [
+      {
+        "path": "/deen",
+        "label_ar": "UIPE Deen",
+        "label_en": "UIPE Deen"
+      }
+    ],
+    "related": [
+      "deen-what",
+      "deen-sync"
+    ],
+    "priority": 86
+  },
+  {
+    "slug": "deen-sections-map",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "إيه أقسام الدين وكل قسم بيعمل إيه؟",
+    "title_en": "What are the Deen sections and what does each do?",
+    "answer_ar": "القائمة الجانبية (على الكمبيوتر ثابتة وتتقفل لشريط أيقونات، وعلى الموبايل قائمة جانبية من زر «المزيد») فيها:\n- الرئيسية: ملخص وآية اليوم وبحث سريع وكروت للأقسام.\n- المصحف: 114 سورة و30 جزء، تفسير وترجمة وعلامات.\n- الاستماع: تلاوات بالسورة وقرّاء متعددين.\n- الأذكار: صباح ومساء ونوم وغيرها مع عدّاد.\n- السبحة: عدّاد رقمي بيفتكر آخر رقم.\n- المواقيت: مواقيت الصلاة والقبلة والتقويم الهجري.\n- العبادات: سجل يومي وأهداف وخطط ختمة وإحصائيات.\n- الحديث: مجموعات بدرجات وتخريج.\n- المعرفة: فقه وسيرة وقصص أنبياء وتاريخ بمصادر.\n- المكتبة: كتب وسلاسل صوتية وراديو.\n- المواسم: زكاة وصيام ورمضان وحج وعمرة.\n- سمّع: متابعة تلاوتك على المصحف واختبار حفظ (لو مفعّلة).\n- التعلم: تجويد ودروس واختبارات وسؤال يومي.\n- الحلقات: حلقات علم مباشرة ومسجّلة.\n- بلاغات: تبلّغ عن خطأ أو شكوى وتتابعها.\n- بحث، العلامات، الإعدادات (تذكيرات، أوفلاين، خصوصية)، الإدارة (للمراجعين)، ورسالتنا.",
+    "answer_en": "The side menu (a fixed bar on desktop that collapses to an icon rail, and a side drawer from \"More\" on phones) has:\n- Home: summary, ayah of the day, quick search and section cards.\n- Quran: 114 surahs and 30 juz, tafsir, translation and bookmarks.\n- Listen: recitations by surah with several reciters.\n- Adhkar: morning, evening, sleep and more, with a counter.\n- Tasbih: a digital counter that remembers where you stopped.\n- Prayer times: times, Qibla and the Hijri calendar.\n- Worship: daily log, goals, Khatma plans and statistics.\n- Hadith: collections with grades and takhrij.\n- Knowledge: fiqh, seerah, stories of the prophets and history, with sources.\n- Library: books, audio series and radio.\n- Seasons: zakat, fasting, Ramadan, Hajj and Umrah.\n- Recite: your recitation followed on the Mushaf and a memorisation test (when enabled).\n- Learn: tajweed, lessons, quizzes and a daily question.\n- Circles: live and recorded study circles.\n- Report: report a mistake or complaint and follow it.\n- Search, Bookmarks, Settings (reminders, offline, privacy), Management (reviewers) and Our mission.",
+    "questions_ar": [
+      "اقسام الدين",
+      "قائمه الدين",
+      "ايه الموجود في الدين",
+      "خريطه قسم الدين",
+      "التابات في الدين",
+      "السايدبار بتاع الدين",
+      "sections"
+    ],
+    "questions_en": [
+      "deen sections",
+      "deen menu",
+      "what tabs are in deen",
+      "list of deen features",
+      "deen sidebar",
+      "where is each feature in deen"
+    ],
+    "keywords": [
+      "اقسام",
+      "sections",
+      "قائمه",
+      "menu",
+      "sidebar",
+      "سايد بار",
+      "tabs",
+      "شريط",
+      "اهم الميزات",
+      "features"
+    ],
+    "links": [
+      {
+        "path": "/deen",
+        "label_ar": "UIPE Deen",
+        "label_en": "UIPE Deen"
+      }
+    ],
+    "related": [
+      "deen-what",
+      "deen-quran-index",
+      "deen-adhkar",
+      "deen-prayer-times",
+      "deen-worship-tracker",
+      "deen-hadith"
+    ],
+    "priority": 88
+  },
+  {
+    "slug": "deen-not-fatwa",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "هل المنصة بتدّي فتاوى؟ وهل أعتمد على إجابات المساعد في الأحكام؟",
+    "title_en": "Does UIPE give fatwas and can I rely on the assistant for rulings?",
+    "answer_ar": "لأ. قسم الدين أداة قراءة وتعلّم مش مصدر فتاوى، ومبيحلش محل سؤال العلماء المؤهلين. أي حاجة في القسم بتظهر زي ما اتراجعت من غير تعديل في النص.\n- مكتبة المعرفة والمواسم بيظهروا بمصادرهم ونطاق الحكم كما هو في الملف المراجع، ولحالتك الخاصة اسأل عالم أو اتبع جهة الفتوى اللي بتثق فيها.\n- أداة «سمّع» بتديك اقتراح مش حكم، وممكن تغلط، ومبتحلش محل المعلّم.\n- ومساعد المنصة (البوت) والـ AI مش بيصدروا فتاوى ولا أحكام شرعية، وإجاباته ممكن تغلط.\n\nلو لقيت خطأ في آية أو حديث أو حكم أو صوت، استخدم صفحة «بلاغات» ومش محتاج حساب.",
+    "answer_en": "No. Deen is a reading and learning aid, not a source of fatwas, and it doesn't replace asking qualified scholars. Everything in the section is shown as it was reviewed, with no changes to the text.\n- The knowledge library and seasons guides show their sources and the scope of each ruling as given in the reviewed file; for your own situation ask a scholar or follow the fatwa body you rely on.\n- The \"Recite\" tool gives a suggestion, not a ruling, can be wrong, and doesn't replace a teacher.\n- The platform assistant (the bot) and AI don't issue fatwas or religious rulings, and their answers can be wrong.\n\nIf you find a mistake in a verse, hadith, ruling or audio, use the Report page; no account needed.",
+    "questions_ar": [
+      "فتوى",
+      "هل المنصه بتفتي",
+      "حكم شرعي",
+      "هل اعتمد على البوت في الاحكام",
+      "الحلال والحرام",
+      "اسال عالم",
+      "ينفع اسال البوت فتوى",
+      "حكم"
+    ],
+    "questions_en": [
+      "fatwa",
+      "does uipe give religious rulings",
+      "can I trust the bot for islamic rulings",
+      "halal haram question",
+      "ask the assistant a fiqh question",
+      "religious advice"
+    ],
+    "keywords": [
+      "فتوى",
+      "fatwa",
+      "حكم",
+      "ruling",
+      "حلال",
+      "halal",
+      "حرام",
+      "haram",
+      "عالم",
+      "scholar",
+      "شيخ",
+      "فقه",
+      "fiqh",
+      "شرعي"
+    ],
+    "links": [
+      {
+        "path": "/deen/complaints",
+        "label_ar": "بلاغات",
+        "label_en": "Report a mistake"
+      },
+      {
+        "path": "/legal/ai-disclaimer",
+        "label_ar": "إخلاء مسؤولية الذكاء الاصطناعي",
+        "label_en": "AI Disclaimer"
+      }
+    ],
+    "related": [
+      "deen-what",
+      "deen-complaints",
+      "ai-disclaimer",
+      "deen-mission"
+    ],
+    "priority": 90
+  },
+  {
+    "slug": "deen-mission",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "إيه رسالة قسم الدين ولماذا اتعمل؟",
+    "title_en": "What is the mission of the Deen section and why was it built?",
+    "answer_ar": "شعار القسم: «العلم نور، والتعلّم رسالة». هو ركن هادئ اختاره اللي عايزه، هدفه تسهيل الوصول للمعرفة الدينية وتنظيمها وجمع المصحف والأذكار والمكتبة الإسلامية ومواقيت الصلاة ومحتوى التعلّم في تجربة واحدة تساعد أي حد عايز يقرأ ويتعلّم ويسمع ويتأمل.\n\nمبادئه: المحتوى بيظهر كما اتراجع من غير تعديل، الخصوصية في الممارسة (سجل عباداتك خاص ومبيتبعتش إلا بموافقة منفصلة)، وإنه أداة تعلّم مش مصدر فتاوى. وهو قسم اختياري ومش بيعبّر عن هوية كل مستخدمي المنصة، والمنصة مفتوحة ومحترمة للجميع. صفحة «رسالتنا» فيها كلمة من مؤسس المنصة، وفيها تبليغ عن خطأ وتتبّع شكوى.",
+    "answer_en": "The section's motto is \"Knowledge is light, and learning is a mission\". It is a calm corner chosen by those who want it, aiming to make religious knowledge easier to reach and better organised, and to bring the Quran, adhkar, the Islamic library, prayer times and learning content together in one experience that helps anyone read, learn, listen and reflect.\n\nIts principles: content is shown as reviewed without changes, privacy in practice (your worship log is private and only sent with a separate consent), and being a learning aid, not a source of fatwas. It is optional, makes no statement about the identity of everyone who uses UIPE, and the platform stays open and respectful to all. The \"Our mission\" page has a word from the platform's founder, plus reporting a mistake and tracking a complaint.",
+    "questions_ar": [
+      "رسالة قسم الدين",
+      "ليه اتعمل قسم الدين",
+      "رسالتنا",
+      "هدف قسم الدين",
+      "العلم نور",
+      "mission"
+    ],
+    "questions_en": [
+      "deen mission",
+      "why was deen built",
+      "our mission",
+      "purpose of the deen section",
+      "about deen section"
+    ],
+    "keywords": [
+      "رساله",
+      "mission",
+      "هدف",
+      "purpose",
+      "علم نور",
+      "knowledge is light",
+      "رسالتنا",
+      "about"
+    ],
+    "links": [
+      {
+        "path": "/deen/mission",
+        "label_ar": "رسالتنا",
+        "label_en": "Our mission"
+      }
+    ],
+    "related": [
+      "deen-what",
+      "deen-not-fatwa"
+    ],
+    "priority": 64
+  },
+  {
+    "slug": "deen-quran-index",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "ازاي أوصل لسورة أو جزء أو صفحة في المصحف؟",
+    "title_en": "How do I find a surah, juz or page in the Quran?",
+    "answer_ar": "افتح «المصحف» وهتلاقي الفهرس: سور، أجزاء، أحزاب، أرباع، أثمان، ركوعات، منازل، وصفحات. اكتب في خانة البحث السريع زي: «سورة ق»، «آية الكرسي»، «جزء 30»، «حزب 12»، «منزل 3»، أو «2:255».\n- 114 سورة و30 جزء.\n- 60 حزب (حزبين في كل جزء)، وكل حزب 4 أرباع، يعني 240 ربع.\n- 480 ثُمن، وبيتبعوا التقسيم المغربي فبعضهم مبيتطابقش مع أرباع مصحف المدينة.\n- 556 ركوع (رواية حفص) متجمعة بالسورة.\n- 7 منازل عشان تختم القرآن في أسبوع.\n- 604 صفحة بتتبع مصحف المدينة، اضغط على رقم الصفحة تفتحها.\nولو بتدوّر على كلمات جوّه الآيات استخدم «بحث في نص الآيات».",
+    "answer_en": "Open \"Quran\" to see the index: surahs, juz, hizb, quarters, eighths, rukus, manzils and pages. Type in the quick search things like \"surah Qaf\", \"Ayat al-Kursi\", \"juz 30\", \"hizb 12\", \"manzil 3\" or \"2:255\".\n- 114 surahs and 30 juz.\n- 60 hizb (2 per juz), each with 4 quarters, so 240 quarters.\n- 480 eighths (thumn), following the Maghrebi division, so some don't coincide with the quarters of the Madinah mushaf.\n- 556 rukus (Hafs), grouped by surah.\n- 7 manzils so the whole Quran can be read in a week.\n- 604 pages following the Madinah Mushaf; tap a page number to open it.\nTo look for words inside the ayahs use \"Search the ayah text\".",
+    "questions_ar": [
+      "ازاي افتح سوره",
+      "افتح جزء",
+      "عايز اروح لصفحه في المصحف",
+      "فهرس المصحف",
+      "كام جزء في القران",
+      "كام حزب",
+      "كام صفحه المصحف",
+      "ازاي اوصل لآيه",
+      "ازاي ادور على سوره"
+    ],
+    "questions_en": [
+      "how to open a surah",
+      "find a juz",
+      "go to a page in the quran",
+      "quran index",
+      "how many pages are in the mushaf",
+      "how many hizb",
+      "jump to an ayah like 2:255",
+      "find ayat al kursi"
+    ],
+    "keywords": [
+      "مصحف",
+      "quran",
+      "سوره",
+      "surah",
+      "جزء",
+      "juz",
+      "حزب",
+      "hizb",
+      "ربع",
+      "ثمن",
+      "ركوع",
+      "منزل",
+      "manzil",
+      "صفحه",
+      "page",
+      "604",
+      "114",
+      "30",
+      "فهرس",
+      "index",
+      "آيه الكرسي"
+    ],
+    "links": [
+      {
+        "path": "/deen/quran",
+        "label_ar": "المصحف",
+        "label_en": "Quran"
+      }
+    ],
+    "related": [
+      "deen-quran-search",
+      "deen-quran-reader",
+      "deen-bookmarks"
+    ],
+    "priority": 90
+  },
+  {
+    "slug": "deen-quran-search",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "ازاي أبحث عن آية بكلماتها؟",
+    "title_en": "How do I search for an ayah by its words?",
+    "answer_ar": "من «بحث» أو «بحث في نص الآيات» اكتب كلمات من الآية، ومش لازم تشكيل. النتايج بتظهر بالتطابق التام الأول، ولو قليلة بتتضاف نتايج قريبة (أخطاء إملائية، كتابات تانية، أو معظم الكلمات). بتظهر أول النتايج بس، فزوّد كلمات لتضييق البحث. ولو عارف الموضع اكتب مثلًا «2:255» في بحث الفهرس. اضغط على النتيجة تفتح الآية في سورتها.",
+    "answer_en": "From \"Search\" or \"Search the ayah text\" type words of the ayah; tashkeel isn't needed. Exact matches come first, and if there are few, close matches are added (typos, other spellings or most of the words). Only the first results are shown, so add more words to narrow it down. If you know the location, type for example \"2:255\" in the index search. Tap a result to open the ayah in its surah.",
+    "questions_ar": [
+      "ابحث عن آيه",
+      "البحث في القران",
+      "مش لاقي الايه",
+      "دور على كلمه في القران",
+      "القران المجيد",
+      "البحث في نص الايات",
+      "مش قادر الاقي ايه"
+    ],
+    "questions_en": [
+      "search the quran",
+      "find an ayah by words",
+      "quran search not working",
+      "search ayah text",
+      "search without tashkeel"
+    ],
+    "keywords": [
+      "بحث",
+      "search",
+      "كلمات",
+      "words",
+      "تشكيل",
+      "tashkeel",
+      "آيه",
+      "ayah",
+      "تطابق",
+      "match"
+    ],
+    "links": [
+      {
+        "path": "/deen/search",
+        "label_ar": "بحث",
+        "label_en": "Search"
+      }
+    ],
+    "related": [
+      "deen-quran-index",
+      "deen-quran-reader"
+    ],
+    "priority": 80
+  },
+  {
+    "slug": "deen-quran-reader",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "إزاي أخصص قراءة المصحف (الخط والخلفية والعرض)؟",
+    "title_en": "How do I customise Quran reading (font, background, width)?",
+    "answer_ar": "من إعدادات القارئ تقدر تختار:\n- طريقة الفتح: «المصحف» صفحة بصفحة (الافتراضي) أو «السورة» كلها في تمرير واحد.\n- المنظر: نص متصل زي المصحف، أو «آية بآية» (صف لكل آية والترجمة تحتها).\n- حجم الخط من 1 لـ 6، ونوع الخط (أميري قرآن، أميري، شهرزاد، نسخ، لطيف…).\n- خلفية القارئ: تلقائي، ورقي، أبيض، سيبيا، أخضر هادئ، رمادي، أزرق ليلي، ليلي، أسود.\n- تباعد الأسطر: مضغوط/عادي/مريح.\n- عرض الصفحة: عادي/متوسط/عريض/كامل، أو شريط حر من 640 لـ 2400 بكسل، والصفحة مبتبقاش أعرض من الشاشة فتفضل متجاوبة (مفيدة على الشاشات الكبيرة).\n- ثيم القسم كله (الألوان بما فيها الاسكرول بار) من زر الثيمات في الأعلى.\nإعداداتك بتتحفظ على جهازك، وبتتزامن مع باقي أجهزتك لو شغّلت المزامنة.",
+    "answer_en": "From the reader settings you can choose:\n- How it opens: \"Mushaf\" page by page (default) or the whole \"Surah\" in one scroll.\n- The look: flowing text like a mushaf, or \"Verse by verse\" (a row per ayah with the translation under it).\n- Font size from 1 to 6 and the Quran font (Amiri Quran, Amiri, Scheherazade, Noto Naskh, Lateef…).\n- Reader background: Auto, Paper, White, Sepia, Soft green, Gray, Dusk blue, Night, Black.\n- Line spacing: Tight/Normal/Relaxed.\n- Page width: Normal/Medium/Wide/Full, or a free slider from 640 to 2400 px; the page never gets wider than the screen so it stays responsive (handy on big screens).\n- The whole section's theme (colours including the scrollbar) from the theme button at the top.\nYour settings are saved on your device and sync to your other devices if you turn sync on.",
+    "questions_ar": [
+      "غير الخط في المصحف",
+      "كبر الخط",
+      "الخلفيه بتاعت المصحف",
+      "عرض الصفحه",
+      "اخلي القران اكبر",
+      "وضع ليلي للمصحف",
+      "تخصيص القراءه",
+      "اضبط القارئ"
+    ],
+    "questions_en": [
+      "change quran font",
+      "increase text size",
+      "reader theme",
+      "page width",
+      "dark mode for quran",
+      "customise reading",
+      "verse by verse view"
+    ],
+    "keywords": [
+      "خط",
+      "font",
+      "حجم",
+      "size",
+      "خلفيه",
+      "background",
+      "عرض",
+      "width",
+      "سيبيا",
+      "sepia",
+      "ليلي",
+      "night",
+      "اعدادات القارئ",
+      "reader settings",
+      "تباعد",
+      "spacing",
+      "amiri"
+    ],
+    "links": [
+      {
+        "path": "/deen/quran",
+        "label_ar": "المصحف",
+        "label_en": "Quran"
+      }
+    ],
+    "related": [
+      "deen-skins",
+      "deen-quran-tafsir",
+      "deen-sync"
+    ],
+    "priority": 84
+  },
+  {
+    "slug": "deen-quran-tafsir",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "ازاي أشوف تفسير أو ترجمة آية؟",
+    "title_en": "How do I see the tafsir or translation of an ayah?",
+    "answer_ar": "وانت بتقرأ اضغط على الآية وهتفتح ورقة سفلية فيها تفسيرها أو ترجمتها (انت اللي تختار وبتتفتكر)، وتبدّل بينهم من جوّه الورقة. من إعدادات القارئ تقدر تفعّل ترجمة تظهر تحت كل آية أو تفسير. المتاح حاليًا: تفسير عربي (التفسير الميسر) وترجمة إنجليزية. لو مفيش تفسير أو ترجمة ظاهرة فمعناه إنها لسه غير متاحة. التفسير والترجمة محتاجين اتصال، ولو حمّلتهم في «الأوفلاين والمزامنة» بيشتغلوا من غير إنترنت.",
+    "answer_en": "While reading, tap the ayah and a bottom sheet opens with its tafsir or translation (your choice, remembered), and you can flip between them inside the sheet. From the reader settings you can also turn on a translation shown under every ayah, or a tafsir. Currently available: an Arabic tafsir (Al-Tafsir Al-Muyassar) and an English translation. If none shows, it isn't available yet. They need a connection, and work offline if you download them in \"Offline & sync\".",
+    "questions_ar": [
+      "تفسير الايه",
+      "ترجمه القران",
+      "التفسير فين",
+      "ازاي اشوف معنى الايه",
+      "القران بالانجليزي",
+      "ترجمه انجليزيه",
+      "التفسير الميسر"
+    ],
+    "questions_en": [
+      "quran tafsir",
+      "translation of the quran",
+      "how to see the meaning of an ayah",
+      "english translation",
+      "tafsir not showing",
+      "tap an ayah"
+    ],
+    "keywords": [
+      "تفسير",
+      "tafsir",
+      "ترجمه",
+      "translation",
+      "معنى",
+      "meaning",
+      "الميسر",
+      "muyassar",
+      "انجليزي",
+      "english",
+      "آيه",
+      "ayah"
+    ],
+    "links": [
+      {
+        "path": "/deen/quran",
+        "label_ar": "المصحف",
+        "label_en": "Quran"
+      }
+    ],
+    "related": [
+      "deen-quran-reader",
+      "deen-offline"
+    ],
+    "priority": 82
+  },
+  {
+    "slug": "deen-bookmarks",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "ازاي أحفظ علامة أو أكمل من حيث وقفت؟",
+    "title_en": "How do I bookmark an ayah or continue where I stopped?",
+    "answer_ar": "اضغط على أي آية وانت بتقرأ ثم زر العلامة (Bookmark). كل علاماتك في صفحة «العلامات»، ولحد 300 علامة. والمصحف بيفتكر آخر موضع قريت منه فبتلاقي زر «كمّل» في الرئيسية. العلامات بتتحفظ على جهازك بس، ولو شغّلت المزامنة هتظهر على باقي أجهزتك. ولو وصلت للحد الأقصى امسح شوية علامات.",
+    "answer_en": "Tap any ayah while reading, then the bookmark button. All your bookmarks are on the \"Bookmarks\" page, up to 300. The Quran remembers the last place you read, so you'll find a \"Continue\" button on Home. Bookmarks are saved on your device only; if you turn sync on they appear on your other devices. If you reach the limit, remove a few.",
+    "questions_ar": [
+      "علامه في المصحف",
+      "احفظ مكان قراءتي",
+      "كمل من حيث وقفت",
+      "العلامات المرجعيه",
+      "مكان اخر قراءه",
+      "بوكمارك",
+      "فين علاماتي"
+    ],
+    "questions_en": [
+      "bookmark an ayah",
+      "continue reading",
+      "where I stopped",
+      "saved ayahs",
+      "my bookmarks",
+      "resume quran reading"
+    ],
+    "keywords": [
+      "علامه",
+      "bookmark",
+      "علامات",
+      "bookmarks",
+      "كمل",
+      "continue",
+      "اخر موضع",
+      "last position",
+      "حفظ",
+      "save",
+      "300"
+    ],
+    "links": [
+      {
+        "path": "/deen/bookmarks",
+        "label_ar": "العلامات",
+        "label_en": "Bookmarks"
+      }
+    ],
+    "related": [
+      "deen-quran-reader",
+      "deen-sync"
+    ],
+    "priority": 80
+  },
+  {
+    "slug": "deen-reading-session",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "إيه هي جلسة القراءة (مؤقت التركيز)؟",
+    "title_en": "What is a reading session (focus timer)?",
+    "answer_ar": "من المصحف تقدر تبدأ «جلسة قراءة»: بتختار مدة، والصفحة بتتفتح واسعة وهادية ومعاها مؤقت شغّال. أو ساعة إيقاف بتعدّ لفوق لحد ما توقفها. الخيارات: تخطيط تركيز (واسع من غير قوايم)، نغمة لما الوقت يخلص، إيقاف التلاوة لما الوقت يخلص، وإخفاء الشريط وانت بتقرأ. كل ده بيفضل على جهازك ومفيش حاجة بتتبعت لأي مكان.",
+    "answer_en": "From the Quran you can start a \"reading session\": pick how long you want to read, and the page opens wide and calm with a timer running. Or use a stopwatch that counts up until you stop it. Options: a focus layout (wide, no menus), a chime when time is up, pausing the recitation when time is up, and hiding the bar while you read. All of it stays on your device and nothing is sent anywhere.",
+    "questions_ar": [
+      "جلسه قراءه",
+      "مؤقت القراءه",
+      "تركيز في القراءه",
+      "تايمر المصحف",
+      "اقرا ٣٠ دقيقه",
+      "ساعه ايقاف"
+    ],
+    "questions_en": [
+      "reading session",
+      "reading timer",
+      "focus mode quran",
+      "stopwatch",
+      "read for 30 minutes"
+    ],
+    "keywords": [
+      "جلسه",
+      "session",
+      "مؤقت",
+      "timer",
+      "تركيز",
+      "focus",
+      "ساعه ايقاف",
+      "stopwatch",
+      "نغمه",
+      "chime"
+    ],
+    "links": [
+      {
+        "path": "/deen/quran",
+        "label_ar": "المصحف",
+        "label_en": "Quran"
+      }
+    ],
+    "related": [
+      "deen-quran-reader",
+      "deen-worship-tracker"
+    ],
+    "priority": 60
+  },
+  {
+    "slug": "deen-listen",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "ازاي أسمع تلاوات وأتحكم في الصوت والتكرار؟",
+    "title_en": "How do I listen to recitations and control playback and repeat?",
+    "answer_ar": "افتح «الاستماع»، اختار قارئ (فيه بحث بالاسم) واضغط تشغيل على أي سورة، وتقدر تفلتر مكي/مدني أو تبحث عن سورة. أو «اسمع من حيث وقفت أقرأ».\nفي مشغّل التلاوة:\n- الآية السابقة/التالية، رجوع/تقديم 10 ثواني.\n- تشغيل متواصل، أو آية بآية (بيقف بعد كل آية وتدوس تشغيل أو التالي).\n- تكرار كل آية، أو تكرار النطاق، أو لا نهائي، والانتقال للسورة التالية.\n- السرعة، والقارئ.\n- تقدر تدوس على سماعة أي آية في المصحف تسمعها، والتكرار هو طريق الحفظ.\nولو حمّلت سور في «الأوفلاين» بتشتغل من غير نت. وبتحتاج اتصال لو مش محمّلة.",
+    "answer_en": "Open \"Listen\", choose a reciter (searchable by name) and press play on any surah; you can filter Meccan/Medinan or find a surah, or choose \"Listen from where I stopped reading\".\nIn the recitation player:\n- Previous/next ayah, back/forward 10 seconds.\n- Continuous playback, or one ayah at a time (stops after each ayah; press play or Next).\n- Repeat each ayah, repeat the range, endless, and continue to the next surah.\n- Speed and reciter.\n- You can press the speaker on any ayah in the reader to hear it; repeating an ayah is how you memorise.\nIf you downloaded surahs in \"Offline\" they play without internet; otherwise a connection is needed.",
+    "questions_ar": [
+      "ازاي اسمع القران",
+      "تلاوات",
+      "اغير القارئ",
+      "كرر الايه",
+      "سرعه التلاوه",
+      "اسمع سوره",
+      "شغل القران",
+      "مشغل التلاوه",
+      "الاستماع"
+    ],
+    "questions_en": [
+      "listen to quran",
+      "recitations",
+      "change reciter",
+      "repeat an ayah",
+      "playback speed",
+      "play a surah",
+      "audio player"
+    ],
+    "keywords": [
+      "استماع",
+      "listen",
+      "تلاوه",
+      "recitation",
+      "قارئ",
+      "reciter",
+      "تكرار",
+      "repeat",
+      "سرعه",
+      "speed",
+      "صوت",
+      "audio",
+      "شغل",
+      "play"
+    ],
+    "links": [
+      {
+        "path": "/deen/listen",
+        "label_ar": "الاستماع",
+        "label_en": "Listen"
+      }
+    ],
+    "related": [
+      "deen-listen-issues",
+      "deen-offline",
+      "deen-recite"
+    ],
+    "priority": 86
+  },
+  {
+    "slug": "deen-listen-issues",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "التلاوة مبتشتغلش أو بتقول غير متاحة، أعمل إيه؟",
+    "title_en": "Recitation doesn't play or says unavailable. What do I do?",
+    "answer_ar": "جرّب:\n- «This recitation is not available right now» أو «تعذّر التسليم»: استنى لحظة وحاول تاني، أو اختار قارئ تاني.\n- «المتصفح منع التشغيل»: دوس زر التشغيل بنفسك (المتصفحات بتمنع التشغيل التلقائي).\n- مفيش اتصال: التلاوات محتاجة اتصال إلا لو نزّلتها من «الأوفلاين» أو الإعدادات.\n- «التلاوات غير متاحة لسه»: المحتوى لسه مستني المراجعة الشرعية.\n- تأكد إن الصوت مش مكتوم على التاب والجهاز.\nولو المشكلة مستمرة بلّغ من صفحة «بلاغات» (صوت غلط أو مقطوع).",
+    "answer_en": "Try:\n- \"This recitation is not available right now\" or \"could not deliver\": wait a moment and retry, or pick another reciter.\n- \"The browser blocked playback\": press play yourself (browsers block autoplay).\n- No connection: recitations need a connection unless you downloaded them from \"Offline\" or Settings.\n- \"Recitations are not available yet\": the content is still waiting for the Sharia review.\n- Check that the tab and device volume aren't muted.\nIf it persists, report it from the \"Report\" page (wrong or cut audio).",
+    "questions_ar": [
+      "التلاوه مش شغاله",
+      "الصوت مش بيشتغل في الدين",
+      "مفيش صوت في القران",
+      "التلاوه غير متاحه",
+      "القران مش بيشغل"
+    ],
+    "questions_en": [
+      "recitation not playing",
+      "no sound in quran",
+      "recitation unavailable",
+      "audio not working deen",
+      "playback blocked"
+    ],
+    "keywords": [
+      "مش شغال",
+      "not playing",
+      "غير متاح",
+      "unavailable",
+      "صوت",
+      "sound",
+      "blocked",
+      "منع",
+      "مفيش صوت",
+      "no sound"
+    ],
+    "links": [
+      {
+        "path": "/deen/complaints",
+        "label_ar": "بلاغات",
+        "label_en": "Report a mistake"
+      }
+    ],
+    "related": [
+      "deen-listen",
+      "deen-complaints",
+      "deen-offline"
+    ],
+    "priority": 72
+  },
+  {
+    "slug": "deen-recite",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "إيه هي أداة «سمّع» وإزاي بتتابع تلاوتي؟",
+    "title_en": "What is the \"Recite\" tool and how does it follow my recitation?",
+    "answer_ar": "«سمّع» بتخليك تتلو بصوتك وتشوف تلاوتك متابَعة على المصحف. دوس «لاقيني فين» واتلو من أي مكان في القرآن، وهي بتسمع وتحدد السورة والآية لوحدها وتفتح الصفحة وتتابعك. أو اختار انت السورة أو الصفحة أو الآية وادوس المايك.\nالألوان: الكلمة بتبقى خضرا لما تطابق النص، ذهبية لما مش متأكدة، وحمرا لما متطابقش. ولو وقفت بتعلّم مكان الوقوف.\nمهم:\n- ده اقتراح مش حكم، والنموذج ممكن يغلط، ومبيحلش محل معلّم.\n- صوتك بيتعالج على جهازك ومبيتبعتش ولا بيتحفظ.\n- محتاج تحميل نموذج التعرف مرة من «الأوفلاين والمزامنة»، والمايك لازم يشتغل (HTTPS ومتصفح حديث) وتسمح بيه للموقع.\n- التاب «سمّع» بيظهر بس لو الميزة مفعّلة.",
+    "answer_en": "The \"Recite\" tool lets you recite aloud and see your recitation followed on the Mushaf. Tap \"find where I am\" and recite from anywhere in the Quran; it listens, finds the surah and ayah by itself, opens the page and follows you. Or pick the surah, page or ayah yourself and tap the microphone.\nColours: a word turns green when it matches the text, gold when it's not sure, and red when it doesn't match. If you stop, it marks where.\nImportant:\n- It's a suggestion, not a ruling; the model can be wrong and doesn't replace a teacher.\n- Your voice is processed on your device and is never sent or saved.\n- You need to download the recognition model once from \"Offline & sync\", and the microphone must work (HTTPS and a modern browser) and be allowed for the site.\n- The \"Recite\" tab only shows when the feature is enabled.",
+    "questions_ar": [
+      "سمع",
+      "اداه سمع",
+      "تتابع تلاوتي",
+      "اقرا واشوف الاخطاء",
+      "تصحيح التلاوه",
+      "التسميع بالصوت",
+      "تسميع القران",
+      "الذكاء الاصطناعي في التلاوه"
+    ],
+    "questions_en": [
+      "recite tool",
+      "recitation tracking",
+      "follow my recitation",
+      "check my recitation",
+      "voice recognition quran",
+      "green gold red words"
+    ],
+    "keywords": [
+      "سمع",
+      "recite",
+      "تسميع",
+      "تلاوه",
+      "recitation",
+      "مايك",
+      "microphone",
+      "اخضر",
+      "اخضر ذهبي احمر",
+      "green",
+      "tracking",
+      "متابعه",
+      "وين اقف"
+    ],
+    "links": [
+      {
+        "path": "/deen/recitation",
+        "label_ar": "سمّع",
+        "label_en": "Recite"
+      }
+    ],
+    "related": [
+      "deen-recite-issues",
+      "deen-hifz",
+      "deen-offline"
+    ],
+    "priority": 88
+  },
+  {
+    "slug": "deen-recite-issues",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "سمّع مبتشتغلش (المايك أو النموذج)، أعمل إيه؟",
+    "title_en": "Recite doesn't work (microphone or model). What do I do?",
+    "answer_ar": "حسب الرسالة:\n- «المايك محظور»: اسمح بالمايك للموقع من إعدادات المتصفح وجرّب تاني.\n- «مفيش مايك» أو «المتصفح مش بيدعم المايك هنا»: محتاج HTTPS ومتصفح حديث وجهاز فيه مايك.\n- «النموذج مش على الجهاز» أو «ملف النموذج تالف» أو «التحميل ناقص»: نزّل النموذج تاني من «الأوفلاين والمزامنة» (يتحقق منه ببصمة).\n- «مقدرتش أحدد مكانك»: اتلو أعلى وأقرب للمايك، أو اختار الموضع بنفسك.\n- «الجهاز بطيء مع النموذج»: التلوين هيتأخر عنك.\n- «التتبع غير متاح دلوقتي»: الميزة مقفولة من الإدارة أو لسه مش منشورة.\nللفحص تقدر تفتح «فحص التلاوة» (صفحة قياس أداء النموذج على جهازك)، ومبتبعتش أي صوت.",
+    "answer_en": "Depending on the message:\n- \"The microphone is blocked\": allow the microphone for the site in browser settings and try again.\n- \"No microphone found\" or \"This browser can't use the microphone here\": it needs HTTPS, a modern browser and a device with a microphone.\n- \"The model is not on this device\", \"saved model file is damaged\" or \"download incomplete\": download the model again from \"Offline & sync\" (it's verified by a fingerprint).\n- \"I could not tell where you are reciting\": recite louder and closer to the microphone, or choose the place yourself.\n- \"This device is slow with the model\": the colouring will lag behind you.\n- \"Recitation tracking is not available right now\": the feature is turned off by the administration or not published yet.\nFor diagnosis you can open \"Recitation check\" (a page that measures the model's performance on your device); no audio is sent.",
+    "questions_ar": [
+      "سمع مش شغاله",
+      "المايك مش شغال في سمع",
+      "نموذج التعرف",
+      "مقدرش يحدد مكاني",
+      "خطا في التتبع",
+      "التلاوه مش بتتلون",
+      "recitation check"
+    ],
+    "questions_en": [
+      "recite not working",
+      "microphone blocked",
+      "model damaged",
+      "recitation tracking unavailable",
+      "cant find where I am",
+      "words not colouring"
+    ],
+    "keywords": [
+      "مايك",
+      "microphone",
+      "نموذج",
+      "model",
+      "محظور",
+      "blocked",
+      "https",
+      "تالف",
+      "damaged",
+      "بطيء",
+      "slow",
+      "فحص",
+      "check"
+    ],
+    "links": [
+      {
+        "path": "/deen/recitation",
+        "label_ar": "سمّع",
+        "label_en": "Recite"
+      },
+      {
+        "path": "/deen/offline",
+        "label_ar": "الأوفلاين والمزامنة",
+        "label_en": "Offline & sync"
+      }
+    ],
+    "related": [
+      "deen-recite",
+      "deen-offline"
+    ],
+    "priority": 74
+  },
+  {
+    "slug": "deen-hifz",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "إيه هو اختبار الحفظ؟ وبيتحفظ فين؟",
+    "title_en": "What is the memorisation test and where are results kept?",
+    "answer_ar": "اتلو من الحفظ وابدأ من أي آية: التطبيق بيحدد مكانك ويخفي النص ويدّي درجة للآية اللي بعدها. بتشوف أنهي آيات ثابتة وأنهي محتاجة مراجعة. النتايج درجة واحدة لكل آية اتختبرت (أفضل درجة وعدد المرات وآخر مرة)، من غير تسجيل ولا نص متعرَّف عليه، وبتتحفظ على جهازك وبتتزامن بس لو شغّلت المزامنة. تقدر تمسح نتايج سورة، ولو المزامنة شغالة هتتمسح من باقي الأجهزة. وده اقتراح مش حكم، ومبيحلش محل معلّم.",
+    "answer_en": "Recite from memory starting from any ayah: the app finds where you are, hides the text and scores that ayah and the ones after it. You see which ayahs are solid and which need review. Results are one score per ayah tested (best, how many times, last), with no recording and no recognised text; they are kept on your device and synced only if you turn sync on. You can forget a surah's results, and with sync on they are forgotten on your other devices too. It's a suggestion, not a ruling, and doesn't replace a teacher.",
+    "questions_ar": [
+      "اختبار الحفظ",
+      "احفظ القران",
+      "راجع حفظي",
+      "اختبر حفظي",
+      "نتايج الحفظ",
+      "hifz",
+      "مراجعه الحفظ"
+    ],
+    "questions_en": [
+      "memorisation test",
+      "test my hifz",
+      "review memorisation",
+      "where are my hifz results",
+      "memorize quran",
+      "hifz score"
+    ],
+    "keywords": [
+      "حفظ",
+      "hifz",
+      "memorisation",
+      "memorization",
+      "اختبار",
+      "test",
+      "مراجعه",
+      "review",
+      "درجه",
+      "score",
+      "نتايج"
+    ],
+    "links": [
+      {
+        "path": "/deen/hifz",
+        "label_ar": "اختبار الحفظ",
+        "label_en": "Memorisation test"
+      }
+    ],
+    "related": [
+      "deen-recite",
+      "deen-privacy"
+    ],
+    "priority": 70
+  },
+  {
+    "slug": "deen-adhkar",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "فين الأذكار وإزاي أستخدم العدّاد؟",
+    "title_en": "Where are the adhkar and how do I use the counter?",
+    "answer_ar": "افتح «الأذكار»: أذكار الصباح والمساء والنوم وغيرها، متقسمة لأقسام (الصلاة، الطهارة والبيت واللباس، الطعام والشراب، السفر والحج والأسواق، الكرب والخوف والحماية، المرض والموت، الأسرة والسلام والمجالس، الطقس والطبيعة، التوبة والحمد والهداية، ومزيد من الأذكار والأدعية). فيه بحث في الأقسام، «وصول سريع»، و«اتعمل النهاردة».\nاضغط على الذكر عشان تعدّه، وبتشوف الفضل، وتنسخ، وتكبّر أو تصغّر الخط، و«ابدأ من جديد». لما تخلص القسم بتظهر رسالة التهنئة. لو مفيش اتصال نزّل الأذكار من الإعدادات > الأوفلاين.",
+    "answer_en": "Open \"Adhkar\": morning, evening, sleep and more, split into categories (prayer; purification, home and clothing; food and drink; travel, Hajj and markets; distress, fear and protection; illness and death; family, greetings and gatherings; weather and nature; repentance, praise and guidance; and more adhkar and duas). There is a category search, \"Quick access\" and \"Done today\".\nTap a dhikr to count it; you can see its virtue, copy it, make the text bigger or smaller, and \"Start over\". When you finish a category a congratulation message appears. If you have no connection, download the adhkar from Settings > Offline.",
+    "questions_ar": [
+      "اذكار الصباح",
+      "اذكار المساء",
+      "فين الاذكار",
+      "اذكار النوم",
+      "عداد الاذكار",
+      "ادعيه",
+      "دعاء السفر",
+      "الاذكار"
+    ],
+    "questions_en": [
+      "morning adhkar",
+      "evening adhkar",
+      "where are the adhkar",
+      "sleep adhkar",
+      "adhkar counter",
+      "dua for travel",
+      "daily adhkar"
+    ],
+    "keywords": [
+      "اذكار",
+      "adhkar",
+      "اذكار الصباح",
+      "اذكار المساء",
+      "نوم",
+      "sleep",
+      "دعاء",
+      "dua",
+      "ادعيه",
+      "عداد",
+      "counter",
+      "morning",
+      "evening"
+    ],
+    "links": [
+      {
+        "path": "/deen/adhkar",
+        "label_ar": "الأذكار",
+        "label_en": "Adhkar"
+      }
+    ],
+    "related": [
+      "deen-tasbih",
+      "deen-reminders",
+      "deen-offline"
+    ],
+    "priority": 86
+  },
+  {
+    "slug": "deen-tasbih",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "إزاي أستخدم السبحة الرقمية؟",
+    "title_en": "How do I use the digital tasbih?",
+    "answer_ar": "«السبحة» عدّاد رقمي بيفتكر فين وقفت. عدّ أي حاجة تحبها، وبتتنبّه لما تكمل الهدف وتقدر تكمل عدّ بعده. تقدر تصفّر العدّاد (بيسألك الأول). العدّ بيتحفظ على جهازك وبيتبعك لباقي أجهزتك لو شغّلت المزامنة. ولو مفيش اتصال نزّل الأدوات من «الأوفلاين».",
+    "answer_en": "The \"Tasbih\" is a digital counter that remembers where you stopped. Count anything you like; you're notified when you reach the target and can keep counting. You can reset the counter (it asks first). The count is saved on your device and follows you to your other devices if you turn sync on. With no connection, download the tools from \"Offline\".",
+    "questions_ar": [
+      "السبحه",
+      "عداد التسبيح",
+      "سبحه الكترونيه",
+      "تسبيح",
+      "كيف اصفر السبحه",
+      "السبحه بتفتكر"
+    ],
+    "questions_en": [
+      "tasbih",
+      "digital rosary",
+      "tasbih counter",
+      "reset tasbih",
+      "count dhikr"
+    ],
+    "keywords": [
+      "سبحه",
+      "tasbih",
+      "تسبيح",
+      "عداد",
+      "counter",
+      "صفر",
+      "reset",
+      "هدف",
+      "target"
+    ],
+    "links": [
+      {
+        "path": "/deen/tasbih",
+        "label_ar": "السبحة",
+        "label_en": "Tasbih"
+      }
+    ],
+    "related": [
+      "deen-adhkar",
+      "deen-sync"
+    ],
+    "priority": 66
+  },
+  {
+    "slug": "deen-prayer-times",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "ازاي أعرف مواقيت الصلاة والقبلة والتاريخ الهجري؟",
+    "title_en": "How do I get prayer times, Qibla and the Hijri date?",
+    "answer_ar": "من «المواقيت»: مواقيت الصلاة والقبلة والتقويم الهجري بتتحسب على جهازك. حدّد موقعك (GPS أو اختار مدينة أو اكتب خط الطول والعرض)، وموقعك بيفضل على جهازك ومش بيتبعت للسيرفر ولا يتزامن، وفيه «انسَ موقعي».\n- ضبط دقيق بالدقايق لكل صلاة، وطريقة الحساب وقاعدة العصر وتعديل التاريخ الهجري من إعدادات الحساب.\n- في خطوط العرض العالية بعض المواقيت متتحسبش: اختار قاعدة «خط عرض مرتفع».\n- المواقيت محسوبة مش رسمية، وجدول مسجدك المحلي له الأولوية.\n- تذكير قبل كل صلاة.\n- القبلة: بزاوية، أو بوصلة الموبايل (سيب الموبايل مسطّح بعيد عن المعادن، وحرّكه على شكل 8 لو الإبرة بتتحرك). لو البوصلة مش متاحة استخدم الزاوية مع بوصلة فعلية.\n- لو الموقع بعيد عن منطقتك الزمنية قد تتزاح المواقيت لأنها بتتحسب بمنطقة جهازك.",
+    "answer_en": "From \"Prayer times\": prayer times, Qibla and the Hijri calendar are calculated on your device. Set your location (GPS, pick a city, or enter latitude and longitude); your location stays on your device, is never sent to the server or synced, and there's \"Forget my location\".\n- Fine-tune each prayer by minutes; calculation method, Asr rule and Hijri date adjustment are in the calculation settings.\n- At high latitudes some times can't be calculated: pick a \"high latitude\" rule.\n- Times are calculated, not official; your local mosque's timetable takes precedence.\n- Get a reminder before each prayer.\n- Qibla: by angle, or with the phone compass (hold the phone flat and away from metal; move it in a figure eight if the needle drifts). If no compass is available use the angle with a physical compass.\n- If the place is far from your device time zone the times may shift because they're computed in your device time zone.",
+    "questions_ar": [
+      "مواقيت الصلاه",
+      "القبله",
+      "التاريخ الهجري",
+      "امتى الاذان",
+      "اتجاه القبله",
+      "وقت الفجر",
+      "تقويم هجري",
+      "مواقيت الصلاه غلط"
+    ],
+    "questions_en": [
+      "prayer times",
+      "qibla",
+      "hijri date",
+      "adhan time",
+      "qibla compass",
+      "fajr time",
+      "hijri calendar",
+      "prayer times wrong"
+    ],
+    "keywords": [
+      "مواقيت",
+      "prayer times",
+      "صلاه",
+      "prayer",
+      "قبله",
+      "qibla",
+      "هجري",
+      "hijri",
+      "اذان",
+      "adhan",
+      "بوصله",
+      "compass",
+      "موقع",
+      "location",
+      "فجر",
+      "fajr"
+    ],
+    "links": [
+      {
+        "path": "/deen/prayer",
+        "label_ar": "المواقيت",
+        "label_en": "Prayer times"
+      }
+    ],
+    "related": [
+      "deen-prayer-issues",
+      "deen-reminders",
+      "deen-privacy"
+    ],
+    "priority": 90
+  },
+  {
+    "slug": "deen-prayer-issues",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "مواقيت الصلاة مختلفة عن مسجدي أو الموقع مش شغال",
+    "title_en": "Prayer times differ from my mosque or location isn't working",
+    "answer_ar": "- المواقيت محسوبة على جهازك وليست رسمية، وجدول مسجدك له الأولوية. غيّر «طريقة الحساب» و«قاعدة العصر» أو اضبط الدقايق لكل صلاة لتطابق جهتك.\n- «تم رفض الموقع» أو «مقدرتش أحدد موقعك»: اسمح بالموقع من إعدادات المتصفح/التطبيق، أو اختار مدينة، أو اكتب إحداثيات (خط العرض بين -90 و90 والطول بين -180 و180).\n- لو الموقع بعيد عن منطقة جهازك الزمنية، المواقيت ممكن تتزاح.\n- «بعض المواقيت متتحسبش عند خط العرض ده»: اختار قاعدة «خط عرض مرتفع».\n- تأكد من توقيت وتاريخ جهازك.",
+    "answer_en": "- Times are calculated on your device and aren't official; your mosque's timetable takes precedence. Change the \"calculation method\" and \"Asr rule\" or fine-tune minutes per prayer to match your authority.\n- \"Location access was denied\" or \"Could not get your location\": allow location in browser/app settings, pick a city, or enter coordinates (latitude between -90 and 90, longitude between -180 and 180).\n- If the place is far from your device time zone, times may shift.\n- \"Some times cannot be calculated at this latitude\": pick a \"high latitude\" rule.\n- Check your device's time and date.",
+    "questions_ar": [
+      "المواقيت غلط",
+      "الاذان مختلف",
+      "الموقع مش شغال في المواقيت",
+      "فرق الصلاه عن المسجد",
+      "طريقه الحساب",
+      "العصر بدري"
+    ],
+    "questions_en": [
+      "prayer times are wrong",
+      "different from mosque",
+      "location not working prayer",
+      "change calculation method",
+      "asr time wrong"
+    ],
+    "keywords": [
+      "غلط",
+      "wrong",
+      "فرق",
+      "difference",
+      "طريقه الحساب",
+      "method",
+      "عصر",
+      "asr",
+      "موقع",
+      "location",
+      "خط عرض",
+      "latitude"
+    ],
+    "links": [
+      {
+        "path": "/deen/prayer",
+        "label_ar": "المواقيت",
+        "label_en": "Prayer times"
+      }
+    ],
+    "related": [
+      "deen-prayer-times"
+    ],
+    "priority": 72
+  },
+  {
+    "slug": "deen-worship-tracker",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "إيه هو متتبّع العبادات (السجل والأهداف والختمة)؟",
+    "title_en": "What is the worship tracker (log, goals, Khatma)?",
+    "answer_ar": "«العبادات» فيها:\n- تاب «النهارده»: سجل يومي لعباداتك (قيام، صيام، صدقة، أذكار بعد الصلاة وغيرها). أضف أو أخفِ البنود حسب ما بتتابع. لما تكمل كل اللي بتتابعه بتظهر رسالة التهنئة.\n- الأهداف: أسبوعية بتجري من السبت للجمعة، والتقدم بيجي من اللي بتسجّله في «النهارده». فيه أهداف مقترحة أو اعمل هدفك.\n- الختمة: خطة بتوزّع القرآن على أيامك، وبتقولك هتخلص تقريبًا امتى، وتقدر تضيف أو تشيل صفحات قريتها. تقدر تبدأ من أول يوم رمضان (تاريخ هجري تقريبي).\n- الإحصائيات والمحطات: بتتحسب على جهازك من سجلك بس ومبتتجمعش في أي مكان.\n- تذكير يومي لتسجيل عباداتك.\nسجل عباداتك خاص تمامًا: بيفضل على جهازك، ولو فعّلت المزامنة (بموافقة منفصلة) بيتزامن مشفّر ومحدش يشوفه حتى الإدارة.",
+    "answer_en": "\"Worship\" has:\n- A \"Today\" tab: a daily log of your worship (qiyam, fasting, charity, adhkar after prayer and more). Add or hide items as you track. When you complete everything you track a congratulation message appears.\n- Goals: weekly goals run Saturday to Friday, and progress comes from what you log in Today. There are suggested goals or make your own.\n- Khatma: a plan that splits the Quran over your days, tells you roughly when you'll finish, and lets you add or remove pages you've already read. It can start on the first day of Ramadan (approximate Hijri date).\n- Statistics and milestones: calculated on your device from your own log and never collected anywhere.\n- A daily reminder to log your worship.\nYour worship log is fully private: it stays on your device, and if you turn on sync (with a separate consent) it syncs encrypted and nobody can see it, administrators included.",
+    "questions_ar": [
+      "متتبع العبادات",
+      "سجل العبادات",
+      "خطه ختمه",
+      "ختم القران",
+      "اهداف العبادات",
+      "اتابع صلاتي وصيامي",
+      "تتبع القيام",
+      "احصائيات العبادات",
+      "ختمه في رمضان"
+    ],
+    "questions_en": [
+      "worship tracker",
+      "daily worship log",
+      "khatma plan",
+      "finish the quran in a month",
+      "worship goals",
+      "track my fasting",
+      "worship statistics"
+    ],
+    "keywords": [
+      "عبادات",
+      "worship",
+      "ختمه",
+      "khatma",
+      "سجل",
+      "log",
+      "اهداف",
+      "goals",
+      "احصائيات",
+      "stats",
+      "قيام",
+      "qiyam",
+      "صيام",
+      "fasting",
+      "تتبع",
+      "tracker"
+    ],
+    "links": [
+      {
+        "path": "/deen/worship",
+        "label_ar": "العبادات",
+        "label_en": "Worship"
+      }
+    ],
+    "related": [
+      "deen-worship-privacy",
+      "deen-reminders",
+      "deen-sync"
+    ],
+    "priority": 86
+  },
+  {
+    "slug": "deen-worship-privacy",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "هل حد يقدر يشوف سجل عباداتي؟",
+    "title_en": "Can anyone see my worship log?",
+    "answer_ar": "لأ. سجل العبادات والأهداف وخطط الختمة خاص ومبيتبعتش للسيرفر إلا لو أعطيت موافقة منفصلة على المزامنة، وساعتها بيتزامن مشفّر بين أجهزتك ومحدش يقدر يشوفه، حتى الإدارة. والإحصائيات بتتحسب على جهازك وبس. تقدر في صفحة «الخصوصية» تشوف المخزَّن وتنزّله وتحذفه.",
+    "answer_en": "No. The worship log, goals and Khatma plans are private and aren't sent to the server unless you give a separate consent to sync; then they sync encrypted between your devices and nobody can see them, administrators included. Statistics are calculated on your device only. On the \"Privacy\" page you can see what's stored, download it and delete it.",
+    "questions_ar": [
+      "حد يشوف عباداتي",
+      "سجل العبادات خاص",
+      "خصوصيه العبادات",
+      "الادمن يشوف صلاتي"
+    ],
+    "questions_en": [
+      "can anyone see my worship",
+      "is my worship log private",
+      "can admins see my worship data",
+      "worship privacy"
+    ],
+    "keywords": [
+      "خصوصيه",
+      "privacy",
+      "خاص",
+      "private",
+      "مشفر",
+      "encrypted",
+      "ادمن",
+      "admin",
+      "عبادات"
+    ],
+    "links": [
+      {
+        "path": "/deen/privacy",
+        "label_ar": "الخصوصية",
+        "label_en": "Privacy"
+      }
+    ],
+    "related": [
+      "deen-worship-tracker",
+      "deen-privacy"
+    ],
+    "priority": 70
+  },
+  {
+    "slug": "deen-reminders",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "ازاي أظبط تذكيرات الأذكار والصلاة والعبادات؟",
+    "title_en": "How do I set up reminders for adhkar, prayer and worship?",
+    "answer_ar": "من «الإعدادات > التذكيرات»: إشعارات محلية على جهازك. شغّل اللي عايزه (أذكار، قبل كل صلاة، تسجيل العبادات…) أو أنشئ تذكيرات مخصصة (فيه حد أقصى). التذكير اللي بيعتمد على الصلاة محتاج تضبط موقعك في «المواقيت».\n- في المتصفح التذكيرات بتظهر وانت فاتح الصفحة بس، أما تطبيق الموبايل فبيوصّلها حتى لو مقفول.\n- لو الإشعارات محظورة اسمح بيها من إعدادات الجهاز.\n- فيه زر اختبار، وخيار تشغيل صوت مع كل تذكير (والصفحة مفتوحة).\n- «الإدارة قفلتها»: معناها المسؤول أوقفها.\n- حذف كل التذكيرات بيمسحها من باقي أجهزتك لو المزامنة شغالة.",
+    "answer_en": "From \"Settings > Reminders\": local notifications on your device. Turn on the ones you want (adhkar, before each prayer, logging worship…) or create custom reminders (there's a limit). A prayer-based reminder needs your location set in \"Prayer times\".\n- In the browser reminders only appear while the page is open; the mobile app delivers them even when closed.\n- If notifications are blocked, allow them in device settings.\n- There's a test button and an option to play a real sound with each reminder (while the page is open).\n- \"The administrator turned them off\" means an admin disabled them.\n- Deleting all reminders removes them from your other devices too if sync is on.",
+    "questions_ar": [
+      "تذكير الاذكار",
+      "تذكير الصلاه",
+      "الاشعارات مش بتيجي",
+      "تنبيه الاذان",
+      "ظبط التذكيرات",
+      "تذكير قبل الصلاه",
+      "اشعارات الدين"
+    ],
+    "questions_en": [
+      "adhkar reminder",
+      "prayer reminder",
+      "reminders not working deen",
+      "set reminders",
+      "notifications blocked",
+      "remind me before prayer"
+    ],
+    "keywords": [
+      "تذكير",
+      "reminder",
+      "تنبيه",
+      "alert",
+      "اشعارات",
+      "notifications",
+      "محظور",
+      "blocked",
+      "صوت",
+      "sound",
+      "موبايل",
+      "mobile"
+    ],
+    "links": [
+      {
+        "path": "/deen/reminders",
+        "label_ar": "التذكيرات",
+        "label_en": "Reminders"
+      }
+    ],
+    "related": [
+      "deen-prayer-times",
+      "deen-notifications",
+      "push-notifications"
+    ],
+    "priority": 80
+  },
+  {
+    "slug": "deen-watch-mode",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "هل قسم الدين بيشتغل على الساعة الذكية؟",
+    "title_en": "Does Deen work on a smartwatch?",
+    "answer_ar": "أيوه، على الشاشات الصغيرة جدًا (حتى 260 بكسل عرض) أو لما تضيف ?watch=1 للرابط بيتحوّل القسم لتخطيط الساعة: شريط علوي وشريط أيقونات عائم، وقائمة أقسام، وآية اليوم وكمّل وشورتكتس (الأذكار، السبحة، المواقيت، العبادات، الحديث…)، والمصحف وفهرسه مصمّمين للساعة بآية في كل شاشة وإعدادات بملء الشاشة، والأشرطة بتتنحى وانت بتقرأ.",
+    "answer_en": "Yes. On very small screens (up to 260 px wide) or when you add ?watch=1 to the link, the section switches to a watch layout: a top bar and a floating icon dock, a sections menu, ayah of the day, Continue and shortcuts (adhkar, tasbih, prayer times, worship, hadith…); the Quran and its index are designed for the watch with one ayah per screen and full-screen settings, and the bars step aside while you read.",
+    "questions_ar": [
+      "الساعه الذكيه",
+      "ساعه ابل",
+      "ساعه سامسونج",
+      "قسم الدين على الساعه",
+      "watch mode",
+      "واجهه الساعه"
+    ],
+    "questions_en": [
+      "smartwatch",
+      "apple watch",
+      "deen on watch",
+      "watch layout",
+      "watch mode"
+    ],
+    "keywords": [
+      "ساعه",
+      "watch",
+      "smartwatch",
+      "ساعه ذكيه",
+      "watch=1",
+      "260"
+    ],
+    "links": [
+      {
+        "path": "/deen",
+        "label_ar": "UIPE Deen",
+        "label_en": "UIPE Deen"
+      }
+    ],
+    "related": [
+      "deen-sections-map"
+    ],
+    "priority": 50
+  },
+  {
+    "slug": "deen-skins",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "ازاي أغير ألوان قسم الدين (الثيمات)؟",
+    "title_en": "How do I change the Deen section colours (themes)?",
+    "answer_ar": "من زر الثيمات (لوحة الألوان) في أعلى القسم تختار مباشرة، أو زر الشمس/القمر بيمشي على الثيمات بالترتيب. المتاح: تلقائي (حسب التطبيق)، أزرق المحيط، بنفسجي ملكي، وردي، رمال الصحراء، أزرق الليل، عنابي ليلي، وأسود كامل. لون الثيم بيتطبّق في كل مكان بما فيه الاسكرول بار وأي لوحات إعدادات. وده منفصل عن «خلفية القارئ» اللي بتخص صفحة المصحف.",
+    "answer_en": "From the theme button (palette) at the top of the section you pick directly, or the sun/moon button steps through the themes in order. Available: Auto (follow app), Ocean, Royal purple, Rose, Desert sand, Midnight blue, Ruby night and Pure black. The theme colour applies everywhere, including the scrollbar and settings panels. This is separate from the \"reader background\" which is for the Quran page.",
+    "questions_ar": [
+      "ثيم الدين",
+      "غير الالوان في الدين",
+      "الوضع الليلي في الدين",
+      "لون السكرول بار",
+      "الوان القسم",
+      "dark mode deen"
+    ],
+    "questions_en": [
+      "deen theme",
+      "change colours",
+      "dark mode deen",
+      "pure black theme",
+      "skin picker"
+    ],
+    "keywords": [
+      "ثيم",
+      "theme",
+      "لون",
+      "colour",
+      "color",
+      "skin",
+      "وضع ليلي",
+      "dark",
+      "amoled",
+      "اسود",
+      "اسود كامل",
+      "محيط",
+      "ocean"
+    ],
+    "links": [
+      {
+        "path": "/deen",
+        "label_ar": "UIPE Deen",
+        "label_en": "UIPE Deen"
+      }
+    ],
+    "related": [
+      "deen-quran-reader"
+    ],
+    "priority": 62
+  },
+  {
+    "slug": "deen-offline",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "ازاي أستخدم قسم الدين من غير إنترنت؟ (أوفلاين ومزامنة)",
+    "title_en": "How do I use Deen without internet? (Offline & sync)",
+    "answer_ar": "من «الإعدادات > أوفلاين ومزامنة» تنزّل محتوى للقراءة من غير نت:\n- المصحف والتفسير والترجمة، الأذكار والأدوات، مجموعات الحديث، أقسام المعرفة، أدلة المواسم، الدروس والاختبارات، كتب المكتبة النصية (الصوت والراديو بيشتغلوا من سيرفراتهم)، تلاوات سور، ونموذج التعرف لأداة «سمّع».\n- التلاوات الأخيرة بتتحفظ فترة قصيرة على جهازك عشان التكرار ميستهلكش نت، وبتتنضّف لوحدها.\n- كل تحميل بيتحقق منه ببصمة؛ لو مش مطابق بيتلغى ويتعاد.\n- لو مصدر اتوقف من المراجعة بيتشال من الأجهزة.\n- مفيش اتصال والبحث بيشتغل بس على اللي نزّلته.\nتقدر كمان تفعّل المزامنة لتتبع علاماتك وإعداداتك أجهزتك.",
+    "answer_en": "From \"Settings > Offline & sync\" you download content to read without internet:\n- The Quran, tafsir and translation, adhkar and tools, hadith collections, knowledge sections, seasons guides, lessons and quizzes, the library's text books (audio and radio play from their own servers), surah recitations, and the recognition model for the \"Recite\" tool.\n- Recent recitations are kept briefly on your device so repeating them doesn't use internet again, and they clean themselves.\n- Every download is verified by a fingerprint; if it doesn't match it's discarded and retried.\n- If a source is suspended by the review, it's removed from devices.\n- With no connection, search works only on what you downloaded.\nYou can also turn on sync to keep your bookmarks and settings in step across devices.",
+    "questions_ar": [
+      "اوفلاين",
+      "من غير نت",
+      "نزل المصحف",
+      "تحميل المحتوى",
+      "القران بدون انترنت",
+      "اشتغل من غير اتصال",
+      "download quran",
+      "نزل الاذكار"
+    ],
+    "questions_en": [
+      "offline",
+      "use without internet",
+      "download the quran",
+      "download content",
+      "no connection deen",
+      "offline mode"
+    ],
+    "keywords": [
+      "اوفلاين",
+      "offline",
+      "تحميل",
+      "download",
+      "من غير نت",
+      "without internet",
+      "بصمه",
+      "fingerprint",
+      "بدون انترنت",
+      "مزامنه",
+      "sync"
+    ],
+    "links": [
+      {
+        "path": "/deen/offline",
+        "label_ar": "أوفلاين ومزامنة",
+        "label_en": "Offline & sync"
+      }
+    ],
+    "related": [
+      "deen-sync",
+      "deen-recite-issues",
+      "deen-listen"
+    ],
+    "priority": 82
+  },
+  {
+    "slug": "deen-sync",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "إزاي أزامن علاماتي وإعداداتي بين أجهزتي؟",
+    "title_en": "How do I sync my bookmarks and settings across devices?",
+    "answer_ar": "المزامنة اختيارية ومحتاجة حساب، وبتتفعّل من «أوفلاين ومزامنة». بعد التفعيل بتتزامن العلامات وآخر موضع وإعدادات القراءة والتذكيرات والسبحة والمفضلات ونتايج اختبار الحفظ، وسجل العبادات بموافقة منفصلة ومشفّر. التغييرات بتترفع لما ترجع أونلاين. فيه حد لعدد العناصر المتزامنة على السيرفر (لو وصلت له امسح علامات). ولو اتقفلت المزامنة من جهاز تاني بيظهر لك. من غير تفعيل السيرفر مبيخزّنش حاجة عنك.",
+    "answer_en": "Sync is optional and needs an account; you turn it on from \"Offline & sync\". After that bookmarks, last position, reading settings, reminders, tasbih, favourites and memorisation results sync, and the worship log with a separate consent and encrypted. Changes upload when you're back online. There's a limit on synced items on the server (remove bookmarks if you hit it), and you're told if sync was turned off from another device. Without turning it on, the server stores nothing about you.",
+    "questions_ar": [
+      "مزامنه",
+      "الاجهزه",
+      "علاماتي مش ظاهره على الموبايل",
+      "sync deen",
+      "ازاي اشغل المزامنه",
+      "اجهزتي متزامنه",
+      "السيرفر مخزن ايه"
+    ],
+    "questions_en": [
+      "sync",
+      "sync across devices",
+      "bookmarks not on my phone",
+      "turn on sync",
+      "server stores",
+      "limit of synced items"
+    ],
+    "keywords": [
+      "مزامنه",
+      "sync",
+      "اجهزه",
+      "devices",
+      "حد",
+      "limit",
+      "علامات",
+      "bookmarks",
+      "تشفير",
+      "encrypted"
+    ],
+    "links": [
+      {
+        "path": "/deen/offline",
+        "label_ar": "أوفلاين ومزامنة",
+        "label_en": "Offline & sync"
+      }
+    ],
+    "related": [
+      "deen-offline",
+      "deen-privacy"
+    ],
+    "priority": 74
+  },
+  {
+    "slug": "deen-privacy",
+    "category": "deen",
+    "audience": null,
+    "title_ar": "إيه المخزَّن عني في قسم الدين وإزاي أنزّله أو أحذفه؟",
+    "title_en": "What does Deen store about me and how do I export or delete it?",
+    "answer_ar": "صفحة «الخصوصية» (من الإعدادات) بتوريك المخزَّن وتنزّله أو تحذفه:\n- العلامات وآخر موضع قراءة.\n- مفضلات المكتبة وأماكن وقوفك في كتاب أو سلسلة صوتية (سجل قراءة/استماع مبيسيبش الجهاز إلا لو المزامنة شغالة).\n- تذكيراتك (متجدولة على جهازك بس).\n- سجل العبادات والأهداف والختمة (خاص، يتزامن بموافقة منفصلة).\n- تتبع التلاوة: اختيار الصرامة بس. صوتك بيتعالج على الجهاز ولا بيتخزن ولا بيتبعت، والنتايج مبتتحفظش.\n- نتايج اختبار الحفظ: درجة لكل آية (أفضل، عدد المرات، آخر مرة)، من غير تسجيل ولا نص.\n- محتوى القرآن المحمّل ونموذج التعرف (عام مش شخصي).\n- على السيرفر: لو مش داخل بحساب، لا شيء. ولو داخل ومزامنة مقفولة، لا شيء أيضًا.\nتقدر تنزّل ملف بالمخزَّن على جهازك (ومعاه نسخة السيرفر لو المزامنة شغالة وأونلاين) أو تحذف. لو مفيش اتصال والحذف مش هيتم، حاول وانت أونلاين.",
+    "answer_en": "The \"Privacy\" page (from Settings) shows what is stored, lets you download it or delete it:\n- Bookmarks and last reading position.\n- Library favourites and where you stopped in a book or audio series (a reading/listening history that never leaves the device unless sync is on).\n- Your reminders (scheduled by this device only).\n- Worship log, goals and Khatma plans (private, synced only with a separate consent).\n- Recitation tracking: only your strictness choice. Your voice is processed on the device and never stored or sent, and recognition results aren't kept.\n- Memorisation test results: one score per ayah (best, how many times, last), no recording and no text.\n- Downloaded Quran content and the recognition model (public, not personal).\n- On the server: nothing if you're not signed in; nothing either if you're signed in but sync is off.\nYou can download a file of what's on your device (plus the server copy if sync is on and you're online) or delete it. If there's no connection and deletion didn't happen, try again online.",
+    "questions_ar": [
+      "خصوصيه قسم الدين",
+      "ايه بيتخزن عني في الدين",
+      "احذف بياناتي من الدين",
+      "نزل بياناتي",
+      "صوتي بيتسجل",
+      "هل صوتي بيتبعت",
+      "الخصوصيه في سمع"
+    ],
+    "questions_en": [
+      "deen privacy",
+      "what does deen store",
+      "delete my deen data",
+      "export my data deen",
+      "is my voice recorded",
+      "is my voice sent to server"
+    ],
+    "keywords": [
+      "خصوصيه",
+      "privacy",
+      "مخزن",
+      "stored",
+      "حذف",
+      "delete",
+      "تنزيل",
+      "export",
+      "صوتي",
+      "voice",
+      "بيانات",
+      "data"
+    ],
+    "links": [
+      {
+        "path": "/deen/privacy",
+        "label_ar": "الخصوصية",
+        "label_en": "Privacy"
+      }
+    ],
+    "related": [
+      "deen-sync",
+      "deen-recite",
+      "deen-worship-privacy",
+      "privacy-policy"
+    ],
+    "priority": 80
+  }
+]
