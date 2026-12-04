@@ -879,22 +879,67 @@ class IdCardService
         return ['fee_status' => $f->status, 'fee_balance' => round($bal / 100, 2), 'fee_due_at' => $f->due_at ? Carbon::parse($f->due_at, 'UTC')->toIso8601String() : null];
     }
 
-    /** تحقق يدوي: الموظف/الحارس يكتب رقم الكارت (IDC-2026-000004) أو الكود/اللينك اللي في الـ QR. */
+    /**
+     * تحقق يدوي بأي من: كود/لينك الـ QR، رقم الكارت (IDC-2026-000004)، الرقم الجامعي، أو الاسم (٣ كلمات على الأقل).
+     * الكارت/الـ QR بيرجّع كارت واحد؛ الرقم الجامعي والاسم بيرجّعوا قايمة (أقصى ٥) بحالة كارت كل طالب.
+     */
     public function verifyManual(string $code, string $l): array
     {
-        $code = trim($code);
+        $code = trim(preg_replace('/\s+/u', ' ', $code));
+        if ($code === '') {
+            return $this->fail($l, 'اكتب الاسم الثلاثي أو الرقم الجامعي أو رقم الكارت.', 'Enter the full name, university ID or card number.', 422);
+        }
         if (preg_match('~([0-9a-f]{32})~i', $code, $m)) {
             return $this->verify(strtolower($m[1]), $l);
         }
-        $serial = strtoupper(preg_replace('/\s+/', '', $code));
-        if (!preg_match('/^IDC-\d{4}-\d{6}$/', $serial)) {
-            return $this->fail($l, 'رقم الكارت غير صحيح. الشكل: IDC-2026-000004', 'Invalid card number. Expected format: IDC-2026-000004', 422);
+        if (preg_match('/^I?DC[\s\-_]*(\d{4})[\s\-_]*(\d{6})$/i', $code, $m) || preg_match('/^(\d{4})[\-_](\d{6})$/', $code, $m)) {
+            $serial = sprintf('IDC-%s-%s', $m[1], $m[2]);
+            $token = DB::table('student_id_cards')->where('serial', $serial)->value('qr_token');
+            return $token ? $this->verify($token, $l) : $this->fail($l, 'الكارت غير موجود.', 'Card not found.', 404);
         }
-        $token = DB::table('student_id_cards')->where('serial', $serial)->value('qr_token');
-        if (!$token) {
-            return $this->fail($l, 'الكارت غير موجود.', 'Card not found.', 404);
+        if (preg_match('/^\d{4,20}$/', $code)) {
+            return $this->lookupStudents('number', $code, $l);
         }
-        return $this->verify($token, $l);
+        // اسم: نشيل التشكيل والتطويل ونطلب ٣ كلمات على الأقل عشان محدش يستخدمها لتصفّح أسماء الطلبة.
+        $name = trim(preg_replace('/[\x{064B}-\x{065F}\x{0640}]/u', '', $code));
+        if (count(array_filter(explode(' ', $name))) < 3 || mb_strlen($name) > 120) {
+            return $this->fail($l, 'اكتب الاسم الثلاثي كامل، أو الرقم الجامعي، أو رقم الكارت (IDC-2026-000004).', 'Enter the full three-part name, the university ID, or the card number (IDC-2026-000004).', 422);
+        }
+        return $this->lookupStudents('name', $name, $l);
+    }
+
+    private function lookupStudents(string $by, string $q, string $l): array
+    {
+        $b = DB::table('students as s')->join('users as u', 'u.id', '=', 's.user_id')
+            ->leftJoin('faculties as fc', 'fc.id', '=', 's.faculty_id')
+            ->leftJoin('universities as un', 'un.id', '=', 's.university_id');
+        if ($by === 'number') {
+            $b->where('s.student_number', $q);
+        } else {
+            $like = addcslashes($q, '%_\\') . '%';
+            $b->where(fn ($w) => $w->where('u.full_name', 'like', $like)->orWhere('u.name_ar', 'like', $like)->orWhere('u.name_en', 'like', $like));
+        }
+        $rows = $b->orderBy('u.full_name')->limit(6)->get(['s.id', 's.student_number', 'u.full_name', 'u.name_ar', 'u.name_en',
+            'fc.name_ar as fac_ar', 'fc.name_en as fac_en', 'un.official_name_ar as uni_ar', 'un.official_name_en as uni_en']);
+        if ($rows->isEmpty()) {
+            return $this->fail($l, 'مفيش طالب مطابق. راجع الاسم أو الرقم الجامعي.', 'No matching student. Check the name or university ID.', 404);
+        }
+        $mask = fn ($n) => $n ? (mb_strlen($n) > 4 ? str_repeat('•', mb_strlen($n) - 3) . mb_substr($n, -3) : $n) : null;
+        $today = gmdate('Y-m-d');
+        $out = [];
+        foreach ($rows->take(5) as $r) {
+            $c = DB::table('student_id_cards')->where('student_id', $r->id)->whereIn('status', ['printed', 'void'])
+                ->orderByRaw("status = 'printed' desc")->orderByDesc('id')->first(['serial', 'status', 'valid_until']);
+            $state = !$c ? 'none' : ($c->status === 'void' ? 'void' : (($c->valid_until && $c->valid_until < $today) ? 'expired' : 'valid'));
+            $out[] = [
+                'state' => $state, 'serial' => $c->serial ?? null, 'valid_until' => $c->valid_until ?? null,
+                'name' => $this->nameOf((object) ['full_name' => $r->full_name, 'name_ar' => $r->name_ar, 'name_en' => $r->name_en], $l),
+                'student_number' => $mask($r->student_number),
+                'faculty' => $this->ar($l) ? ($r->fac_ar ?: $r->fac_en) : ($r->fac_en ?: $r->fac_ar),
+                'university' => $this->ar($l) ? ($r->uni_ar ?: $r->uni_en) : ($r->uni_en ?: $r->uni_ar),
+            ];
+        }
+        return $this->ok(['mode' => 'list', 'results' => $out, 'more' => $rows->count() > 5]);
     }
 
     /** تحقق عام من الـ QR: بيرجّع بيانات محدودة (اسم + كلية + صلاحية) من غير صورة ولا إيميل. */

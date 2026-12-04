@@ -2716,7 +2716,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/verify-certificate', [PublicApiController::class, 'verifyCertificate']);
         // تحقق من كارت الهوية عن طريق الـ QR المطبوع عليه — بيانات محدودة (اسم/كلية/صلاحية) من غير صورة أو إيميل.
         // تحقق يدوي برقم الكارت (IDC-…) أو الكود — throttle أضيق عشان محدش يخمّن أرقام متسلسلة.
-        Route::get('/id-card', [IdCardApiController::class, 'verifyManual'])->middleware('throttle:15,1');
+        Route::get('/id-card', [IdCardApiController::class, 'verifyManual'])->middleware('throttle:12,1');
         Route::get('/id-card/{token}', [IdCardApiController::class, 'verify'])->where('token', '[0-9a-f]{32}')->middleware('throttle:60,1');
         // رابط مشاركة ملف/مجلد من "جهازي" — من غير تسجيل دخول؛ الصلاحية = معرفة الـ token (راجع DriveShareService).
         Route::prefix('drive-share/{token}')->where(['token' => '[A-Za-z0-9]{8,64}'])->middleware('throttle:120,1')->group(function () {
