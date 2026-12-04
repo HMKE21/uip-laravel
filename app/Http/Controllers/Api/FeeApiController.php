@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * /api/v1/fees — المصاريف: بنود الرسوم وإصدارها (جامعة/كلية)، سجل المستحقات، الدفعات، وإيصالات PDF، وصفحة الطالب.
+ * /api/v1/fees — المصاريف: بنود الرسوم (ثابت/بالساعة) وإصدارها (جامعة/كلية) + معاينة + إعادة حساب، الخصومات، طرق الدفع، سجل المستحقات، الدفعات، وإيصالات PDF، وصفحة الطالب.
  */
 class FeeApiController extends Controller
 {
@@ -108,7 +108,16 @@ class FeeApiController extends Controller
 
     private function itemRules(): array
     {
-        return ['name' => 'required|string|max:160', 'kind' => 'nullable|in:tuition,registration,service,other', 'amount' => 'required|numeric|min:0.01|max:10000000', 'due_on' => 'nullable|date'];
+        return [
+            'name' => 'required|string|max:160', 'kind' => 'nullable|in:tuition,registration,service,other',
+            'pricing_mode' => 'nullable|in:fixed,per_credit', 'amount' => 'nullable|numeric|min:0|max:10000000',
+            'per_credit_amount' => 'nullable|numeric|min:0|max:1000000', 'min_hours' => 'nullable|integer|min:0|max:60', 'max_hours' => 'nullable|integer|min:0|max:60',
+            'due_on' => 'nullable|date', 'due_at' => 'nullable|date', 'faculty_id' => 'nullable|integer', 'department_id' => 'nullable|integer', 'academic_year' => 'nullable|integer|min:1|max:8',
+            'description' => 'nullable|string|max:2000', 'apply_discounts' => 'nullable|boolean',
+            'late_type' => 'nullable|in:none,fixed,percent,per_day,per_week', 'late_value' => 'nullable|numeric|min:0|max:10000000', 'late_cap' => 'nullable|numeric|min:0|max:10000000',
+            'grace_days' => 'nullable|integer|min:0|max:60', 'remind_days' => 'nullable|integer|min:0|max:30', 'send_email' => 'nullable|boolean',
+            'method_ids' => 'nullable|array|max:50', 'method_ids.*' => 'integer',
+        ];
     }
 
     public function createItem(Request $request)
@@ -132,6 +141,106 @@ class FeeApiController extends Controller
         return $this->with($request, fn ($s, $l) => $this->fees->deleteItem($s, (int) $id, $l));
     }
 
+    public function options(Request $request)
+    {
+        return $this->with($request, fn ($s, $l) => $this->fees->options($s, $l));
+    }
+
+    public function preview(Request $request, $id)
+    {
+        return $this->with($request, fn ($s, $l) => $this->fees->preview($s, (int) $id, $l));
+    }
+
+    public function recalculate(Request $request, $id)
+    {
+        return $this->with($request, fn ($s, $l) => $this->fees->recalculate($s, (int) $id, $l));
+    }
+
+    // ---- طرق الدفع
+    private function methodRules(): array
+    {
+        return ['label' => 'required|string|max:120', 'kind' => 'nullable|in:bank_transfer,instapay,wallet,cash,card,other', 'account_name' => 'nullable|string|max:160',
+            'account_number' => 'nullable|string|max:120', 'instructions' => 'nullable|string|max:2000', 'active' => 'nullable|boolean', 'sort_order' => 'nullable|integer|min:0|max:1000'];
+    }
+
+    public function methods(Request $request)
+    {
+        return $this->with($request, fn ($s, $l) => $this->fees->methods($s, $l));
+    }
+
+    public function createMethod(Request $request)
+    {
+        if ($e = $this->check($request, $this->methodRules())) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->fees->saveMethod($s, null, $request->all(), $l));
+    }
+
+    public function updateMethod(Request $request, $id)
+    {
+        if ($e = $this->check($request, $this->methodRules())) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->fees->saveMethod($s, (int) $id, $request->all(), $l));
+    }
+
+    public function deleteMethod(Request $request, $id)
+    {
+        return $this->with($request, fn ($s, $l) => $this->fees->deleteMethod($s, (int) $id, $l));
+    }
+
+    // ---- الخصومات
+    private function discountRules(): array
+    {
+        return ['name' => 'required|string|max:160', 'type' => 'nullable|in:percent,fixed', 'value' => 'required|numeric|min:0.01|max:10000000',
+            'applies_kind' => 'nullable|in:tuition,registration,service,other', 'condition' => 'nullable|in:none,min_gpa,academic_year,department,manual',
+            'condition_value' => 'nullable|string|max:40', 'department_id' => 'nullable|integer', 'active' => 'nullable|boolean'];
+    }
+
+    public function discounts(Request $request)
+    {
+        return $this->with($request, fn ($s, $l) => $this->fees->discounts($s, $l));
+    }
+
+    public function createDiscount(Request $request)
+    {
+        if ($e = $this->check($request, $this->discountRules())) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->fees->saveDiscount($s, null, $request->all(), $l));
+    }
+
+    public function updateDiscount(Request $request, $id)
+    {
+        if ($e = $this->check($request, $this->discountRules())) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->fees->saveDiscount($s, (int) $id, $request->all(), $l));
+    }
+
+    public function deleteDiscount(Request $request, $id)
+    {
+        return $this->with($request, fn ($s, $l) => $this->fees->deleteDiscount($s, (int) $id, $l));
+    }
+
+    public function discountStudents(Request $request, $id)
+    {
+        return $this->with($request, fn ($s, $l) => $this->fees->discountStudents($s, (int) $id, $l));
+    }
+
+    public function grantDiscount(Request $request, $id)
+    {
+        if ($e = $this->check($request, ['numbers' => 'required|string|max:20000'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->fees->grantDiscount($s, (int) $id, (string) $request->input('numbers'), $l));
+    }
+
+    public function revokeDiscount(Request $request, $id, $sid)
+    {
+        return $this->with($request, fn ($s, $l) => $this->fees->revokeDiscount($s, (int) $id, (int) $sid, $l));
+    }
+
     public function issue(Request $request, $id)
     {
         return $this->with($request, fn ($s, $l) => $this->fees->issue($s, (int) $id, $l));
@@ -139,7 +248,7 @@ class FeeApiController extends Controller
 
     public function ledger(Request $request)
     {
-        return $this->with($request, fn ($s, $l) => $this->fees->ledger($s, $request->only(['status', 'item_id', 'q', 'overdue']), $l));
+        return $this->with($request, fn ($s, $l) => $this->fees->ledger($s, $request->only(['status', 'item_id', 'q', 'overdue', 'faculty_id', 'department_id']), $l));
     }
 
     public function record(Request $request, $id)

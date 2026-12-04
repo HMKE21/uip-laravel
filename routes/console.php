@@ -124,6 +124,9 @@ Schedule::command('reports:run-due')->everyFifteenMinutes()->withoutOverlapping(
 // (بديل الـ crontab المنفصل: `30 3 * * * cd /var/www/uipe && php artisan lexicon:sync`. اختار واحد بس، التكرار مش بيضر لأن نفس الإصدار = no-op.)
 Schedule::command('lexicon:sync')->dailyAt('03:20')->withoutOverlapping()->when(fn () => !empty(config('content_safety.remote.urls')));
 
+// المصاريف: غرامات التأخير + إيميل التذكير/التأخير على المنصة الأم كل 5 دقايق (وعلى كل عميل معزول في بلوك tenants:run تحت).
+Schedule::command('fees:process')->everyFiveMinutes()->withoutOverlapping();
+
 /*
  * ─── العملاء المعزولين (Multi-tenancy — الخطوة 5) ─────────────────────────────────────────────────────────────
  * الأوامر اللي فوق بتشتغل على قاعدة المنصة الأم بس. كل أمر بيشتغل على بيانات (جدول) لازم يتشغّل كمان على كل عميل:
@@ -131,6 +134,7 @@ Schedule::command('lexicon:sync')->dailyAt('03:20')->withoutOverlapping()->when(
  * مش متكررين هنا (خاصين بالمنصة بس): mail:update-disposable-domains · lexicon:sync · dev:maintenance (جداول dev_* عند العميل فاضية).
  */
 Schedule::command('tenants:run', ['exams:notify-upcoming', '--feature=exams'])->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('tenants:run', ['fees:process', '--feature=academic'])->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('tenants:run', ['notifications:send-emails'])->everyMinute()->withoutOverlapping();
 Schedule::command('tenants:run', ['projects:send-deadline-reminders', '--feature=academic'])->hourly()->withoutOverlapping();
 Schedule::command('tenants:run', ['messaging:purge-trash', '--feature=messaging'])->dailyAt('03:30')->withoutOverlapping();

@@ -7,6 +7,7 @@ use App\Services\Export\PdfWriter;
 use Illuminate\Support\Facades\DB;
 
 /**
+ * (محرك المصاريف الموسّع: تسعير بالساعة + خصومات + غرامات + طرق دفع + إيميلات — شوف FeePricingService / FeeMailer.)
  * المصاريف: بنود رسوم (جامعة/كلية) ← تتصدر لكل طلاب النطاق ← الطالب يبعت إخطار دفع (مرجع تحويل) ← الإدارة تأكّد/ترفض
  * أو تسجّل دفعة مباشرة ← إيصال PDF لكل دفعة مؤكَّدة. المبالغ بتتحسب بالقروش (int) لتفادي أخطاء الـ float.
  * `$scope` هو نفس مصفوفة CourseApiController::scope().
@@ -14,10 +15,14 @@ use Illuminate\Support\Facades\DB;
 class FeeService
 {
     public const KINDS = ['tuition', 'registration', 'service', 'other'];
-    public const METHODS = ['cash', 'bank_transfer', 'card', 'other'];
+    public const METHODS = ['cash', 'bank_transfer', 'instapay', 'wallet', 'card', 'other'];
+    public const METHOD_KINDS = ['bank_transfer', 'instapay', 'wallet', 'cash', 'card', 'other'];
 
-    public function __construct(private NotificationService $notifications)
-    {
+    public function __construct(
+        private NotificationService $notifications,
+        private FeePricingService $pricing,
+        private FeeMailer $mailer
+    ) {
     }
 
     private function ar(string $l): bool
@@ -74,16 +79,61 @@ class FeeService
         DB::table('student_fees')->where('id', $studentFeeId)->update(['paid_amount' => $this->money($paid), 'status' => $status, 'updated_at' => now()]);
     }
 
-    private function presentFee(object $f, string $l): array
+    /** سطور تفصيل المبلغ مترجمة. @param array<int,int> $ids @return array<int,array> fee_id => lines */
+    private function linesMap(array $ids, string $l): array
+    {
+        if (!$ids) {
+            return [];
+        }
+        $ar = $this->ar($l);
+        $out = [];
+        foreach (DB::table('fee_lines')->whereIn('student_fee_id', $ids)->orderBy('id')->get() as $ln) {
+            $m = $ln->meta ? json_decode($ln->meta, true) : [];
+            $label = match ($ln->kind) {
+                'base' => ($m['part'] ?? '') === 'credit'
+                    ? ($ar ? "{$m['hours']} ساعة × {$m['rate']}" : "{$m['hours']} credit hours × {$m['rate']}")
+                    : ($ar ? 'الرسوم الأساسية' : 'Base fee'),
+                'discount' => $ln->label ?: ($ar ? 'خصم' : 'Discount'),
+                'penalty' => $ar ? 'غرامة تأخير' : 'Late fee',
+                default => $ln->label ?: ($ar ? 'تعديل' : 'Adjustment'),
+            };
+            $out[(int) $ln->student_fee_id][] = ['kind' => $ln->kind, 'label' => $label, 'amount' => (float) $ln->amount];
+        }
+        return $out;
+    }
+
+    private function utcStr(?string $s): ?string
+    {
+        return $s ? gmdate('Y-m-d H:i:s', strtotime($s . ' UTC')) : null;
+    }
+
+    private function presentFee(object $f, string $l, ?array $lines = null): array
     {
         $balance = max(0, $this->cents($f->amount) - $this->cents($f->paid_amount));
-        $overdue = in_array($f->status, ['unpaid', 'partial'], true) && $f->due_on && $f->due_on < date('Y-m-d');
+        $ts = $this->pricing->dueTs((object) ['f_due_at' => $f->due_at ?? null, 'due_at' => $f->item_due_at ?? null, 'due_on' => $f->due_on]);
+        $open = in_array($f->status, ['unpaid', 'partial'], true);
+        $overdue = $open && $ts && $ts < time();
+        $late = ($f->late_type ?? 'none') !== 'none' && (float) ($f->late_value ?? 0) > 0
+            ? ['type' => $f->late_type, 'value' => (float) $f->late_value, 'cap' => $f->late_cap !== null ? (float) $f->late_cap : null, 'grace_days' => (int) $f->grace_days]
+            : null;
+        $penalty = 0.0;
+        foreach (($lines ?? []) as $ln) {
+            if ($ln['kind'] === 'penalty') {
+                $penalty += $ln['amount'];
+            }
+        }
         return [
             'id' => (int) $f->id, 'item_id' => (int) $f->fee_item_id, 'name' => $f->item_name, 'kind' => $f->item_kind, 'currency' => $f->currency,
             'amount' => (float) $f->amount, 'paid' => (float) $f->paid_amount, 'balance' => $f->status === 'waived' ? 0.0 : $this->money($balance),
-            'due_on' => $f->due_on, 'status' => $f->status, 'overdue' => $overdue, 'waive_note' => $f->waive_note,
+            'due_on' => $f->due_on, 'due_at' => $ts ? gmdate('Y-m-d H:i:s', $ts) : null, 'status' => $f->status, 'overdue' => $overdue, 'waive_note' => $f->waive_note,
+            'description' => $f->item_description ?? null, 'hours' => $f->credit_hours !== null ? (int) $f->credit_hours : null,
+            'lines' => $lines ?? [], 'penalty' => round($penalty, 2), 'late_policy' => $late,
+            'server_now' => gmdate('Y-m-d H:i:s'),
         ];
     }
+
+    private const FEE_COLS = ['f.*', 'i.name as item_name', 'i.kind as item_kind', 'i.currency', 'i.due_at as item_due_at', 'i.description as item_description',
+        'i.late_type', 'i.late_value', 'i.late_cap', 'i.grace_days', 'i.method_ids', 'i.university_id as item_university_id', 'i.faculty_id as item_faculty_id'];
 
     // ---------------------------------------------------------------- management: items
 
@@ -94,17 +144,45 @@ class FeeService
         }
         $items = $this->items($scope)->orderByDesc('id')->get();
         $stats = DB::table('student_fees')->whereIn('fee_item_id', $items->pluck('id'))
-            ->selectRaw("fee_item_id, count(*) as n, sum(amount) as total, sum(paid_amount) as paid, sum(status = 'paid') as paid_n")
+            ->selectRaw("fee_item_id, count(*) as n, sum(amount) as total, sum(paid_amount) as paid, sum(status = 'paid') as paid_n, sum(status in ('unpaid','partial') and (due_at < ? or (due_at is null and due_on < ?))) as late_n", [gmdate('Y-m-d H:i:s'), gmdate('Y-m-d')])
             ->groupBy('fee_item_id')->get()->keyBy('fee_item_id');
-        return ['success' => true, 'message' => 'OK', 'data' => $items->map(function ($i) use ($stats) {
+        $fac = DB::table('faculties')->where('university_id', $scope['universityId'])->get(['id', 'name_ar', 'name_en'])->keyBy('id');
+        $dep = DB::table('departments')->whereIn('id', $items->pluck('department_id')->filter()->unique())->get(['id', 'name_ar', 'name_en'])->keyBy('id');
+        $nm = fn ($o) => $o ? ($this->ar($l) ? ($o->name_ar ?: $o->name_en) : ($o->name_en ?: $o->name_ar)) : null;
+        return ['success' => true, 'message' => 'OK', 'data' => $items->map(function ($i) use ($stats, $fac, $dep, $nm) {
             $s = $stats->get($i->id);
             return [
                 'id' => (int) $i->id, 'name' => $i->name, 'kind' => $i->kind, 'amount' => (float) $i->amount, 'currency' => $i->currency,
-                'due_on' => $i->due_on, 'faculty_id' => $i->faculty_id ? (int) $i->faculty_id : null,
-                'issued' => $s ? (int) $s->n : 0, 'paid_students' => $s ? (int) $s->paid_n : 0,
-                'total' => $s ? (float) $s->total : 0.0, 'collected' => $s ? (float) $s->paid : 0.0,
+                'due_on' => $i->due_on, 'due_at' => $i->due_at ? $this->utcStr($i->due_at) : null, 'faculty_id' => $i->faculty_id ? (int) $i->faculty_id : null,
+                'faculty_name' => $nm($fac->get($i->faculty_id)), 'department_id' => $i->department_id ? (int) $i->department_id : null, 'department_name' => $nm($dep->get($i->department_id)),
+                'academic_year' => $i->academic_year !== null ? (int) $i->academic_year : null, 'description' => $i->description,
+                'pricing_mode' => $i->pricing_mode ?: 'fixed', 'per_credit_amount' => $i->per_credit_amount !== null ? (float) $i->per_credit_amount : null,
+                'min_hours' => $i->min_hours !== null ? (int) $i->min_hours : null, 'max_hours' => $i->max_hours !== null ? (int) $i->max_hours : null,
+                'apply_discounts' => (bool) $i->apply_discounts, 'late_type' => $i->late_type ?: 'none', 'late_value' => (float) $i->late_value,
+                'late_cap' => $i->late_cap !== null ? (float) $i->late_cap : null, 'grace_days' => (int) $i->grace_days, 'remind_days' => (int) $i->remind_days,
+                'send_email' => (bool) $i->send_email, 'method_ids' => $i->method_ids ? array_map('intval', (array) json_decode($i->method_ids, true)) : [],
+                'issued' => $s ? (int) $s->n : 0, 'paid_students' => $s ? (int) $s->paid_n : 0, 'late_students' => $s ? (int) $s->late_n : 0,
+                'total' => $s ? (float) $s->total : 0.0, 'collected' => $s ? (float) $s->paid : 0.0, 'server_now' => gmdate('Y-m-d H:i:s'),
             ];
         })->values()->all()];
+    }
+
+    /** خيارات نموذج البند: الكليات والأقسام (بحسب صلاحية المدير) وطرق الدفع المفعّلة. */
+    public function options(array $scope, string $l): array
+    {
+        if (!$this->isManager($scope)) {
+            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+        }
+        $faculties = DB::table('faculties')->where('university_id', $scope['universityId'])
+            ->when($scope['role'] === 'faculty', fn ($q) => $q->where('id', (int) $scope['facultyId']))->get(['id', 'name_ar', 'name_en']);
+        $departments = DB::table('departments')->whereIn('faculty_id', $faculties->pluck('id'))->get(['id', 'faculty_id', 'name_ar', 'name_en']);
+        $nm = fn ($o) => $this->ar($l) ? ($o->name_ar ?: $o->name_en) : ($o->name_en ?: $o->name_ar);
+        return ['success' => true, 'message' => 'OK', 'data' => [
+            'faculties' => $faculties->map(fn ($f) => ['id' => (int) $f->id, 'name' => $nm($f)])->values()->all(),
+            'departments' => $departments->map(fn ($d) => ['id' => (int) $d->id, 'faculty_id' => (int) $d->faculty_id, 'name' => $nm($d)])->values()->all(),
+            'methods' => $this->methodsQuery($scope)->where('active', true)->orderBy('sort_order')->orderBy('id')->get()->map(fn ($m) => $this->presentMethod($m))->values()->all(),
+            'server_now' => gmdate('Y-m-d H:i:s'),
+        ]];
     }
 
     public function saveItem(array $scope, ?int $id, array $d, string $l): array
@@ -112,30 +190,192 @@ class FeeService
         if (!$this->isManager($scope)) {
             return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
         }
-        $row = [
-            'name' => trim($d['name']), 'kind' => in_array($d['kind'] ?? 'tuition', self::KINDS, true) ? ($d['kind'] ?? 'tuition') : 'other',
-            'amount' => round((float) $d['amount'], 2), 'due_on' => $d['due_on'] ?: null, 'updated_at' => now(),
-        ];
-        if ($row['amount'] <= 0) {
-            return $this->fail($l, 'المبلغ لازم يكون أكبر من صفر.', 'The amount must be greater than zero.');
-        }
+        $existing = null;
         if ($id) {
-            if (!$this->items($scope)->where('id', $id)->exists()) {
+            $existing = $this->items($scope)->where('id', $id)->first();
+            if (!$existing) {
                 return $this->fail($l, 'البند غير موجود.', 'Fee item not found.', 404);
             }
+        }
+
+        $mode = ($d['pricing_mode'] ?? 'fixed') === 'per_credit' ? 'per_credit' : 'fixed';
+        $amount = round((float) ($d['amount'] ?? 0), 2);
+        $perCredit = $mode === 'per_credit' ? round((float) ($d['per_credit_amount'] ?? 0), 2) : null;
+        if ($mode === 'fixed' && $amount <= 0) {
+            return $this->fail($l, 'المبلغ لازم يكون أكبر من صفر.', 'The amount must be greater than zero.');
+        }
+        if ($mode === 'per_credit' && $perCredit <= 0) {
+            return $this->fail($l, 'اكتب سعر الساعة المعتمدة (أكبر من صفر).', 'Enter the price per credit hour (above zero).');
+        }
+        if ($mode === 'per_credit' && $amount < 0) {
+            return $this->fail($l, 'الجزء الثابت مينفعش يكون بالسالب.', 'The fixed part cannot be negative.');
+        }
+        $minH = isset($d['min_hours']) && $d['min_hours'] !== '' && $d['min_hours'] !== null ? (int) $d['min_hours'] : null;
+        $maxH = isset($d['max_hours']) && $d['max_hours'] !== '' && $d['max_hours'] !== null ? (int) $d['max_hours'] : null;
+        if ($mode !== 'per_credit') {
+            $minH = $maxH = null;
+        }
+        if ($minH !== null && $maxH !== null && $minH > $maxH) {
+            return $this->fail($l, 'الحد الأدنى للساعات أكبر من الأقصى.', 'Minimum hours exceed maximum hours.');
+        }
+
+        // الاستهداف
+        $facultyId = $scope['role'] === 'faculty' ? (int) $scope['facultyId'] : (!empty($d['faculty_id']) ? (int) $d['faculty_id'] : null);
+        if ($facultyId && !DB::table('faculties')->where('id', $facultyId)->where('university_id', $scope['universityId'])->exists()) {
+            return $this->fail($l, 'الكلية غير موجودة.', 'Faculty not found.', 404);
+        }
+        $deptId = !empty($d['department_id']) ? (int) $d['department_id'] : null;
+        if ($deptId && (!$facultyId || !DB::table('departments')->where('id', $deptId)->where('faculty_id', $facultyId)->exists())) {
+            return $this->fail($l, 'القسم لازم يكون تابع للكلية المختارة.', 'The department must belong to the selected faculty.');
+        }
+        $year = !empty($d['academic_year']) ? (int) $d['academic_year'] : null;
+        if ($year !== null && ($year < 1 || $year > 8)) {
+            return $this->fail($l, 'الفرقة بين 1 و 8.', 'Academic year must be between 1 and 8.');
+        }
+
+        // موعد الاستحقاق (UTC): مينفعش في الماضي (للجديد أو لو اتغيّر)
+        $dueAt = null;
+        if (!empty($d['due_at'])) {
+            $ts = strtotime((string) $d['due_at'] . ' UTC');
+            if (!$ts) {
+                return $this->fail($l, 'موعد السداد غير صالح.', 'Invalid payment deadline.');
+            }
+            $dueAt = gmdate('Y-m-d H:i:s', $ts);
+            $changed = !$existing || $this->utcStr($existing->due_at) !== $dueAt;
+            if ($changed && $ts < time() - 300) {
+                return $this->fail($l, 'موعد السداد مينفعش يكون في الماضي — اختار من دلوقتي فما بعد.', 'The payment deadline cannot be in the past — pick now or later.');
+            }
+        }
+        $dueOn = $dueAt ? substr($dueAt, 0, 10) : (!empty($d['due_on']) ? $d['due_on'] : null);
+
+        // الغرامة
+        $lateType = in_array($d['late_type'] ?? 'none', FeePricingService::LATE_TYPES, true) ? ($d['late_type'] ?? 'none') : 'none';
+        $lateValue = round((float) ($d['late_value'] ?? 0), 2);
+        $lateCap = isset($d['late_cap']) && $d['late_cap'] !== '' && $d['late_cap'] !== null ? round((float) $d['late_cap'], 2) : null;
+        if ($lateType !== 'none') {
+            if ($lateValue <= 0) {
+                return $this->fail($l, 'اكتب قيمة غرامة التأخير.', 'Enter the late-fee value.');
+            }
+            if ($lateType === 'percent' && $lateValue > 100) {
+                return $this->fail($l, 'نسبة الغرامة مينفعش تعدّي 100%.', 'The late-fee percentage cannot exceed 100%.');
+            }
+            if (!$dueAt && !$dueOn) {
+                return $this->fail($l, 'الغرامة محتاجة موعد سداد.', 'A late fee needs a payment deadline.');
+            }
+        } else {
+            $lateValue = 0;
+            $lateCap = null;
+        }
+
+        // طرق الدفع المسموحة للبند
+        $methodIds = null;
+        if (!empty($d['method_ids']) && is_array($d['method_ids'])) {
+            $ids = array_values(array_unique(array_map('intval', $d['method_ids'])));
+            $valid = $this->methodsQuery($scope)->whereIn('id', $ids)->pluck('id')->map(fn ($v) => (int) $v)->all();
+            $methodIds = $valid ? json_encode(array_values($valid)) : null;
+        }
+
+        $row = [
+            'name' => trim($d['name']), 'kind' => in_array($d['kind'] ?? 'tuition', self::KINDS, true) ? ($d['kind'] ?? 'tuition') : 'other',
+            'amount' => $amount, 'due_on' => $dueOn, 'due_at' => $dueAt, 'department_id' => $deptId, 'academic_year' => $year,
+            'description' => isset($d['description']) && trim((string) $d['description']) !== '' ? mb_substr(trim((string) $d['description']), 0, 2000) : null,
+            'pricing_mode' => $mode, 'per_credit_amount' => $perCredit, 'min_hours' => $minH, 'max_hours' => $maxH,
+            'apply_discounts' => array_key_exists('apply_discounts', $d) ? (bool) $d['apply_discounts'] : true,
+            'late_type' => $lateType, 'late_value' => $lateValue, 'late_cap' => $lateCap,
+            'grace_days' => max(0, min(60, (int) ($d['grace_days'] ?? 0))), 'remind_days' => max(0, min(30, (int) ($d['remind_days'] ?? 3))),
+            'send_email' => array_key_exists('send_email', $d) ? (bool) $d['send_email'] : true, 'method_ids' => $methodIds, 'updated_at' => now(),
+        ];
+
+        if ($id) {
+            // الاستهداف مبيتغيّرش بعد الإصدار عشان المستحقات الموجودة تفضل مظبوطة
+            $issued = DB::table('student_fees')->where('fee_item_id', $id)->exists();
+            if (!$issued) {
+                $row['faculty_id'] = $facultyId;
+            }
             DB::table('fee_items')->where('id', $id)->update($row);
-            $msg = $this->ar($l) ? 'تم تعديل البند (المستحقات المُصدَرة بتحتفظ بمبلغها).' : 'Item updated (already-issued fees keep their amount).';
+            $extend = '';
+            if ($issued && $dueAt && $this->utcStr($existing->due_at) !== $dueAt) {
+                DB::table('student_fees')->where('fee_item_id', $id)->whereIn('status', ['unpaid', 'partial'])
+                    ->update(['due_at' => $dueAt, 'due_on' => $dueOn, 'reminder_sent_at' => null, 'overdue_sent_at' => null, 'updated_at' => now()]);
+                $extend = $this->ar($l) ? ' وموعد السداد اتحدّث للمستحقات غير المسدّدة.' : ' The deadline was updated for unpaid fees.';
+            }
+            $msg = ($this->ar($l) ? 'تم تعديل البند (المبالغ المُصدَرة بتحتفظ بقيمتها — استخدم «إعادة الحساب» لتحديثها).' : 'Item updated (issued amounts keep their value — use "Recalculate" to refresh them).') . $extend;
         } else {
             DB::table('fee_items')->insert($row + [
-                'university_id' => $scope['universityId'], 'faculty_id' => $scope['role'] === 'faculty' ? (int) $scope['facultyId'] : null,
+                'university_id' => $scope['universityId'], 'faculty_id' => $facultyId,
                 'created_by_user_id' => $scope['userId'], 'created_at' => now(),
             ]);
-            $msg = $this->ar($l) ? 'تم إضافة البند.' : 'Fee item added.';
+            $msg = $this->ar($l) ? 'تم إضافة البند. راجع المعاينة ثم أصدره للطلاب.' : 'Fee item added. Review the preview, then issue it.';
         }
         return $this->manage($scope, $l) + ['message' => $msg];
     }
 
-    /** يصدر المستحق لكل طلاب النطاق اللي ماعندهمش البند ده. */
+    /** الطلاب المستهدفين بالبند (اللي لسه ماعندهمش المستحق). */
+    private function targetStudents(object $item)
+    {
+        return DB::table('students as s')->where('s.university_id', $item->university_id)
+            ->when($item->faculty_id, fn ($q) => $q->where('s.faculty_id', $item->faculty_id))
+            ->when($item->department_id, fn ($q) => $q->where('s.department_id', $item->department_id))
+            ->when($item->academic_year, fn ($q) => $q->where('s.academic_year', $item->academic_year))
+            ->whereNotIn('s.id', DB::table('student_fees')->where('fee_item_id', $item->id)->select('student_id'))
+            ->get(['s.id', 's.user_id', 's.faculty_id', 's.department_id', 's.academic_year', 's.gpa']);
+    }
+
+    /** يحسب مبالغ كل الطلاب المستهدفين من غير ما يحفظ. @return array{rows:array,skipped:int} */
+    private function computeAll(object $item, $students): array
+    {
+        $perCredit = ($item->pricing_mode ?? 'fixed') === 'per_credit';
+        $hours = $perCredit ? $this->pricing->hoursMap($students->pluck('id')->map(fn ($v) => (int) $v)->all()) : [];
+        $disc = $this->pricing->activeDiscounts($item);
+        $rows = [];
+        $skipped = 0;
+        foreach ($students as $s) {
+            $h = (int) ($hours[(int) $s->id] ?? 0);
+            $b = $this->pricing->build($item, $s, $h, $disc);
+            if (!$b) {
+                $skipped++;
+                continue;
+            }
+            $rows[] = ['student' => $s, 'hours' => $b['hours'], 'build' => $b];
+        }
+        return ['rows' => $rows, 'skipped' => $skipped];
+    }
+
+    /** معاينة الإصدار: كام طالب، إجمالي، خصومات، توزيع الساعات. */
+    public function preview(array $scope, int $id, string $l): array
+    {
+        if (!$this->isManager($scope)) {
+            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+        }
+        $item = $this->items($scope)->where('id', $id)->first();
+        if (!$item) {
+            return $this->fail($l, 'البند غير موجود.', 'Fee item not found.', 404);
+        }
+        $students = $this->targetStudents($item);
+        $calc = $this->computeAll($item, $students);
+        $gross = 0;
+        $net = 0;
+        $discounted = 0;
+        $byHours = [];
+        foreach ($calc['rows'] as $r) {
+            $gross += $r['build']['gross'];
+            $net += $r['build']['net'];
+            $discounted += $r['build']['net'] < $r['build']['gross'] ? 1 : 0;
+            $k = $r['hours'] === null ? 0 : (int) $r['hours'];
+            $byHours[$k] = ($byHours[$k] ?? ['hours' => $k, 'students' => 0, 'amount' => 0]);
+            $byHours[$k]['students']++;
+            $byHours[$k]['amount'] = $this->pricing->money($r['build']['gross']);
+        }
+        ksort($byHours);
+        return ['success' => true, 'message' => 'OK', 'data' => [
+            'targeted' => $students->count(), 'eligible' => count($calc['rows']), 'skipped' => $calc['skipped'],
+            'gross' => $this->pricing->money($gross), 'discounts' => $this->pricing->money($gross - $net), 'net' => $this->pricing->money($net),
+            'discounted_students' => $discounted, 'by_hours' => array_values($byHours),
+            'already_issued' => DB::table('student_fees')->where('fee_item_id', $item->id)->count(), 'currency' => $item->currency,
+        ]];
+    }
+
+    /** يصدر المستحق لكل طلاب النطاق المستهدفين اللي ماعندهمش البند ده، بمبلغ كل طالب (ساعاته + خصوماته). */
     public function issue(array $scope, int $id, string $l): array
     {
         if (!$this->isManager($scope)) {
@@ -145,24 +385,66 @@ class FeeService
         if (!$item) {
             return $this->fail($l, 'البند غير موجود.', 'Fee item not found.', 404);
         }
-        $students = DB::table('students')->where('university_id', $item->university_id)
-            ->when($item->faculty_id, fn ($q) => $q->where('faculty_id', $item->faculty_id))
-            ->whereNotIn('id', DB::table('student_fees')->where('fee_item_id', $item->id)->select('student_id'))
-            ->get(['id', 'user_id']);
+        $students = $this->targetStudents($item);
+        $calc = $this->computeAll($item, $students);
         $now = now();
-        foreach ($students->chunk(500) as $chunk) {
-            DB::table('student_fees')->insert($chunk->map(fn ($s) => [
-                'fee_item_id' => $item->id, 'student_id' => $s->id, 'amount' => $item->amount, 'paid_amount' => 0,
-                'due_on' => $item->due_on, 'status' => 'unpaid', 'created_at' => $now, 'updated_at' => $now,
-            ])->all());
-        }
-        foreach ($students as $s) {
+        $feeIds = [];
+        DB::transaction(function () use ($calc, $item, $now, &$feeIds) {
+            foreach ($calc['rows'] as $r) {
+                $feeId = (int) DB::table('student_fees')->insertGetId([
+                    'fee_item_id' => $item->id, 'student_id' => $r['student']->id, 'amount' => $this->pricing->money($r['build']['net']), 'paid_amount' => 0,
+                    'due_on' => $item->due_on, 'due_at' => $item->due_at, 'credit_hours' => $r['hours'], 'status' => 'unpaid', 'created_at' => $now, 'updated_at' => $now,
+                ]);
+                $this->pricing->writeLines($feeId, $r['build']['lines']);
+                $feeIds[] = $feeId;
+            }
+        });
+        foreach ($calc['rows'] as $r) {
             try {
-                $this->notifications->notify((int) $s->user_id, 'fee_issued', 'مصروفات جديدة: ' . $item->name, $item->amount . ' ' . $item->currency . ($item->due_on ? ' — ' . $item->due_on : ''), '/student/fees', 'normal');
+                $this->notifications->notify((int) $r['student']->user_id, 'fee_issued', 'مصروفات جديدة: ' . $item->name, $this->pricing->money($r['build']['net']) . ' ' . $item->currency . ($item->due_on ? ' — ' . $item->due_on : ''), '/student/fees', 'normal');
             } catch (\Throwable $e) {
             }
         }
-        return $this->manage($scope, $l) + ['message' => $this->ar($l) ? "تم إصدار المصروفات لـ {$students->count()} طالب." : "Issued to {$students->count()} students."];
+        if ($item->send_email && $feeIds) {
+            $this->mailer->issued($feeIds);
+        }
+        $n = count($feeIds);
+        $skip = $calc['skipped'];
+        return $this->manage($scope, $l) + ['message' => $this->ar($l)
+            ? "تم إصدار المصروفات لـ {$n} طالب" . ($skip ? " (اتخطّينا {$skip} طالب مفيش عليهم مبلغ — مثلًا من غير ساعات مسجّلة)" : '') . ($item->send_email ? ' وإرسال إيميل لكل طالب.' : '.')
+            : "Issued to {$n} students" . ($skip ? " ({$skip} skipped — nothing to bill, e.g. no registered hours)" : '') . ($item->send_email ? ' and emailed each of them.' : '.')];
+    }
+
+    /** إعادة حساب المبالغ غير المسدّدة (لو الطالب غيّر ساعاته أو اتضافت خصومات). مبتلمسش المسدّد جزئيًا. */
+    public function recalculate(array $scope, int $id, string $l): array
+    {
+        if (!$this->isManager($scope)) {
+            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+        }
+        $item = $this->items($scope)->where('id', $id)->first();
+        if (!$item) {
+            return $this->fail($l, 'البند غير موجود.', 'Fee item not found.', 404);
+        }
+        $fees = DB::table('student_fees as f')->join('students as s', 's.id', '=', 'f.student_id')
+            ->where('f.fee_item_id', $item->id)->where('f.status', 'unpaid')
+            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('fee_payments as p')->whereColumn('p.student_fee_id', 'f.id')->whereIn('p.status', ['pending', 'confirmed']))
+            ->get(['f.id', 'f.amount', 's.id as sid', 's.faculty_id', 's.department_id', 's.academic_year', 's.gpa']);
+        $hours = ($item->pricing_mode ?? 'fixed') === 'per_credit' ? $this->pricing->hoursMap($fees->pluck('sid')->map(fn ($v) => (int) $v)->all()) : [];
+        $disc = $this->pricing->activeDiscounts($item);
+        $changed = 0;
+        foreach ($fees as $f) {
+            $student = (object) ['id' => $f->sid, 'faculty_id' => $f->faculty_id, 'department_id' => $f->department_id, 'academic_year' => $f->academic_year, 'gpa' => $f->gpa];
+            $b = $this->pricing->build($item, $student, (int) ($hours[(int) $f->sid] ?? 0), $disc);
+            if (!$b) {
+                continue;
+            }
+            $this->pricing->writeLines((int) $f->id, $b['lines']);
+            DB::table('student_fees')->where('id', $f->id)->update(['credit_hours' => $b['hours']]);
+            $this->pricing->rebuildAmount((int) $f->id);
+            $new = (float) DB::table('student_fees')->where('id', $f->id)->value('amount');
+            $changed += abs($new - (float) $f->amount) > 0.001 ? 1 : 0;
+        }
+        return $this->manage($scope, $l) + ['message' => $this->ar($l) ? "تمت إعادة الحساب لـ {$fees->count()} مستحق غير مسدّد (اتغيّر مبلغ {$changed})." : "Recalculated {$fees->count()} unpaid fees ({$changed} changed)."];
     }
 
     public function deleteItem(array $scope, int $id, string $l): array
@@ -197,14 +479,26 @@ class FeeService
             $q->where('f.fee_item_id', (int) $f['item_id']);
         }
         if (!empty($f['overdue'])) {
-            $q->whereIn('f.status', ['unpaid', 'partial'])->whereNotNull('f.due_on')->where('f.due_on', '<', date('Y-m-d'));
+            $now = gmdate('Y-m-d H:i:s');
+            $q->whereIn('f.status', ['unpaid', 'partial'])->where(fn ($w) => $w->where('f.due_at', '<', $now)
+                ->orWhere(fn ($x) => $x->whereNull('f.due_at')->whereNotNull('f.due_on')->where('f.due_on', '<', gmdate('Y-m-d'))));
+        }
+        if (!empty($f['faculty_id']) && $scope['role'] === 'university') {
+            $q->where('s.faculty_id', (int) $f['faculty_id']);
+        }
+        if (!empty($f['department_id'])) {
+            $q->where('s.department_id', (int) $f['department_id']);
         }
         if (!empty($f['q'])) {
             SearchLike::apply($q, ['u.full_name', 's.student_number'], trim($f['q']));
         }
-        $rows = $q->orderByDesc('f.id')->limit(300)->get(['f.*', 'i.name as item_name', 'i.kind as item_kind', 'i.currency', 'u.full_name as student_name', 's.student_number']);
+        $rows = $q->orderByDesc('f.id')->limit(300)->get(array_merge(self::FEE_COLS, ['u.full_name as student_name', 's.student_number']));
+        // الغرامات بتتحدّث لحظيًا للمتأخر المعروض (مش مستنية الـ scheduler)
+        $this->pricing->applyLateFees($rows->whereIn('status', ['unpaid', 'partial'])->pluck('id')->map(fn ($v) => (int) $v)->all());
+        $rows = $q->orderByDesc('f.id')->limit(300)->get(array_merge(self::FEE_COLS, ['u.full_name as student_name', 's.student_number']));
         $pending = DB::table('fee_payments')->whereIn('student_fee_id', $rows->pluck('id'))->where('status', 'pending')->get()->groupBy('student_fee_id');
-        return ['success' => true, 'message' => 'OK', 'data' => $rows->map(fn ($r) => $this->presentFee($r, $l) + [
+        $lines = $this->linesMap($rows->pluck('id')->map(fn ($v) => (int) $v)->all(), $l);
+        return ['success' => true, 'message' => 'OK', 'data' => $rows->map(fn ($r) => $this->presentFee($r, $l, $lines[(int) $r->id] ?? null) + [
             'student' => ['name' => $r->student_name, 'number' => $r->student_number],
             'pending_payments' => collect($pending->get($r->id, []))->map(fn ($p) => $this->presentPayment($p))->values()->all(),
         ])->values()->all()];
@@ -245,6 +539,7 @@ class FeeService
             $this->stampReceipt($id);
             $this->recompute((int) $f->id);
             $this->notifyStudent((int) $f->student_id, 'تم تسجيل دفعة', $this->money($amount) . '', '/student/fees');
+            $this->mailer->confirmed((int) $f->id, $this->money($amount));
             return ['success' => true, 'message' => $this->ar($l) ? 'تم تسجيل الدفعة.' : 'Payment recorded.', 'data' => ['payment_id' => $id]];
         });
     }
@@ -297,6 +592,11 @@ class FeeService
                 $this->recompute((int) $f->id);
             }
             $this->notifyStudent((int) $p->student_id, $ok ? 'تم تأكيد دفعتك' : 'تم رفض إخطار الدفع', ($note ?: (string) $p->amount), '/student/fees');
+            if ($ok) {
+                $this->mailer->confirmed((int) $f->id, (float) $p->amount);
+            } else {
+                $this->mailer->rejected((int) $f->id, (string) $note);
+            }
             return ['success' => true, 'message' => $ok ? ($this->ar($l) ? 'تم تأكيد الدفعة.' : 'Payment confirmed.') : ($this->ar($l) ? 'تم رفض الدفعة.' : 'Payment rejected.')];
         });
     }
@@ -330,19 +630,37 @@ class FeeService
         if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
             return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
         }
+        $this->pricing->applyLateFees(DB::table('student_fees')->where('student_id', (int) $scope['studentId'])->whereIn('status', ['unpaid', 'partial'])->pluck('id')->map(fn ($v) => (int) $v)->all());
         $rows = DB::table('student_fees as f')->join('fee_items as i', 'i.id', '=', 'f.fee_item_id')
-            ->where('f.student_id', (int) $scope['studentId'])->orderByRaw("f.status in ('paid','waived')")->orderBy('f.due_on')
-            ->get(['f.*', 'i.name as item_name', 'i.kind as item_kind', 'i.currency']);
+            ->where('f.student_id', (int) $scope['studentId'])->orderByRaw("f.status in ('paid','waived')")->orderByRaw('coalesce(f.due_at, i.due_at, f.due_on)')
+            ->get(self::FEE_COLS);
         $pay = DB::table('fee_payments')->whereIn('student_fee_id', $rows->pluck('id'))->orderByDesc('id')->get()->groupBy('student_fee_id');
-        $fees = $rows->map(fn ($r) => $this->presentFee($r, $l) + [
-            'payments' => collect($pay->get($r->id, []))->map(fn ($p) => $this->presentPayment($p))->values()->all(),
-            'has_pending' => collect($pay->get($r->id, []))->contains(fn ($p) => $p->status === 'pending'),
-        ])->values()->all();
+        $lines = $this->linesMap($rows->pluck('id')->map(fn ($v) => (int) $v)->all(), $l);
+        $methodCache = [];
+        $fees = $rows->map(function ($r) use ($pay, $lines, $l, &$methodCache) {
+            $key = (string) $r->method_ids . '|' . $r->item_faculty_id . '|' . $r->item_university_id;
+            $methodCache[$key] ??= $this->methodsForItem($r);
+            return $this->presentFee($r, $l, $lines[(int) $r->id] ?? null) + [
+                'payments' => collect($pay->get($r->id, []))->map(fn ($p) => $this->presentPayment($p))->values()->all(),
+                'has_pending' => collect($pay->get($r->id, []))->contains(fn ($p) => $p->status === 'pending'),
+                'methods' => $methodCache[$key],
+            ];
+        })->values()->all();
+        $open = array_values(array_filter($fees, fn ($f) => in_array($f['status'], ['unpaid', 'partial'], true) && $f['due_at']));
+        usort($open, fn ($a, $b) => strcmp($a['due_at'], $b['due_at']));
+        $next = null;
+        foreach ($open as $f) {
+            if (strtotime($f['due_at'] . ' UTC') > time()) {
+                $next = ['id' => $f['id'], 'name' => $f['name'], 'due_at' => $f['due_at'], 'balance' => $f['balance'], 'currency' => $f['currency']];
+                break;
+            }
+        }
         $due = array_sum(array_column($fees, 'balance'));
         return ['success' => true, 'message' => 'OK', 'data' => [
             'summary' => [
                 'total_due' => round($due, 2), 'paid' => round(array_sum(array_column($fees, 'paid')), 2),
-                'overdue' => count(array_filter($fees, fn ($f) => $f['overdue'])),
+                'overdue' => count(array_filter($fees, fn ($f) => $f['overdue'])), 'penalties' => round(array_sum(array_column($fees, 'penalty')), 2),
+                'next_due' => $next, 'server_now' => gmdate('Y-m-d H:i:s'),
             ],
             'fees' => $fees,
         ]];
@@ -410,7 +728,7 @@ class FeeService
             return $this->fail($l, 'الإيصال غير موجود.', 'Receipt not found.', 404);
         }
         $ar = $this->ar($l);
-        $labels = ['cash' => ['نقدي', 'Cash'], 'bank_transfer' => ['تحويل بنكي', 'Bank transfer'], 'card' => ['بطاقة', 'Card'], 'other' => ['أخرى', 'Other']];
+        $labels = ['cash' => ['نقدي', 'Cash'], 'bank_transfer' => ['تحويل بنكي', 'Bank transfer'], 'instapay' => ['إنستاباي', 'InstaPay'], 'wallet' => ['محفظة إلكترونية', 'E-wallet'], 'card' => ['بطاقة', 'Card'], 'other' => ['أخرى', 'Other']];
         $rows = [
             [$ar ? 'رقم الإيصال' : 'Receipt no.', $p->receipt_no],
             [$ar ? 'الطالب' : 'Student', $p->student_name],
@@ -430,6 +748,223 @@ class FeeService
         $path = $dir . '/receipt_' . (int) $p->id . '_' . date('Ymd_His') . '.pdf';
         PdfWriter::writeTable($path, $ar ? 'إيصال سداد' : 'Payment receipt', [$ar ? 'البند' : 'Item', $ar ? 'القيمة' : 'Value'], $rows, $ar);
         return ['success' => true, 'data' => ['path' => $path, 'filename' => $p->receipt_no . '.pdf']];
+    }
+
+    // ---------------------------------------------------------------- payment methods
+
+    private function methodsQuery(array $scope)
+    {
+        $q = DB::table('fee_methods')->where('university_id', $scope['universityId']);
+        return ($scope['role'] ?? null) === 'faculty' ? $q->where(fn ($w) => $w->whereNull('faculty_id')->orWhere('faculty_id', (int) $scope['facultyId'])) : $q;
+    }
+
+    private function presentMethod(object $m): array
+    {
+        return [
+            'id' => (int) $m->id, 'kind' => $m->kind, 'label' => $m->label, 'account_name' => $m->account_name, 'account_number' => $m->account_number,
+            'instructions' => $m->instructions, 'active' => (bool) $m->active, 'sort_order' => (int) $m->sort_order, 'faculty_id' => $m->faculty_id ? (int) $m->faculty_id : null,
+        ];
+    }
+
+    /** طرق الدفع اللي الطالب يشوفها لبند (المفعّلة، وبتاعة البند لو محددة). */
+    private function methodsForItem(object $r): array
+    {
+        $ids = $r->method_ids ? (array) json_decode($r->method_ids, true) : null;
+        $q = DB::table('fee_methods')->where('university_id', $r->item_university_id)->where('active', true)
+            ->where(fn ($w) => $w->whereNull('faculty_id')->when($r->item_faculty_id, fn ($x) => $x->orWhere('faculty_id', $r->item_faculty_id)))
+            ->orderBy('sort_order')->orderBy('id');
+        if ($ids) {
+            $q->whereIn('id', $ids);
+        }
+        return $q->get()->map(fn ($m) => $this->presentMethod($m))->values()->all();
+    }
+
+    public function methods(array $scope, string $l): array
+    {
+        if (!$this->isManager($scope)) {
+            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+        }
+        return ['success' => true, 'message' => 'OK', 'data' => $this->methodsQuery($scope)->orderBy('sort_order')->orderBy('id')->get()->map(fn ($m) => $this->presentMethod($m))->values()->all()];
+    }
+
+    public function saveMethod(array $scope, ?int $id, array $d, string $l): array
+    {
+        if (!$this->isManager($scope)) {
+            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+        }
+        $label = trim((string) ($d['label'] ?? ''));
+        if ($label === '') {
+            return $this->fail($l, 'اكتب اسم طريقة الدفع.', 'Enter the payment method name.');
+        }
+        $row = [
+            'kind' => in_array($d['kind'] ?? 'bank_transfer', self::METHOD_KINDS, true) ? ($d['kind'] ?? 'bank_transfer') : 'other', 'label' => mb_substr($label, 0, 120),
+            'account_name' => isset($d['account_name']) && trim((string) $d['account_name']) !== '' ? mb_substr(trim((string) $d['account_name']), 0, 160) : null,
+            'account_number' => isset($d['account_number']) && trim((string) $d['account_number']) !== '' ? mb_substr(trim((string) $d['account_number']), 0, 120) : null,
+            'instructions' => isset($d['instructions']) && trim((string) $d['instructions']) !== '' ? mb_substr(trim((string) $d['instructions']), 0, 2000) : null,
+            'active' => array_key_exists('active', $d) ? (bool) $d['active'] : true, 'sort_order' => (int) ($d['sort_order'] ?? 0), 'updated_at' => now(),
+        ];
+        if ($id) {
+            $m = DB::table('fee_methods')->where('id', $id)->where('university_id', $scope['universityId'])->first();
+            if (!$m || ($scope['role'] === 'faculty' && (int) $m->faculty_id !== (int) $scope['facultyId'])) {
+                return $this->fail($l, 'طريقة الدفع غير موجودة.', 'Payment method not found.', 404);
+            }
+            DB::table('fee_methods')->where('id', $id)->update($row);
+        } else {
+            DB::table('fee_methods')->insert($row + [
+                'university_id' => $scope['universityId'], 'faculty_id' => $scope['role'] === 'faculty' ? (int) $scope['facultyId'] : null,
+                'created_by_user_id' => $scope['userId'], 'created_at' => now(),
+            ]);
+        }
+        return $this->methods($scope, $l) + ['message' => $this->ar($l) ? 'تم حفظ طريقة الدفع.' : 'Payment method saved.'];
+    }
+
+    public function deleteMethod(array $scope, int $id, string $l): array
+    {
+        $m = $this->isManager($scope) ? DB::table('fee_methods')->where('id', $id)->where('university_id', $scope['universityId'])->first() : null;
+        if (!$m || ($scope['role'] === 'faculty' && (int) $m->faculty_id !== (int) $scope['facultyId'])) {
+            return $this->fail($l, 'طريقة الدفع غير موجودة.', 'Payment method not found.', 404);
+        }
+        DB::table('fee_methods')->where('id', $id)->delete();
+        return $this->methods($scope, $l) + ['message' => $this->ar($l) ? 'تم حذف طريقة الدفع.' : 'Payment method deleted.'];
+    }
+
+    // ---------------------------------------------------------------- discounts
+
+    private function discountsQuery(array $scope)
+    {
+        $q = DB::table('fee_discounts')->where('university_id', $scope['universityId']);
+        return $scope['role'] === 'faculty' ? $q->where(fn ($w) => $w->whereNull('faculty_id')->orWhere('faculty_id', (int) $scope['facultyId'])) : $q;
+    }
+
+    public function discounts(array $scope, string $l): array
+    {
+        if (!$this->isManager($scope)) {
+            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+        }
+        $rows = $this->discountsQuery($scope)->orderByDesc('id')->get();
+        $granted = DB::table('fee_discount_students')->whereIn('discount_id', $rows->pluck('id'))->selectRaw('discount_id, count(*) as n')->groupBy('discount_id')->pluck('n', 'discount_id');
+        $dep = DB::table('departments')->whereIn('id', $rows->pluck('department_id')->filter()->unique())->get(['id', 'name_ar', 'name_en'])->keyBy('id');
+        return ['success' => true, 'message' => 'OK', 'data' => $rows->map(fn ($d) => [
+            'id' => (int) $d->id, 'name' => $d->name, 'type' => $d->type, 'value' => (float) $d->value, 'applies_kind' => $d->applies_kind, 'condition' => $d->condition,
+            'condition_value' => $d->condition_value, 'department_id' => $d->department_id ? (int) $d->department_id : null,
+            'department_name' => $d->department_id && $dep->get($d->department_id) ? ($this->ar($l) ? ($dep[$d->department_id]->name_ar ?: $dep[$d->department_id]->name_en) : ($dep[$d->department_id]->name_en ?: $dep[$d->department_id]->name_ar)) : null,
+            'active' => (bool) $d->active, 'faculty_id' => $d->faculty_id ? (int) $d->faculty_id : null, 'granted' => (int) ($granted[$d->id] ?? 0),
+        ])->values()->all()];
+    }
+
+    public function saveDiscount(array $scope, ?int $id, array $d, string $l): array
+    {
+        if (!$this->isManager($scope)) {
+            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+        }
+        $name = trim((string) ($d['name'] ?? ''));
+        $type = ($d['type'] ?? 'percent') === 'fixed' ? 'fixed' : 'percent';
+        $value = round((float) ($d['value'] ?? 0), 2);
+        if ($name === '') {
+            return $this->fail($l, 'اكتب اسم الخصم.', 'Enter the discount name.');
+        }
+        if ($value <= 0 || ($type === 'percent' && $value > 100)) {
+            return $this->fail($l, $type === 'percent' ? 'النسبة لازم تكون بين 0 و 100.' : 'قيمة الخصم لازم تكون أكبر من صفر.', $type === 'percent' ? 'The percentage must be between 0 and 100.' : 'The discount must be above zero.');
+        }
+        $cond = in_array($d['condition'] ?? 'none', ['none', 'min_gpa', 'academic_year', 'department', 'manual'], true) ? ($d['condition'] ?? 'none') : 'none';
+        $cv = isset($d['condition_value']) && $d['condition_value'] !== '' ? (string) $d['condition_value'] : null;
+        $deptId = $cond === 'department' && !empty($d['department_id']) ? (int) $d['department_id'] : null;
+        if (in_array($cond, ['min_gpa', 'academic_year'], true) && $cv === null) {
+            return $this->fail($l, 'اكتب قيمة الشرط.', 'Enter the condition value.');
+        }
+        if ($cond === 'min_gpa' && ((float) $cv < 0 || (float) $cv > 5)) {
+            return $this->fail($l, 'المعدل بين 0 و 5.', 'GPA must be between 0 and 5.');
+        }
+        if ($cond === 'academic_year' && ((int) $cv < 1 || (int) $cv > 8)) {
+            return $this->fail($l, 'الفرقة بين 1 و 8.', 'Academic year must be between 1 and 8.');
+        }
+        if ($cond === 'department') {
+            $facId = $scope['role'] === 'faculty' ? (int) $scope['facultyId'] : null;
+            $ok = $deptId && DB::table('departments as dp')->join('faculties as fc', 'fc.id', '=', 'dp.faculty_id')->where('dp.id', $deptId)
+                ->where('fc.university_id', $scope['universityId'])->when($facId, fn ($q) => $q->where('fc.id', $facId))->exists();
+            if (!$ok) {
+                return $this->fail($l, 'اختار قسم صالح.', 'Pick a valid department.');
+            }
+        }
+        $row = [
+            'name' => mb_substr($name, 0, 160), 'type' => $type, 'value' => $value,
+            'applies_kind' => in_array($d['applies_kind'] ?? '', self::KINDS, true) ? $d['applies_kind'] : null,
+            'condition' => $cond, 'condition_value' => in_array($cond, ['min_gpa', 'academic_year'], true) ? $cv : null, 'department_id' => $deptId,
+            'active' => array_key_exists('active', $d) ? (bool) $d['active'] : true, 'updated_at' => now(),
+        ];
+        if ($id) {
+            $m = $this->discountsQuery($scope)->where('id', $id)->first();
+            if (!$m || ($scope['role'] === 'faculty' && (int) $m->faculty_id !== (int) $scope['facultyId'])) {
+                return $this->fail($l, 'الخصم غير موجود.', 'Discount not found.', 404);
+            }
+            DB::table('fee_discounts')->where('id', $id)->update($row);
+        } else {
+            DB::table('fee_discounts')->insert($row + [
+                'university_id' => $scope['universityId'], 'faculty_id' => $scope['role'] === 'faculty' ? (int) $scope['facultyId'] : null,
+                'created_by_user_id' => $scope['userId'], 'created_at' => now(),
+            ]);
+        }
+        return $this->discounts($scope, $l) + ['message' => $this->ar($l) ? 'تم حفظ الخصم. هيتطبّق على اللي هيتصدر بعد كده، وللمستحقات القديمة استخدم «إعادة الحساب».' : 'Discount saved. It applies to fees issued from now on; use "Recalculate" for existing unpaid fees.'];
+    }
+
+    public function deleteDiscount(array $scope, int $id, string $l): array
+    {
+        $m = $this->isManager($scope) ? $this->discountsQuery($scope)->where('id', $id)->first() : null;
+        if (!$m || ($scope['role'] === 'faculty' && (int) $m->faculty_id !== (int) $scope['facultyId'])) {
+            return $this->fail($l, 'الخصم غير موجود.', 'Discount not found.', 404);
+        }
+        DB::transaction(function () use ($id) {
+            DB::table('fee_discount_students')->where('discount_id', $id)->delete();
+            DB::table('fee_discounts')->where('id', $id)->delete();
+        });
+        return $this->discounts($scope, $l) + ['message' => $this->ar($l) ? 'تم حذف الخصم (المستحقات المُصدَرة بتحتفظ بمبلغها).' : 'Discount deleted (issued fees keep their amount).'];
+    }
+
+    /** طلاب مستحقين لخصم يدوي. */
+    public function discountStudents(array $scope, int $id, string $l): array
+    {
+        $m = $this->isManager($scope) ? $this->discountsQuery($scope)->where('id', $id)->first() : null;
+        if (!$m) {
+            return $this->fail($l, 'الخصم غير موجود.', 'Discount not found.', 404);
+        }
+        $rows = DB::table('fee_discount_students as g')->join('students as s', 's.id', '=', 'g.student_id')->leftJoin('users as u', 'u.id', '=', 's.user_id')
+            ->where('g.discount_id', $id)->orderBy('u.full_name')->limit(200)->get(['s.id', 's.student_number', 'u.full_name']);
+        return ['success' => true, 'message' => 'OK', 'data' => $rows->map(fn ($r) => ['id' => (int) $r->id, 'number' => $r->student_number, 'name' => $r->full_name])->values()->all()];
+    }
+
+    /** منح خصم يدوي بالأرقام الجامعية (مفصولة بفاصلة/سطر). */
+    public function grantDiscount(array $scope, int $id, string $numbers, string $l): array
+    {
+        $m = $this->isManager($scope) ? $this->discountsQuery($scope)->where('id', $id)->first() : null;
+        if (!$m) {
+            return $this->fail($l, 'الخصم غير موجود.', 'Discount not found.', 404);
+        }
+        if ($m->condition !== 'manual') {
+            return $this->fail($l, 'الخصم ده مش يدوي.', 'This discount is not manual.');
+        }
+        $list = array_values(array_unique(array_filter(array_map('trim', preg_split('/[\s,;،]+/u', $numbers) ?: []))));
+        if (!$list) {
+            return $this->fail($l, 'اكتب رقم جامعي واحد على الأقل.', 'Enter at least one student number.');
+        }
+        $students = DB::table('students')->where('university_id', $scope['universityId'])->whereIn('student_number', array_slice($list, 0, 500))
+            ->when($scope['role'] === 'faculty', fn ($q) => $q->where('faculty_id', (int) $scope['facultyId']))->get(['id', 'student_number']);
+        foreach ($students as $s) {
+            DB::table('fee_discount_students')->insertOrIgnore(['discount_id' => $id, 'student_id' => $s->id, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $missing = array_values(array_diff($list, $students->pluck('student_number')->all()));
+        return $this->discountStudents($scope, $id, $l) + ['message' => $this->ar($l)
+            ? 'تم منح الخصم لـ ' . $students->count() . ' طالب' . ($missing ? ' — أرقام مش لاقيينها: ' . implode(', ', array_slice($missing, 0, 10)) : '') . '.'
+            : 'Granted to ' . $students->count() . ' students' . ($missing ? ' — not found: ' . implode(', ', array_slice($missing, 0, 10)) : '') . '.'];
+    }
+
+    public function revokeDiscount(array $scope, int $id, int $studentId, string $l): array
+    {
+        $m = $this->isManager($scope) ? $this->discountsQuery($scope)->where('id', $id)->first() : null;
+        if (!$m) {
+            return $this->fail($l, 'الخصم غير موجود.', 'Discount not found.', 404);
+        }
+        DB::table('fee_discount_students')->where('discount_id', $id)->where('student_id', $studentId)->delete();
+        return $this->discountStudents($scope, $id, $l) + ['message' => $this->ar($l) ? 'تم سحب الخصم من الطالب.' : 'Discount removed from the student.'];
     }
 
     // ---------------------------------------------------------------- notifications

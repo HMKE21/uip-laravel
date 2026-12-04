@@ -111,6 +111,16 @@ class MailService
         return "{$base}/login";
     }
 
+    /**
+     * إيميل المصاريف (إصدار / تذكير / تأخير + غرامة / تأكيد دفع / رفض). المحتوى بيتجهّز في FeeMailer.
+     *
+     * @param array<int, array{label: string, value: string}> $meta
+     */
+    public function sendFeeEmail(string $toEmail, string $subject, string $heading, array $lines, ?array $button, array $meta, string $locale = 'ar'): bool
+    {
+        return $this->deliver($toEmail, $subject, $heading, $lines, $button, $locale, $meta, 'sendFeeEmail', 'notification');
+    }
+
     public function sendStudentInvite(string $email, string $fullName, string $universityName, string $tempPassword, string $locale = 'ar'): bool
     {
         $ar = $locale === 'ar';
