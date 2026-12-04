@@ -5,16 +5,26 @@ namespace App\Services;
 use App\Support\UploadMirror;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * الصورة الشخصية المحمية.
  *  - الأصل (الحجم الكامل) بيتخزّن خاص تحت storage/app/private (فئة avatar_originals) — مفيش رابط مباشر ليه.
  *  - اللي في users.avatar_path (والظاهر في كل حتة) نسخة مصغّرة public (حد أقصى THUMB px) — مش بتنفع للتنزيل بجودة.
  *  - الصورة الكبيرة بتتسلّم عبر ProfilePhotoApiController بعد فحص الصلاحية + علامة مائية باسم/رقم المشاهد داخل البكسلات.
+ *  - الصورة الشخصية لازم تكون 4×6 (طولية بنسبة 2:3) — assertIdPhoto() بتتنادى من كل أماكن الرفع. وبنولّد منها نسخة 400×600
+ *    (id_photo_path) هي اللي بتظهر على كارت الهوية وفي صفحة التحقق.
  */
 class ProfilePhotoService
 {
     public const THUMB = 256;
+    /** صورة الكارت 4×6 = نسبة عرض/ارتفاع 2:3. المسموح ±4% عشان تقريب البكسل في الاقتصاص. */
+    public const ID_W = 400;
+    public const ID_H = 600;
+    public const RATIO_MIN = 0.640;
+    public const RATIO_MAX = 0.693;
+    public const MIN_W = 300;
+    public const MIN_H = 450;
     private const MAX_KB = 5120;
     private const EXT = ['jpg', 'jpeg', 'png', 'webp'];
 
@@ -22,15 +32,114 @@ class ProfilePhotoService
     {
     }
 
-    /** يخزّن الأصل خاص ويعمل المصغّرة. @return string مسار المصغّرة النسبي (يتحط في users.avatar_path) */
+    /**
+     * شرط الصورة الشخصية: طولية 4×6 (نسبة 2:3) وبحد أدنى للوضوح. بترمي RuntimeException برسالة تتعرض للمستخدم.
+     * @param \Illuminate\Http\UploadedFile|string|null $file
+     */
+    public static function assertIdPhoto($file): void
+    {
+        $path = is_object($file) && method_exists($file, 'getRealPath') ? $file->getRealPath() : (is_string($file) ? $file : null);
+        $info = $path ? @getimagesize($path) : false;
+        if (!$info || empty($info[0]) || empty($info[1])) {
+            throw new \RuntimeException('تعذّر قراءة الصورة. Could not read the image.');
+        }
+        $w = (int) $info[0];
+        $h = (int) $info[1];
+        $ratio = $w / $h;
+        if ($ratio < self::RATIO_MIN || $ratio > self::RATIO_MAX) {
+            throw new \RuntimeException(sprintf(
+                'الصورة الشخصية لازم تكون 4×6 (طولية بنسبة 2:3) — صورتك %d×%d. اقتصّها بالمقاس ده قبل الرفع. / The profile photo must be portrait 4×6 (2:3 ratio); yours is %d×%d px.',
+                $w,
+                $h,
+                $w,
+                $h
+            ));
+        }
+        if ($w < self::MIN_W || $h < self::MIN_H) {
+            throw new \RuntimeException(sprintf(
+                'الصورة صغيرة (%d×%d) — الحد الأدنى %d×%d بكسل عشان تطلع واضحة على الكارت. / Photo too small; minimum %d×%d px.',
+                $w,
+                $h,
+                self::MIN_W,
+                self::MIN_H,
+                self::MIN_W,
+                self::MIN_H
+            ));
+        }
+    }
+
+    private static ?bool $idCols = null;
+
+    private static function hasIdCols(): bool
+    {
+        return self::$idCols ??= (Schema::hasTable('user_profile_photos')
+            && Schema::hasColumn('user_profile_photos', 'id_photo_path')
+            && Schema::hasColumn('user_profile_photos', 'id_photo_src'));
+    }
+
+    /**
+     * مسار صورة الكارت 4×6 (public) لمستخدم: النسخة 400×600 لو لسه مطابقة للصورة الحالية، وإلا users.avatar_path.
+     * (الصور اللي اترفعت من الشاشات القديمة بتفضل full-size في avatar_path فبتتعرض زي ما هي.)
+     */
+    public function idPhotoFor(int $userId): ?string
+    {
+        $avatar = DB::table('users')->where('id', $userId)->value('avatar_path');
+        if (!$avatar) {
+            return null;
+        }
+        if (self::hasIdCols()) {
+            $row = DB::table('user_profile_photos')->where('user_id', $userId)->first(['id_photo_path', 'id_photo_src']);
+            if ($row && $row->id_photo_path && $row->id_photo_src === $avatar) {
+                return (string) $row->id_photo_path;
+            }
+        }
+        return (string) $avatar;
+    }
+
+    /** هل صورة المستخدم الحالية مطابقة لشرط 4×6؟ null = مفيش صورة. */
+    public function isIdPhotoCompliant(int $userId): ?bool
+    {
+        $avatar = DB::table('users')->where('id', $userId)->value('avatar_path');
+        if (!$avatar) {
+            return null;
+        }
+        if (self::hasIdCols()) {
+            $row = DB::table('user_profile_photos')->where('user_id', $userId)->first(['id_photo_path', 'id_photo_src']);
+            if ($row && $row->id_photo_path && $row->id_photo_src === $avatar) {
+                return true;
+            }
+        }
+        $abs = FileUploadService::absolutePath((string) $avatar);
+        $info = is_file($abs) ? @getimagesize($abs) : false;
+        if (!$info || empty($info[0]) || empty($info[1])) {
+            return false;
+        }
+        $ratio = $info[0] / $info[1];
+        return $ratio >= self::RATIO_MIN && $ratio <= self::RATIO_MAX;
+    }
+
+    /** يخزّن الأصل خاص ويعمل المصغّرة + نسخة الكارت 4×6. @return string مسار المصغّرة النسبي (يتحط في users.avatar_path) */
     public function storeFor(int $userId, $file): string
     {
+        self::assertIdPhoto($file);
         $stored = $this->uploads->store($file, 'avatar_originals', (string) $userId, self::MAX_KB, self::EXT);
-        $thumb = $this->makeThumb(FileUploadService::absolutePath($stored['stored_path']), $userId);
-        $old = DB::table('user_profile_photos')->where('user_id', $userId)->value('original_path');
-        DB::table('user_profile_photos')->updateOrInsert(['user_id' => $userId], ['original_path' => $stored['stored_path'], 'updated_at' => now()]);
+        $abs = FileUploadService::absolutePath($stored['stored_path']);
+        $thumb = $this->makeThumb($abs, $userId);
+        $idPhoto = $this->makeIdPhoto($abs, $userId);
+        $row = DB::table('user_profile_photos')->where('user_id', $userId)->first();
+        $old = $row->original_path ?? null;
+        $oldId = ($row && self::hasIdCols()) ? ($row->id_photo_path ?? null) : null;
+        $data = ['original_path' => $stored['stored_path'], 'updated_at' => now()];
+        if (self::hasIdCols()) {
+            $data['id_photo_path'] = $idPhoto;
+            $data['id_photo_src'] = $idPhoto ? $thumb : null;
+        }
+        DB::table('user_profile_photos')->updateOrInsert(['user_id' => $userId], $data);
         if ($old && $old !== $stored['stored_path']) {
             $this->uploads->delete($old);
+        }
+        if ($oldId && $oldId !== $idPhoto) {
+            $this->uploads->delete($oldId);
         }
         return $thumb;
     }
@@ -63,10 +172,13 @@ class ProfilePhotoService
 
     public function deleteFor(int $userId): void
     {
-        $old = DB::table('user_profile_photos')->where('user_id', $userId)->value('original_path');
+        $row = DB::table('user_profile_photos')->where('user_id', $userId)->first();
         DB::table('user_profile_photos')->where('user_id', $userId)->delete();
-        if ($old) {
-            $this->uploads->delete($old);
+        if ($row && !empty($row->original_path)) {
+            $this->uploads->delete($row->original_path);
+        }
+        if ($row && self::hasIdCols() && !empty($row->id_photo_path)) {
+            $this->uploads->delete($row->id_photo_path);
         }
     }
 
@@ -128,6 +240,46 @@ class ProfilePhotoService
         return $img;
     }
 
+    /** نسخة 400×600 (4×6) public من الأصل — الاقتصاص هنا بس بيصلّح فروق التقريب لأن الصورة أصلًا اتفحصت 2:3. */
+    private function makeIdPhoto(string $abs, int $userId): ?string
+    {
+        if (!self::hasIdCols()) {
+            return null;
+        }
+        $img = $this->load($abs);
+        if (!$img) {
+            return null;
+        }
+        $w = imagesx($img);
+        $h = imagesy($img);
+        $target = self::ID_W / self::ID_H;
+        if ($w / $h > $target) {
+            $ch = $h;
+            $cw = (int) round($h * $target);
+            $cx = (int) (($w - $cw) / 2);
+            $cy = 0;
+        } else {
+            $cw = $w;
+            $ch = (int) round($w / $target);
+            $cx = 0;
+            $cy = (int) (($h - $ch) / 2);
+        }
+        $dst = imagecreatetruecolor(self::ID_W, self::ID_H);
+        imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+        imagecopyresampled($dst, $img, 0, 0, $cx, $cy, self::ID_W, self::ID_H, $cw, $ch);
+        imagedestroy($img);
+        $rel = rtrim((string) config('upload.paths.avatars', 'uploads/avatars'), '/') . '/' . $userId . '/idp_' . bin2hex(random_bytes(10)) . '.jpg';
+        $dir = FileUploadService::diskDir(dirname($rel));
+        if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+            imagedestroy($dst);
+            return null;
+        }
+        imagejpeg($dst, $dir . '/' . basename($rel), 88);
+        imagedestroy($dst);
+        UploadMirror::push($rel, $dir . '/' . basename($rel));
+        return $rel;
+    }
+
     private function makeThumb(string $abs, int $userId): string
     {
         $rel = rtrim((string) config('upload.paths.avatars', 'uploads/avatars'), '/') . '/' . $userId . '/' . bin2hex(random_bytes(12)) . '.jpg';
@@ -143,7 +295,8 @@ class ProfilePhotoService
         $w = imagesx($img);
         $h = imagesy($img);
         $side = min($w, $h); // مربع من النص
-        $sq = imagecrop($img, ['x' => (int) (($w - $side) / 2), 'y' => (int) (($h - $side) / 2), 'width' => $side, 'height' => $side]);
+        // الصورة الطولية 4×6: الوش في الجزء الأعلى فبنقص المربع من فوق مش من النص بالظبط.
+        $sq = imagecrop($img, ['x' => (int) (($w - $side) / 2), 'y' => (int) (($h - $side) * 0.2), 'width' => $side, 'height' => $side]);
         imagedestroy($img);
         if (!$sq) {
             throw new \RuntimeException('Could not process the image.');

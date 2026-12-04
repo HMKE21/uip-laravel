@@ -227,6 +227,16 @@ class IdCardService
         return (string) ($n ?: '');
     }
 
+    private function photos(): ProfilePhotoService
+    {
+        return app(ProfilePhotoService::class);
+    }
+
+    private function staffCards(): StaffIdCardService
+    {
+        return app(StaffIdCardService::class);
+    }
+
     private function notify(?int $userId, string $title, ?string $body, string $link = '/student/id-card'): void
     {
         if (!$userId) {
@@ -435,7 +445,7 @@ class IdCardService
         $per = max(5, min(100, (int) ($f['per_page'] ?? 20)));
         $page = max(1, (int) ($f['page'] ?? 1));
         $rows = $q->orderBy('u.full_name')->offset(($page - 1) * $per)->limit($per)->get([
-            's.id', 's.student_number', 's.academic_year', 's.faculty_id', 's.faculty as faculty_text',
+            's.id', 's.user_id', 's.student_number', 's.academic_year', 's.faculty_id', 's.faculty as faculty_text',
             'u.full_name', 'u.name_ar', 'u.name_en', 'u.email', 'u.avatar_path', 'u.status as account_status',
             'fc.name_ar as fac_ar', 'fc.name_en as fac_en',
             'c.id as card_id', 'c.serial', 'c.status as card_status', 'c.reason as card_reason', 'c.study_year_label',
@@ -460,6 +470,8 @@ class IdCardService
                 ] : null,
                 'needs_renewal' => !$r->card_id || $r->study_year_label !== $label,
                 'has_photo' => !empty($r->avatar_path),
+                // null = مفيش صورة، false = الصورة مش 4×6 (اترفعت قبل الشرط أو جاية من جوجل)، true = مطابقة.
+                'photo_ok' => $r->avatar_path ? $this->photos()->isIdPhotoCompliant((int) $r->user_id) : null,
                 'missing_year' => $r->academic_year === null,
             ];
         })->values()->all();
@@ -665,7 +677,7 @@ class IdCardService
             ->leftJoin('faculties as fc', 'fc.id', '=', 's.faculty_id')
             ->leftJoin('departments as d', 'd.id', '=', 's.department_id')
             ->where('s.id', $c->student_id)
-            ->first(['s.student_number', 's.academic_year', 's.faculty as faculty_text', 'u.full_name', 'u.name_ar', 'u.name_en', 'u.avatar_path',
+            ->first(['s.user_id', 's.student_number', 's.academic_year', 's.faculty as faculty_text', 'u.full_name', 'u.name_ar', 'u.name_en', 'u.avatar_path',
                 'fc.name_ar as fac_ar', 'fc.name_en as fac_en', 'fc.logo_path as fac_logo', 'd.name_ar as dep_ar', 'd.name_en as dep_en']);
         $uni = DB::table('universities')->where('id', $c->university_id)->first(['official_name_ar', 'official_name_en', 'logo_path']);
         $settings = $this->settingsFor((int) $c->university_id, $c->faculty_id ? (int) $c->faculty_id : null);
@@ -675,9 +687,11 @@ class IdCardService
         $year = $pick !== null ? (int) $pick : null;
         $validUntil = $c->valid_until ?: Carbon::now('UTC')->addYears((int) $settings['validity_years'])->format('Y-m-d');
         return [
+            'holder' => 'student',
             'card_id' => (int) $c->id, 'serial' => $c->serial, 'qr_token' => $c->qr_token, 'reason' => $c->reason, 'status' => $c->status,
             'name_ar' => $s->name_ar ?: $s->full_name, 'name_en' => $s->name_en ?: $s->full_name,
-            'student_number' => $s->student_number, 'avatar_path' => $s->avatar_path,
+            // photo_path = نسخة 4×6 (400×600) اللي بتتطبع على الكارت؛ avatar_path = الصورة المصغّرة (fallback).
+            'student_number' => $s->student_number, 'avatar_path' => $s->avatar_path, 'photo_path' => $this->photos()->idPhotoFor((int) $s->user_id),
             'faculty_ar' => $s->fac_ar ?: $s->faculty_text, 'faculty_en' => $s->fac_en ?: $s->faculty_text,
             'department_ar' => $s->dep_ar, 'department_en' => $s->dep_en, 'faculty_logo' => $s->fac_logo,
             'university_ar' => $uni->official_name_ar ?? null, 'university_en' => $uni->official_name_en ?? null, 'university_logo' => $uni->logo_path ?? null,
@@ -826,6 +840,7 @@ class IdCardService
         return $this->ok([
             'student' => [
                 'id' => (int) $s->id, 'name' => $this->nameOf($s, $l), 'student_number' => $s->student_number, 'avatar_path' => $s->avatar_path,
+                'photo_ok' => $s->avatar_path ? $this->photos()->isIdPhotoCompliant((int) $s->user_id) : null,
                 'faculty' => $this->ar($l) ? ($s->fac_ar ?: $s->faculty) : ($s->fac_en ?: $s->faculty), 'level' => $this->level($s->academic_year !== null ? (int) $s->academic_year : null, $l, $this->levelsOf((int) $scope['universityId'], $s->faculty_id ? (int) $s->faculty_id : null)),
             ],
             'cards' => $cards->map(function ($c) use ($l, $fees) {
@@ -865,6 +880,7 @@ class IdCardService
             'history' => $cards->map(fn ($c) => $this->presentCard($c, $l) + $this->feeInfo($fees->get($c->student_fee_id)))->values()->all(),
             'fees' => ['lost' => $settings['lost_fee'], 'damaged' => $settings['damaged_fee'], 'stolen' => $settings['stolen_fee'], 'require_payment' => $settings['require_payment']],
             'has_photo' => !empty($s->avatar_path),
+            'photo_ok' => $s->avatar_path ? $this->photos()->isIdPhotoCompliant((int) $s->user_id) : null,
             'can_request' => !$this->openCard($sid),
             'study_year' => $this->studyYearLabel(),
         ]);
@@ -880,8 +896,9 @@ class IdCardService
     }
 
     /**
-     * تحقق يدوي بأي من: كود/لينك الـ QR، رقم الكارت (IDC-2026-000004)، الرقم الجامعي، أو الاسم (٣ كلمات على الأقل).
-     * الكارت/الـ QR بيرجّع كارت واحد؛ الرقم الجامعي والاسم بيرجّعوا قايمة (أقصى ٥) بحالة كارت كل طالب.
+     * تحقق يدوي بأي من: كود/لينك الـ QR، رقم الكارت (IDC-2026-000004 للطلاب · IDF-2026-000004 لهيئة التدريس والعاملين)،
+     * الرقم الجامعي / رقم عضو هيئة التدريس، أو الاسم (٣ كلمات على الأقل).
+     * الكارت/الـ QR بيرجّع كارت واحد؛ الرقم والاسم بيرجّعوا قايمة (أقصى ٥) بحالة كارت كل شخص (طالب أو عضو/موظف).
      */
     public function verifyManual(string $code, string $l): array
     {
@@ -897,18 +914,30 @@ class IdCardService
             $token = DB::table('student_id_cards')->where('serial', $serial)->value('qr_token');
             return $token ? $this->verify($token, $l) : $this->fail($l, 'الكارت غير موجود.', 'Card not found.', 404);
         }
-        if (preg_match('/^\d{4,20}$/', $code)) {
-            return $this->lookupStudents('number', $code, $l);
+        if (preg_match('/^IDF[\s\-_]*(\d{4})[\s\-_]*(\d{6})$/i', $code, $m)) {
+            $serial = sprintf('IDF-%s-%s', $m[1], $m[2]);
+            $token = DB::table('staff_id_cards')->where('serial', $serial)->value('qr_token');
+            return $token ? $this->verify($token, $l) : $this->fail($l, 'الكارت غير موجود.', 'Card not found.', 404);
         }
-        // اسم: نشيل التشكيل والتطويل ونطلب ٣ كلمات على الأقل عشان محدش يستخدمها لتصفّح أسماء الطلبة.
+        // رقم جامعي (أرقام) أو رقم عضو هيئة تدريس (مثل T260001).
+        if (preg_match('/^\d{4,20}$/', $code) || preg_match('/^[A-Za-z]{1,4}[\-_]?\d{3,20}$/', $code)) {
+            return $this->lookupPeople('number', $code, $l);
+        }
+        // اسم: نشيل التشكيل والتطويل ونطلب ٣ كلمات على الأقل عشان محدش يستخدمها لتصفّح أسماء الناس.
         $name = trim(preg_replace('/[\x{064B}-\x{065F}\x{0640}]/u', '', $code));
         if (count(array_filter(explode(' ', $name))) < 3 || mb_strlen($name) > 120) {
             return $this->fail($l, 'اكتب الاسم الثلاثي كامل، أو الرقم الجامعي، أو رقم الكارت (IDC-2026-000004).', 'Enter the full three-part name, the university ID, or the card number (IDC-2026-000004).', 422);
         }
-        return $this->lookupStudents('name', $name, $l);
+        return $this->lookupPeople('name', $name, $l);
     }
 
-    private function lookupStudents(string $by, string $q, string $l): array
+    private function maskNumber(?string $n): ?string
+    {
+        return $n ? (mb_strlen($n) > 4 ? str_repeat('•', mb_strlen($n) - 3) . mb_substr($n, -3) : $n) : null;
+    }
+
+    /** طلاب + هيئة تدريس/عاملين مطابقين (أقصى ٥ بالمجموع). الصورة بتظهر بس لو فيه كارت مطبوع (ساري/منتهي/ملغي). */
+    private function lookupPeople(string $by, string $q, string $l): array
     {
         $b = DB::table('students as s')->join('users as u', 'u.id', '=', 's.user_id')
             ->leftJoin('faculties as fc', 'fc.id', '=', 's.faculty_id')
@@ -919,12 +948,8 @@ class IdCardService
             $like = addcslashes($q, '%_\\') . '%';
             $b->where(fn ($w) => $w->where('u.full_name', 'like', $like)->orWhere('u.name_ar', 'like', $like)->orWhere('u.name_en', 'like', $like));
         }
-        $rows = $b->orderBy('u.full_name')->limit(6)->get(['s.id', 's.student_number', 'u.full_name', 'u.name_ar', 'u.name_en',
+        $rows = $b->orderBy('u.full_name')->limit(6)->get(['s.id', 's.user_id', 's.student_number', 'u.full_name', 'u.name_ar', 'u.name_en',
             'fc.name_ar as fac_ar', 'fc.name_en as fac_en', 'un.official_name_ar as uni_ar', 'un.official_name_en as uni_en']);
-        if ($rows->isEmpty()) {
-            return $this->fail($l, 'مفيش طالب مطابق. راجع الاسم أو الرقم الجامعي.', 'No matching student. Check the name or university ID.', 404);
-        }
-        $mask = fn ($n) => $n ? (mb_strlen($n) > 4 ? str_repeat('•', mb_strlen($n) - 3) . mb_substr($n, -3) : $n) : null;
         $today = gmdate('Y-m-d');
         $out = [];
         foreach ($rows->take(5) as $r) {
@@ -932,36 +957,61 @@ class IdCardService
                 ->orderByRaw("status = 'printed' desc")->orderByDesc('id')->first(['serial', 'status', 'valid_until']);
             $state = !$c ? 'none' : ($c->status === 'void' ? 'void' : (($c->valid_until && $c->valid_until < $today) ? 'expired' : 'valid'));
             $out[] = [
-                'state' => $state, 'serial' => $c->serial ?? null, 'valid_until' => $c->valid_until ?? null,
+                'holder' => 'student', 'state' => $state, 'serial' => $c->serial ?? null, 'valid_until' => $c->valid_until ?? null,
                 'name' => $this->nameOf((object) ['full_name' => $r->full_name, 'name_ar' => $r->name_ar, 'name_en' => $r->name_en], $l),
-                'student_number' => $mask($r->student_number),
+                'student_number' => $this->maskNumber($r->student_number),
+                'photo' => $state === 'none' ? null : $this->photos()->idPhotoFor((int) $r->user_id),
                 'faculty' => $this->ar($l) ? ($r->fac_ar ?: $r->fac_en) : ($r->fac_en ?: $r->fac_ar),
                 'university' => $this->ar($l) ? ($r->uni_ar ?: $r->uni_en) : ($r->uni_en ?: $r->uni_ar),
             ];
         }
-        return $this->ok(['mode' => 'list', 'results' => $out, 'more' => $rows->count() > 5]);
+        $more = $rows->count() > 5;
+        try {
+            $staff = $this->staffCards()->lookup($by, $q, $l);
+        } catch (\Throwable $e) {
+            $staff = []; // جدول كروت الهيئة لسه متعملش (migration ماتنفذتش) — مايبوّظش التحقق للطلاب.
+        }
+        foreach ($staff as $row) {
+            if (count($out) >= 5) {
+                $more = true;
+                break;
+            }
+            $out[] = $row;
+        }
+        if (!$out) {
+            return $this->fail($l, 'مفيش حد مطابق. راجع الاسم أو الرقم.', 'No matching person. Check the name or ID number.', 404);
+        }
+        return $this->ok(['mode' => 'list', 'results' => $out, 'more' => $more]);
     }
 
-    /** تحقق عام من الـ QR: بيرجّع بيانات محدودة (اسم + كلية + صلاحية) من غير صورة ولا إيميل. */
+    /** تحقق عام من الـ QR: اسم + كلية + صلاحية + صورة 4×6 (من غير إيميل). بيدوّر في كروت الطلاب وبعدين كروت هيئة التدريس/العاملين. */
     public function verify(string $token, string $l): array
     {
         if (!preg_match('/^[0-9a-f]{32}$/', $token)) {
             return $this->fail($l, 'الكارت غير موجود.', 'Card not found.', 404);
         }
         $c = DB::table('student_id_cards')->where('qr_token', $token)->first();
-        if (!$c || $c->status === 'awaiting_payment' || $c->status === 'ready') {
+        if (!$c) {
+            try {
+                return $this->staffCards()->verify($token, $l);
+            } catch (\Throwable $e) {
+                return $this->fail($l, 'الكارت غير موجود أو لم يُطبع بعد.', 'Card not found or not printed yet.', 404);
+            }
+        }
+        if ($c->status === 'awaiting_payment' || $c->status === 'ready') {
             return $this->fail($l, 'الكارت غير موجود أو لم يُطبع بعد.', 'Card not found or not printed yet.', 404);
         }
         $s = DB::table('students as s')->join('users as u', 'u.id', '=', 's.user_id')->leftJoin('faculties as fc', 'fc.id', '=', 's.faculty_id')
-            ->where('s.id', $c->student_id)->first(['s.student_number', 'u.full_name', 'u.name_ar', 'u.name_en', 'fc.name_ar as fac_ar', 'fc.name_en as fac_en']);
+            ->where('s.id', $c->student_id)->first(['s.user_id', 's.student_number', 'u.full_name', 'u.name_ar', 'u.name_en', 'fc.name_ar as fac_ar', 'fc.name_en as fac_en']);
         $uni = DB::table('universities')->where('id', $c->university_id)->first(['official_name_ar', 'official_name_en']);
         $expired = $c->valid_until && $c->valid_until < gmdate('Y-m-d');
         $state = $c->status === 'void' ? 'void' : ($expired ? 'expired' : 'valid');
-        $mask = fn ($n) => $n ? (mb_strlen($n) > 4 ? str_repeat('•', mb_strlen($n) - 3) . mb_substr($n, -3) : $n) : null;
         return $this->ok([
+            'holder' => 'student',
             'state' => $state, 'serial' => $c->serial, 'valid_until' => $c->valid_until,
             'name' => $this->nameOf((object) ['full_name' => $s->full_name, 'name_ar' => $s->name_ar, 'name_en' => $s->name_en], $l),
-            'student_number' => $mask($s->student_number), 'faculty' => $this->ar($l) ? ($s->fac_ar ?: $s->fac_en) : ($s->fac_en ?: $s->fac_ar),
+            'student_number' => $this->maskNumber($s->student_number), 'faculty' => $this->ar($l) ? ($s->fac_ar ?: $s->fac_en) : ($s->fac_en ?: $s->fac_ar),
+            'photo' => $this->photos()->idPhotoFor((int) $s->user_id),
             'university' => $this->ar($l) ? ($uni->official_name_ar ?? null) : ($uni->official_name_en ?? null),
         ]);
     }

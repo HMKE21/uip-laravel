@@ -231,6 +231,7 @@ class AdminSettingsApiController extends Controller
         }
 
         try {
+            \App\Services\ProfilePhotoService::assertIdPhoto($request->file('avatar')); // الصورة الشخصية لازم 4×6
             $stored = $this->uploads->store($request->file('avatar'), 'avatars', (string) $user->id);
         } catch (\RuntimeException $e) {
             return $this->apiError($e->getMessage(), null, 422);

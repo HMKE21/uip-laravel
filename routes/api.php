@@ -1624,6 +1624,18 @@ Route::prefix('v1')->group(function () {
         Route::post('/mine/request', [IdCardApiController::class, 'requestMine'])->middleware('throttle:10,1');
         Route::post('/bulk-issue', [IdCardApiController::class, 'bulkIssue'])->middleware('throttle:10,1');
         Route::post('/print', [IdCardApiController::class, 'print'])->middleware('throttle:30,1');
+        // كروت هيئة التدريس والعاملين (دكتور / معيد / عميد / موظف)
+        Route::prefix('staff')->group(function () {
+            Route::get('/', [IdCardApiController::class, 'staffIndex'])->middleware('throttle:120,1');
+            Route::get('/mine', [IdCardApiController::class, 'staffMine']);
+            Route::post('/mine/request', [IdCardApiController::class, 'staffRequestMine'])->middleware('throttle:10,1');
+            Route::post('/bulk-issue', [IdCardApiController::class, 'staffBulkIssue'])->middleware('throttle:10,1');
+            Route::post('/print', [IdCardApiController::class, 'staffPrint'])->middleware('throttle:30,1');
+            Route::get('/member/{staffId}', [IdCardApiController::class, 'staffHistory'])->where('staffId', '[0-9]+');
+            Route::post('/member/{staffId}/request', [IdCardApiController::class, 'staffRequest'])->where('staffId', '[0-9]+')->middleware('throttle:30,1');
+            Route::get('/{id}/preview', [IdCardApiController::class, 'staffPreview'])->where('id', '[0-9]+')->middleware('throttle:120,1');
+            Route::post('/{id}/void', [IdCardApiController::class, 'staffVoid'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        });
         Route::get('/student/{studentId}', [IdCardApiController::class, 'history'])->where('studentId', '[0-9]+');
         Route::post('/student/{studentId}/request', [IdCardApiController::class, 'request'])->where('studentId', '[0-9]+')->middleware('throttle:30,1');
         Route::get('/{id}/preview', [IdCardApiController::class, 'preview'])->where('id', '[0-9]+')->middleware('throttle:120,1');

@@ -151,6 +151,7 @@ class StudentsApiController extends Controller
         }
 
         try {
+            \App\Services\ProfilePhotoService::assertIdPhoto($avatar);
             $stored = $this->uploads->store($avatar, 'avatars', (string) $user->id);
         } catch (\RuntimeException $e) {
             return $this->apiError($e->getMessage(), null, 422);
@@ -669,6 +670,7 @@ class StudentsApiController extends Controller
         }
 
         try {
+            \App\Services\ProfilePhotoService::assertIdPhoto($avatar);
             $stored = $this->uploads->store($avatar, 'avatars', (string) $user->id);
         } catch (\RuntimeException $e) {
             return $this->apiError($e->getMessage(), null, 422);
@@ -816,6 +818,7 @@ class StudentsApiController extends Controller
         $avatar = $request->file('avatar');
         if ($avatar) {
             try {
+                \App\Services\ProfilePhotoService::assertIdPhoto($avatar);
                 $stored = $this->uploads->store($avatar, 'avatars', (string) $user->id);
                 if ($user->avatar_path) {
                     $this->uploads->delete($user->avatar_path);

@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Repositories\AcademicStaffRepository;
 use App\Repositories\FacultyRepository;
 use App\Repositories\StudentRepository;
 use App\Repositories\UniversityRepository;
 use App\Services\AuditLogService;
 use App\Services\FileUploadService;
 use App\Services\IdCardService;
+use App\Services\StaffIdCardService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,11 +21,15 @@ use Illuminate\Support\Facades\Validator;
  * /api/v1/id-cards — كروت الهوية الجامعية.
  *   الإدارة (جامعة/كلية): الإعدادات والرسوم، قائمة الطلاب بحالة الكارت، إصدار فردي/جماعي، بدل فاقد/تالف (بمطالبة في المصاريف)،
  *   الطباعة، الإلغاء، وسجل الطالب.   الطالب: حالة كارته وطلب البدل.   عام: تحقق الـ QR.
+ *   /id-cards/staff/* : نفس الدورة لكروت هيئة التدريس والعاملين (دكتور / معيد / عميد / موظف) من غير رسوم —
+ *   الإدارة بتصدر وتطبع وتلغي، والعضو (academic_staff) يشوف كارته ويطلب بدل فاقد/تالف/مسروق.
  */
 class IdCardApiController extends Controller
 {
     public function __construct(
         private IdCardService $cards,
+        private StaffIdCardService $staffCards,
+        private AcademicStaffRepository $staff,
         private UniversityRepository $universities,
         private FacultyRepository $faculties,
         private StudentRepository $students,
@@ -36,7 +42,7 @@ class IdCardApiController extends Controller
     {
         $role = $request->attributes->get('uip_role');
         $userId = (int) $request->attributes->get('uip_user_id');
-        $base = ['role' => $role, 'userId' => $userId, 'facultyId' => null, 'studentId' => null];
+        $base = ['role' => $role, 'userId' => $userId, 'facultyId' => null, 'studentId' => null, 'staffId' => null];
 
         switch ($role) {
             case 'university':
@@ -50,6 +56,11 @@ class IdCardApiController extends Controller
                 $s = $this->students->findByUserId($userId);
                 return ($s && $s->university_id)
                     ? array_merge($base, ['universityId' => $s->university_id, 'facultyId' => $s->faculty_id ? (int) $s->faculty_id : null, 'studentId' => (int) $s->id])
+                    : null;
+            case 'academic_staff': // دكتور / معيد / عميد / موظف (والمشرف عن طريق uip.staff_alias)
+                $m = $this->staff->findByUserId($userId);
+                return ($m && $m->university_id)
+                    ? array_merge($base, ['universityId' => $m->university_id, 'facultyId' => $m->faculty_id ? (int) $m->faculty_id : null, 'staffId' => (int) $m->id])
                     : null;
         }
         return null;
@@ -258,6 +269,76 @@ class IdCardApiController extends Controller
             }
             return $this->cards->request($s, (int) $s['studentId'], (string) $request->input('reason'), $request->input('note'), $l);
         });
+    }
+
+    // ------------------------------------------------------------ staff cards (دكتور / معيد / عميد / موظف)
+
+    public function staffIndex(Request $request)
+    {
+        if ($e = $this->check($request, ['kind' => 'nullable|in:doctor,ta,dean,employee', 'status' => 'nullable|in:none,needs_renewal,ready,printed', 'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:5|max:100', 'faculty_id' => 'nullable|integer'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->staffCards->roster($s, $request->only(['q', 'kind', 'status', 'faculty_id', 'page', 'per_page']), $l));
+    }
+
+    public function staffMine(Request $request)
+    {
+        return $this->with($request, fn ($s, $l) => $this->staffCards->mine($s, $l));
+    }
+
+    public function staffRequestMine(Request $request)
+    {
+        if ($e = $this->check($request, ['reason' => 'required|in:lost,damaged,stolen', 'note' => 'nullable|string|max:500'])) {
+            return $e;
+        }
+        return $this->with($request, function ($s, $l) use ($request) {
+            if (($s['role'] ?? null) !== 'academic_staff' || empty($s['staffId'])) {
+                return ['success' => false, 'message' => $l === 'ar' ? 'لأعضاء هيئة التدريس والعاملين بس.' : 'Faculty and staff only.', 'code' => 403];
+            }
+            return $this->staffCards->request($s, (int) $s['staffId'], (string) $request->input('reason'), $request->input('note'), $l);
+        });
+    }
+
+    public function staffRequest(Request $request, $staffId)
+    {
+        if ($e = $this->check($request, ['reason' => 'required|in:' . implode(',', StaffIdCardService::REASONS), 'note' => 'nullable|string|max:500'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->staffCards->request($s, (int) $staffId, (string) $request->input('reason'), $request->input('note'), $l));
+    }
+
+    public function staffBulkIssue(Request $request)
+    {
+        if ($e = $this->check($request, ['staff_ids' => 'nullable|array|max:2000', 'staff_ids.*' => 'integer', 'all_needing' => 'nullable|boolean', 'reason' => 'nullable|in:initial,new_year'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->staffCards->bulkIssue($s, (array) $request->input('staff_ids', []), (bool) $request->boolean('all_needing'), (string) $request->input('reason', 'new_year'), $l));
+    }
+
+    public function staffPrint(Request $request)
+    {
+        if ($e = $this->check($request, ['card_ids' => 'required|array|min:1|max:500', 'card_ids.*' => 'integer'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->staffCards->print($s, (array) $request->input('card_ids'), $l));
+    }
+
+    public function staffPreview(Request $request, $id)
+    {
+        return $this->with($request, fn ($s, $l) => $this->staffCards->preview($s, (int) $id, $l));
+    }
+
+    public function staffVoid(Request $request, $id)
+    {
+        if ($e = $this->check($request, ['reason' => 'nullable|string|max:300'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->staffCards->void($s, (int) $id, $request->input('reason'), $l));
+    }
+
+    public function staffHistory(Request $request, $staffId)
+    {
+        return $this->with($request, fn ($s, $l) => $this->staffCards->history($s, (int) $staffId, $l));
     }
 
     // ------------------------------------------------------------ public

@@ -344,6 +344,7 @@ class AcademicStaffDirectoryService
             return ['success' => false, 'message' => 'الحساب غير موجود.'];
         }
         try {
+            \App\Services\ProfilePhotoService::assertIdPhoto($file);
             $stored = $this->uploads->store($file, 'avatars', (string) $user->id);
         } catch (\RuntimeException $e) {
             return ['success' => false, 'message' => $e->getMessage()];

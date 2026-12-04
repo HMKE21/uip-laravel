@@ -211,6 +211,7 @@ class UniversitiesApiController extends Controller
         }
 
         try {
+            \App\Services\ProfilePhotoService::assertIdPhoto($request->file('avatar'));
             $stored = $this->uploads->store($request->file('avatar'), 'avatars', (string) $user->id);
         } catch (\RuntimeException $e) {
             return $this->apiError($e->getMessage(), null, 422);
