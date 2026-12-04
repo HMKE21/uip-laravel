@@ -286,6 +286,7 @@ class StudentsApiController extends Controller
         } elseif ($why = \App\Support\DisposableEmail::problem($email, $locale)) {
             $errors['email'] = $why;
         }
+        $errors += $this->extrasErrors($request);
         if ($errors) {
             return $this->apiError('Validation failed.', $errors, 422);
         }
@@ -314,6 +315,11 @@ class StudentsApiController extends Controller
 
         if (!$result['success']) {
             return $this->apiError($result['message'], null, 422);
+        }
+
+        // الحقول الإضافية (الهاتف / نبذة / تاريخ التخرج المتوقع) — بعد ما الحساب اتعمل.
+        if (!empty($result['student_id'])) {
+            $this->saveExtras((int) $result['student_id'], $request, true);
         }
 
         return $this->apiSuccess([
@@ -599,6 +605,15 @@ class StudentsApiController extends Controller
             }
         }
 
+        if ($request->has('phone') || $request->has('bio')) {
+            $extraErrors = $this->extrasErrors($request);
+            if ($extraErrors) {
+                return $this->apiError(implode(' ', array_unique($extraErrors)), $extraErrors, 422);
+            }
+            $attempted = true;
+            $this->saveExtras((int) $id, $request);
+        }
+
         if ($request->input('account_status') !== null) {
             $status = $request->input('account_status');
             if (!in_array($status, ['active', 'inactive'], true)) {
@@ -616,7 +631,7 @@ class StudentsApiController extends Controller
         if (!$attempted) {
             return $this->apiError(
                 'No updatable fields provided. Supported: full_name, avatar, faculty_id, department_id, '
-                . 'student_number, academic_year, current_semester, study_start_date, expected_graduation_date, account_status.',
+                . 'student_number, academic_year, current_semester, study_start_date, expected_graduation_date, phone, bio, account_status.',
                 null,
                 422
             );
@@ -862,6 +877,53 @@ class StudentsApiController extends Controller
     }
 
     /** Row shape for index() — from StudentRepository::forUniversityWithStats()/forFacultyWithStats(). */
+    /** @return array<string,string> أخطاء الهاتف / النبذة / تاريخ التخرج المتوقع (للإضافة والتعديل). */
+    private function extrasErrors(Request $request): array
+    {
+        $errors = [];
+        if ($request->has('phone')) {
+            $phone = trim((string) $request->input('phone'));
+            if ($phone !== '' && !preg_match('/^[0-9+\-\s()]{6,30}$/', $phone)) {
+                $errors['phone'] = 'رقم الهاتف غير صحيح.';
+            }
+        }
+        if ($request->has('bio') && mb_strlen((string) $request->input('bio')) > 2000) {
+            $errors['bio'] = 'النبذة لا تزيد عن 2000 حرف.';
+        }
+        $egd = trim((string) $request->input('expected_graduation_date', ''));
+        if ($egd !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $egd)) {
+            $errors['expected_graduation_date'] = 'تاريخ التخرج المتوقع غير صالح.';
+        }
+        return $errors;
+    }
+
+    /** يحفظ الهاتف (users.phone) والنبذة وتاريخ التخرج المتوقع (students) لطالب اتحقق إنه تابع للجامعة/الكلية. */
+    private function saveExtras(int $studentId, Request $request, bool $withGraduation = false): void
+    {
+        $student = \Illuminate\Support\Facades\DB::table('students')->where('id', $studentId)->first(['id', 'user_id']);
+        if (!$student) {
+            return;
+        }
+        if ($request->has('phone')) {
+            $phone = trim((string) $request->input('phone'));
+            \Illuminate\Support\Facades\DB::table('users')->where('id', $student->user_id)->update(['phone' => $phone !== '' ? $phone : null]);
+        }
+        $changes = [];
+        if ($request->has('bio')) {
+            $bio = trim((string) $request->input('bio'));
+            $changes['bio'] = $bio !== '' ? $bio : null;
+        }
+        if ($withGraduation) {
+            $egd = trim((string) $request->input('expected_graduation_date', ''));
+            if ($egd !== '') {
+                $changes['expected_graduation_date'] = $egd;
+            }
+        }
+        if ($changes) {
+            \Illuminate\Support\Facades\DB::table('students')->where('id', $studentId)->update($changes + ['updated_at' => now()]);
+        }
+    }
+
     private function toRow(array $s): array
     {
         return [
