@@ -3,13 +3,21 @@
 # Rebuilds every cache from what is actually installed, as the web user (so file permissions stay right).
 set -euo pipefail
 cd "$(dirname "$0")"
-WEB="${WEB_USER:-apache}"
+# web user = whoever runs the php-fpm workers (www-data on Ubuntu, apache on Amazon Linux); override with WEB_USER=...
+WEB="${WEB_USER:-$(ps -eo user:32=,args= | awk '/php-fpm: pool/ && !/awk/ && $1!="root" {print $1; exit}')}"
+[ -n "$WEB" ] && id "$WEB" >/dev/null 2>&1 || { echo "Could not detect the web user. Run: WEB_USER=<user> bash deploy.sh"; exit 1; }
+echo "Web user: $WEB"
+FPM="$(systemctl list-units --type=service --state=running --no-legend --plain | awk '$1 ~ /^php.*fpm.*\.service$/ {print $1; exit}')"
 run() { sudo -u "$WEB" env COMPOSER_HOME=/tmp/composer "$@"; }
 
 # 1) caches that came with the upload (or were built on another machine) are never trusted
 sudo rm -f bootstrap/cache/*.php
 sudo chown -R "$WEB:$WEB" storage bootstrap/cache
 sudo chmod -R ug+rwX storage bootstrap/cache
+# uploads: logos / stamps / signatures / avatars are written under public/uploads by the web user
+sudo mkdir -p public/uploads/branding
+sudo chown -R "$WEB:$WEB" public/uploads
+sudo chmod -R ug+rwX public/uploads
 
 # 2) production dependencies only (no Pail / dev tools); this also runs package:discover
 run composer install --no-dev --optimize-autoloader --no-interaction
@@ -31,5 +39,5 @@ if [ ! -s bootstrap/cache/routes-v7.php ]; then
 fi
 
 # 4) pick up the new PHP files
-sudo systemctl reload php-fpm
+sudo systemctl reload "${FPM:-php-fpm}"
 echo "Deploy done."
