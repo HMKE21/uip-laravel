@@ -326,8 +326,20 @@ class PublicApiController extends Controller
         $number = trim((string) $request->input('number', ''));
         $result = $number !== '' ? $this->graduationRecords->findByCertificateNumber($number) : null;
 
+        // لو الطرف اللي بيتحقق مرّر بصمة السلامة المطبوعة (من الـ QR أو كتبها بإيده) نقارنها بالمحسوبة من قاعدة البيانات.
+        // البصمة الصحيحة نفسها مابنرجّعهاش للعميل: بنرجّع بس نتيجة المقارنة، عشان محدش يستخدم الصفحة كأداة لتوليد بصمات.
+        $given = trim((string) $request->input('code', ''));
+        $integrity = null;
+        if ($result) {
+            if ($given !== '') {
+                $integrity = \App\Support\CertificateIntegrity::matches((string) ($result['integrity_code'] ?? ''), $given);
+            }
+            unset($result['integrity_code']);
+        }
+
         return $this->apiSuccess([
-            'result' => $result,
+            'result'    => $result,
+            'integrity' => $integrity,
         ], $result ? 'Certificate found.' : 'Certificate number not found.');
     }
 

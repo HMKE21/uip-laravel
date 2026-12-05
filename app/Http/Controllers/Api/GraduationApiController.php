@@ -256,6 +256,42 @@ class GraduationApiController extends Controller
         );
     }
 
+    /**
+     * POST /api/v1/graduation/{studentId}/certificate-preview — معاينة الشهادة قبل الاعتماد (university/faculty بس).
+     * بتاخد نفس حقول نموذج الاعتماد وبترجع شكل الشهادة بالظبط من غير ما تحفظ أي حاجة أو تصدر رقم.
+     */
+    public function certificatePreview(Request $request, string $studentId)
+    {
+        $scope = $this->universityOrFacultyScope($request);
+        if (!$scope) {
+            return $this->apiError('Only university or faculty accounts can preview a certificate.', null, 403);
+        }
+
+        $studentId = (int) $studentId;
+        if (!$this->students->findOwned($studentId, $scope['university_id'], $scope['faculty_id'])) {
+            return $this->apiError('Student not found within your scope.', null, 404);
+        }
+
+        $data = $this->graduation->transcriptFor($studentId);
+        if (empty($data['student'])) {
+            return $this->apiError('Student not found within your scope.', null, 404);
+        }
+
+        $university = $this->universities->find($scope['university_id']);
+
+        return $this->apiSuccess(
+            app(GraduationCertificateService::class)->previewPayload(
+                $data['student'],
+                $request->only([
+                    'graduation_date', 'final_gpa', 'degree_title_ar', 'degree_title_en',
+                    'faculty_name_ar', 'faculty_name_en', 'department_name_ar', 'department_name_en',
+                ]),
+                $university
+            ),
+            'Certificate preview generated successfully.'
+        );
+    }
+
     // -- helpers --------------------------------------------------------------
 
     private function role(Request $request): string

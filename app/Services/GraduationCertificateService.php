@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\GraduationRecord;
 use App\Models\University;
+use App\Support\CertificateIntegrity;
 use App\Support\GraduationDegreeTemplates;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -31,10 +32,24 @@ class GraduationCertificateService
     {
         $studentId = (int) ($student['id'] ?? 0);
         $facultyId = (int) ($student['faculty_id'] ?? 0);
+        $studentBlock = $this->studentBlock($student, $studentId);
+
+        $graduationBlock = $graduation->toArray();
+        // بصمة سلامة البيانات (HMAC) بتتطبع على الشهادة وفي الـ QR، وصفحة التحقق بتقارنها بالمحسوبة من قاعدة البيانات.
+        $graduationBlock['integrity_code'] = CertificateIntegrity::code([
+            'certificate_number' => $graduation->certificate_number,
+            'student_number'     => $studentBlock['student_number'] ?? '',
+            'national_id'        => $studentBlock['national_id'] ?? '',
+            'name'               => $studentBlock['full_name'] ?? '',
+            'graduation_date'    => $graduation->graduation_date ? $graduation->graduation_date->format('Y-m-d') : '',
+            'final_gpa'          => $graduation->final_gpa,
+            'degree_title_en'    => $graduation->degree_title_en,
+            'degree_title_ar'    => $graduation->degree_title_ar,
+        ]);
 
         return [
-            'student'         => $this->studentBlock($student, $studentId),
-            'graduation'      => $graduation->toArray(),
+            'student'         => $studentBlock,
+            'graduation'      => $graduationBlock,
             'university'      => $university ? array_merge($university->toArray(), $university->brandingUrls(), [
                 'logo_url' => $this->url($university->logo_path),
             ]) : null,
@@ -47,6 +62,60 @@ class GraduationCertificateService
                 $graduation->department_name_en ?: ($student['department_name_en'] ?? null)
             ),
         ];
+    }
+
+    /**
+     * معاينة الشهادة قبل الاعتماد: نفس شكل payload() بالظبط لكن من غير ما يتحفظ أي حاجة.
+     * الحقول الفاضية بترجع للقيم التلقائية من ملف الطالب (نفس قاعدة GraduationService::approve()).
+     * رقم الشهادة ومعاينته "PREVIEW" ومفيش بصمة سلامة، والواجهة بتحط علامة "معاينة" على الورقة.
+     *
+     * @param array<string,mixed> $student ناتج StudentRepository::withProfileDetails()
+     * @param array<string,mixed> $fields  نفس حقول نموذج الاعتماد
+     * @return array<string,mixed>
+     */
+    public function previewPayload(array $student, array $fields, ?University $university): array
+    {
+        $pick = static function (string $key, $default) use ($fields) {
+            $v = trim((string) ($fields[$key] ?? ''));
+            return $v === '' ? $default : $v;
+        };
+
+        $facAr = $pick('faculty_name_ar', $student['faculty_name_ar'] ?? $student['faculty'] ?? null);
+        $facEn = $pick('faculty_name_en', $student['faculty_name_en'] ?? $student['faculty'] ?? null);
+        $depAr = $pick('department_name_ar', $student['department_name_ar'] ?? $student['department'] ?? null);
+        $depEn = $pick('department_name_en', $student['department_name_en'] ?? $student['department'] ?? null);
+        $tpl = GraduationDegreeTemplates::resolve($facAr, $facEn, $depAr, $depEn);
+
+        $date = trim((string) ($fields['graduation_date'] ?? ''));
+        if ($date === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || strtotime($date) === false) {
+            $date = now()->toDateString();
+        }
+        $gpaIn = $fields['final_gpa'] ?? null;
+        $gpa = ($gpaIn !== null && trim((string) $gpaIn) !== '' && is_numeric($gpaIn) && (float) $gpaIn >= 0 && (float) $gpaIn <= 4)
+            ? (float) $gpaIn
+            : (isset($student['gpa']) && $student['gpa'] !== '' ? (float) $student['gpa'] : null);
+
+        $record = new GraduationRecord([
+            'student_id'         => (int) ($student['id'] ?? 0),
+            'university_id'      => $university ? (int) $university->id : 0,
+            'status'             => 'graduated',
+            'graduation_date'    => $date,
+            'final_gpa'          => $gpa,
+            'degree_title_ar'    => $pick('degree_title_ar', $tpl['ar'] ?? null),
+            'degree_title_en'    => $pick('degree_title_en', $tpl['en'] ?? null),
+            'faculty_name_ar'    => $facAr,
+            'faculty_name_en'    => $facEn,
+            'department_name_ar' => $depAr,
+            'department_name_en' => $depEn,
+            'certificate_number' => 'PREVIEW',
+            'approved_at'        => now(),
+        ]);
+
+        $out = $this->payload($student, $record, $university);
+        $out['graduation']['integrity_code'] = null;
+        $out['preview'] = true;
+
+        return $out;
     }
 
     /** بيانات الطالب الكاملة المطبوعة على الشهادة. */

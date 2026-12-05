@@ -57,6 +57,7 @@ class GraduationRecordRepository
 
         // الرقم القومي بيتعرض مقنّع (آخر 4 أرقام بس): صفحة التحقق عامة وأي حد يقدر يفتحها.
         $out['national_id_masked'] = null;
+        $nid = '';
         if (Schema::hasTable('student_personal_data')) {
             $nid = (string) DB::table('student_personal_data')->where('student_id', $out['student_pk'])->value('national_id');
             if ($nid !== '') {
@@ -64,6 +65,22 @@ class GraduationRecordRepository
             }
         }
         unset($out['student_pk']);
+
+        // بصمة سلامة البيانات: بتتحسب من قاعدة البيانات بنفس معادلة الشهادة المطبوعة (HMAC بمفتاح سري)،
+        // فالمزوّر اللي بيغيّر الاسم أو المعدل أو التاريخ على ورقة مش هيقدر يطلّع بصمة تطابق.
+        $out['integrity_code'] = \App\Support\CertificateIntegrity::code([
+            'certificate_number' => $out['certificate_number'] ?? '',
+            'student_number'     => $out['student_number'] ?? '',
+            'national_id'        => $nid,
+            'name'               => $out['student_name'] ?? '',
+            'graduation_date'    => $out['graduation_date'] ?? '',
+            'final_gpa'          => $out['final_gpa'] ?? null,
+            'degree_title_en'    => $out['degree_title_en'] ?? '',
+            'degree_title_ar'    => $out['degree_title_ar'] ?? '',
+        ]);
+
+        // الصفحة عامة: الحقول الداخلية (ملاحظات الموظف، اللي اعتمد/ألغى، سبب الإلغاء) ماتتسرّبش.
+        unset($out['notes'], $out['approved_by'], $out['revoked_by'], $out['revoke_reason']);
 
         foreach (['university_logo', 'faculty_logo'] as $k) {
             $p = trim((string) ($out[$k] ?? ''));

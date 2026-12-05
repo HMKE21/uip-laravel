@@ -423,6 +423,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/me/branding/{kind}', [UniversitiesApiController::class, 'uploadBranding'])->where('kind', 'signature|stamp|seal|dean_signature');
         Route::delete('/me/branding/{kind}', [UniversitiesApiController::class, 'deleteBranding'])->where('kind', 'signature|stamp|seal|dean_signature');
         Route::patch('/me/dean', [UniversitiesApiController::class, 'updateDean']);
+        Route::patch('/me/certificate-theme', [UniversitiesApiController::class, 'updateCertificateTheme']);
         Route::patch('/me/preferences', [UniversitiesApiController::class, 'updatePreferences']);
         Route::patch('/me/notification-preferences', [UniversitiesApiController::class, 'updateNotificationPreferences']);
         Route::patch('/me/visibility', [UniversitiesApiController::class, 'updateVisibility']);
@@ -2835,6 +2836,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/', [GraduationApiController::class, 'index']);
 
         Route::get('/{studentId}/certificate', [GraduationApiController::class, 'certificate'])->where('studentId', '[0-9]+');
+        Route::post('/{studentId}/certificate-preview', [GraduationApiController::class, 'certificatePreview'])->where('studentId', '[0-9]+');
         Route::post('/{studentId}/approve', [GraduationApiController::class, 'approve'])->where('studentId', '[0-9]+');
         Route::post('/{studentId}/revoke', [GraduationApiController::class, 'revoke'])->where('studentId', '[0-9]+');
         Route::post('/{studentId}/restore', [GraduationApiController::class, 'restore'])->where('studentId', '[0-9]+');

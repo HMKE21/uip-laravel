@@ -351,6 +351,34 @@ class UniversitiesApiController extends Controller
         return $this->apiSuccess($university->brandingUrls(), 'Dean details updated successfully.');
     }
 
+    /** PATCH /api/v1/universities/me/certificate-theme — لون شهادة التخرج (مفتاح ثيم من قائمة ثابتة). Role جامعة بس. */
+    public function updateCertificateTheme(Request $request)
+    {
+        if ($request->attributes->get('uip_role') !== 'university') {
+            return $this->apiError('Only university accounts can change the certificate design.', null, 403);
+        }
+
+        $theme = strtolower(trim((string) $request->input('theme', '')));
+        if (!array_key_exists($theme, \App\Support\CertificateIntegrity::THEMES)) {
+            return $this->apiError('Unknown certificate theme.', null, 422);
+        }
+
+        $userId = (int) $request->attributes->get('uip_user_id');
+        $user = User::find($userId);
+        $university = $this->universities->getOrCreate($userId, (string) ($user->full_name ?? ''));
+
+        $before = ['certificate_theme' => \App\Support\CertificateIntegrity::themeOrDefault($university->certificate_theme ?? null)];
+        $university->certificate_theme = $theme;
+        $university->save();
+
+        $this->auditLog->record(
+            $userId, 'university.certificate_theme_update', 'University', $university->id,
+            $before, ['certificate_theme' => $theme], $request->ip()
+        );
+
+        return $this->apiSuccess($university->brandingUrls(), 'Certificate design updated successfully.');
+    }
+
     /** PATCH /api/v1/universities/me/preferences — تفضيلات workflow الاعتماد. Role جامعة بس. */
     public function updatePreferences(Request $request)
     {
