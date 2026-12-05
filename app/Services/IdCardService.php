@@ -731,6 +731,76 @@ class IdCardService
             : "Issued {$created} cards" . ($skipped ? " ({$skipped} skipped — already have a card this year)" : '') . '.');
     }
 
+    /**
+     * «طلاب محددين → كروت جاهزة للطباعة»: بيصدر كارت السنة لكل طالب نشط مالوش، وبيرجّع IDs الكروت الجاهزة (ready) —
+     * وكمان اللي اتطبعت السنة دي لو include_printed — عشان الواجهة تبعتها لـ print(). مفيش طباعة هنا ولا تغيير حالة.
+     * الطلاب خارج النطاق (حساب كلية) بيتتجاهلوا، والمش نشطين بيتعدّوا ومبيتصدرلهمش كروت.
+     *
+     * @param  int[]  $studentIds  (حد أقصى 2000 في المرة)
+     */
+    public function prepare(array $scope, array $studentIds, string $reason, bool $includePrinted, string $l): array
+    {
+        if (!$this->isManager($scope)) {
+            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+        }
+        $ids = array_values(array_unique(array_filter(array_map('intval', $studentIds))));
+        if (!$ids) {
+            return $this->fail($l, 'اختار طلاب الأول.', 'Select students first.');
+        }
+        $ids = array_slice($ids, 0, 2000);
+
+        $owned = $this->studentsBase($scope)->whereIn('s.id', $ids)->get(['s.id', 'u.status as account_status']);
+        $activeIds = [];
+        $inactive = 0;
+        foreach ($owned as $o) {
+            if ($o->account_status === 'active') {
+                $activeIds[] = (int) $o->id;
+            } else {
+                $inactive++;
+            }
+        }
+        $outOfScope = count($ids) - count($owned);
+
+        $created = 0;
+        $skipped = 0;
+        if ($activeIds) {
+            $issued = $this->bulkIssue($scope, $activeIds, false, $reason, $l);
+            if (!$issued['success']) {
+                return $issued;
+            }
+            $created = (int) ($issued['data']['created'] ?? 0);
+            $skipped = (int) ($issued['data']['skipped'] ?? 0);
+        }
+
+        $label = $this->studyYearLabel();
+        $latest = "(select max(c2.id) from student_id_cards c2 where c2.student_id = c.student_id and c2.status <> 'void')";
+        $cards = $activeIds
+            ? DB::table('student_id_cards as c')->whereIn('c.student_id', $activeIds)->whereRaw("c.id = {$latest}")->get(['c.id', 'c.status', 'c.study_year_label'])
+            : collect();
+
+        $ready = [];
+        $reprint = [];
+        $awaiting = 0;
+        foreach ($cards as $c) {
+            if ($c->status === 'ready') {
+                $ready[] = (int) $c->id;
+            } elseif ($c->status === 'awaiting_payment') {
+                $awaiting++;
+            } elseif ($c->status === 'printed' && $c->study_year_label === $label) {
+                $reprint[] = (int) $c->id;
+            }
+        }
+        $cardIds = $includePrinted ? array_merge($ready, $reprint) : $ready;
+
+        return $this->ok([
+            'created' => $created, 'skipped' => $skipped, 'inactive' => $inactive, 'out_of_scope' => max(0, $outOfScope),
+            'awaiting_payment' => $awaiting, 'ready' => count($ready), 'printed_this_year' => count($reprint),
+            'card_ids' => $cardIds, 'study_year' => $label,
+        ], $this->ar($l)
+            ? 'جهّزنا ' . count($cardIds) . ' كارت للطباعة' . ($awaiting ? " — {$awaiting} منتظر سداد الرسوم" : '') . '.'
+            : 'Prepared ' . count($cardIds) . ' card(s) to print' . ($awaiting ? " — {$awaiting} awaiting payment" : '') . '.');
+    }
+
     // ---------------------------------------------------------------- print
 
     private function cardById(int $id, string $l): ?array

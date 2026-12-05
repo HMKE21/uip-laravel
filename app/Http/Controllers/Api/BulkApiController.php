@@ -10,8 +10,11 @@ use App\Repositories\UniversityRepository;
 use App\Services\Export\CsvWriter;
 use App\Services\Export\ExportFileBuilder;
 use App\Services\Export\SpreadsheetWriter;
+use App\Services\IdCardService;
+use App\Services\StudentBulkService;
 use App\Services\StudentImportExportService;
 use App\Services\StudentManagementService;
+use App\Support\StudentFilters;
 use App\Support\TabularFileReader;
 use Illuminate\Http\Request;
 
@@ -32,7 +35,9 @@ class BulkApiController extends Controller
         private StudentImportExportService $io,
         private StudentRepository $students,
         private UniversityRepository $universities,
-        private FacultyRepository $faculties
+        private FacultyRepository $faculties,
+        private StudentBulkService $bulk,
+        private IdCardService $idCards
     ) {
     }
 
@@ -184,6 +189,7 @@ class BulkApiController extends Controller
         $l = $this->locale($request);
 
         $ids = null;
+        $exclude = StudentFilters::ints($request->input('exclude_ids'));
         if ($request->input('scope') === 'selected') {
             $ids = $this->intList($request->input('ids'));
             if (!$ids) {
@@ -201,17 +207,14 @@ class BulkApiController extends Controller
             $keys = array_slice($keys, 0, 10);
         }
 
-        $filters = [
-            'search' => trim((string) ($request->input('search') ?: $request->input('q', ''))),
-            'faculty' => $request->input('faculty'),
-            'faculty_id' => $request->input('faculty_id'),
-            'group_id' => $request->input('group_id'),
-            'department' => $request->input('department'),
-            'status' => $request->input('status'),
-        ];
+        // نفس فلاتر الشاشة بالظبط (قوائم + ناقص + كارنيه + GPA…) — ملف التصدير = اللي ظاهر قدامك.
+        $filters = StudentFilters::fromRequest($request);
 
         @set_time_limit(300);
         try {
+            if ($ids === null && $exclude) {
+                $filters['exclude_ids'] = $exclude;
+            }
             [$header, $rows, $count] = $this->io->exportData($scope, $filters, $ids, $keys, $l);
         } catch (\RuntimeException $e) {
             return $this->apiError($e->getMessage(), null, 422);
@@ -258,5 +261,76 @@ class BulkApiController extends Controller
         return $result['success']
             ? $this->apiSuccess(['moved' => count($ids)], $result['message'])
             : $this->apiError($result['message'], null, 422);
+    }
+
+    /** الهدف: ids صريحة أو «كل المطابقين للفلاتر ما عدا exclude_ids». */
+    private function target(Request $request): array
+    {
+        $mode = $request->input('mode') === 'filter' ? 'filter' : 'ids';
+
+        return $this->bulk->resolveTarget($this->scope($request) ?? [], [
+            'mode' => $mode,
+            'ids' => StudentFilters::ints($request->input('ids')),
+            'filters' => $mode === 'filter' ? StudentFilters::fromRequest($request) : [],
+            'exclude_ids' => StudentFilters::ints($request->input('exclude_ids')),
+        ]);
+    }
+
+    /**
+     * POST /bulk/students/apply — تعديل جماعي على المحدد أو كل المطابقين للفلاتر.
+     * body: {mode:ids|filter, ids[], filters{}, exclude_ids[], changes{status,group_id,academic_year,current_semester,promote,faculty_id,department_id}, dry_run}
+     * dry_run=true بيرجّع المعاينة (كام هيتغيّر) من غير كتابة.
+     */
+    public function studentsApply(Request $request)
+    {
+        $scope = $this->scope($request);
+        if (!$scope) {
+            return $this->apiError('Only university or faculty accounts can update students.', null, 403);
+        }
+        $changes = $request->input('changes');
+        if (!is_array($changes) || !$changes) {
+            return $this->apiError('Validation failed.', ['changes' => 'Choose at least one change.'], 422);
+        }
+        $t = $this->target($request);
+        if (!$t['ids']) {
+            return $this->apiError('No matching students.', null, 404);
+        }
+        if ($t['capped']) {
+            return $this->apiError('Too many students — narrow the filters (max ' . StudentBulkService::MAX_TARGET . ').', null, 422);
+        }
+        @set_time_limit(300);
+        $res = $this->bulk->apply($scope, $t['ids'], $changes, $request->boolean('dry_run', true), $this->locale($request));
+
+        return $res['success']
+            ? $this->apiSuccess(($res['data'] ?? []) + ['targeted' => count($t['ids'])], $res['message'])
+            : $this->apiError($res['message'], null, $res['code'] ?? 422);
+    }
+
+    /**
+     * POST /bulk/students/id-cards — طلاب (محددين أو كل المطابقين للفلاتر) → إصدار الكروت الناقصة + IDs الجاهز للطباعة.
+     * الواجهة بعدها بتبعت card_ids لـ POST /id-cards/print.
+     */
+    public function studentsIdCards(Request $request)
+    {
+        $scope = $this->scope($request);
+        if (!$scope) {
+            return $this->apiError('Only university or faculty accounts can issue ID cards.', null, 403);
+        }
+        $t = $this->target($request);
+        if (!$t['ids']) {
+            return $this->apiError('No matching students.', null, 404);
+        }
+        $ids = array_slice($t['ids'], 0, 2000);
+        $scope['role'] = $scope['facultyId'] !== null ? 'faculty' : 'university';
+        @set_time_limit(300);
+        $res = $this->idCards->prepare($scope, $ids, (string) $request->input('reason', 'new_year'), $request->boolean('include_printed'), $this->locale($request));
+
+        if (!$res['success']) {
+            return $this->apiError($res['message'] ?? 'Error', null, $res['code'] ?? 422);
+        }
+        $res['data']['targeted'] = count($t['ids']);
+        $res['data']['truncated'] = count($t['ids']) > 2000;
+
+        return $this->apiSuccess($res['data'], $res['message']);
     }
 }

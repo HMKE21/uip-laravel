@@ -215,23 +215,11 @@ class StudentsApiController extends Controller
         // Everything (search, filters, sort, count, page) is done by the database: only the requested page is loaded.
         $page = max(1, (int) $request->input('page', 1));
         $perPage = max(1, min(100, (int) $request->input('per_page', 20)));
+        $type = $scope['role'] === 'faculty' ? 'faculty' : 'university';
+        $scopeId = $scope['role'] === 'faculty' ? $scope['facultyId'] : $scope['universityId'];
+        $filters = \App\Support\StudentFilters::fromRequest($request);
 
-        $result = $this->students->paginateWithStats(
-            $scope['role'] === 'faculty' ? 'faculty' : 'university',
-            $scope['role'] === 'faculty' ? $scope['facultyId'] : $scope['universityId'],
-            [
-                'search'     => trim((string) $request->input('search', (string) $request->input('q', ''))),
-                'faculty'    => $request->input('faculty'),
-                'faculty_id' => $request->input('faculty_id'),
-                'group_id'   => $request->input('group_id'),
-                'department' => $request->input('department'),
-                'status'     => $request->input('status'),
-                'sort'       => (string) $request->input('sort', 'full_name'),
-                'order'      => (string) $request->input('order', 'asc'),
-            ],
-            $page,
-            $perPage
-        );
+        $result = $this->students->paginateWithStats($type, $scopeId, $filters, $page, $perPage);
 
         $items = $result['rows'];
         foreach ($items as &$row) {
@@ -241,17 +229,7 @@ class StudentsApiController extends Controller
         $total = $result['total'];
 
         // عدّادات التابات (الكل/نشط/غير نشط/موقوف) بنفس البحث والفلاتر، من غير فلتر الحالة.
-        $counts = $this->students->statusCounts(
-            $scope['role'] === 'faculty' ? 'faculty' : 'university',
-            $scope['role'] === 'faculty' ? $scope['facultyId'] : $scope['universityId'],
-            [
-                'search'     => trim((string) $request->input('search', (string) $request->input('q', ''))),
-                'faculty'    => $request->input('faculty'),
-                'faculty_id' => $request->input('faculty_id'),
-                'group_id'   => $request->input('group_id'),
-                'department' => $request->input('department'),
-            ]
-        );
+        $counts = $this->students->statusCounts($type, $scopeId, $filters);
 
         return $this->apiSuccess(array_map([$this, 'toRow'], $items), 'Students retrieved successfully.', 200, [
             'page'       => $page,
@@ -259,7 +237,38 @@ class StudentsApiController extends Controller
             'total'      => $total,
             'totalPages' => $perPage > 0 ? (int) ceil($total / $perPage) : 0,
             'counts'     => $counts,
+            'activeFilters' => \App\Support\StudentFilters::activeCount($filters),
         ]);
+    }
+
+    /** GET /students/facets — خيارات الفلاتر مع عدد الطلاب لكل اختيار (لوحة الفلاتر). */
+    public function facets(Request $request)
+    {
+        $scope = $this->resolveScope($request);
+        if (!$scope) {
+            return $this->apiError('Only university or faculty accounts can list students.', null, 403);
+        }
+        $type = $scope['role'] === 'faculty' ? 'faculty' : 'university';
+        $scopeId = $scope['role'] === 'faculty' ? $scope['facultyId'] : $scope['universityId'];
+
+        return $this->apiSuccess($this->students->facets($type, $scopeId), 'Facets retrieved.');
+    }
+
+    /**
+     * POST /students/ids — «تحديد كل المطابقين للفلاتر» (ما عدا exclude_ids). بيرجّع IDs + العدد الكلي + capped.
+     * body: {filters:{...}, exclude_ids:[]}
+     */
+    public function matchingIds(Request $request)
+    {
+        $scope = $this->resolveScope($request);
+        if (!$scope) {
+            return $this->apiError('Only university or faculty accounts can list students.', null, 403);
+        }
+        $type = $scope['role'] === 'faculty' ? 'faculty' : 'university';
+        $scopeId = $scope['role'] === 'faculty' ? $scope['facultyId'] : $scope['universityId'];
+        $exclude = \App\Support\StudentFilters::ints($request->input('exclude_ids'));
+
+        return $this->apiSuccess($this->students->idsMatching($type, $scopeId, \App\Support\StudentFilters::fromRequest($request), $exclude, \App\Services\StudentBulkService::MAX_TARGET), 'Matching students.');
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\Student;
+use App\Support\StudentFilters;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -103,15 +104,22 @@ class StudentRepository
     }
 
     /**
-     * نفس فلاتر الروستر (بحث/كلية/مجموعة/قسم/حالة). $withStatus=false بيشيل فلتر الحالة — لعدّادات التابات
-     * (الكل/نشط/غير نشط/موقوف) اللي لازم تفضل بنفس البحث والفلاتر.
+     * فلاتر الروستر الكاملة (راجع App\Support\StudentFilters). $withStatus=false بيشيل فلتر الحالة — لعدّادات التابات
+     * (الكل/نشط/غير نشط/موقوف) اللي لازم تفضل بنفس البحث والفلاتر التانية.
+     * بيقبل المفاتيح الجديدة (قوائم) والقديمة المفردة (faculty_id / group_id / department / status).
      */
     private function filteredBase(string $scope, $scopeId, array $f, bool $withStatus)
     {
         $col = $scope === 'faculty' ? 's.faculty_id' : 's.university_id';
         $base = DB::table('students as s')
             ->join('users as u', 'u.id', '=', 's.user_id')
+            ->whereNull('u.deleted_at')
             ->where($col, $scopeId);
+
+        $exclude = StudentFilters::ints($f['exclude_ids'] ?? null);
+        if ($exclude) {
+            $base->whereNotIn('s.id', $exclude);
+        }
 
         $search = trim((string) ($f['search'] ?? ''));
         if ($search !== '') {
@@ -121,33 +129,252 @@ class StudentRepository
                     ->orWhere('u.name_ar', 'like', $like)
                     ->orWhere('u.name_en', 'like', $like)
                     ->orWhere('s.student_number', 'like', $like)
+                    ->orWhere('u.phone', 'like', $like)
                     ->orWhere('u.email', 'like', $like);
             });
         }
-        // University scope only: the display name of the faculty (a faculty account is already fixed to one faculty).
-        if ($scope !== 'faculty' && isset($f['faculty']) && $f['faculty'] !== '') {
-            $base->where('s.faculty', (string) $f['faculty']);
-        }
-        // University scope: exact faculty by id (the faculty portfolio drill-down uses this instead of the display name).
-        if ($scope !== 'faculty' && isset($f['faculty_id']) && $f['faculty_id'] !== '') {
-            $base->where('s.faculty_id', (int) $f['faculty_id']);
-        }
-        if (isset($f['group_id']) && $f['group_id'] !== '') {
-            $base->where('s.group_id', (int) $f['group_id']);
-        }
-        if (isset($f['department']) && $f['department'] !== '') {
-            // numeric -> department_id, otherwise the department's display name (same convention the roster filters always had)
-            if (is_numeric($f['department'])) {
-                $base->where('s.department_id', (int) $f['department']);
-            } else {
-                $base->where('s.department', (string) $f['department']);
+
+        // الكلية: حساب الكلية متثبّت على كليته أصلًا، فالفلتر ده للجامعة بس.
+        if ($scope !== 'faculty') {
+            if (isset($f['faculty']) && $f['faculty'] !== '' && $f['faculty'] !== null) {
+                $base->where('s.faculty', (string) $f['faculty']);
+            }
+            $facultyIds = StudentFilters::ints($f['faculty_ids'] ?? $f['faculty_id'] ?? null);
+            if ($facultyIds) {
+                $base->whereIn('s.faculty_id', $facultyIds);
             }
         }
-        if ($withStatus && isset($f['status']) && $f['status'] !== '') {
-            $base->where('u.status', (string) $f['status']);
+
+        // القسم: id (أو أكتر) أو اسم العرض القديم.
+        $deptIds = StudentFilters::ints($f['department_ids'] ?? $f['department_id'] ?? null);
+        $deptName = null;
+        if (isset($f['department']) && $f['department'] !== '' && $f['department'] !== null) {
+            if (is_numeric($f['department'])) {
+                $deptIds[] = (int) $f['department'];
+            } else {
+                $deptName = (string) $f['department'];
+            }
+        }
+        if ($deptIds) {
+            $base->whereIn('s.department_id', array_values(array_unique($deptIds)));
+        }
+        if ($deptName !== null) {
+            $base->where('s.department', $deptName);
+        }
+
+        $this->whereTokens($base, 's.group_id', $f['group_ids'] ?? $f['group_id'] ?? null);
+        $this->whereTokens($base, 's.academic_year', $f['academic_years'] ?? $f['academic_year'] ?? null);
+        $this->whereTokens($base, 's.current_semester', $f['semesters'] ?? $f['current_semester'] ?? null);
+
+        if ($withStatus) {
+            $statuses = StudentFilters::only($f['statuses'] ?? $f['status'] ?? null, StudentFilters::STATUSES);
+            if ($statuses) {
+                $base->whereIn('u.status', $statuses);
+            }
+        }
+
+        // حالة الدعوة (محسوبة: pending وانتهت = expired).
+        $inv = StudentFilters::only($f['invitation'] ?? null, StudentFilters::INVITATIONS);
+        if ($inv) {
+            $now = now();
+            $base->where(function ($w) use ($inv, $now) {
+                if (in_array('pending', $inv, true)) {
+                    $w->orWhere(fn ($x) => $x->where('s.invitation_status', 'pending')->where(fn ($y) => $y->whereNull('s.expires_at')->orWhere('s.expires_at', '>=', $now)));
+                }
+                if (in_array('expired', $inv, true)) {
+                    $w->orWhere(fn ($x) => $x->where('s.invitation_status', 'pending')->whereNotNull('s.expires_at')->where('s.expires_at', '<', $now));
+                }
+                if (in_array('accepted', $inv, true)) {
+                    $w->orWhere('s.invitation_status', 'accepted');
+                }
+                if (in_array('none', $inv, true)) {
+                    $w->orWhereNull('s.invitation_status');
+                }
+            });
+        }
+
+        $gender = StudentFilters::only($f['gender'] ?? null, ['male', 'female']);
+        if ($gender) {
+            $base->whereExists(fn ($q) => $q->select(DB::raw(1))->from('student_personal_data as pdg')
+                ->whereColumn('pdg.student_id', 's.id')->whereIn('pdg.gender', $gender));
+        }
+
+        if (($f['has_photo'] ?? null) === 'yes') {
+            $base->whereNotNull('u.avatar_path')->where('u.avatar_path', '<>', '');
+        } elseif (($f['has_photo'] ?? null) === 'no') {
+            $base->where(fn ($w) => $w->whereNull('u.avatar_path')->orWhere('u.avatar_path', ''));
+        }
+
+        // «ناقصه بياناته»: الطالب اللي ناقصه أي واحدة من المحدد.
+        $missing = StudentFilters::only($f['missing'] ?? null, StudentFilters::MISSING);
+        if ($missing) {
+            $base->where(function ($w) use ($missing) {
+                foreach ($missing as $m) {
+                    switch ($m) {
+                        case 'student_number':
+                            $w->orWhereNull('s.student_number')->orWhere('s.student_number', '');
+                            break;
+                        case 'academic_year':
+                            $w->orWhereNull('s.academic_year');
+                            break;
+                        case 'group':
+                            $w->orWhereNull('s.group_id');
+                            break;
+                        case 'department':
+                            $w->orWhereNull('s.department_id');
+                            break;
+                        case 'photo':
+                            $w->orWhereNull('u.avatar_path')->orWhere('u.avatar_path', '');
+                            break;
+                        case 'phone':
+                            $w->orWhereNull('u.phone')->orWhere('u.phone', '');
+                            break;
+                        case 'national_id':
+                            $w->orWhereNotExists(fn ($q) => $q->select(DB::raw(1))->from('student_personal_data as pdn')
+                                ->whereColumn('pdn.student_id', 's.id')->whereNotNull('pdn.national_id')->where('pdn.national_id', '<>', ''));
+                            break;
+                    }
+                }
+            });
+        }
+
+        // كارنيه الطالب (آخر كارت مش ملغي) — نفس تعريف شاشة كروت الهوية.
+        $card = $f['id_card'] ?? null;
+        if ($card) {
+            $latest = "(select max(c2.id) from student_id_cards c2 where c2.student_id = s.id and c2.status <> 'void')";
+            if ($card === 'none') {
+                $base->whereRaw("not exists (select 1 from student_id_cards c where c.id = {$latest})");
+            } elseif ($card === 'needs_renewal' && !empty($f['study_year_label'])) {
+                $base->whereRaw("not exists (select 1 from student_id_cards c where c.id = {$latest} and c.study_year_label = ?)", [(string) $f['study_year_label']]);
+            } elseif (in_array($card, ['awaiting_payment', 'ready', 'printed'], true)) {
+                $base->whereRaw("exists (select 1 from student_id_cards c where c.id = {$latest} and c.status = ?)", [$card]);
+            }
+        }
+
+        if (!empty($f['created_from'])) {
+            $base->whereDate('s.created_at', '>=', $f['created_from']);
+        }
+        if (!empty($f['created_to'])) {
+            $base->whereDate('s.created_at', '<=', $f['created_to']);
+        }
+        if (isset($f['gpa_min']) && $f['gpa_min'] !== null && $f['gpa_min'] !== '') {
+            $base->where('s.gpa', '>=', (float) $f['gpa_min']);
+        }
+        if (isset($f['gpa_max']) && $f['gpa_max'] !== null && $f['gpa_max'] !== '') {
+            $base->where('s.gpa', '<=', (float) $f['gpa_max']);
         }
 
         return $base;
+    }
+
+    /** whereIn على أرقام + «none» = IS NULL (أو الاتنين مع بعض). */
+    private function whereTokens($q, string $column, $value): void
+    {
+        $tokens = StudentFilters::tokens($value);
+        if (!$tokens) {
+            return;
+        }
+        $none = in_array('none', $tokens, true);
+        $ints = array_values(array_unique(array_map('intval', array_filter($tokens, 'ctype_digit'))));
+        if (!$none && !$ints) {
+            return;
+        }
+        $q->where(function ($w) use ($column, $ints, $none) {
+            if ($ints) {
+                $w->whereIn($column, $ints);
+            }
+            if ($none) {
+                $w->orWhereNull($column);
+            }
+        });
+    }
+
+    /**
+     * IDs الطلاب المطابقين للفلاتر (بعد استبعاد exclude) — «تحديد كل المطابقين» والعمليات الجماعية.
+     * @return array{ids:int[], total:int, capped:bool}
+     */
+    public function idsMatching(string $scope, $scopeId, array $f, array $excludeIds = [], int $limit = 10000): array
+    {
+        $q = $this->filteredBase($scope, $scopeId, $f, true);
+        if ($excludeIds) {
+            $q->whereNotIn('s.id', array_values(array_unique(array_map('intval', $excludeIds))));
+        }
+        $total = (int) (clone $q)->count();
+        $ids = (clone $q)->orderBy('s.id')->limit($limit)->pluck('s.id')->map(fn ($v) => (int) $v)->all();
+
+        return ['ids' => $ids, 'total' => $total, 'capped' => $total > $limit];
+    }
+
+    /**
+     * خيارات الفلاتر مع عدد الطلاب لكل اختيار (على نطاق الحساب كله، من غير فلاتر): كليات، أقسام، مجموعات، فِرَق، فصول،
+     * حالات، وعدّادات «الناقص». بتغذّي لوحة الفلاتر عشان كل اختيار يبان جنبه عدده.
+     * @return array<string,mixed>
+     */
+    public function facets(string $scope, $scopeId): array
+    {
+        $base = fn () => $this->filteredBase($scope, $scopeId, [], true);
+
+        $agg = $base()->selectRaw(
+            "count(*) as total, sum(s.group_id is null) as no_group, sum(s.academic_year is null) as no_year, sum(s.department_id is null) as no_dept, "
+            . "sum(u.avatar_path is null or u.avatar_path = '') as no_photo, sum(s.student_number is null or s.student_number = '') as no_number, "
+            . "sum(u.phone is null or u.phone = '') as no_phone"
+        )->first();
+
+        $count = fn (string $col) => $base()->selectRaw("{$col} as v, count(*) as n")->groupBy($col)->get()
+            ->mapWithKeys(fn ($r) => [($r->v === null ? 'none' : (string) $r->v) => (int) $r->n])->all();
+
+        $byStatus = $base()->selectRaw('u.status as v, count(*) as n')->groupBy('u.status')->get()
+            ->mapWithKeys(fn ($r) => [(string) $r->v => (int) $r->n])->all();
+
+        // أسماء الكليات والأقسام (كلهم، حتى اللي مفيهمش طلاب) — للفلاتر وللتعديل الجماعي (نقل لكلية/قسم).
+        $facQ = DB::table('faculties')->select('id', 'name_ar', 'name_en');
+        $scope === 'faculty' ? $facQ->where('id', $scopeId) : $facQ->where('university_id', $scopeId);
+        $facRows = $facQ->orderBy('name_en')->get();
+        $facIds = $facRows->pluck('id')->all();
+        $depRows = $facIds
+            ? DB::table('departments')->whereIn('faculty_id', $facIds)->orderBy('name_en')->get(['id', 'faculty_id', 'name_ar', 'name_en'])
+            : collect();
+        $options = [
+            'faculties'   => $facRows->map(fn ($r) => ['id' => (int) $r->id, 'name_ar' => $r->name_ar, 'name_en' => $r->name_en])->all(),
+            'departments' => $depRows->map(fn ($r) => ['id' => (int) $r->id, 'faculty_id' => (int) $r->faculty_id, 'name_ar' => $r->name_ar, 'name_en' => $r->name_en])->all(),
+        ];
+
+        return [
+            'total'     => (int) ($agg->total ?? 0),
+            'missing'   => [
+                'group' => (int) ($agg->no_group ?? 0), 'academic_year' => (int) ($agg->no_year ?? 0), 'department' => (int) ($agg->no_dept ?? 0),
+                'photo' => (int) ($agg->no_photo ?? 0), 'student_number' => (int) ($agg->no_number ?? 0), 'phone' => (int) ($agg->no_phone ?? 0),
+            ],
+            'years'     => $count('s.academic_year'),
+            'semesters' => $count('s.current_semester'),
+            'faculties' => $count('s.faculty_id'),
+            'departments' => $count('s.department_id'),
+            'groups'    => $count('s.group_id'),
+            'statuses'  => $byStatus,
+            'options'   => $options,
+        ];
+    }
+
+    /**
+     * IDs الطلاب (اللي اتفحصت ملكيتهم) — نفس نطاق الحساب. بيرجّع بس اللي فعلًا تابع للنطاق.
+     * @param  int[]  $ids
+     * @return int[]
+     */
+    public function ownedIds(string $scope, $scopeId, array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (!$ids) {
+            return [];
+        }
+        $col = $scope === 'faculty' ? 's.faculty_id' : 's.university_id';
+        $out = [];
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            foreach (DB::table('students as s')->where($col, $scopeId)->whereIn('s.id', $chunk)->pluck('s.id') as $id) {
+                $out[] = (int) $id;
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -205,6 +432,7 @@ class StudentRepository
         $sorts = [
             'full_name' => 'u.full_name', 'email' => 'u.email', 'student_number' => 's.student_number',
             'academic_year' => 's.academic_year', 'created_at' => 's.created_at', 'projects_count' => 'projects_count',
+            'gpa' => 's.gpa', 'current_semester' => 's.current_semester', 'faculty' => 's.faculty', 'department' => 's.department', 'status' => 'u.status',
         ];
         $sortCol = $sorts[(string) ($f['sort'] ?? 'full_name')] ?? 'u.full_name';
         $dir = strtolower((string) ($f['order'] ?? 'asc')) === 'desc' ? 'desc' : 'asc';

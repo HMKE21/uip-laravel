@@ -1537,6 +1537,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/', [StudentsApiController::class, 'index']);
         Route::post('/', [StudentsApiController::class, 'store']);
 
+        Route::get('/facets', [StudentsApiController::class, 'facets']);
+        Route::post('/ids', [StudentsApiController::class, 'matchingIds'])->middleware('throttle:60,1');
         Route::get('/dashboard-stats', [StudentsApiController::class, 'dashboardStats']);
         Route::get('/dashboard-stats/live', [StudentsApiController::class, 'dashboardStatsLive']);
 
@@ -1626,6 +1628,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/mine', [IdCardApiController::class, 'mine']);
         Route::post('/mine/request', [IdCardApiController::class, 'requestMine'])->middleware('throttle:10,1');
         Route::post('/bulk-issue', [IdCardApiController::class, 'bulkIssue'])->middleware('throttle:10,1');
+        Route::post('/prepare', [IdCardApiController::class, 'prepare'])->middleware('throttle:10,1');
         Route::post('/print', [IdCardApiController::class, 'print'])->middleware('throttle:30,1');
         // كروت هيئة التدريس والعاملين (دكتور / معيد / عميد / موظف)
         Route::prefix('staff')->group(function () {
@@ -1862,6 +1865,8 @@ Route::prefix('v1')->group(function () {
         // GET للفلاتر العادية، POST لما المختارين (ids) كتير ومينفعش يتحطوا في الـ URL.
         Route::match(['get', 'post'], '/export', [BulkApiController::class, 'studentsExport'])->middleware('throttle:20,1');
         Route::post('/update', [BulkApiController::class, 'studentsUpdate']);
+        Route::post('/apply', [BulkApiController::class, 'studentsApply'])->middleware('throttle:30,1');
+        Route::post('/id-cards', [BulkApiController::class, 'studentsIdCards'])->middleware('throttle:20,1');
     });
 
     // بند 16 — Groups (Student Groups/Teams، migration 099/122). سطح

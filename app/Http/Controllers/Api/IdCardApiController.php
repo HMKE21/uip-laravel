@@ -171,6 +171,15 @@ class IdCardApiController extends Controller
         return $this->with($request, fn ($s, $l) => $this->cards->bulkIssue($s, (array) $request->input('student_ids', []), (bool) $request->boolean('all_needing'), (string) $request->input('reason', 'new_year'), $l));
     }
 
+    /** POST /id-cards/prepare — طلاب محددين → إصدار الناقص + IDs الكروت الجاهزة للطباعة (الواجهة بتبعتها لـ /print). */
+    public function prepare(Request $request)
+    {
+        if ($e = $this->check($request, ['student_ids' => 'required|array|min:1|max:2000', 'student_ids.*' => 'integer', 'reason' => 'nullable|in:initial,new_year', 'include_printed' => 'nullable|boolean'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->cards->prepare($s, (array) $request->input('student_ids'), (string) $request->input('reason', 'new_year'), (bool) $request->boolean('include_printed'), $l));
+    }
+
     public function print(Request $request)
     {
         if ($e = $this->check($request, ['card_ids' => 'required|array|min:1|max:500', 'card_ids.*' => 'integer'])) {
