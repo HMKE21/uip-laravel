@@ -138,6 +138,7 @@ class IdCardApiController extends Controller
             'levels.*.ar' => 'nullable|string|max:40',
             'levels.*.color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'card_design' => 'nullable|in:classic,holo',
+            'primary_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'], 'accent_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'design_opts' => 'nullable|array',
             'design_opts.short_name' => 'nullable|string|max:20',
             'design_opts.tagline_en' => 'nullable|string|max:80', 'design_opts.tagline_ar' => 'nullable|string|max:80',

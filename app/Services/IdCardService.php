@@ -424,6 +424,12 @@ class IdCardService
         if (array_key_exists('design_opts', $d)) {
             $row['design_opts'] = json_encode($this->normalizeOpts($d['design_opts']), JSON_UNESCAPED_UNICODE);
         }
+        // ألوان الكارت (الأساسي/التمييز) من صفحة القواعد: بتتحفظ بس لو الواجهة بعتتها وكانت #RRGGBB صحيحة.
+        foreach (['primary_color', 'accent_color'] as $ck) {
+            if (isset($d[$ck]) && is_string($d[$ck]) && preg_match('/^#[0-9a-fA-F]{6}$/', $d[$ck])) {
+                $row[$ck] = strtolower($d[$ck]);
+            }
+        }
         $exists = DB::table('id_card_settings')->where('university_id', $uid)
             ->when($fid, fn ($q) => $q->where('faculty_id', $fid), fn ($q) => $q->whereNull('faculty_id'))->first();
         if ($exists) {
@@ -435,7 +441,7 @@ class IdCardService
                 $copy[$k] = $eff[$k];
             }
             $copy['require_payment'] = (bool) $eff['require_payment'];
-            DB::table('id_card_settings')->insert(['university_id' => $uid, 'faculty_id' => $fid] + $copy + $row + ['created_at' => now()]);
+            DB::table('id_card_settings')->insert(['university_id' => $uid, 'faculty_id' => $fid] + $row + $copy + ['created_at' => now()]);
         }
         $this->levelCache = [];
         return $this->ok($this->settingsFor($uid, $fid), $this->ar($l) ? 'تم حفظ قواعد الكارت.' : 'Card rules saved.');
