@@ -17,7 +17,9 @@ use Illuminate\Support\Facades\Validator;
 /**
  * جدول المحاضرات — Study Time Table
  *
- *  GET    /courses/timetable                 — الجدول الأسبوعي حسب الدور (?course_id= &day= &kind=)
+ *  GET    /courses/timetable                 — الجدول الأسبوعي حسب الدور، مفلتر بالدفعة والدكتور والقاعة
+ *                                              (?faculty_id= &department_id= &academic_year= &semester= &group_id= &course_id=
+ *                                               &staff_id= &room= &student_id= &day= &kind=) + options للفلاتر
  *  GET    /courses/{id}/sessions             — حصص مادة واحدة
  *  POST   /courses/{id}/sessions             — إضافة حصة  [مديرو المادة]
  *  PATCH  /courses/{id}/sessions/{sid}       — تعديل حصة  [مديرو المادة]
@@ -85,7 +87,7 @@ class CourseTimetableApiController extends Controller
         if ($res['success']) {
             return $this->apiSuccess($res['data'] ?? null, $res['message'] ?? 'OK', $okStatus);
         }
-        return $this->apiError($res['message'] ?? 'Error', null, $res['code'] ?? 422);
+        return $this->apiError($res['message'] ?? 'Error', isset($res['errors']) ? (array) $res['errors'] : null, $res['code'] ?? 422);
     }
 
     private function denied()
@@ -110,6 +112,7 @@ class CourseTimetableApiController extends Controller
             'starts_on'         => 'nullable|date_format:Y-m-d',
             'ends_on'           => 'nullable|date_format:Y-m-d',
             'notes'             => 'nullable|string|max:500',
+            'allow_cohort_overlap' => 'nullable|boolean',
         ];
     }
 
@@ -121,7 +124,7 @@ class CourseTimetableApiController extends Controller
         if (!$scope) {
             return $this->denied();
         }
-        $filters = $request->only(['course_id', 'day', 'kind', 'group_id']);
+        $filters = $request->only(['course_id', 'day', 'kind', 'group_id', 'faculty_id', 'department_id', 'academic_year', 'semester', 'staff_id', 'room', 'student_id']);
         return $this->respond($this->timetable->timetable($scope, $filters, $this->locale($request)));
     }
 
@@ -142,7 +145,7 @@ class CourseTimetableApiController extends Controller
             return $this->apiError('Validation failed.', $v->errors()->toArray(), 422);
         }
         $data = $request->only(self::FIELDS) + ['kind' => 'lecture'];
-        return $this->respond($this->timetable->create($scope, $id, $data, $this->locale($request)), 201);
+        return $this->respond($this->timetable->create($scope, $id, $data, $this->locale($request), ['allow_cohort_overlap' => $request->boolean('allow_cohort_overlap')]), 201);
     }
 
     public function update(Request $request, $id, $sid)
@@ -155,7 +158,7 @@ class CourseTimetableApiController extends Controller
         if ($v->fails()) {
             return $this->apiError('Validation failed.', $v->errors()->toArray(), 422);
         }
-        return $this->respond($this->timetable->update($scope, $id, $sid, $request->only(self::FIELDS), $this->locale($request)));
+        return $this->respond($this->timetable->update($scope, $id, $sid, $request->only(self::FIELDS), $this->locale($request), ['allow_cohort_overlap' => $request->boolean('allow_cohort_overlap')]));
     }
 
     public function destroy(Request $request, $id, $sid)
