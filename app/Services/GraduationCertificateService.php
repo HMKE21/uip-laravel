@@ -39,6 +39,7 @@ class GraduationCertificateService
                 'logo_url' => $this->url($university->logo_path),
             ]) : null,
             'faculty'         => $this->facultyBlock($facultyId),
+            'project'         => $this->projectBlock((int) ($student['user_id'] ?? 0)),
             'degree_template' => GraduationDegreeTemplates::resolve(
                 $graduation->faculty_name_ar ?: ($student['faculty_name_ar'] ?? null),
                 $graduation->faculty_name_en ?: ($student['faculty_name_en'] ?? null),
@@ -83,7 +84,36 @@ class GraduationCertificateService
             'department_name_ar' => $student['department_name_ar'] ?? null,
             'department_name_en' => $student['department_name_en'] ?? null,
             'gpa'            => $student['gpa'] ?? null,
+            'study_start_date' => $student['study_start_date'] ?? null,
+        ] + $this->programBlock((int) ($student['program_id'] ?? 0));
+    }
+
+    /** البرنامج الدراسي ومدته. @return array<string,mixed> */
+    private function programBlock(int $programId): array
+    {
+        $p = $programId && Schema::hasTable('programs') ? DB::table('programs')->where('id', $programId)->first() : null;
+
+        return [
+            'program_name_ar' => $p->name_ar ?? null,
+            'program_name_en' => $p->name_en ?? null,
+            'duration_years'  => isset($p->duration_years) ? (float) $p->duration_years : null,
         ];
+    }
+
+    /** أحدث مشروع تخرج بدرجة معتمدة (لو موجود) — العنوان والتقدير بس. */
+    private function projectBlock(int $userId): ?array
+    {
+        if (!$userId) {
+            return null;
+        }
+        try {
+            $g = app(\App\Repositories\ProjectGradeRepository::class)->finalGradesForUser($userId)[0] ?? null;
+        } catch (\Throwable $e) {
+            report($e);
+            return null;
+        }
+
+        return $g ? ['title_ar' => $g['title_ar'] ?? null, 'title_en' => $g['title_en'] ?? null, 'letter_grade' => $g['letter_grade'] ?? null] : null;
     }
 
     /** هوية الكلية على الشهادة: الشعار + الختم + توقيع العميد واسمه ولقبه. */
