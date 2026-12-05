@@ -107,6 +107,7 @@ class GraduationCertificateService
             'stamp_url'           => $this->url($get('stamp_path')),
             'signature_url'       => $this->url($get('signature_path')),
             'dean_signature_url'  => $this->url($get('dean_signature_path')),
+            'seal_url'            => $this->url($get('seal_path')),
             'dean_name_ar'        => $get('dean_name_ar'),
             'dean_name_en'        => $get('dean_name_en'),
             'dean_title_ar'       => $get('dean_title_ar'),

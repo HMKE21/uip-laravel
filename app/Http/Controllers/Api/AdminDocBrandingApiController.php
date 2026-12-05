@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Validator;
  * هوية الكلية على مستندات الطلبات الإدارية (إفادة / إثبات قيد / ...): شعار الكلية + ختمها + توقيع المسؤول + توقيع العميد + اسم ومنصب العميد.
  *
  *  GET    /api/v1/admin-requests/branding[?faculty_id=]          — الكلية (الكلية: كليتها / الجامعة: faculty_id) + هوية الجامعة + قائمة الكليات للجامعة
- *  POST   /api/v1/admin-requests/branding/{kind}                 — multipart `file` (PNG/JPG) — kind: logo | stamp | signature | dean_signature
+ *  POST   /api/v1/admin-requests/branding/{kind}                 — multipart `file` (PNG/JPG) — kind: logo | stamp | signature | seal | dean_signature
  *  DELETE /api/v1/admin-requests/branding/{kind}[?faculty_id=]
  *  PATCH  /api/v1/admin-requests/branding/dean                   — dean_name_ar / dean_name_en / dean_title_ar / dean_title_en
  *
@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Validator;
  */
 class AdminDocBrandingApiController extends Controller
 {
-    private const KINDS = ['logo' => 'logo_path', 'stamp' => 'stamp_path', 'signature' => 'signature_path', 'dean_signature' => 'dean_signature_path'];
+    private const KINDS = ['logo' => 'logo_path', 'stamp' => 'stamp_path', 'signature' => 'signature_path', 'seal' => 'seal_path', 'dean_signature' => 'dean_signature_path'];
     private const DEAN = ['dean_name_ar', 'dean_name_en', 'dean_title_ar', 'dean_title_en'];
 
     public function __construct(
@@ -85,6 +85,7 @@ class AdminDocBrandingApiController extends Controller
                 'id' => (int) $f->id, 'name' => $f->name_ar ?: $f->name_en,
                 'logo_url' => $this->url($f->logo_path ?? null), 'stamp_url' => $this->url($f->stamp_path ?? null),
                 'signature_url' => $this->url($f->signature_path ?? null), 'dean_signature_url' => $this->url($f->dean_signature_path ?? null),
+                'seal_url' => $this->url($f->seal_path ?? null),
                 'dean_name_ar' => $f->dean_name_ar ?? null, 'dean_name_en' => $f->dean_name_en ?? null,
                 'dean_title_ar' => $f->dean_title_ar ?? null, 'dean_title_en' => $f->dean_title_en ?? null,
             ];

@@ -517,6 +517,12 @@ class ContentSafetyService
             }
             foreach ($frames as $f) {
                 $v = $provider === 'openai' ? $this->scanOpenAi($f) : $this->scanSightengine($f);
+                // OpenAI وقع (مفتاح / رصيد / rate limit) و Sightengine متظبط => نجرّبه بدل ما الرفع كله يترفض.
+                if ($v === false && $provider === 'openai'
+                    && trim((string) config('content_safety.sightengine.user', '')) !== ''
+                    && trim((string) config('content_safety.sightengine.secret', '')) !== '') {
+                    $v = $this->scanSightengine($f);
+                }
                 if ($v === false) {
                     return $this->failed('scanner error');
                 }
