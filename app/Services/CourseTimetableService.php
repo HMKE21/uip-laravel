@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Course;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * جدول المحاضرات (course_sessions).
@@ -53,6 +54,15 @@ class CourseTimetableService
     {
         [$h, $m] = array_map('intval', explode(':', substr($hm, 0, 5)));
         return $h * 60 + $m;
+    }
+
+    /** أي تاريخ (Y-m-d أو datetime/ISO) → Y-m-d، أو null لو فاضي/غير صالح. */
+    private static function ymd(?string $v): ?string
+    {
+        if ($v === null || $v === '') {
+            return null;
+        }
+        return preg_match('/^(\d{4}-\d{2}-\d{2})/', $v, $m) ? $m[1] : null;
     }
 
     private static function normRoom(?string $r): string
@@ -191,6 +201,13 @@ class CourseTimetableService
 
         if ($scope['role'] === 'student') {
             $out['needs_group'] = $this->needsGroup((int) $scope['studentId'], $l);
+            // الدورة الدراسية (مصروفات ← سداد ← تسجيل ← اعتماد ← جدول) — أي مشكلة فيها ماتكسرش عرض الجدول نفسه.
+            try {
+                $out['cycle'] = app(AcademicCycleService::class)->studentCycle($scope, $l);
+            } catch (\Throwable $e) {
+                Log::warning('[timetable] cycle failed: ' . $e->getMessage());
+                $out['cycle'] = null;
+            }
         }
         return ['success' => true, 'data' => $out];
     }
@@ -465,26 +482,49 @@ class CourseTimetableService
 
     // ------------------------------------------------------------------- writes
 
+    /**
+     * أي استثناء غير متوقّع وقت الكتابة: بيتسجّل في laravel.log بكود مرجعي ويرجّع رسالة واضحة بدل \"Server Error\" العامة.
+     * (لو APP_DEBUG مفعّل بيتضاف سبب الخطأ نفسه للرسالة.)
+     */
+    private function safely(string $l, string $what, callable $fn): array
+    {
+        try {
+            return $fn();
+        } catch (\Throwable $e) {
+            $ref = strtoupper(substr(md5(uniqid('', true)), 0, 8));
+            Log::error("[timetable:{$what}] {$ref} " . get_class($e) . ': ' . $e->getMessage(), ['at' => $e->getFile() . ':' . $e->getLine()]);
+            $why = config('app.debug') ? ' — ' . mb_substr(get_class($e) . ': ' . $e->getMessage(), 0, 240) : '';
+            return $this->fail(
+                $l,
+                "حصل خطأ داخلي وماتحفظش التعديل (كود {$ref}){$why}",
+                "An internal error stopped the save (ref {$ref}){$why}",
+                500,
+                ['ref' => $ref]
+            );
+        }
+    }
+
     public function create(array $scope, $courseId, array $d, string $l): array
     {
         $c = $this->courses->manageableCourse($scope, $courseId, $l);
         if (is_array($c)) {
             return $c;
         }
-        $d = $this->clean($d);
-        if ($bad = $this->validate($c, $d, $l, null)) {
-            return $bad;
-        }
+        return $this->safely($l, 'create', function () use ($scope, $c, $d, $l) {
+            $d = $this->clean($d);
+            if ($bad = $this->validate($c, $d, $l, null)) {
+                return $bad;
+            }
+            $id = DB::transaction(fn () => DB::table('course_sessions')->insertGetId($d + [
+                'course_id'          => $c->id,
+                'created_by_user_id' => $scope['userId'],
+                'created_at'         => now(),
+                'updated_at'         => now(),
+            ]));
+            $this->notifyStudents($c, 'حصة جديدة في جدول المحاضرات', $d);
 
-        $id = DB::table('course_sessions')->insertGetId($d + [
-            'course_id'          => $c->id,
-            'created_by_user_id' => $scope['userId'],
-            'created_at'         => now(),
-            'updated_at'         => now(),
-        ]);
-        $this->notifyStudents($c, 'حصة جديدة في جدول المحاضرات', $d);
-
-        return ['success' => true, 'message' => $this->ar($l) ? 'تمت إضافة الحصة للجدول.' : 'Session added to the timetable.', 'data' => ['id' => $id]];
+            return ['success' => true, 'message' => $this->ar($l) ? 'تمت إضافة الحصة للجدول.' : 'Session added to the timetable.', 'data' => ['id' => $id]];
+        });
     }
 
     public function update(array $scope, $courseId, $sid, array $d, string $l): array
@@ -497,15 +537,19 @@ class CourseTimetableService
         if (!$row) {
             return $this->fail($l, 'الحصة غير موجودة.', 'Session not found.', 404);
         }
-        $merged = $this->clean(array_merge((array) $row, $d));
-        if ($bad = $this->validate($c, $merged, $l, (int) $row->id)) {
-            return $bad;
-        }
+        return $this->safely($l, 'update', function () use ($c, $row, $d, $l) {
+            // اللي جاي من الواجهة بس بيتدمج فوق الصف الحالي (القيم الفاضية null بتمسح الحقل زي ما المستخدم عايز).
+            $merged = $this->clean(array_merge((array) $row, $d));
+            if ($bad = $this->validate($c, $merged, $l, (int) $row->id)) {
+                return $bad;
+            }
+            DB::transaction(function () use ($row, $merged) {
+                DB::table('course_sessions')->where('id', $row->id)->update($merged + ['updated_at' => now()]);
+            });
+            $this->notifyStudents($c, 'تعديل في جدول المحاضرات', $merged);
 
-        DB::table('course_sessions')->where('id', $row->id)->update($merged + ['updated_at' => now()]);
-        $this->notifyStudents($c, 'تعديل في جدول المحاضرات', $merged);
-
-        return ['success' => true, 'message' => $this->ar($l) ? 'تم تعديل الحصة.' : 'Session updated.', 'data' => ['id' => (int) $row->id]];
+            return ['success' => true, 'message' => $this->ar($l) ? 'تم تعديل الحصة.' : 'Session updated.', 'data' => ['id' => (int) $row->id]];
+        });
     }
 
     public function delete(array $scope, $courseId, $sid, string $l): array
@@ -518,10 +562,12 @@ class CourseTimetableService
         if (!$row) {
             return $this->fail($l, 'الحصة غير موجودة.', 'Session not found.', 404);
         }
-        DB::table('course_sessions')->where('id', $row->id)->delete();
-        $this->notifyStudents($c, 'إلغاء حصة من جدول المحاضرات', (array) $row);
+        return $this->safely($l, 'delete', function () use ($c, $row, $l) {
+            DB::table('course_sessions')->where('id', $row->id)->delete();
+            $this->notifyStudents($c, 'إلغاء حصة من جدول المحاضرات', (array) $row);
 
-        return ['success' => true, 'message' => $this->ar($l) ? 'تم حذف الحصة.' : 'Session deleted.', 'data' => null];
+            return ['success' => true, 'message' => $this->ar($l) ? 'تم حذف الحصة.' : 'Session deleted.', 'data' => null];
+        });
     }
 
     /** يطبّع القيم اللي هتتخزّن (بدون الأعمدة اللي مش بتتعدّل). group_label بيتحدّد من اسم المجموعة. */
@@ -539,8 +585,8 @@ class CourseTimetableService
             'group_id'          => $groupId,
             'group_label'       => $label ? mb_substr($label, 0, 60) : null,
             'academic_staff_id' => !empty($d['academic_staff_id']) ? (int) $d['academic_staff_id'] : null,
-            'starts_on'         => $str($d['starts_on'] ?? null),
-            'ends_on'           => $str($d['ends_on'] ?? null),
+            'starts_on'         => self::ymd($str($d['starts_on'] ?? null)),
+            'ends_on'           => self::ymd($str($d['ends_on'] ?? null)),
             'notes'             => $str($d['notes'] ?? null),
         ];
     }
@@ -570,7 +616,10 @@ class CourseTimetableService
 
     // ------------------------------------------------------------ notifications
 
-    /** بيبلّغ الطلاب اللي الحصة تخصهم بس (كل المادة لو حصة عامة، أو طلاب المجموعة). */
+    /**
+     * بيبلّغ الطلاب اللي الحصة تخصهم بس (كل المادة لو حصة عامة، أو طلاب المجموعة).
+     * الإرسال بيتم بعد ما الرد يترجّع للمستخدم (terminating) فمادة فيها مئات الطلاب ماتبطّئش الحفظ ولا تكسره.
+     */
     private function notifyStudents(Course $course, string $title, array $d): void
     {
         try {
@@ -583,10 +632,20 @@ class CourseTimetableService
                 ->join('students as s', 's.id', '=', 'e.student_id')
                 ->where('e.course_id', $course->id)
                 ->when(!empty($d['group_id']), fn ($q) => $q->where('e.group_id', (int) $d['group_id']))
-                ->whereNotNull('s.user_id')->pluck('s.user_id');
-            foreach ($userIds as $uid) {
-                $this->notifications->notify((int) $uid, 'course_timetable', $title, $body, '/student/timetable', 'normal');
+                ->whereNotNull('s.user_id')->pluck('s.user_id')->map(fn ($v) => (int) $v)->unique()->values()->all();
+            if (!$userIds) {
+                return;
             }
+            $send = function () use ($userIds, $title, $body) {
+                foreach ($userIds as $uid) {
+                    try {
+                        $this->notifications->notify($uid, 'course_timetable', $title, $body, '/student/timetable', 'normal');
+                    } catch (\Throwable $e) {
+                        // إشعار طالب واحد فشل — كمّل الباقي
+                    }
+                }
+            };
+            app()->terminating($send);
         } catch (\Throwable $e) {
             // الإشعارات ماينفعش تكسر حفظ الجدول نفسه
         }

@@ -177,6 +177,14 @@ class ScheduleRegistrationService
         }
         $courseIds = array_keys($clean);
 
+        // بوابة السداد: ممنوع تسجيل أي مادة قبل سداد الدفعة الأولى (أو مع قسط متأخر) — بتتفحص عند الإرسال وعند الاعتماد/التعديل.
+        $payPolicy = $this->registration->effectivePolicy($student->faculty_id ? (int) $student->faculty_id : null, $student->university_id ? (int) $student->university_id : null);
+        $gate = app(AcademicCycleService::class)->paymentGate($studentId, !empty($payPolicy['enforce_payment']), $l);
+        if ($gate['required'] && !$gate['satisfied']) {
+            $err(null, 'payment', (string) $gate['message'], (string) $gate['message']);
+            return ['ok' => false, 'errors' => $errors, 'hours' => 0, 'group_key' => null];
+        }
+
         $courses = DB::table('courses')->whereIn('id', $courseIds)->get()->keyBy('id');
         $groupRows = DB::table('course_groups')->whereIn('course_id', $courseIds)->get()->groupBy('course_id');
         $sessions = DB::table('course_sessions as s')->join('courses as c', 'c.id', '=', 's.course_id')->whereIn('s.course_id', $courseIds)
@@ -404,6 +412,7 @@ class ScheduleRegistrationService
             'courses' => $out,
             'enrolled_sessions' => $mine,
             'submission' => $current,
+            'payment' => app(AcademicCycleService::class)->paymentGate($sid, !empty($policy['enforce_payment']), $l),
         ]];
     }
 

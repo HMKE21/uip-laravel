@@ -93,7 +93,7 @@ class RegistrationApiController extends Controller
         }
         $flag = 'nullable|boolean';
         $v = Validator::make($request->all(), [
-            'enforce_period' => $flag, 'enforce_prerequisites' => $flag, 'enforce_hours' => $flag, 'enforce_conflicts' => $flag, 'enforce_schedule' => $flag,
+            'enforce_period' => $flag, 'enforce_prerequisites' => $flag, 'enforce_hours' => $flag, 'enforce_conflicts' => $flag, 'enforce_schedule' => $flag, 'enforce_payment' => $flag,
             'max_hours' => 'nullable|integer|min:1|max:40',
             'low_gpa_max_hours' => 'nullable|integer|min:1|max:40',
             'high_gpa_max_hours' => 'nullable|integer|min:1|max:40',
@@ -104,7 +104,7 @@ class RegistrationApiController extends Controller
             return $this->apiError($v->errors()->first(), $v->errors()->toArray(), 422);
         }
         return $this->respond($this->registration->savePolicy($scope, $request->only([
-            'enforce_period', 'enforce_prerequisites', 'enforce_hours', 'enforce_conflicts', 'enforce_schedule',
+            'enforce_period', 'enforce_prerequisites', 'enforce_hours', 'enforce_conflicts', 'enforce_schedule', 'enforce_payment',
             'max_hours', 'low_gpa_threshold', 'low_gpa_max_hours', 'high_gpa_threshold', 'high_gpa_max_hours',
         ]), $this->locale($request)));
     }

@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  */
 class RegistrationService
 {
-    private const FLAGS = ['enforce_period', 'enforce_prerequisites', 'enforce_hours', 'enforce_conflicts', 'enforce_schedule'];
+    private const FLAGS = ['enforce_period', 'enforce_prerequisites', 'enforce_hours', 'enforce_conflicts', 'enforce_schedule', 'enforce_payment'];
     private const NUMS = ['max_hours', 'low_gpa_threshold', 'low_gpa_max_hours', 'high_gpa_threshold', 'high_gpa_max_hours'];
 
     public function __construct(private GradingService $grading, private CourseGroupService $groups)
@@ -232,6 +232,11 @@ class RegistrationService
         }
 
         if ($type === 'enroll') {
+            // بوابة السداد: ممنوع التسجيل في أي مادة قبل سداد الدفعة الأولى (أو مع قسط متأخر).
+            $gate = $ctx['payment'] ?? app(AcademicCycleService::class)->paymentGate($studentId, !empty($policy['enforce_payment']), $l);
+            if (!empty($gate['required']) && empty($gate['satisfied'])) {
+                $add('payment', (string) $gate['message'], (string) $gate['message']);
+            }
             if ($policy['enforce_prerequisites']) {
                 $missing = $ctx['missing'] ?? $this->missingPrerequisites((int) $course->id, $studentId, $l);
                 if ($missing) {
@@ -341,7 +346,9 @@ class RegistrationService
         $groupNames = DB::table('course_groups')->whereIn('course_id', $courseIds)->pluck('name', 'id')->mapWithKeys(fn ($v, $k) => [(int) $k => $v])->all();
         $mine = $this->groups->studentSessions($sid, null, true);
 
+        $payment = app(AcademicCycleService::class)->paymentGate($sid, !empty($policy['enforce_payment']), $l);
         $ctx = [
+            'payment' => $payment,
             'policy' => $policy, 'gpa' => $gpa, 'hours' => $hours,
             'sessions' => $sessions, 'groups' => $groupRows, 'enrolled_counts' => $enrolledCounts, 'pending_counts' => $pendingCounts, 'mine' => $mine,
         ];
@@ -393,6 +400,7 @@ class RegistrationService
             ],
             'hours' => $hours + ['max' => $this->maxHoursFor($policy, $gpa), 'gpa' => $gpa],
             'policy' => $policy,
+            'payment' => $payment,
             'catalog' => $catalog,
         ]];
     }

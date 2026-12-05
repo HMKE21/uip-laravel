@@ -308,6 +308,15 @@ class CourseRequestService
             $course = DB::table('courses')->where('id', $req->course_id)->first();
             $student = DB::table('students')->where('id', $req->student_id)->first();
 
+            // الموافقة على طلب تسجيل مش هتعدّي بوابة السداد (الدفعة الأولى) — قبل ما أي قرار يتسجّل.
+            if ($decision === 'approved' && $req->type === 'enroll' && $student) {
+                $payPolicy = $this->registration->effectivePolicy($student->faculty_id ? (int) $student->faculty_id : null, $student->university_id ? (int) $student->university_id : null);
+                $gate = app(AcademicCycleService::class)->paymentGate((int) $student->id, !empty($payPolicy['enforce_payment']), $l);
+                if ($gate['required'] && !$gate['satisfied']) {
+                    return $this->fail($l, 'مينفعش الموافقة: الطالب لسه ماسدّدش الدفعة الأولى من المصروفات. ' . $gate['message'], 'Cannot approve: the student has not paid the first installment. ' . $gate['message'], 409);
+                }
+            }
+
             DB::table('course_enrollment_request_decisions')->updateOrInsert(
                 ['request_id' => $req->id, 'user_id' => $scope['userId']],
                 ['role' => $scope['role'], 'decision' => $decision, 'note' => $note, 'created_at' => now(), 'updated_at' => now()]
