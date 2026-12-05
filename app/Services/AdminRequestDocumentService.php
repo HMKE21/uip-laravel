@@ -700,7 +700,7 @@ CSS;
     {
         $until = !empty($ctx['valid_until']) ? $this->d((string) $ctx['valid_until']) : $this->t($lang, 'بدون انتهاء', 'No expiry');
         return '<table class="qr" width="100%" cellspacing="0" cellpadding="0" style="margin-top:3mm"><tr>'
-            . '<td width="24%" align="center">' . (empty($ctx['bare']) ? '<barcode code="' . $this->esc($ctx['verify_url']) . '" type="QR" class="barcode" size="0.95" error="M" disableborder="1" />' : '') . '</td>'
+            . '<td width="24%" align="center">' . (empty($ctx['bare']) && empty($ctx['noqr']) ? '<barcode code="' . $this->esc($ctx['verify_url']) . '" type="QR" class="barcode" size="0.95" error="M" disableborder="1" />' : '') . '</td>'
             . '<td width="76%"><table class="verify" width="100%" cellspacing="0" cellpadding="0"><tr><td dir="' . ($lang === 'en' ? 'ltr' : 'rtl') . '">'
             . '<b>' . $this->esc($this->t($lang, 'للتحقق من صحة هذا المستند', 'Verify this document')) . '</b><br>'
             . $this->esc($this->t($lang, 'امسح رمز QR أو افتح الرابط وأدخل رقم المستند:', 'Scan the QR code or open the link and enter the document number:')) . '<br>'
@@ -1054,8 +1054,10 @@ CSS;
         $this->lastRenderError = null;
         $errs = [];
         // 4 محاولات من الأكمل للأبسط: كاملة ← من غير حماية/خلفية/علامة بالشعار ← من غير صور ← من غير إطار وQR. المستند الرسمي مايتحوّلش للجدول البسيط إلا لو الأربعة فشلوا.
-        foreach (['full', 'safe', 'noimg', 'bare'] as $mode) {
+        foreach (['full', 'noqr', 'safe', 'noimg', 'bare'] as $mode) {
             try {
+                // أسباب فشل المحاولات السابقة (بتتكتب بخط صغير أحمر في ذيل الصفحة لو المستند نزل بنسخة مخفّفة — تشخيص مؤقت).
+                $ctx['diag'] = $mode === 'full' ? '' : mb_substr((string) preg_replace('~(?:[A-Za-z]:)?[/\\\\][^\s:]*[/\\\\]~', '', implode(' | ', $errs)), 0, 360);
                 $this->renderOnce($path, $snap, $lang, $docState, $ctx, $mode);
                 $this->cleanTmp();
                 return true;
@@ -1081,7 +1083,7 @@ CSS;
     /** @throws \Throwable */
     private function renderOnce(string $path, array $snap, string $lang, ?string $docState, array $ctx, string $mode): void
     {
-        $safe = $mode !== 'full';
+        $safe = !in_array($mode, ['full', 'noqr'], true);
         $origCtx = $ctx;
         // mPDF بيفشل (backtrack limit / ذاكرة) مع HTML فيه صور كبيرة، فبنوسّع الحدود.
         @ini_set('pcre.backtrack_limit', '10000000');
@@ -1116,6 +1118,7 @@ CSS;
             }
         }
         $ctx['bare'] = $mode === 'bare';
+        $ctx['noqr'] = in_array($mode, ['noqr', 'bare'], true);
         $type = (string) ($snap['request']['type'] ?? '');
         $mpdf->SetTitle((string) $ctx['doc_no']);
         $mpdf->SetAuthor((string) ($ctx['author'] ?? ''));
@@ -1148,7 +1151,7 @@ CSS;
             $mpdf->showWatermarkImage = true;
         }
 
-        $mpdf->SetHTMLFooter('<table width="100%" style="font-size:7pt;color:#667"><tr><td dir="ltr">' . $this->esc($ctx['doc_no']) . '</td><td align="center">UIPE · ' . $this->esc($this->t($lang === 'both' ? 'ar' : $lang, 'مستند إلكتروني رسمي', 'Official electronic document')) . '</td><td align="right" dir="ltr">{PAGENO} / {nbpg}</td></tr></table>');
+        $mpdf->SetHTMLFooter((!empty($ctx['diag']) ? '<div dir="ltr" style="font-size:4.5pt;color:#b42318">[render:' . $this->esc($mode) . '] ' . $this->esc((string) $ctx['diag']) . '</div>' : '') . '<table width="100%" style="font-size:7pt;color:#667"><tr><td dir="ltr">' . $this->esc($ctx['doc_no']) . '</td><td align="center">UIPE · ' . $this->esc($this->t($lang === 'both' ? 'ar' : $lang, 'مستند إلكتروني رسمي', 'Official electronic document')) . '</td><td align="right" dir="ltr">{PAGENO} / {nbpg}</td></tr></table>');
         $mpdf->WriteHTML('<style>' . $this->css() . '</style>', \Mpdf\HTMLParserMode::HEADER_CSS);
         $copies = max(1, (int) ($ctx['copies'] ?? 1));
         for ($i = 1; $i <= $copies; $i++) {
