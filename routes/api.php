@@ -1585,19 +1585,35 @@ Route::prefix('v1')->group(function () {
         Route::put('/courses/{id}/{aid}/submissions/{sid}/grade', [CourseAssignmentApiController::class, 'grade'])->where($ids)->middleware('throttle:120,1');
     });
 
-    // الحضور والغياب (QR متغيّر + جيوفنس الكلية / مكان المدرّس). مديرو المادة يفتحوا ويديروا، والطالب يسجّل ويشوف نسبته.
+    // الحضور والغياب (QR متغيّر + جيوفنس + جدول المحاضرات + تحضير يدوي + أعذار + سجل دائم). مديرو المادة يفتحوا ويديروا، والطالب يسجّل ويشوف نسبته.
     Route::prefix('attendance')->middleware(['uip.auth', 'uip.staff_alias'])->group(function () {
+        $num = '[0-9]+';
+        // الطالب
         Route::post('/check-in', [CourseAttendanceApiController::class, 'checkIn'])->middleware('throttle:20,1');
         Route::get('/my', [CourseAttendanceApiController::class, 'mine']);
+        Route::get('/my/courses/{id}', [CourseAttendanceApiController::class, 'myHistory'])->where('id', $num);
+        Route::post('/windows/{wid}/excuse', [CourseAttendanceApiController::class, 'submitExcuse'])->where('wid', $num)->middleware('throttle:20,1');
+        // مواقع الكليات
         Route::get('/locations', [CourseAttendanceApiController::class, 'locations']);
-        Route::put('/locations/{facultyId}', [CourseAttendanceApiController::class, 'setLocation'])->where('facultyId', '[0-9]+');
-        Route::get('/courses/{id}/windows', [CourseAttendanceApiController::class, 'windows'])->where('id', '[0-9]+');
-        Route::post('/courses/{id}/windows', [CourseAttendanceApiController::class, 'open'])->where('id', '[0-9]+')->middleware('throttle:20,1');
-        Route::get('/courses/{id}/report', [CourseAttendanceApiController::class, 'report'])->where('id', '[0-9]+');
-        Route::get('/windows/{wid}', [CourseAttendanceApiController::class, 'show'])->where('wid', '[0-9]+');
-        Route::get('/windows/{wid}/qr', [CourseAttendanceApiController::class, 'qr'])->where('wid', '[0-9]+')->middleware('throttle:60,1');
-        Route::post('/windows/{wid}/close', [CourseAttendanceApiController::class, 'close'])->where('wid', '[0-9]+');
-        Route::put('/windows/{wid}/students/{sid}', [CourseAttendanceApiController::class, 'mark'])->where(['wid' => '[0-9]+', 'sid' => '[0-9]+']);
+        Route::put('/locations/{facultyId}', [CourseAttendanceApiController::class, 'setLocation'])->where('facultyId', $num);
+        // مديرو المادة — على مستوى المادة
+        Route::get('/courses/{id}/schedule', [CourseAttendanceApiController::class, 'schedule'])->where('id', $num);
+        Route::get('/courses/{id}/windows', [CourseAttendanceApiController::class, 'windows'])->where('id', $num);
+        Route::post('/courses/{id}/windows', [CourseAttendanceApiController::class, 'open'])->where('id', $num)->middleware('throttle:20,1');
+        Route::get('/courses/{id}/report', [CourseAttendanceApiController::class, 'report'])->where('id', $num);
+        Route::get('/courses/{id}/export', [CourseAttendanceApiController::class, 'export'])->where('id', $num)->middleware('throttle:30,1');
+        Route::get('/courses/{id}/audit', [CourseAttendanceApiController::class, 'audit'])->where('id', $num);
+        Route::get('/courses/{id}/excuses', [CourseAttendanceApiController::class, 'excuses'])->where('id', $num);
+        Route::post('/courses/{id}/outcomes', [CourseAttendanceApiController::class, 'outcome'])->where('id', $num)->middleware('throttle:60,1');
+        // مديرو المادة — على مستوى التحضير
+        Route::get('/windows/{wid}', [CourseAttendanceApiController::class, 'show'])->where('wid', $num);
+        Route::get('/windows/{wid}/qr', [CourseAttendanceApiController::class, 'qr'])->where('wid', $num)->middleware('throttle:60,1');
+        Route::post('/windows/{wid}/close', [CourseAttendanceApiController::class, 'close'])->where('wid', $num);
+        Route::post('/windows/{wid}/extend', [CourseAttendanceApiController::class, 'extend'])->where('wid', $num)->middleware('throttle:30,1');
+        Route::post('/windows/{wid}/reopen', [CourseAttendanceApiController::class, 'reopen'])->where('wid', $num)->middleware('throttle:20,1');
+        Route::post('/windows/{wid}/bulk', [CourseAttendanceApiController::class, 'bulk'])->where('wid', $num)->middleware('throttle:60,1');
+        Route::put('/windows/{wid}/students/{sid}', [CourseAttendanceApiController::class, 'mark'])->where(['wid' => $num, 'sid' => $num]);
+        Route::put('/windows/{wid}/students/{sid}/excuse', [CourseAttendanceApiController::class, 'reviewExcuse'])->where(['wid' => $num, 'sid' => $num]);
     });
 
     // كشف الدرجات والـ GPA: نظام التقديرات (أدمن/جامعة/كلية) + درجة المقرر النهائية (مديرو المادة) + كشف الطالب.

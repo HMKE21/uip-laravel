@@ -55,6 +55,9 @@ Schedule::command('sfu:health')->everyMinute()->withoutOverlapping(2)->runInBack
 Schedule::command('projects:send-deadline-reminders')->hourly()->withoutOverlapping();
 Schedule::command('admin-requests:maintain')->everyTenMinutes()->withoutOverlapping();
 
+// الحضور والغياب: قفل التحضيرات المنتهية + تسجيل الحصص اللي ما اتعقدتش (من غير غياب على حد) — كل دقيقة.
+Schedule::command('attendance:sweep')->everyMinute()->withoutOverlapping(5);
+
 // Keep the disposable-email blocklist fresh (new temp-mail domains appear all the time).
 Schedule::command('mail:update-disposable-domains')->weekly()->withoutOverlapping();
 
