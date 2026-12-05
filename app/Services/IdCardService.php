@@ -454,6 +454,7 @@ class IdCardService
     private function rosterBase(array $scope)
     {
         return $this->studentsBase($scope)
+            ->whereNull('u.deleted_at')
             ->leftJoin('faculties as fc', 'fc.id', '=', 's.faculty_id')
             ->leftJoin('student_id_cards as c', 'c.id', '=', DB::raw(self::LATEST_CARD));
     }
@@ -478,42 +479,51 @@ class IdCardService
         }
         $this->syncPayments((int) $scope['universityId'], $scope['role'] === 'faculty' ? (int) $scope['facultyId'] : null);
         $label = $this->studyYearLabel();
+        $repo = app(\App\Repositories\StudentRepository::class);
+        $repoScope = $scope['role'] === 'faculty' ? 'faculty' : 'university';
 
-        $agg = $this->rosterBase($scope)->selectRaw(
+        // فلاتر الطلاب المشتركة (نفس شاشة الطلاب): البحث (بالاسم/الرقم/الإيميل/الموبايل/رقم الكارت) والكلية/القسم/المجموعة/الفرقة/الفصل/
+        // الحالة/الدعوة/النوع/الناقص/الصورة/GPA/التسجيل + الكارنيه.
+        $sf = (array) ($f['filters'] ?? []);
+        if (!empty($f['q']) && empty($sf['search'])) {
+            $sf['search'] = trim((string) $f['q']);
+        }
+        // التاب القديم (status=ready…) لسه شغال: بيتحوّل لفلتر كارنيه لو الفلتر الجديد مش مبعوت.
+        $legacy = (string) ($f['status'] ?? '');
+        if (empty($sf['id_card']) && in_array($legacy, \App\Support\StudentFilters::ID_CARD, true)) {
+            $sf['id_card'] = $legacy;
+            if ($legacy === 'needs_renewal') {
+                $sf['study_year_label'] = $label;
+            }
+        }
+        if (!empty($f['faculty_id']) && empty($sf['faculty_ids'])) {
+            $sf['faculty_ids'] = [(int) $f['faculty_id']];
+        }
+        if (!empty($f['academic_year']) && empty($sf['academic_years'])) {
+            $sf['academic_years'] = [(string) (int) $f['academic_year']];
+        }
+
+        // عدّادات التابات: بنفس البحث والفلاتر (من غير فلتر الكارنيه نفسه — هو التاب).
+        $countFilters = $sf;
+        unset($countFilters['id_card']);
+        $agg = $repo->applyFilters($this->rosterBase($scope), $repoScope, $countFilters, true)->selectRaw(
             "count(*) as total, sum(c.id is null) as none, sum(c.status = 'awaiting_payment') as awaiting, sum(c.status = 'ready') as ready, "
             . "sum(c.status = 'printed') as printed, sum(c.id is null or c.study_year_label is null or c.study_year_label <> ?) as renew, sum(s.academic_year is null) as noyear",
             [$label]
         )->first();
+        // «إصدار كروت السنة» بيشتغل على الحساب كله (مش على الفلاتر) — عدد المحتاجين فيه.
+        $needing = (int) ($this->rosterBase($scope)->where('u.status', 'active')
+            ->whereRaw('(c.id is null or c.study_year_label is null or c.study_year_label <> ?)', [$label])->count());
 
-        $q = $this->rosterBase($scope);
-        if (!empty($f['q'])) {
-            $like = '%' . addcslashes(trim((string) $f['q']), '%_\\') . '%';
-            $q->where(function ($w) use ($like) {
-                $w->where('u.full_name', 'like', $like)->orWhere('u.name_ar', 'like', $like)->orWhere('u.name_en', 'like', $like)
-                    ->orWhere('u.email', 'like', $like)->orWhere('s.student_number', 'like', $like)->orWhere('c.serial', 'like', $like);
-            });
-        }
-        if (!empty($f['faculty_id']) && $scope['role'] !== 'faculty') {
-            $q->where('s.faculty_id', (int) $f['faculty_id']);
-        }
-        if (!empty($f['academic_year'])) {
-            $q->where('s.academic_year', (int) $f['academic_year']);
-        }
-        $status = (string) ($f['status'] ?? '');
-        if ($status === 'none') {
-            $q->whereNull('c.id');
-        } elseif ($status === 'missing_year') {
-            $q->whereNull('s.academic_year');
-        } elseif ($status === 'needs_renewal') {
-            $q->where(fn ($w) => $w->whereNull('c.id')->orWhereNull('c.study_year_label')->orWhere('c.study_year_label', '<>', $label));
-        } elseif (in_array($status, ['awaiting_payment', 'ready', 'printed'], true)) {
-            $q->where('c.status', $status);
-        }
+        $q = $repo->applyFilters($this->rosterBase($scope), $repoScope, $sf, true);
 
         $total = (clone $q)->count();
         $per = max(5, min(100, (int) ($f['per_page'] ?? 20)));
         $page = max(1, (int) ($f['page'] ?? 1));
-        $rows = $q->orderBy('u.full_name')->offset(($page - 1) * $per)->limit($per)->get([
+        $sorts = ['full_name' => 'u.full_name', 'student_number' => 's.student_number', 'academic_year' => 's.academic_year', 'created_at' => 's.created_at', 'gpa' => 's.gpa', 'status' => 'u.status'];
+        $sortCol = $sorts[(string) ($f['sort'] ?? 'full_name')] ?? 'u.full_name';
+        $dir = strtolower((string) ($f['order'] ?? 'asc')) === 'desc' ? 'desc' : 'asc';
+        $rows = $q->orderBy($sortCol, $dir)->orderBy('s.id')->offset(($page - 1) * $per)->limit($per)->get([
             's.id', 's.user_id', 's.student_number', 's.academic_year', 's.faculty_id', 's.faculty as faculty_text',
             'u.full_name', 'u.name_ar', 'u.name_en', 'u.email', 'u.avatar_path', 'u.status as account_status',
             'fc.name_ar as fac_ar', 'fc.name_en as fac_en',
@@ -546,7 +556,7 @@ class IdCardService
         })->values()->all();
 
         return $this->ok($data) + ['meta' => [
-            'total' => $total, 'page' => $page, 'per_page' => $per, 'study_year' => $label,
+            'total' => $total, 'page' => $page, 'per_page' => $per, 'study_year' => $label, 'needing_total' => $needing,
             'counts' => [
                 'total' => (int) ($agg->total ?? 0), 'none' => (int) ($agg->none ?? 0), 'awaiting_payment' => (int) ($agg->awaiting ?? 0),
                 'ready' => (int) ($agg->ready ?? 0), 'printed' => (int) ($agg->printed ?? 0), 'needs_renewal' => (int) ($agg->renew ?? 0), 'missing_year' => (int) ($agg->noyear ?? 0),

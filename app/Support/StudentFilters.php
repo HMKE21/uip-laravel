@@ -16,7 +16,7 @@ class StudentFilters
     public const STATUSES = ['active', 'inactive', 'suspended', 'pending'];
     public const INVITATIONS = ['pending', 'accepted', 'expired', 'none'];
     public const MISSING = ['student_number', 'academic_year', 'group', 'department', 'photo', 'phone', 'national_id'];
-    public const ID_CARD = ['none', 'awaiting_payment', 'ready', 'printed', 'needs_renewal'];
+    public const ID_CARD = ['none', 'awaiting_payment', 'ready', 'printed', 'needs_renewal', 'missing_year'];
 
     /** مصفوفة قيم نظيفة (strings) من array | JSON | "a,b,c". @return string[] */
     public static function tokens($value): array

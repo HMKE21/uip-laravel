@@ -116,6 +116,16 @@ class StudentRepository
             ->whereNull('u.deleted_at')
             ->where($col, $scopeId);
 
+        return $this->applyFilters($base, $scope, $f, $withStatus);
+    }
+
+    /**
+     * يطبّق فلاتر الطلاب (App\Support\StudentFilters) على أي استعلام فيه الـ aliases `s` (students) و`u` (users).
+     * public عشان شاشات تانية (زي كروت الهوية) تستخدم نفس الفلاتر بالظبط بدل ما تعمل نسختها القديمة.
+     * $scope: 'faculty' بيخلّي فلتر الكلية يتجاهَل (حساب الكلية متثبّت على كليته).
+     */
+    public function applyFilters($base, string $scope, array $f, bool $withStatus = true)
+    {
         $exclude = StudentFilters::ints($f['exclude_ids'] ?? null);
         if ($exclude) {
             $base->whereNotIn('s.id', $exclude);
@@ -130,7 +140,10 @@ class StudentRepository
                     ->orWhere('u.name_en', 'like', $like)
                     ->orWhere('s.student_number', 'like', $like)
                     ->orWhere('u.phone', 'like', $like)
-                    ->orWhere('u.email', 'like', $like);
+                    ->orWhere('u.email', 'like', $like)
+                    // رقم كارت الهوية (أي كارت للطالب) — عشان شاشة كروت الهوية تدوّر برقم الكارت بنفس فلتر البحث.
+                    ->orWhereExists(fn ($q) => $q->select(DB::raw(1))->from('student_id_cards as scs')
+                        ->whereColumn('scs.student_id', 's.id')->where('scs.serial', 'like', $like));
             });
         }
 
@@ -246,6 +259,8 @@ class StudentRepository
                 $base->whereRaw("not exists (select 1 from student_id_cards c where c.id = {$latest})");
             } elseif ($card === 'needs_renewal' && !empty($f['study_year_label'])) {
                 $base->whereRaw("not exists (select 1 from student_id_cards c where c.id = {$latest} and c.study_year_label = ?)", [(string) $f['study_year_label']]);
+            } elseif ($card === 'missing_year') {
+                $base->whereNull('s.academic_year');
             } elseif (in_array($card, ['awaiting_payment', 'ready', 'printed'], true)) {
                 $base->whereRaw("exists (select 1 from student_id_cards c where c.id = {$latest} and c.status = ?)", [$card]);
             }

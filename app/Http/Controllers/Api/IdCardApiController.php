@@ -12,6 +12,7 @@ use App\Services\AuditLogService;
 use App\Services\FileUploadService;
 use App\Services\IdCardService;
 use App\Services\StaffIdCardService;
+use App\Support\StudentFilters;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -99,12 +100,25 @@ class IdCardApiController extends Controller
 
     // ------------------------------------------------------------ management
 
+    /**
+     * GET /id-cards — قائمة الطلاب بحالة الكارت. بتقبل نفس فلاتر شاشة الطلاب (App\Support\StudentFilters): faculty_ids / department_ids /
+     * group_ids / academic_years / semesters / statuses / invitation / gender / missing / has_photo / created_from|to / gpa_min|max،
+     * وفلتر الكارنيه id_card (none | needs_renewal | awaiting_payment | ready | printed | missing_year) وهو اللي بتشتغل بيه تابات الصفحة.
+     * البارامترات القديمة (status / faculty_id / academic_year) لسه شغالة.
+     */
     public function index(Request $request)
     {
-        if ($e = $this->check($request, ['status' => 'nullable|in:none,needs_renewal,missing_year,awaiting_payment,ready,printed', 'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:5|max:100', 'academic_year' => 'nullable|integer|min:1|max:8', 'faculty_id' => 'nullable|integer'])) {
+        if ($e = $this->check($request, [
+            'status' => 'nullable|in:none,needs_renewal,missing_year,awaiting_payment,ready,printed', 'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:5|max:100',
+            'academic_year' => 'nullable|integer|min:1|max:8', 'faculty_id' => 'nullable|integer',
+            'sort' => 'nullable|in:full_name,student_number,academic_year,created_at,gpa,status', 'order' => 'nullable|in:asc,desc',
+        ])) {
             return $e;
         }
-        return $this->with($request, fn ($s, $l) => $this->cards->roster($s, $request->only(['q', 'status', 'faculty_id', 'academic_year', 'page', 'per_page']), $l));
+        $params = $request->only(['q', 'status', 'faculty_id', 'academic_year', 'page', 'per_page', 'sort', 'order']);
+        $params['filters'] = StudentFilters::fromRequest($request);
+
+        return $this->with($request, fn ($s, $l) => $this->cards->roster($s, $params, $l));
     }
 
     public function settings(Request $request)
