@@ -107,6 +107,7 @@ class CourseRequestService
             ->select(
                 'r.*',
                 'c.code as course_code', 'c.name_en as course_name_en', 'c.name_ar as course_name_ar',
+                DB::raw('(SELECT g.name FROM course_groups g WHERE g.id = r.group_id) as group_name'),
                 's.student_number', 'su.full_name as student_name', 'du.full_name as decided_by_name'
             );
     }
@@ -123,6 +124,8 @@ class CourseRequestService
             'student_number'    => $r->student_number,
             'type'              => $r->type,
             'status'            => $r->status,
+            'group_id'          => $r->group_id ? (int) $r->group_id : null,
+            'group_name'        => $r->group_name ?? null,
             'message'           => $r->message,
             'has_attachment'    => !empty($r->attachment_path),
             'attachment_name'   => $r->attachment_name,
@@ -186,7 +189,7 @@ class CourseRequestService
 
     // ---------------------------------------------------------------- student: create / cancel
 
-    public function create(array $scope, $courseId, string $type, ?string $message, ?UploadedFile $file, string $l): array
+    public function create(array $scope, $courseId, string $type, ?string $message, ?UploadedFile $file, string $l, ?int $groupId = null): array
     {
         if ($scope['role'] !== 'student' || !$scope['studentId']) {
             return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
@@ -218,7 +221,7 @@ class CourseRequestService
         }
 
         // قواعد التسجيل الأكاديمي (فترة / متطلبات / ساعات / تعارض) — موافقة الجهات على الطلب استثناء مقصود.
-        if ($denied = $this->registration->checkRequest($scope, $course, $type, $l)) {
+        if ($denied = $this->registration->checkRequest($scope, $course, $type, $l, $type === 'enroll' ? $groupId : null)) {
             return $denied;
         }
 
@@ -240,6 +243,7 @@ class CourseRequestService
             'student_id'      => $scope['studentId'],
             'type'            => $type,
             'status'          => 'pending',
+            'group_id'        => $type === 'enroll' && $groupId ? $groupId : null,
             'message'         => $message !== '' ? $message : null,
             'attachment_path' => $stored['stored_path'] ?? null,
             'attachment_name' => $stored['original_name'] ?? null,
@@ -314,8 +318,19 @@ class CourseRequestService
                     if ($course->status !== 'active') {
                         return $this->fail($l, 'المادة مؤرشفة ولا يمكن التسجيل فيها.', 'The course is archived; enrolment is closed.', 409);
                     }
+                    $groupId = null;
+                    if ($req->group_id) {
+                        $g = DB::table('course_groups')->where('id', $req->group_id)->where('course_id', $req->course_id)->lockForUpdate()->first();
+                        if ($g) {
+                            $taken = (int) DB::table('course_enrollments')->where('course_id', $req->course_id)->where('group_id', $g->id)->count();
+                            if ($g->capacity !== null && $taken >= (int) $g->capacity) {
+                                return $this->fail($l, 'المجموعة المطلوبة اكتملت — ارفع سعتها أو اطلب من الطالب مجموعة تانية.', 'The requested group is full — raise its capacity or ask the student to pick another group.', 409);
+                            }
+                            $groupId = (int) $g->id;
+                        }
+                    }
                     if (!DB::table('course_enrollments')->where('course_id', $req->course_id)->where('student_id', $req->student_id)->exists()) {
-                        DB::table('course_enrollments')->insert(['course_id' => $req->course_id, 'student_id' => $req->student_id, 'source' => 'request', 'enrolled_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+                        DB::table('course_enrollments')->insert(['course_id' => $req->course_id, 'student_id' => $req->student_id, 'group_id' => $groupId, 'source' => 'request', 'enrolled_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
                     }
                 } else {
                     DB::table('course_enrollments')->where('course_id', $req->course_id)->where('student_id', $req->student_id)->delete();

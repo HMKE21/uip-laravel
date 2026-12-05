@@ -9,8 +9,13 @@ use Illuminate\Support\Facades\DB;
  * جدول المحاضرات (course_sessions).
  *
  *  - الكتابة (إضافة / تعديل / حذف): مديرو المادة بس (مدرّس المادة، الكلية، الجامعة) — نفس CourseService::manageableCourse.
- *  - القراءة: مديرو المادة يشوفوا جدول موادهم، والطالب يشوف جدول المواد المسجّل فيها بس.
- *  - تعارض القاعة / عضو هيئة التدريس بيتمنع وقت الحفظ؛ تعارض مواعيد الطالب بيتعلّم في العرض (clashes_with).
+ *  - القراءة: مديرو المادة يشوفوا جدول موادهم، والطالب يشوف حصص المواد المسجّل فيها اللي تخصه (حصص المادة العامة + حصص مجموعته).
+ *
+ * قواعد المنع وقت الحفظ (409/422):
+ *   1) الحصة لازم تكون داخل نافذة الدراسة وأيامها (TimetableSettingsService — الافتراضي 09:00–15:00).
+ *   2) القاعة ما تتحجزش مرتين في نفس الوقت.   3) عضو هيئة التدريس ما يدرّسش حصتين في نفس الوقت.
+ *   4) نفس المادة: حصة عامة ما تتداخلش مع أي حصة، وحصتين لنفس المجموعة ما يتداخلوش.
+ *   5) تعارض الطلاب: الحصة الجديدة ما تتعارضش مع جدول أي طالب من اللي هتخصهم (مسجّلين في المادة / في المجموعة).
  *
  * `$scope` هو نفس الـ array اللي CourseApiController::scope() بيبنيه.
  */
@@ -20,7 +25,9 @@ class CourseTimetableService
 
     public function __construct(
         private CourseService $courses,
-        private NotificationService $notifications
+        private NotificationService $notifications,
+        private CourseGroupService $groups,
+        private TimetableSettingsService $settings
     ) {
     }
 
@@ -29,9 +36,9 @@ class CourseTimetableService
         return $l === 'ar';
     }
 
-    private function fail(string $l, string $ar, string $en, int $code = 422): array
+    private function fail(string $l, string $ar, string $en, int $code = 422, $data = null): array
     {
-        return ['success' => false, 'message' => $this->ar($l) ? $ar : $en, 'code' => $code];
+        return ['success' => false, 'message' => $this->ar($l) ? $ar : $en, 'code' => $code, 'data' => $data];
     }
 
     // ------------------------------------------------------------------ helpers
@@ -53,22 +60,12 @@ class CourseTimetableService
         return mb_strtolower(trim((string) $r));
     }
 
-    /** تداخل فترتين زمنيتين (لو أي طرف null = مفتوح). */
-    private static function datesOverlap(?string $aFrom, ?string $aTo, ?string $bFrom, ?string $bTo): bool
-    {
-        $aFrom = $aFrom ?: '0000-01-01';
-        $aTo = $aTo ?: '9999-12-31';
-        $bFrom = $bFrom ?: '0000-01-01';
-        $bTo = $bTo ?: '9999-12-31';
-        return $aFrom <= $bTo && $bFrom <= $aTo;
-    }
-
     private function courseName(object $c, string $l): string
     {
         return $this->ar($l) ? ($c->name_ar ?: $c->name_en) : ($c->name_en ?: (string) $c->name_ar);
     }
 
-    private function present(object $s, array $staffNames, string $l, bool $canEdit, array $clashes = []): array
+    private function present(object $s, array $staffNames, array $groupNames, string $l, bool $canEdit, array $clashes = []): array
     {
         return [
             'id'            => (int) $s->id,
@@ -83,6 +80,8 @@ class CourseTimetableService
             'start_time'    => self::hm($s->start_time),
             'end_time'      => self::hm($s->end_time),
             'room'          => $s->room,
+            'group_id'      => $s->group_id ? (int) $s->group_id : null,
+            'group_name'    => $s->group_id ? ($groupNames[(int) $s->group_id] ?? $s->group_label) : null,
             'group_label'   => $s->group_label,
             'staff_id'      => $s->academic_staff_id ? (int) $s->academic_staff_id : null,
             'staff_name'    => $s->academic_staff_id ? ($staffNames[(int) $s->academic_staff_id] ?? null) : null,
@@ -113,9 +112,19 @@ class CourseTimetableService
             ->mapWithKeys(fn ($v, $k) => [(int) $k => $v])->all();
     }
 
+    private function groupNames(array $groupIds): array
+    {
+        $groupIds = array_values(array_unique(array_filter($groupIds)));
+        if (!$groupIds) {
+            return [];
+        }
+        return DB::table('course_groups')->whereIn('id', $groupIds)->pluck('name', 'id')
+            ->mapWithKeys(fn ($v, $k) => [(int) $k => $v])->all();
+    }
+
     // -------------------------------------------------------------------- reads
 
-    /** الجدول الأسبوعي حسب دور المستخدم. $filters: course_id, day, kind. */
+    /** الجدول الأسبوعي حسب دور المستخدم. $filters: course_id, day, kind, group_id. */
     public function timetable(array $scope, array $filters, string $l): array
     {
         $q = $this->baseSessions()->where('c.university_id', $scope['universityId']);
@@ -123,9 +132,14 @@ class CourseTimetableService
 
         switch ($scope['role']) {
             case 'student':
-                $q->where('c.status', 'active')->whereIn('s.course_id', function ($sub) use ($scope) {
-                    $sub->select('course_id')->from('course_enrollments')->where('student_id', $scope['studentId']);
-                });
+                // الطالب بيشوف حصص المادة العامة + حصص مجموعته بس.
+                $q->where('c.status', 'active')
+                    ->join('course_enrollments as e', function ($j) use ($scope) {
+                        $j->on('e.course_id', '=', 's.course_id')->where('e.student_id', '=', $scope['studentId']);
+                    })
+                    ->where(function ($w) {
+                        $w->whereNull('s.group_id')->orWhereColumn('s.group_id', 'e.group_id');
+                    });
                 break;
             case 'faculty':
                 $q->where('c.faculty_id', $scope['facultyId']);
@@ -153,25 +167,42 @@ class CourseTimetableService
         if (!empty($filters['kind']) && in_array($filters['kind'], self::KINDS, true)) {
             $q->where('s.kind', $filters['kind']);
         }
+        if (!empty($filters['group_id'])) {
+            $q->where('s.group_id', (int) $filters['group_id']);
+        }
 
         $rows = $q->get();
         $names = $this->staffNames($rows->pluck('academic_staff_id')->map(fn ($v) => $v ? (int) $v : null)->all());
+        $gnames = $this->groupNames($rows->pluck('group_id')->map(fn ($v) => $v ? (int) $v : null)->all());
 
         $clashes = $scope['role'] === 'student' ? $this->studentClashes($rows->all()) : [];
 
         $data = [];
         foreach ($rows as $s) {
             $canEdit = $this->canEditRow($scope, $s, $managedStaffCourseIds);
-            $data[] = $this->present($s, $names, $l, $canEdit, $clashes[(int) $s->id] ?? []);
+            $data[] = $this->present($s, $names, $gnames, $l, $canEdit, $clashes[(int) $s->id] ?? []);
         }
 
-        return [
-            'success' => true,
-            'data'    => [
-                'sessions'     => $data,
-                'clash_count'  => count(array_filter($data, fn ($x) => !empty($x['clashes_with']))),
-            ],
+        $out = [
+            'sessions'    => $data,
+            'clash_count' => count(array_filter($data, fn ($x) => !empty($x['clashes_with']))),
+            'config'      => $this->settings->forScope($scope),
         ];
+
+        if ($scope['role'] === 'student') {
+            $out['needs_group'] = $this->needsGroup((int) $scope['studentId'], $l);
+        }
+        return ['success' => true, 'data' => $out];
+    }
+
+    /** مواد الطالب اللي ليها مجموعات وهو لسه ماتحطش في واحدة (جدوله ناقص). */
+    private function needsGroup(int $studentId, string $l): array
+    {
+        return DB::table('course_enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')
+            ->where('e.student_id', $studentId)->whereNull('e.group_id')->where('c.status', 'active')
+            ->whereExists(fn ($w) => $w->select(DB::raw(1))->from('course_groups as g')->whereColumn('g.course_id', 'c.id'))
+            ->get(['c.id', 'c.code', 'c.name_ar', 'c.name_en'])
+            ->map(fn ($c) => ['id' => (int) $c->id, 'code' => $c->code, 'name' => $this->courseName($c, $l)])->values()->all();
     }
 
     public function listForCourse(array $scope, $courseId, string $l): array
@@ -180,18 +211,90 @@ class CourseTimetableService
         if (isset($access['success'])) {
             return $access;
         }
-        [$course, $canManage] = $access;
-        $rows = $this->baseSessions()->where('s.course_id', $course->id)->get();
+        [$course, $canManage, $studentGroupId] = $access;
+        $q = $this->baseSessions()->where('s.course_id', $course->id);
+        if (!$canManage) {
+            $q->where(function ($w) use ($studentGroupId) {
+                $w->whereNull('s.group_id');
+                if ($studentGroupId) {
+                    $w->orWhere('s.group_id', $studentGroupId);
+                }
+            });
+        }
+        $rows = $q->get();
         $names = $this->staffNames($rows->pluck('academic_staff_id')->map(fn ($v) => $v ? (int) $v : null)->all());
+        $gnames = $this->groupNames($rows->pluck('group_id')->map(fn ($v) => $v ? (int) $v : null)->all());
         return [
             'success' => true,
-            'data'    => $rows->map(fn ($s) => $this->present($s, $names, $l, $canManage))->values()->all(),
+            'data'    => $rows->map(fn ($s) => $this->present($s, $names, $gnames, $l, $canManage))->values()->all(),
         ];
+    }
+
+    /**
+     * المواد اللي بتديرها وفيها نقص في الجدول: من غير حصص، أو طلاب من غير مجموعة، أو مجموعة من غير حصص.
+     * ده اللي بيمنع "مادة اتحطت وطلاب سجّلوا وملهاش مكان في الجدول".
+     */
+    public function coverage(array $scope, string $l): array
+    {
+        $q = DB::table('courses as c')->where('c.university_id', $scope['universityId'])->where('c.status', 'active');
+        switch ($scope['role']) {
+            case 'university':
+                break;
+            case 'faculty':
+                $q->where('c.faculty_id', $scope['facultyId']);
+                break;
+            case 'academic_staff':
+                $mine = DB::table('course_staff')->where('academic_staff_id', $scope['staffId'])->pluck('course_id')->all();
+                $q->where(function ($w) use ($mine, $scope) {
+                    $w->whereIn('c.id', $mine)->orWhere('c.created_by_user_id', $scope['userId']);
+                });
+                break;
+            default:
+                return $this->fail($l, 'غير مسموح.', 'Not allowed.', 403);
+        }
+        $rows = $q->selectRaw('c.id, c.code, c.name_ar, c.name_en,
+                (SELECT COUNT(*) FROM course_sessions s WHERE s.course_id = c.id) as sessions_count,
+                (SELECT COUNT(*) FROM course_sessions s WHERE s.course_id = c.id AND s.group_id IS NULL) as common_count,
+                (SELECT COUNT(*) FROM course_groups g WHERE g.course_id = c.id) as groups_count,
+                (SELECT COUNT(*) FROM course_enrollments e WHERE e.course_id = c.id) as students_count,
+                (SELECT COUNT(*) FROM course_enrollments e WHERE e.course_id = c.id AND e.group_id IS NULL) as unassigned_count')
+            ->orderBy('c.code')->limit(500)->get();
+
+        $items = [];
+        foreach ($rows as $c) {
+            $issues = [];
+            if ((int) $c->sessions_count === 0) {
+                $issues[] = 'no_schedule';
+            }
+            if ((int) $c->groups_count > 0) {
+                if ((int) $c->unassigned_count > 0) {
+                    $issues[] = 'unassigned_students';
+                }
+                if ((int) $c->common_count === 0) {
+                    $bare = DB::table('course_groups as g')->where('g.course_id', $c->id)
+                        ->whereNotExists(fn ($w) => $w->select(DB::raw(1))->from('course_sessions as s')->whereColumn('s.group_id', 'g.id'))->count();
+                    if ($bare > 0 && (int) $c->sessions_count > 0) {
+                        $issues[] = 'group_without_sessions';
+                    }
+                }
+            }
+            if ($issues) {
+                $items[] = [
+                    'course'           => ['id' => (int) $c->id, 'code' => $c->code, 'name' => $this->courseName($c, $l)],
+                    'sessions_count'   => (int) $c->sessions_count,
+                    'groups_count'     => (int) $c->groups_count,
+                    'students_count'   => (int) $c->students_count,
+                    'unassigned_count' => (int) $c->unassigned_count,
+                    'issues'           => $issues,
+                ];
+            }
+        }
+        return ['success' => true, 'data' => ['items' => $items, 'total_courses' => $rows->count()]];
     }
 
     // ------------------------------------------------------------------- access
 
-    /** @return array{0: Course, 1: bool}|array */
+    /** @return array{0: Course, 1: bool, 2: ?int}|array */
     private function courseAccess(array $scope, $courseId, string $l): array
     {
         if ($scope['role'] === 'student') {
@@ -199,17 +302,17 @@ class CourseTimetableService
             if (!$c || $c->status !== 'active') {
                 return $this->fail($l, 'المادة غير موجودة.', 'Course not found.', 404);
             }
-            $enrolled = DB::table('course_enrollments')->where('course_id', $c->id)->where('student_id', $scope['studentId'])->exists();
-            if (!$enrolled) {
+            $enr = DB::table('course_enrollments')->where('course_id', $c->id)->where('student_id', $scope['studentId'])->first();
+            if (!$enr) {
                 return $this->fail($l, 'لازم تكون مسجّل في المادة عشان تشوف جدولها.', 'You must be enrolled in this course to see its timetable.', 403);
             }
-            return [$c, false];
+            return [$c, false, $enr->group_id ? (int) $enr->group_id : null];
         }
         $c = $this->courses->manageableCourse($scope, $courseId, $l);
         if (is_array($c)) {
             return $c;
         }
-        return [$c, true];
+        return [$c, true, null];
     }
 
     private function canEditRow(array $scope, object $s, ?array $staffCourseIds): bool
@@ -251,12 +354,28 @@ class CourseTimetableService
             return $this->fail($l, 'تاريخ النهاية قبل تاريخ البداية.', 'End date is before the start date.');
         }
 
+        // (1) نافذة الدراسة وأيامها.
+        if ($bad = $this->settings->validateSlot($this->settings->forCourse($course), $day, $start, $end, $l)) {
+            return $bad;
+        }
+
+        // المجموعة لازم تكون تابعة للمادة.
+        $groupId = !empty($d['group_id']) ? (int) $d['group_id'] : null;
+        if ($groupId && !DB::table('course_groups')->where('id', $groupId)->where('course_id', $course->id)->exists()) {
+            return $this->fail($l, 'المجموعة دي مش تابعة للمادة.', 'This group does not belong to the course.');
+        }
+
         $staffId = !empty($d['academic_staff_id']) ? (int) $d['academic_staff_id'] : null;
         if ($staffId && !DB::table('course_staff')->where('course_id', $course->id)->where('academic_staff_id', $staffId)->exists()) {
             return $this->fail($l, 'عضو هيئة التدريس مش مُعيَّن على المادة دي.', 'This staff member is not assigned to the course.');
         }
 
-        // تعارض القاعة / عضو هيئة التدريس مع حصص تانية في نفس الجامعة.
+        $cand = (object) [
+            'day_of_week' => $day, 'start_time' => $start, 'end_time' => $end,
+            'starts_on' => $d['starts_on'] ?? null, 'ends_on' => $d['ends_on'] ?? null,
+        ];
+
+        // (2)(3)(4) قاعة / مدرّس / نفس المادة — مع باقي حصص نفس اليوم في الجامعة.
         $others = DB::table('course_sessions as s')->join('courses as c', 'c.id', '=', 's.course_id')
             ->where('c.university_id', $course->university_id)->where('s.day_of_week', $day)
             ->when($ignoreId, fn ($q) => $q->where('s.id', '!=', $ignoreId))
@@ -264,30 +383,84 @@ class CourseTimetableService
 
         $room = self::normRoom($d['room'] ?? null);
         foreach ($others as $o) {
-            if (!(self::minutes($start) < self::minutes(self::hm($o->end_time)) && self::minutes($end) > self::minutes(self::hm($o->start_time)))) {
+            if (!CourseGroupService::clash($cand, $o)) {
                 continue;
             }
-            if (!self::datesOverlap($d['starts_on'] ?? null, $d['ends_on'] ?? null, $o->starts_on, $o->ends_on)) {
-                continue;
-            }
+            $range = self::hm($o->start_time) . '–' . self::hm($o->end_time);
             if ($room !== '' && $room === self::normRoom($o->room)) {
                 return $this->fail(
                     $l,
-                    "القاعة محجوزة في نفس الوقت لمادة {$o->course_code} ({$o->room}، " . self::hm($o->start_time) . '–' . self::hm($o->end_time) . ').',
-                    "The room is already booked at that time by {$o->course_code} ({$o->room}, " . self::hm($o->start_time) . '–' . self::hm($o->end_time) . ').',
+                    "القاعة محجوزة في نفس الوقت لمادة {$o->course_code} ({$o->room}، {$range}).",
+                    "The room is already booked at that time by {$o->course_code} ({$o->room}, {$range}).",
                     409
                 );
             }
             if ($staffId && (int) $o->academic_staff_id === $staffId) {
                 return $this->fail(
                     $l,
-                    "عضو هيئة التدريس عنده حصة تانية في نفس الوقت ({$o->course_code}، " . self::hm($o->start_time) . '–' . self::hm($o->end_time) . ').',
-                    "This staff member already teaches {$o->course_code} at that time (" . self::hm($o->start_time) . '–' . self::hm($o->end_time) . ').',
+                    "عضو هيئة التدريس عنده حصة تانية في نفس الوقت ({$o->course_code}، {$range}).",
+                    "This staff member already teaches {$o->course_code} at that time ($range).",
                     409
                 );
             }
+            if ((int) $o->course_id === (int) $course->id) {
+                $sameScope = $groupId === null || $o->group_id === null || (int) $o->group_id === $groupId;
+                if ($sameScope) {
+                    return $this->fail(
+                        $l,
+                        "الحصة بتتداخل مع حصة تانية لنفس المادة/المجموعة ({$range}).",
+                        "This overlaps another session of the same course/group ($range).",
+                        409
+                    );
+                }
+            }
         }
-        return null;
+
+        // (5) تعارض الطلاب اللي هتخصهم الحصة.
+        return $this->studentImpact($course, $groupId, $cand, $l);
+    }
+
+    /** الحصة الجديدة ما تتعارضش مع جدول أي طالب مسجّل (في المادة أو في المجموعة). */
+    private function studentImpact(Course $course, ?int $groupId, object $cand, string $l): ?array
+    {
+        $students = DB::table('course_enrollments')->where('course_id', $course->id)
+            ->when($groupId, fn ($q) => $q->where('group_id', $groupId))->pluck('student_id')->map(fn ($v) => (int) $v)->all();
+        if (!$students) {
+            return null;
+        }
+
+        $clashing = [];
+        $codes = [];
+        foreach (array_chunk($students, 500) as $chunk) {
+            $rows = DB::table('course_sessions as s')
+                ->join('courses as oc', 'oc.id', '=', 's.course_id')
+                ->join('course_enrollments as e', function ($j) use ($chunk) {
+                    $j->on('e.course_id', '=', 's.course_id')->whereIn('e.student_id', $chunk);
+                })
+                ->where('s.course_id', '!=', $course->id)->where('oc.status', 'active')->where('s.day_of_week', (int) $cand->day_of_week)
+                ->where(function ($w) {
+                    $w->whereNull('s.group_id')->orWhereColumn('s.group_id', 'e.group_id');
+                })
+                ->get(['s.*', 'e.student_id', 'oc.code as course_code']);
+            foreach ($rows as $r) {
+                if (CourseGroupService::clash($cand, $r)) {
+                    $clashing[(int) $r->student_id] = true;
+                    $codes[$r->course_code] = true;
+                }
+            }
+        }
+        if (!$clashing) {
+            return null;
+        }
+        $n = count($clashing);
+        $list = implode(', ', array_slice(array_keys($codes), 0, 6));
+        return $this->fail(
+            $l,
+            "الموعد ده هيتعارض مع جدول {$n} طالب من المسجّلين (مواد: {$list}). غيّر الموعد أو انقل الطلاب لمجموعة تانية.",
+            "This slot would clash with the timetable of {$n} enrolled student(s) (courses: {$list}). Pick another time or move those students to another group.",
+            409,
+            ['students' => $n, 'total' => count($students), 'courses' => array_keys($codes)]
+        );
     }
 
     // ------------------------------------------------------------------- writes
@@ -351,17 +524,20 @@ class CourseTimetableService
         return ['success' => true, 'message' => $this->ar($l) ? 'تم حذف الحصة.' : 'Session deleted.', 'data' => null];
     }
 
-    /** يطبّع القيم اللي هتتخزّن (بدون الأعمدة اللي مش بتتعدّل). */
+    /** يطبّع القيم اللي هتتخزّن (بدون الأعمدة اللي مش بتتعدّل). group_label بيتحدّد من اسم المجموعة. */
     private function clean(array $d): array
     {
         $str = fn ($v) => ($v === null || trim((string) $v) === '') ? null : trim((string) $v);
+        $groupId = !empty($d['group_id']) ? (int) $d['group_id'] : null;
+        $label = $groupId ? DB::table('course_groups')->where('id', $groupId)->value('name') : $str($d['group_label'] ?? null);
         return [
             'kind'              => (string) ($d['kind'] ?? 'lecture'),
             'day_of_week'       => (int) $d['day_of_week'],
             'start_time'        => self::hm($d['start_time']) . ':00',
             'end_time'          => self::hm($d['end_time']) . ':00',
             'room'              => $str($d['room'] ?? null),
-            'group_label'       => $str($d['group_label'] ?? null),
+            'group_id'          => $groupId,
+            'group_label'       => $label ? mb_substr($label, 0, 60) : null,
             'academic_staff_id' => !empty($d['academic_staff_id']) ? (int) $d['academic_staff_id'] : null,
             'starts_on'         => $str($d['starts_on'] ?? null),
             'ends_on'           => $str($d['ends_on'] ?? null),
@@ -380,12 +556,10 @@ class CourseTimetableService
             for ($j = $i + 1; $j < $n; $j++) {
                 $a = $rows[$i];
                 $b = $rows[$j];
-                if ((int) $a->day_of_week !== (int) $b->day_of_week || (int) $a->course_id === (int) $b->course_id) {
+                if ((int) $a->course_id === (int) $b->course_id) {
                     continue;
                 }
-                if (self::minutes(self::hm($a->start_time)) < self::minutes(self::hm($b->end_time))
-                    && self::minutes(self::hm($a->end_time)) > self::minutes(self::hm($b->start_time))
-                    && self::datesOverlap($a->starts_on, $a->ends_on, $b->starts_on, $b->ends_on)) {
+                if (CourseGroupService::clash($a, $b)) {
                     $out[(int) $a->id][] = (int) $b->id;
                     $out[(int) $b->id][] = (int) $a->id;
                 }
@@ -396,16 +570,20 @@ class CourseTimetableService
 
     // ------------------------------------------------------------ notifications
 
+    /** بيبلّغ الطلاب اللي الحصة تخصهم بس (كل المادة لو حصة عامة، أو طلاب المجموعة). */
     private function notifyStudents(Course $course, string $title, array $d): void
     {
         try {
             $days = [1 => 'الاثنين', 2 => 'الثلاثاء', 3 => 'الأربعاء', 4 => 'الخميس', 5 => 'الجمعة', 6 => 'السبت', 7 => 'الأحد'];
             $name = $course->code . ' — ' . ($course->name_ar ?: $course->name_en);
             $body = $name . ' · ' . ($days[(int) $d['day_of_week']] ?? '') . ' ' . self::hm($d['start_time']) . '–' . self::hm($d['end_time'])
-                . (!empty($d['room']) ? ' · ' . $d['room'] : '');
+                . (!empty($d['room']) ? ' · ' . $d['room'] : '')
+                . (!empty($d['group_label']) ? ' · ' . $d['group_label'] : '');
             $userIds = DB::table('course_enrollments as e')
                 ->join('students as s', 's.id', '=', 'e.student_id')
-                ->where('e.course_id', $course->id)->whereNotNull('s.user_id')->pluck('s.user_id');
+                ->where('e.course_id', $course->id)
+                ->when(!empty($d['group_id']), fn ($q) => $q->where('e.group_id', (int) $d['group_id']))
+                ->whereNotNull('s.user_id')->pluck('s.user_id');
             foreach ($userIds as $uid) {
                 $this->notifications->notify((int) $uid, 'course_timetable', $title, $body, '/student/timetable', 'normal');
             }

@@ -5,16 +5,17 @@ namespace App\Services;
 use Illuminate\Support\Facades\DB;
 
 /**
- * التسجيل الأكاديمي: فترات التسجيل، حد الساعات (حسب المعدل)، المتطلبات السابقة، وتعارض المواعيد.
+ * التسجيل الأكاديمي: فترات التسجيل، حد الساعات (حسب المعدل)، المتطلبات السابقة، وتعارض المواعيد،
+ * ووجود جدول للمادة + اختيار المجموعة (سكشن) بسعتها — الطالب مايتسجّلش في مادة ملهاش مكان في الجدول.
  * السياسة الفعّالة: الكلية ← الجامعة ← config/registration.php (كل حقل لوحده، null = يورّث).
  * `$scope` هو نفس مصفوفة CourseApiController::scope().
  */
 class RegistrationService
 {
-    private const FLAGS = ['enforce_period', 'enforce_prerequisites', 'enforce_hours', 'enforce_conflicts'];
+    private const FLAGS = ['enforce_period', 'enforce_prerequisites', 'enforce_hours', 'enforce_conflicts', 'enforce_schedule'];
     private const NUMS = ['max_hours', 'low_gpa_threshold', 'low_gpa_max_hours', 'high_gpa_threshold', 'high_gpa_max_hours'];
 
-    public function __construct(private GradingService $grading)
+    public function __construct(private GradingService $grading, private CourseGroupService $groups)
     {
     }
 
@@ -143,45 +144,83 @@ class RegistrationService
             ->values()->all();
     }
 
-    /** تعارض مواعيد: حصص المادة مقابل حصص مواد الطالب الحالية (نفس اليوم + تداخل وقت + تداخل تواريخ). */
-    public function conflicts(int $courseId, int $studentId, string $l): array
+    /** تعارض مواعيد: حصص المادة (للمجموعة المختارة) مقابل حصص الطالب الحالية + طلباته المعلّقة (نفس اليوم + تداخل وقت + تداخل تواريخ). */
+    public function conflicts(int $courseId, int $studentId, string $l, ?int $groupId = null, $mine = null, $target = null): array
     {
-        $mine = DB::table('course_sessions as s')->join('courses as c', 'c.id', '=', 's.course_id')
-            ->join('course_enrollments as e', 'e.course_id', '=', 's.course_id')
-            ->where('e.student_id', $studentId)->where('c.status', 'active')->where('s.course_id', '!=', $courseId)
-            ->get(['s.*', 'c.code', 'c.name_ar', 'c.name_en']);
-        $target = DB::table('course_sessions')->where('course_id', $courseId)->get();
+        $target ??= $this->groups->groupSessions($courseId, $groupId);
+        $mine ??= $this->groups->studentSessions($studentId, $courseId, true);
+        return array_map(fn ($c) => [
+            'course_id' => $c['course_id'], 'code' => $c['code'],
+            'name' => $this->ar($l) ? ($c['name_ar'] ?: $c['name_en']) : ($c['name_en'] ?: $c['name_ar']),
+            'day_of_week' => $c['day_of_week'], 'start' => $c['start'], 'end' => $c['end'],
+        ], $this->groups->clashesBetween($target, $mine));
+    }
+
+    /**
+     * مجموعات المادة كخيارات للطالب: سعة + تعارض مع جدوله + هل ليها جدول.
+     * كل البيانات بتتبعت جاهزة (in-memory) عشان الكتالوج مايعملش N+1.
+     * @param object[]|\Illuminate\Support\Collection $courseGroups  صفوف course_groups للمادة
+     * @param \Illuminate\Support\Collection $courseSessions          كل حصص المادة
+     * @param array<int,int> $enrolledCounts                          group_id => عدد المسجّلين
+     * @param array<int,int> $pendingCounts                           group_id => عدد الطلبات المعلّقة
+     */
+    private function groupOptions($courseGroups, $courseSessions, $mine, array $enrolledCounts, array $pendingCounts, bool $enforceSchedule): array
+    {
         $out = [];
-        foreach ($target as $t) {
-            foreach ($mine as $m) {
-                if ((int) $t->day_of_week !== (int) $m->day_of_week) {
-                    continue;
-                }
-                if ($t->start_time >= $m->end_time || $m->start_time >= $t->end_time) {
-                    continue;
-                }
-                if ($t->starts_on && $m->ends_on && $t->starts_on > $m->ends_on) {
-                    continue;
-                }
-                if ($m->starts_on && $t->ends_on && $m->starts_on > $t->ends_on) {
-                    continue;
-                }
-                $out[(int) $m->course_id] = [
-                    'course_id' => (int) $m->course_id, 'code' => $m->code,
-                    'name' => $this->ar($l) ? ($m->name_ar ?: $m->name_en) : ($m->name_en ?: $m->name_ar),
-                    'day_of_week' => (int) $t->day_of_week, 'start' => substr($t->start_time, 0, 5), 'end' => substr($t->end_time, 0, 5),
-                ];
-            }
+        foreach ($courseGroups as $g) {
+            $gid = (int) $g->id;
+            $target = $courseSessions->filter(fn ($x) => $x->group_id === null || (int) $x->group_id === $gid)->values();
+            $n = ($enrolledCounts[$gid] ?? 0) + ($pendingCounts[$gid] ?? 0);
+            $full = $g->capacity !== null && $n >= (int) $g->capacity;
+            $clashes = $this->groups->clashesBetween($target, $mine);
+            $hasSchedule = $target->isNotEmpty();
+            $out[] = [
+                'id'           => $gid,
+                'name'         => $g->name,
+                'capacity'     => $g->capacity !== null ? (int) $g->capacity : null,
+                'students'     => $n,
+                'is_full'      => $full,
+                'has_schedule' => $hasSchedule,
+                'clashes'      => array_column($clashes, 'code'),
+                'available'    => !$full && (!$enforceSchedule || $hasSchedule),
+                'sessions'     => $target->sortBy([['day_of_week', 'asc'], ['start_time', 'asc']])->map(fn ($x) => $this->groups->brief($x) + ['is_common' => $x->group_id === null])->values()->all(),
+            ];
         }
-        return array_values($out);
+        return $out;
     }
 
     // ---------------------------------------------------------------- eligibility
 
+    /** تحميل بيانات الجدول والمجموعات لمادة واحدة (لو الـ ctx ما فيهوش تحميل مسبق). */
+    private function courseSchedule(int $courseId, ?array $ctx): array
+    {
+        if ($ctx && isset($ctx['sessions'])) {
+            return [
+                $ctx['sessions']->get($courseId, collect()),
+                $ctx['groups']->get($courseId, collect()),
+                $ctx['enrolled_counts'],
+                $ctx['pending_counts'],
+            ];
+        }
+        $groups = DB::table('course_groups')->where('course_id', $courseId)->orderBy('sort_order')->orderBy('name')->get();
+        $pending = DB::table('course_enrollment_requests')->where('course_id', $courseId)->where('status', 'pending')->where('type', 'enroll')
+            ->whereNotNull('group_id')->selectRaw('group_id, COUNT(*) as n')->groupBy('group_id')->pluck('n', 'group_id')
+            ->mapWithKeys(fn ($v, $k) => [(int) $k => (int) $v])->all();
+        return [
+            DB::table('course_sessions as s')->join('courses as c', 'c.id', '=', 's.course_id')->where('s.course_id', $courseId)
+                ->get(['s.*', 'c.code as course_code', 'c.name_ar as course_name_ar', 'c.name_en as course_name_en']),
+            $groups,
+            $this->groups->counts($courseId),
+            $pending,
+        ];
+    }
+
     /**
+     * @param ?int $groupId       المجموعة المختارة (null = لسه ما اختارش — بنفحص هل في أي مجموعة متاحة)
+     * @param bool $requireGroup  لو المادة ليها مجموعات: الاختيار إلزامي (وقت إرسال الطلب)
      * @return array{ok:bool,reasons:array<int,array{code:string,text:string}>}
      */
-    public function eligibility(array $scope, object $course, string $type, string $l, ?array $ctx = null): array
+    public function eligibility(array $scope, object $course, string $type, string $l, ?array $ctx = null, ?int $groupId = null, bool $requireGroup = false): array
     {
         $studentId = (int) $scope['studentId'];
         $policy = $ctx['policy'] ?? $this->effectivePolicy($scope['facultyId'] ?? null, $scope['universityId'] ?? null);
@@ -209,17 +248,56 @@ class RegistrationService
                     $add('hours', "تعدّيت الحد الأقصى للساعات ($max) — ساعاتك مع المادة دي $total.", "Over the credit-hour limit ($max) — you would have $total hours.");
                 }
             }
-            if ($policy['enforce_conflicts'] && ($c = $this->conflicts((int) $course->id, $studentId, $l))) {
-                $add('conflict', 'تعارض مواعيد مع: ' . implode('، ', array_column($c, 'code')) . '.', 'Schedule conflict with: ' . implode(', ', array_column($c, 'code')) . '.');
+
+            // الجدول + المجموعات + التعارض.
+            [$sessions, $courseGroups, $enrolledCounts, $pendingCounts] = $this->courseSchedule((int) $course->id, $ctx);
+            $mine = $ctx['mine'] ?? $this->groups->studentSessions($studentId, (int) $course->id, true);
+            $enforceSchedule = !empty($policy['enforce_schedule']);
+            $enforceConflicts = !empty($policy['enforce_conflicts']);
+
+            if ($enforceSchedule && $sessions->isEmpty()) {
+                $add('no_schedule', 'المادة لسه ملهاش جدول محاضرات — مينفعش التسجيل فيها قبل ما الجدول ينزل.', 'This course has no timetable yet — enrolment opens once its schedule is published.');
+            } elseif ($courseGroups->isEmpty()) {
+                if ($enforceConflicts && ($c = $this->conflicts((int) $course->id, $studentId, $l, null, $mine, $sessions))) {
+                    $add('conflict', 'تعارض مواعيد مع: ' . implode('، ', array_column($c, 'code')) . '.', 'Schedule conflict with: ' . implode(', ', array_column($c, 'code')) . '.');
+                }
+            } else {
+                $opts = collect($this->groupOptions($courseGroups, $sessions, $mine, $enrolledCounts, $pendingCounts, $enforceSchedule));
+                if ($groupId) {
+                    $o = $opts->firstWhere('id', $groupId);
+                    if (!$o) {
+                        $add('group_invalid', 'المجموعة المختارة مش تابعة للمادة.', 'The selected group does not belong to this course.');
+                    } elseif ($o['is_full']) {
+                        $add('group_full', 'المجموعة دي اكتملت — اختار مجموعة تانية.', 'This group is full — choose another group.');
+                    } elseif ($enforceSchedule && !$o['has_schedule']) {
+                        $add('no_schedule', 'المجموعة دي لسه ملهاش جدول.', 'This group has no timetable yet.');
+                    } elseif ($enforceConflicts && $o['clashes']) {
+                        $add('conflict', 'تعارض مواعيد مع: ' . implode('، ', $o['clashes']) . '.', 'Schedule conflict with: ' . implode(', ', $o['clashes']) . '.');
+                    }
+                } else {
+                    if ($requireGroup) {
+                        $add('group_required', 'اختار المجموعة (السكشن) اللي هتدرس فيها.', 'Choose the group (section) you will attend.');
+                    }
+                    $usable = $opts->filter(fn ($o) => $o['available'] && (!$enforceConflicts || !$o['clashes']));
+                    if ($usable->isEmpty()) {
+                        if ($opts->every(fn ($o) => $o['is_full'])) {
+                            $add('group_full', 'كل مجموعات المادة مكتملة.', 'Every group of this course is full.');
+                        } elseif ($enforceSchedule && $opts->every(fn ($o) => !$o['has_schedule'])) {
+                            $add('no_schedule', 'مجموعات المادة لسه ملهاش جدول.', 'The course groups have no timetable yet.');
+                        } else {
+                            $add('conflict', 'كل المجموعات المتاحة بتتعارض مع جدولك.', 'Every available group clashes with your timetable.');
+                        }
+                    }
+                }
             }
         }
         return ['ok' => !$reasons, 'reasons' => $reasons];
     }
 
-    /** يُستدعى من CourseRequestService::create — null لو مسموح، وإلا مصفوفة فشل. */
-    public function checkRequest(array $scope, object $course, string $type, string $l): ?array
+    /** يُستدعى من CourseRequestService::create — null لو مسموح، وإلا مصفوفة فشل. بيطلب المجموعة لو المادة ليها مجموعات. */
+    public function checkRequest(array $scope, object $course, string $type, string $l, ?int $groupId = null): ?array
     {
-        $e = $this->eligibility($scope, $course, $type, $l);
+        $e = $this->eligibility($scope, $course, $type, $l, null, $groupId, $type === 'enroll');
         if ($e['ok']) {
             return null;
         }
@@ -240,17 +318,35 @@ class RegistrationService
         $periods = $this->openPeriods($scope['facultyId'] ?? null, $scope['universityId'] ?? null, 'enroll');
         $passed = $this->passedCourseIds($sid);
 
-        $enrolledIds = DB::table('course_enrollments')->where('student_id', $sid)->pluck('course_id')->map(fn ($v) => (int) $v)->all();
+        $myEnrollments = DB::table('course_enrollments')->where('student_id', $sid)->pluck('group_id', 'course_id')
+            ->mapWithKeys(fn ($g, $c) => [(int) $c => $g ? (int) $g : null])->all();
+        $enrolledIds = array_keys($myEnrollments);
         $pendingIds = DB::table('course_enrollment_requests')->where('student_id', $sid)->where('status', 'pending')->pluck('course_id')->map(fn ($v) => (int) $v)->all();
 
         $courses = DB::table('courses')->where('university_id', $scope['universityId'])->where('status', 'active')
             ->where(fn ($q) => $q->whereNull('faculty_id')->orWhere('faculty_id', $scope['facultyId']))
             ->orderBy('code')->get();
+        $courseIds = $courses->pluck('id');
         $prereqs = DB::table('course_prerequisites as p')->join('courses as c', 'c.id', '=', 'p.prerequisite_course_id')
-            ->whereIn('p.course_id', $courses->pluck('id'))->get(['p.course_id', 'c.id', 'c.code', 'c.name_ar', 'c.name_en'])->groupBy('course_id');
+            ->whereIn('p.course_id', $courseIds)->get(['p.course_id', 'c.id', 'c.code', 'c.name_ar', 'c.name_en'])->groupBy('course_id');
 
-        $ctx = ['policy' => $policy, 'gpa' => $gpa, 'hours' => $hours];
-        $catalog = $courses->map(function ($c) use ($scope, $l, $ctx, $prereqs, $passed, $enrolledIds, $pendingIds, $sid) {
+        // تحميل الجدول والمجموعات مرة واحدة لكل الكتالوج.
+        $sessions = DB::table('course_sessions as s')->join('courses as c', 'c.id', '=', 's.course_id')->whereIn('s.course_id', $courseIds)
+            ->get(['s.*', 'c.code as course_code', 'c.name_ar as course_name_ar', 'c.name_en as course_name_en'])->groupBy('course_id');
+        $groupRows = DB::table('course_groups')->whereIn('course_id', $courseIds)->orderBy('sort_order')->orderBy('name')->get()->groupBy('course_id');
+        $enrolledCounts = DB::table('course_enrollments')->whereIn('course_id', $courseIds)->whereNotNull('group_id')
+            ->selectRaw('group_id, COUNT(*) as n')->groupBy('group_id')->pluck('n', 'group_id')->mapWithKeys(fn ($v, $k) => [(int) $k => (int) $v])->all();
+        $pendingCounts = DB::table('course_enrollment_requests')->whereIn('course_id', $courseIds)->where('status', 'pending')->where('type', 'enroll')->whereNotNull('group_id')
+            ->selectRaw('group_id, COUNT(*) as n')->groupBy('group_id')->pluck('n', 'group_id')->mapWithKeys(fn ($v, $k) => [(int) $k => (int) $v])->all();
+        $groupNames = DB::table('course_groups')->whereIn('course_id', $courseIds)->pluck('name', 'id')->mapWithKeys(fn ($v, $k) => [(int) $k => $v])->all();
+        $mine = $this->groups->studentSessions($sid, null, true);
+
+        $ctx = [
+            'policy' => $policy, 'gpa' => $gpa, 'hours' => $hours,
+            'sessions' => $sessions, 'groups' => $groupRows, 'enrolled_counts' => $enrolledCounts, 'pending_counts' => $pendingCounts, 'mine' => $mine,
+        ];
+        $enforceSchedule = !empty($policy['enforce_schedule']);
+        $catalog = $courses->map(function ($c) use ($scope, $l, $ctx, $prereqs, $passed, $enrolledIds, $pendingIds, $myEnrollments, $groupNames, $sessions, $groupRows, $enrolledCounts, $pendingCounts, $mine, $enforceSchedule) {
             $enrolled = in_array((int) $c->id, $enrolledIds, true);
             $pending = in_array((int) $c->id, $pendingIds, true);
             $pre = collect($prereqs->get($c->id, []))->map(fn ($p) => [
@@ -266,6 +362,9 @@ class RegistrationService
                 $eligible = $e['ok'];
                 $reasons = $e['reasons'];
             }
+            $cSessions = $sessions->get($c->id, collect());
+            $cGroups = $groupRows->get($c->id, collect());
+            $myGroupId = $myEnrollments[(int) $c->id] ?? null;
             return [
                 'id' => (int) $c->id, 'code' => $c->code,
                 'name' => $this->ar($l) ? ($c->name_ar ?: $c->name_en) : ($c->name_en ?: $c->name_ar),
@@ -274,6 +373,14 @@ class RegistrationService
                 'semester' => $c->semester !== null ? (int) $c->semester : null,
                 'enrolled' => $enrolled, 'pending' => $pending, 'eligible' => $eligible,
                 'prerequisites' => $pre, 'reasons' => $reasons,
+                'has_schedule' => $cSessions->isNotEmpty(),
+                'requires_group' => $cGroups->isNotEmpty(),
+                'my_group' => $myGroupId ? ['id' => $myGroupId, 'name' => $groupNames[$myGroupId] ?? null] : null,
+                'needs_group' => $enrolled && $cGroups->isNotEmpty() && !$myGroupId,
+                'groups' => $this->groupOptions($cGroups, $cSessions, $mine, $enrolledCounts, $pendingCounts, $enforceSchedule),
+                'sessions' => $cGroups->isEmpty()
+                    ? $cSessions->sortBy([['day_of_week', 'asc'], ['start_time', 'asc']])->map(fn ($x) => $this->groups->brief($x))->values()->all()
+                    : [],
             ];
         })->values()->all();
 

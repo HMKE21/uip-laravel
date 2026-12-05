@@ -1752,6 +1752,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/materials/saved', [CourseMaterialsApiController::class, 'saved']);
         // جدول المحاضرات (Study Time Table): الجدول الأسبوعي حسب الدور + إدارة حصص المادة.
         Route::get('/timetable', [CourseTimetableApiController::class, 'index']);
+        Route::get('/timetable/coverage', [CourseTimetableApiController::class, 'coverage']);
+        Route::get('/timetable/settings', [CourseTimetableApiController::class, 'settingsShow']);
+        Route::put('/timetable/settings', [CourseTimetableApiController::class, 'settingsSave'])->middleware('throttle:30,1');
         // مكتبة فيديوهات الشرح (رفع بالأجزاء + باسورد + متابعة المشاهدة + تقارير).
         Route::get('/{id}/videos', [CourseVideosApiController::class, 'index'])->where('id', '[0-9]+');
         Route::get('/{id}/videos/report', [CourseVideosApiController::class, 'report'])->where('id', '[0-9]+');
@@ -1781,6 +1784,14 @@ Route::prefix('v1')->group(function () {
         Route::post('/{id}/sessions', [CourseTimetableApiController::class, 'store'])->where('id', '[0-9]+')->middleware('throttle:60,1');
         Route::patch('/{id}/sessions/{sid}', [CourseTimetableApiController::class, 'update'])->where(['id' => '[0-9]+', 'sid' => '[0-9]+'])->middleware('throttle:60,1');
         Route::delete('/{id}/sessions/{sid}', [CourseTimetableApiController::class, 'destroy'])->where(['id' => '[0-9]+', 'sid' => '[0-9]+']);
+        // مجموعات المادة (سكاشن) + توزيع الطلاب عليها.
+        Route::get('/{id}/groups', [CourseTimetableApiController::class, 'groupsIndex'])->where('id', '[0-9]+');
+        Route::get('/{id}/groups/roster', [CourseTimetableApiController::class, 'groupsRoster'])->where('id', '[0-9]+');
+        Route::post('/{id}/groups', [CourseTimetableApiController::class, 'groupsStore'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::post('/{id}/groups/assign', [CourseTimetableApiController::class, 'groupsAssign'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::post('/{id}/groups/auto-distribute', [CourseTimetableApiController::class, 'groupsAutoDistribute'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::patch('/{id}/groups/{gid}', [CourseTimetableApiController::class, 'groupsUpdate'])->where(['id' => '[0-9]+', 'gid' => '[0-9]+'])->middleware('throttle:60,1');
+        Route::delete('/{id}/groups/{gid}', [CourseTimetableApiController::class, 'groupsDestroy'])->where(['id' => '[0-9]+', 'gid' => '[0-9]+']);
         Route::get('/{id}/materials', [CourseMaterialsApiController::class, 'index'])->where('id', '[0-9]+');
         Route::post('/{id}/materials', [CourseMaterialsApiController::class, 'store'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         // التعديل بـ POST (multipart) عشان PHP مبيقراش multipart على PATCH/PUT؛ و PATCH للـ JSON.

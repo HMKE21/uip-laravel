@@ -235,11 +235,12 @@ class CourseApiController extends Controller
         $v = Validator::make($request->all(), [
             'message'    => 'nullable|string|max:2000',
             'attachment' => 'nullable|file|max:10240',
+            'group_id'   => 'nullable|integer|min:1',
         ]);
         if ($v->fails()) {
             return $this->apiError($v->errors()->first(), $v->errors()->toArray(), 422);
         }
-        return $this->respond($this->requests->create($scope, $id, $type, $request->input('message'), $request->file('attachment'), $this->locale($request)), 201);
+        return $this->respond($this->requests->create($scope, $id, $type, $request->input('message'), $request->file('attachment'), $this->locale($request), $request->filled('group_id') ? (int) $request->input('group_id') : null), 201);
     }
 
     /** POST /courses/{id}/enroll — sends an enrol request (multipart: message, attachment). */

@@ -39,7 +39,9 @@ class CourseService
             ->leftJoin('departments as d', 'd.id', '=', 'c.department_id')
             ->where('c.university_id', $scope['universityId'])
             ->select('c.*', 'f.name_en as faculty_name_en', 'f.name_ar as faculty_name_ar', 'd.name_en as department_name_en', 'd.name_ar as department_name_ar')
-            ->selectRaw('(SELECT COUNT(*) FROM course_enrollments ce WHERE ce.course_id = c.id) as students_count');
+            ->selectRaw('(SELECT COUNT(*) FROM course_enrollments ce WHERE ce.course_id = c.id) as students_count')
+            ->selectRaw('(SELECT COUNT(*) FROM course_sessions cs WHERE cs.course_id = c.id) as sessions_count')
+            ->selectRaw('(SELECT COUNT(*) FROM course_groups cg WHERE cg.course_id = c.id) as groups_count');
 
         switch ($scope['role']) {
             case 'faculty':
@@ -122,6 +124,9 @@ class CourseService
             'department_id'   => $c->department_id ? (int) $c->department_id : null,
             'department_name' => $this->ar($locale) ? ($c->department_name_ar ?: $c->department_name_en) : $c->department_name_en,
             'students_count'  => (int) $c->students_count,
+            'sessions_count'  => (int) ($c->sessions_count ?? 0),
+            'groups_count'    => (int) ($c->groups_count ?? 0),
+            'has_schedule'    => (int) ($c->sessions_count ?? 0) > 0,
             'staff'           => $staff[$c->id] ?? [],
             'can_manage'      => $this->canManage($scope, $c, $staffIds),
             'enrolled'        => isset($enrolled[$c->id]),
