@@ -919,13 +919,13 @@ CSS;
         imageantialias($im, true);
 
         // 1) شريط iris متدرّج فوق وتحت (ألوان فاتحة جدًا بتتبدّل أفقيًا وبتتلاشى رأسيًا)
-        $pal = [[190, 204, 246], [246, 220, 150], [172, 232, 210], [220, 196, 244], [190, 204, 246]];
+        $pal = [[220, 228, 250], [243, 232, 200], [214, 240, 232], [232, 222, 246], [220, 228, 250]];
         $bands = [[0, 300, 1], [$h - 230, $h, -1]];
         foreach ($bands as [$y0, $y1, $dirn]) {
             $bh = $y1 - $y0;
             for ($y = $y0; $y < $y1; $y += 2) {
                 $k = $dirn === 1 ? 1 - (($y - $y0) / $bh) : (($y - $y0) / $bh);
-                $f = max(0.0, min(1.0, $k)) * 1.0;
+                $f = max(0.0, min(1.0, $k)) * 0.6;
                 for ($x = 0; $x < $w; $x += 8) {
                     $u = ($x / $w) * (count($pal) - 1);
                     $i = (int) floor($u);
@@ -959,33 +959,24 @@ CSS;
             }
         }
 
-        // 2b) لمعة هولوجرام: خطوط قطرية بألوان قوس قزح شفافة على الصفحة كلها (زي رقائق الجوازات والشهادات)
-        imagealphablending($im, true);
-        imagesetthickness($im, 4);
-        for ($k = -$h; $k < $w; $k += 7) {
-            [$hr, $hg, $hb] = $this->hsv(($k + $h) / 420.0, 0.6, 0.97);
-            imageline($im, $k, 0, $k + $h, $h, imagecolorallocatealpha($im, $hr, $hg, $hb, 113));
-        }
-        imagesetthickness($im, 1);
-
-        // 2c) شريط قوس قزح لامع بين الإطارين (الخارجي الكحلي والداخلي الدهبي)
+        // 2c) خط هولوجرام رفيع لامع بين الإطارين بس (الخارجي الكحلي والداخلي الدهبي) — الصفحة نفسها بتفضل هادية
         for ($x = 39; $x < $w - 39; $x += 2) {
             foreach ([39, $h - 50] as $yy) {
-                [$hr, $hg, $hb] = $this->hsv($x / 260.0, 0.55, 0.98);
+                [$hr, $hg, $hb] = $this->hsv($x / 260.0, 0.38 + 0.12 * sin($x / 9.0), 0.99);
                 imagefilledrectangle($im, $x, $yy, $x + 1, $yy + 10, imagecolorallocate($im, $hr, $hg, $hb));
             }
         }
         for ($y = 39; $y < $h - 39; $y += 2) {
             foreach ([39, $w - 50] as $xx) {
-                [$hr, $hg, $hb] = $this->hsv($y / 260.0, 0.55, 0.98);
+                [$hr, $hg, $hb] = $this->hsv($y / 260.0, 0.38 + 0.12 * sin($y / 9.0), 0.99);
                 imagefilledrectangle($im, $xx, $y, $xx + 10, $y + 1, imagecolorallocate($im, $hr, $hg, $hb));
             }
         }
 
         // 3) ورود guilloche (الوسط + الأركان)
         $lobes = 11 + (mt_rand(0, 6));
-        $this->rosette($im, $w / 2, 930, 120, 20, $lobes, 34, 7, [196, 208, 242], 0.21);
-        $this->rosette($im, $w / 2, 930, 124, 14, $lobes + 5, 22, 10, [232, 210, 154], 0.33);
+        $this->rosette($im, $w / 2, 930, 120, 20, $lobes, 34, 7, [212, 221, 245], 0.21);
+        $this->rosette($im, $w / 2, 930, 124, 14, $lobes + 5, 22, 10, [238, 224, 184], 0.33);
         foreach ([[120, 120], [$w - 120, 120], [120, $h - 120], [$w - 120, $h - 120]] as $ci => [$cx, $cy]) {
             $this->rosette($im, $cx, $cy, 22, 6, 9 + $ci, 12, 4, $ci % 2 ? [226, 232, 248] : [238, 228, 200], 0.4);
         }
