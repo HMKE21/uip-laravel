@@ -637,48 +637,25 @@ CSS;
         return 'data:image/png;base64,' . base64_encode($png);
     }
 
-    /** ختم افتراضي (لو الجامعة مرفعتش ختم) — حلقات مزدوجة باسم الجامعة والتاريخ. */
-    private function fallbackSeal(array $snap, string $lang, bool $plain = false): string
-    {
-        $u = $snap['university'];
-        $one = $lang === 'en' ? 'en' : 'ar';
-        $name = (string) ($this->pick($u, 'name', $one) ?? '');
-        $bg = $plain ? null : $this->sealPng($snap);
-        $style = 'width:30mm;height:30mm;padding:6mm 5mm;' . ($bg
-            ? 'background-image:url(' . $bg . ');background-repeat:no-repeat;background-position:center;background-image-resize:6;'
-            : 'border:0.7mm double ' . self::NAVY . ';');
-        return '<table align="center" cellspacing="0" cellpadding="0" style="width:30mm;height:30mm"><tr><td align="center" valign="middle" dir="' . ($one === 'ar' ? 'rtl' : 'ltr') . '" style="' . $style . 'color:' . self::NAVY . ';font-weight:bold">'
-            . '<span style="font-size:5pt">' . $this->esc($lang === 'both' ? 'OFFICIAL SEAL · الختم الرسمي' : ($one === 'ar' ? 'الختم الرسمي' : 'OFFICIAL SEAL')) . '</span><br>'
-            . '<span style="font-size:7pt">' . $this->esc(mb_substr($name, 0, 48)) . '</span><br>'
-            . '<span style="font-size:5pt;color:' . self::GOLD . '">' . $this->esc($this->d($snap['issued_on'] ?? null)) . '</span></td></tr></table>';
-    }
-
+    /** لكل جهة: ختمها + توقيع عميدها. اللي مش مرفوع بيفضل مكانه فاضي. */
     private function signatures(array $snap, array $ctx, string $lang): string
     {
-        $u = $snap['university'];
-        $fb = $snap['faculty_brand'] ?? [];
-        $iss = $snap['issuer'] ?? [];
-        $both = $lang === 'both';
         $one = $lang === 'en' ? 'en' : 'ar';
-        // بيانات العميد: الكلية الأول، وإلا الجامعة.
-        $val = function (string $base) use ($fb, $u, $both, $one): string {
-            $g = fn (string $l) => (string) (($fb[$base . '_' . $l] ?? null) ?: ($u[$base . '_' . $l] ?? ''));
-            if ($both) {
-                return trim($g('ar') . ($g('en') !== '' ? ' / ' . $g('en') : ''), ' /');
-            }
-            return $g($one) !== '' ? $g($one) : $g($one === 'ar' ? 'en' : 'ar');
+        $both = $lang === 'both';
+        $label = fn (string $ar, string $en): string => $both ? $ar . ' / ' . $en : ($one === 'ar' ? $ar : $en);
+        $uniName = (string) ($this->pick($snap['university'], 'name', $one) ?? '');
+        $facName = (string) ($ctx['faculty_name_' . $one] ?? '');
+        $cell = function (?array $stamp, ?array $sign, string $title, string $name): string {
+            $art = ($stamp ? '<img src="' . $stamp['data'] . '" style="width:26mm;height:26mm"> ' : '')
+                . ($sign ? '<img src="' . $sign['data'] . '" style="height:12mm">' : '');
+            return '<td width="42%"><div style="height:27mm">' . ($art !== '' ? $art : '&nbsp;') . '</div>'
+                . '<div class="line"><b>' . $this->esc($title) . '</b><br>' . $this->esc($name) . '</div></td>';
         };
-        $deanName = $val('dean_name');
-        $deanTitle = $val('dean_title');
-        $issName = (string) ($this->pick($iss, 'name', $one) ?? '');
-        $roleTxt = ($iss['role'] ?? '') === 'faculty' ? ($both ? 'مسؤول الكلية / Faculty office' : ($one === 'ar' ? 'اعتماد الكلية' : 'Faculty office'))
-            : ($both ? 'اعتماد الجامعة / University registrar' : ($one === 'ar' ? 'اعتماد الجامعة' : 'University registrar'));
-        $sig = fn (?array $img, int $h) => $img ? '<img src="' . $img['data'] . '" style="height:' . $h . 'mm">' : '<div style="height:' . $h . 'mm"></div>';
 
         return '<table class="sig" width="100%" cellspacing="0" cellpadding="0" style="margin-top:3mm"><tr>'
-            . '<td width="34%">' . $sig($ctx['signature'] ?? null, 12) . '<div class="line"><b>' . $this->esc($issName ?: '—') . '</b><br>' . $this->esc($roleTxt) . '</div></td>'
-            . '<td width="32%" align="center">' . (!empty($ctx['stamp']) ? '<img src="' . $ctx['stamp']['data'] . '" style="width:28mm;height:28mm">' : $this->fallbackSeal($snap, $lang, !empty($ctx['bare']))) . '</td>'
-            . '<td width="34%">' . $sig($ctx['dean_signature'] ?? null, 12) . '<div class="line"><b>' . $this->esc($deanName ?: '—') . '</b><br>' . $this->esc($deanTitle ?: ($both ? 'رئيس الجامعة / University President' : ($one === 'ar' ? 'رئيس الجامعة' : 'University President'))) . '</div></td>'
+            . $cell($ctx['uni_stamp'] ?? null, $ctx['uni_dean_signature'] ?? null, $label('عميد الجامعة', 'University Dean'), $uniName)
+            . '<td width="16%">&nbsp;</td>'
+            . $cell($ctx['fac_stamp'] ?? null, $ctx['fac_dean_signature'] ?? null, $label('عميد الكلية', 'Dean of the Faculty'), $facName)
             . '</tr></table>';
     }
 
@@ -800,25 +777,21 @@ CSS;
             @mkdir($dir, 0775, true);
         }
         $path = $dir . '/adminreq_' . (int) $r->id . '_' . date('Ymd_His') . '.pdf';
-        $uni = DB::table('universities')->where('id', $r->university_id)->first(['logo_path', 'signature_path', 'stamp_path', 'dean_signature_path', 'official_name_en', 'official_name_ar']);
+        $uni = DB::table('universities')->where('id', $r->university_id)->first(['logo_path', 'stamp_path', 'dean_signature_path', 'official_name_en', 'official_name_ar']);
 
         $fid = (int) ($snap['student']['faculty_id'] ?? 0) ?: (int) DB::table('students')->where('id', $r->student_id)->value('faculty_id');
         $fac = $fid ? DB::table('faculties')->where('id', $fid)->first() : null;
         $fimg = fn (string $col) => $fac && !empty($fac->{$col}) ? $this->image((string) $fac->{$col}) : null;
-        if ($fac) {
-            $snap['faculty_brand'] = [
-                'dean_name_ar' => $fac->dean_name_ar ?? null, 'dean_name_en' => $fac->dean_name_en ?? null,
-                'dean_title_ar' => $fac->dean_title_ar ?? null, 'dean_title_en' => $fac->dean_title_en ?? null,
-            ];
-        }
-
         [$photo, $photoDiag] = $this->studentPhoto((int) ($snap['student']['user_id'] ?? 0) ?: (int) DB::table('students')->where('id', $r->student_id)->value('user_id'));
 
         $ctx = [
             'logo' => $this->image($uni->logo_path ?? null), 'faculty_logo' => $fimg('logo_path'),
-            'signature' => $fimg('signature_path') ?: $this->image($uni->signature_path ?? null),
-            'stamp' => $fimg('stamp_path') ?: $this->image($uni->stamp_path ?? null),
-            'dean_signature' => $fimg('dean_signature_path') ?: $this->image($uni->dean_signature_path ?? null),
+            'uni_stamp' => $this->image($uni->stamp_path ?? null),
+            'uni_dean_signature' => $this->image($uni->dean_signature_path ?? null),
+            'fac_stamp' => $fimg('stamp_path'),
+            'fac_dean_signature' => $fimg('dean_signature_path'),
+            'faculty_name_ar' => (string) (($fac->name_ar ?? '') ?: ($fac->name_en ?? '')),
+            'faculty_name_en' => (string) (($fac->name_en ?? '') ?: ($fac->name_ar ?? '')),
             'photo' => $photo, 'photo_diag' => $photoDiag,
             'wet_stamp' => $snap['request']['wet_stamp'] ?? $this->wetStampFor((int) $r->university_id, (string) $r->type),
             'doc_no' => (string) $r->document_no, 'issued_at' => (string) $r->issued_at, 'valid_until' => $r->valid_until, 'student_no' => $snap['student']['number'] ?? '',
@@ -1034,7 +1007,7 @@ CSS;
      * الرسم الفعلي بـ mPDF (من غير DB). بيجرّب النسخة الكاملة (خلفية أمان + علامة مائية بالشعار + حماية)،
      * ولو فشلت لأي سبب بيعيد المحاولة بنسخة آمنة (من غير الإضافات) قبل ما يرجّع false — فالمستند الرسمي مايتحوّلش للنسخة البسيطة.
      *
-     * @param array<string,mixed> $ctx logo/faculty_logo/signature/stamp/dean_signature/photo (array|null) + wet_stamp, doc_no, issued_at, valid_until, student_no, copies, verify_url, author, tmp_dir?
+     * @param array<string,mixed> $ctx logo/faculty_logo/uni_stamp/uni_dean_signature/fac_stamp/fac_dean_signature/photo (array|null) + wet_stamp, doc_no, issued_at, valid_until, student_no, copies, verify_url, author, tmp_dir?
      */
     public function render(string $path, array $snap, string $lang, ?string $docState, array $ctx): bool
     {
@@ -1095,7 +1068,7 @@ CSS;
             'tempDir' => is_dir($tmp) ? $tmp : sys_get_temp_dir(),
         ]);
         // الصور بتتسجّل كمتغيّرات (var:) بدل data-URI جوه الـ HTML، عشان الـ HTML يفضل صغير ومايفشلش الـ regex بتاع mPDF.
-        foreach (['logo', 'faculty_logo', 'signature', 'stamp', 'dean_signature', 'photo'] as $k) {
+        foreach (['logo', 'faculty_logo', 'uni_stamp', 'uni_dean_signature', 'fac_stamp', 'fac_dean_signature', 'photo'] as $k) {
             if ($mode === 'noimg' || $mode === 'bare') {
                 $ctx[$k] = null;
                 continue;
