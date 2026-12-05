@@ -751,11 +751,24 @@ CSS;
         return $o;
     }
 
-    /** إطار مزدوج بيتكرر في كل صفحة (بيتحط في الـ header عشان يظهر حتى لو المستند أكتر من صفحة). */
+    /** إطار مزدوج (كحل احتياطي في النسخة الآمنة فقط — النسخة الكاملة بترسمه جوه صورة الخلفية). بيتحط بـ WriteFixedPosHTML من (6mm,6mm). */
     private function frame(): string
     {
-        return '<div style="position:absolute;left:6mm;top:6mm;width:198mm;height:285mm;border:0.7mm solid ' . self::NAVY . '"></div>'
-            . '<div style="position:absolute;left:8.5mm;top:8.5mm;width:193mm;height:280mm;border:0.2mm solid ' . self::GOLD . '"></div>';
+        return '<div style="width:193.6mm;height:281.6mm;border:0.7mm solid ' . self::NAVY . ';padding:1.3mm">'
+            . '<div style="width:192mm;height:279.2mm;border:0.2mm solid ' . self::GOLD . '"></div></div>';
+    }
+
+    /** HSV → [r,g,b] (0-255) — لألوان لمعة الهولوجرام. */
+    private function hsv(float $h, float $s, float $v): array
+    {
+        $h = ($h - floor($h)) * 6;
+        $i = (int) floor($h);
+        $f = $h - $i;
+        $p = $v * (1 - $s);
+        $q = $v * (1 - $s * $f);
+        $t = $v * (1 - $s * (1 - $f));
+        $m = [[$v, $t, $p], [$q, $v, $p], [$p, $v, $t], [$p, $q, $v], [$t, $p, $v], [$v, $p, $q]][$i % 6];
+        return [(int) round($m[0] * 255), (int) round($m[1] * 255), (int) round($m[2] * 255)];
     }
 
     /** محتوى نسخة واحدة. */
@@ -906,13 +919,13 @@ CSS;
         imageantialias($im, true);
 
         // 1) شريط iris متدرّج فوق وتحت (ألوان فاتحة جدًا بتتبدّل أفقيًا وبتتلاشى رأسيًا)
-        $pal = [[220, 228, 250], [243, 232, 200], [214, 240, 232], [232, 222, 246], [220, 228, 250]];
+        $pal = [[190, 204, 246], [246, 220, 150], [172, 232, 210], [220, 196, 244], [190, 204, 246]];
         $bands = [[0, 300, 1], [$h - 230, $h, -1]];
         foreach ($bands as [$y0, $y1, $dirn]) {
             $bh = $y1 - $y0;
             for ($y = $y0; $y < $y1; $y += 2) {
                 $k = $dirn === 1 ? 1 - (($y - $y0) / $bh) : (($y - $y0) / $bh);
-                $f = max(0.0, min(1.0, $k)) * 0.75;
+                $f = max(0.0, min(1.0, $k)) * 1.0;
                 for ($x = 0; $x < $w; $x += 8) {
                     $u = ($x / $w) * (count($pal) - 1);
                     $i = (int) floor($u);
@@ -946,10 +959,33 @@ CSS;
             }
         }
 
+        // 2b) لمعة هولوجرام: خطوط قطرية بألوان قوس قزح شفافة على الصفحة كلها (زي رقائق الجوازات والشهادات)
+        imagealphablending($im, true);
+        imagesetthickness($im, 4);
+        for ($k = -$h; $k < $w; $k += 7) {
+            [$hr, $hg, $hb] = $this->hsv(($k + $h) / 420.0, 0.6, 0.97);
+            imageline($im, $k, 0, $k + $h, $h, imagecolorallocatealpha($im, $hr, $hg, $hb, 113));
+        }
+        imagesetthickness($im, 1);
+
+        // 2c) شريط قوس قزح لامع بين الإطارين (الخارجي الكحلي والداخلي الدهبي)
+        for ($x = 39; $x < $w - 39; $x += 2) {
+            foreach ([39, $h - 50] as $yy) {
+                [$hr, $hg, $hb] = $this->hsv($x / 260.0, 0.55, 0.98);
+                imagefilledrectangle($im, $x, $yy, $x + 1, $yy + 10, imagecolorallocate($im, $hr, $hg, $hb));
+            }
+        }
+        for ($y = 39; $y < $h - 39; $y += 2) {
+            foreach ([39, $w - 50] as $xx) {
+                [$hr, $hg, $hb] = $this->hsv($y / 260.0, 0.55, 0.98);
+                imagefilledrectangle($im, $xx, $y, $xx + 10, $y + 1, imagecolorallocate($im, $hr, $hg, $hb));
+            }
+        }
+
         // 3) ورود guilloche (الوسط + الأركان)
         $lobes = 11 + (mt_rand(0, 6));
-        $this->rosette($im, $w / 2, 930, 120, 20, $lobes, 34, 7, [221, 228, 247], 0.21);
-        $this->rosette($im, $w / 2, 930, 124, 14, $lobes + 5, 22, 10, [238, 227, 196], 0.33);
+        $this->rosette($im, $w / 2, 930, 120, 20, $lobes, 34, 7, [196, 208, 242], 0.21);
+        $this->rosette($im, $w / 2, 930, 124, 14, $lobes + 5, 22, 10, [232, 210, 154], 0.33);
         foreach ([[120, 120], [$w - 120, 120], [120, $h - 120], [$w - 120, $h - 120]] as $ci => [$cx, $cy]) {
             $this->rosette($im, $cx, $cy, 22, 6, 9 + $ci, 12, 4, $ci % 2 ? [226, 232, 248] : [238, 228, 200], 0.4);
         }
@@ -964,6 +1000,20 @@ CSS;
         $this->microLine($im, $unit, 70, $h - 41, $w - 140, false, $mc, $ttf);
         $this->microLine($im, $unit, 47, 70, $h - 140, true, $mc, $ttf);
         $this->microLine($im, $unit, $w - 41, 70, $h - 140, true, $mc, $ttf);
+
+        // 4b) الإطار المزدوج: كحلي خارجي سميك + دهبي رفيع جوّاه + معينات دهبي في الأركان (مرسوم في الخلفية عشان يظهر في كل صفحة)
+        $navyC = imagecolorallocate($im, 22, 34, 79);
+        $goldC = imagecolorallocate($im, 168, 131, 42);
+        for ($i = 0; $i < 4; $i++) {
+            imagerectangle($im, 35 + $i, 35 + $i, $w - 36 - $i, $h - 36 - $i, $navyC);
+        }
+        for ($i = 0; $i < 2; $i++) {
+            imagerectangle($im, 50 + $i, 50 + $i, $w - 51 - $i, $h - 51 - $i, $goldC);
+        }
+        foreach ([[50, 50], [$w - 51, 50], [50, $h - 51], [$w - 51, $h - 51]] as [$ox, $oy]) {
+            imagefilledpolygon($im, [$ox, $oy - 12, $ox + 12, $oy, $ox, $oy + 12, $ox - 12, $oy], $goldC);
+            imagefilledellipse($im, $ox, $oy, 8, 8, imagecolorallocate($im, 255, 255, 255));
+        }
 
         // 5) صورة شبح للطالب
         if (!empty($ctx['photo']['data']) && preg_match('~^data:image/[a-z+]+;base64,(.*)$~s', (string) $ctx['photo']['data'], $m)) {
@@ -1090,7 +1140,7 @@ CSS;
         } elseif ($docState === 'expired') {
             $mpdf->SetWatermarkText('EXPIRED', 0.1);
         } else {
-            $mpdf->SetWatermarkText('UIPE · ' . $ctx['doc_no'], 0.05);
+            $mpdf->SetWatermarkText('UIPE · ' . $ctx['doc_no'], 0.08);
         }
         $mpdf->showWatermarkText = true;
         if (!$safe && !$docState && !empty($ctx['logo']['file']) && preg_match('/\.(png|jpe?g)$/i', (string) $ctx['logo']['file'])) {
@@ -1098,11 +1148,17 @@ CSS;
             $mpdf->showWatermarkImage = true;
         }
 
-        $mpdf->SetHTMLFooter(($mode === 'bare' ? '' : $this->frame()) . '<table width="100%" style="font-size:7pt;color:#667"><tr><td dir="ltr">' . $this->esc($ctx['doc_no']) . '</td><td align="center">UIPE · ' . $this->esc($this->t($lang === 'both' ? 'ar' : $lang, 'مستند إلكتروني رسمي', 'Official electronic document')) . '</td><td align="right" dir="ltr">{PAGENO} / {nbpg}</td></tr></table>');
+        $mpdf->SetHTMLFooter('<table width="100%" style="font-size:7pt;color:#667"><tr><td dir="ltr">' . $this->esc($ctx['doc_no']) . '</td><td align="center">UIPE · ' . $this->esc($this->t($lang === 'both' ? 'ar' : $lang, 'مستند إلكتروني رسمي', 'Official electronic document')) . '</td><td align="right" dir="ltr">{PAGENO} / {nbpg}</td></tr></table>');
         $mpdf->WriteHTML('<style>' . $this->css() . '</style>', \Mpdf\HTMLParserMode::HEADER_CSS);
         $copies = max(1, (int) ($ctx['copies'] ?? 1));
         for ($i = 1; $i <= $copies; $i++) {
             $mpdf->AddPage();
+            if ($safe && $mode !== 'bare') {
+                try {
+                    $mpdf->WriteFixedPosHTML($this->frame(), 6, 6, 198, 285, 'visible');
+                } catch (\Throwable $e) {
+                }
+            }
             $mpdf->WriteHTML($this->html($snap, $lang, $docState, ['copy_no' => $i] + $ctx), \Mpdf\HTMLParserMode::HTML_BODY);
         }
         $mpdf->Output($path, \Mpdf\Output\Destination::FILE);
