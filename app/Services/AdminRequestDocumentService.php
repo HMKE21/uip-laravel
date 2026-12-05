@@ -66,11 +66,10 @@ class AdminRequestDocumentService
             ->leftJoin('student_personal_data as p', 'p.student_id', '=', 's.id')
             ->leftJoin('faculties as f', 'f.id', '=', 's.faculty_id')
             ->leftJoin('departments as d', 'd.id', '=', 's.department_id')
-            ->leftJoin('programs as pr', 'pr.id', '=', 's.program_id')
             ->where('s.id', $r->student_id)
             ->first(['s.user_id', 's.student_number', 's.academic_year', 's.current_semester', 's.study_start_date', 's.expected_graduation_date', 's.gpa',
                 'u.full_name', 'u.name_ar', 'u.name_en', 'p.national_id', 'p.gender', 'p.birth_date', 'p.birth_place', 'p.nationality',
-                'f.name_ar as fac_ar', 'f.name_en as fac_en', 'd.name_ar as dep_ar', 'd.name_en as dep_en', 'pr.name_ar as prog_ar', 'pr.name_en as prog_en']);
+                'f.name_ar as fac_ar', 'f.name_en as fac_en', 'd.name_ar as dep_ar', 'd.name_en as dep_en']);
         $uni = DB::table('universities')->where('id', $r->university_id)->first();
 
         $snap = [
