@@ -9,6 +9,7 @@ use App\Repositories\FacultyRepository;
 use App\Repositories\StudentRepository;
 use App\Repositories\UniversityRepository;
 use App\Services\FeeService;
+use App\Services\FeeStatementService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -22,7 +23,8 @@ class FeeApiController extends Controller
         private UniversityRepository $universities,
         private FacultyRepository $faculties,
         private AcademicStaffRepository $staff,
-        private StudentRepository $students
+        private StudentRepository $students,
+        private FeeStatementService $statements
     ) {
     }
 
@@ -367,5 +369,35 @@ class FeeApiController extends Controller
             return $this->respond($res);
         }
         return \App\Support\SafeFile::download((string) $res['data']['path'], basename((string) $res['data']['filename']), ['Content-Type' => 'application/pdf'], true);
+    }
+    /**
+     * المطالبة المالية الاحترافية لمستحق: ?format=html (عرض/طباعة — inline، أو download=1 لتنزيل ملف .html) أو ?format=pdf (PDF حقيقي).
+     * الطالب يشوف مطالباته بس، والإدارة في نطاقها.
+     */
+    public function statement(Request $request, $id)
+    {
+        $scope = $this->scope($request);
+        if (!$scope) {
+            return $this->denied();
+        }
+        $l = $this->locale($request);
+        $res = $this->fees->statementData($scope, $id, $l);
+        if (!$res['success']) {
+            return $this->respond($res);
+        }
+        $d = $res['data'];
+        if ($request->input('format') === 'pdf') {
+            $path = $this->statements->pdf($d, $l === 'ar');
+            return \App\Support\SafeFile::download($path, $d['number'] . '.pdf', ['Content-Type' => 'application/pdf'], true);
+        }
+        $html = $this->statements->html($d, $l === 'ar', true);
+        $disp = $request->boolean('download') ? 'attachment' : 'inline';
+        return response($html, 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Content-Disposition' => $disp . '; filename="' . $d['number'] . '.html"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+            'Cache-Control' => 'private, max-age=0, must-revalidate',
+        ]);
     }
 }

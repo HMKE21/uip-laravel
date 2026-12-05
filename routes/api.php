@@ -1648,6 +1648,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/{id}/notice', [FeeApiController::class, 'notice'])->where('id', '[0-9]+')->middleware('throttle:20,1');
         Route::delete('/notices/{id}', [FeeApiController::class, 'cancelNotice'])->where('id', '[0-9]+');
         Route::get('/payments/{id}/receipt', [FeeApiController::class, 'receipt'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::get('/{id}/statement', [FeeApiController::class, 'statement'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         Route::get('/payments/{id}/proof', [FeeApiController::class, 'proof'])->where('id', '[0-9]+')->middleware('throttle:60,1');
         Route::post('/{id}/plan', [FeeApiController::class, 'choosePlan'])->where('id', '[0-9]+')->middleware('throttle:20,1');
         Route::post('/ledger/{id}/plan', [FeeApiController::class, 'setPlan'])->where('id', '[0-9]+')->middleware('throttle:30,1');

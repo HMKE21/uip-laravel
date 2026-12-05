@@ -1142,6 +1142,109 @@ class FeeService
         return ['success' => true, 'data' => ['path' => $path, 'filename' => $p->receipt_no . '.pdf']];
     }
 
+    // ---------------------------------------------------------------- statement (المطالبة المالية)
+
+    /**
+     * بيانات المطالبة المالية الكاملة لمستحق (للعرض/الطباعة/PDF): الجامعة + الطالب + تفصيل المبلغ (أساسي/خصومات بنسبها/غرامة)
+     * + جدول الأقساط + آخر موعد سداد + سياسة الغرامة + طرق الدفع + سجل الدفعات. الطالب يشوف مطالباته بس، والإدارة في نطاقها.
+     */
+    public function statementData(array $scope, $feeId, string $l): array
+    {
+        $ar = $this->ar($l);
+        $role = $scope['role'] ?? null;
+        $q = DB::table('student_fees as f')
+            ->join('fee_items as i', 'i.id', '=', 'f.fee_item_id')
+            ->join('students as s', 's.id', '=', 'f.student_id')
+            ->leftJoin('users as u', 'u.id', '=', 's.user_id')
+            ->where('f.id', (int) $feeId);
+        if ($role === 'student') {
+            $q->where('f.student_id', (int) ($scope['studentId'] ?? 0));
+        } elseif ($this->isManager($scope)) {
+            $q->where('i.university_id', (int) $scope['universityId']);
+            if ($role === 'faculty') {
+                $q->where('s.faculty_id', (int) $scope['facultyId']);
+            }
+        } else {
+            return $this->fail($l, 'غير مسموح.', 'Not allowed.', 403);
+        }
+        $r = $q->first(array_merge(self::FEE_COLS, ['u.full_name as student_name', 's.student_number', 's.academic_year as student_year', 's.faculty_id as student_faculty_id', 's.department_id as student_department_id']));
+        if (!$r) {
+            return $this->fail($l, 'المستحق غير موجود.', 'Fee not found.', 404);
+        }
+        $this->pricing->applyLateFees([(int) $r->id]);
+        $r = DB::table('student_fees as f')->join('fee_items as i', 'i.id', '=', 'f.fee_item_id')->join('students as s', 's.id', '=', 'f.student_id')->leftJoin('users as u', 'u.id', '=', 's.user_id')
+            ->where('f.id', (int) $r->id)
+            ->first(array_merge(self::FEE_COLS, ['u.full_name as student_name', 's.student_number', 's.academic_year as student_year', 's.faculty_id as student_faculty_id', 's.department_id as student_department_id']));
+
+        $lines = $this->linesMap([(int) $r->id], $l)[(int) $r->id] ?? [];
+        // نسبة/نوع كل خصم (2% مثلًا) من meta السطر
+        $disc = [];
+        foreach (DB::table('fee_lines')->where('student_fee_id', (int) $r->id)->where('kind', 'discount')->orderBy('id')->get() as $ln) {
+            $m = $ln->meta ? (array) json_decode($ln->meta, true) : [];
+            $disc[] = ['type' => $m['type'] ?? null, 'value' => isset($m['value']) ? (float) $m['value'] : null];
+        }
+        $di = 0;
+        foreach ($lines as &$ln) {
+            if ($ln['kind'] === 'discount') {
+                $d = $disc[$di++] ?? null;
+                $ln['basis'] = $d && $d['type'] === 'percent' ? rtrim(rtrim(number_format((float) $d['value'], 2, '.', ''), '0'), '.') . '%' : null;
+            }
+        }
+        unset($ln);
+
+        $fee = $this->presentFee($r, $l, $lines);
+        $uni = DB::table('universities')->where('id', (int) $r->item_university_id)->first();
+        $fac = $r->student_faculty_id ? DB::table('faculties')->where('id', (int) $r->student_faculty_id)->first(['name_ar', 'name_en']) : null;
+        $dep = $r->student_department_id ? DB::table('departments')->where('id', (int) $r->student_department_id)->first(['name_ar', 'name_en']) : null;
+        $nm = fn ($o) => $o ? ($ar ? ($o->name_ar ?: $o->name_en) : ($o->name_en ?: $o->name_ar)) : null;
+
+        $logo = null;
+        $rel = $uni && $uni->logo_path ? \App\Support\SafePath::clean((string) $uni->logo_path) : null;
+        if ($rel) {
+            $full = FileUploadService::diskDir(dirname($rel)) . '/' . basename($rel);
+            $ext = strtolower(pathinfo($full, PATHINFO_EXTENSION));
+            if (is_file($full) && filesize($full) < 2 * 1024 * 1024 && in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'gif'], true)) {
+                $logo = 'data:image/' . ($ext === 'jpg' ? 'jpeg' : $ext) . ';base64,' . base64_encode((string) file_get_contents($full));
+            }
+        }
+
+        $payments = DB::table('fee_payments')->where('student_fee_id', (int) $r->id)->where('status', 'confirmed')->orderBy('id')->get()
+            ->map(fn ($p) => ['date' => (string) ($p->decided_at ?: $p->created_at), 'amount' => (float) $p->amount, 'method' => $p->method, 'reference' => $p->reference, 'receipt_no' => $p->receipt_no])->values()->all();
+
+        $lastDue = null;
+        foreach ($fee['installments'] as $in) {
+            if ($in['due_at'] && (!$lastDue || $in['due_at'] > $lastDue)) {
+                $lastDue = $in['due_at'];
+            }
+        }
+        $lastDue = $lastDue ?: $fee['due_at'];
+
+        $late = $fee['late_policy'];
+        $latePolicy = null;
+        if ($late) {
+            $v = rtrim(rtrim(number_format((float) $late['value'], 2, '.', ''), '0'), '.');
+            $cap = $late['cap'] ? ($ar ? " بحد أقصى {$late['cap']}" : " capped at {$late['cap']}") : '';
+            $grace = $late['grace_days'] ? ($ar ? " بعد مهلة {$late['grace_days']} يوم" : " after a {$late['grace_days']}-day grace period") : '';
+            $latePolicy = match ($late['type']) {
+                'fixed' => $ar ? "غرامة تأخير ثابتة {$v} {$r->currency} مرة واحدة{$grace}{$cap}." : "A fixed late fee of {$v} {$r->currency} applies once{$grace}{$cap}.",
+                'percent' => $ar ? "غرامة تأخير {$v}% من المبلغ المتأخر{$grace}{$cap}." : "A late fee of {$v}% of the overdue amount applies{$grace}{$cap}.",
+                'per_day' => $ar ? "غرامة تأخير {$v} {$r->currency} عن كل يوم تأخير{$grace}{$cap}." : "A late fee of {$v} {$r->currency} per day late{$grace}{$cap}.",
+                'per_week' => $ar ? "غرامة تأخير {$v} {$r->currency} عن كل أسبوع تأخير{$grace}{$cap}." : "A late fee of {$v} {$r->currency} per week late{$grace}{$cap}.",
+                default => null,
+            };
+        }
+
+        return ['success' => true, 'data' => [
+            'number' => 'ST-' . date('Y', strtotime((string) $r->created_at) ?: time()) . '-' . str_pad((string) $r->id, 6, '0', STR_PAD_LEFT),
+            'issued_at' => (string) $r->created_at, 'generated_at' => gmdate('Y-m-d H:i:s'),
+            'university' => ['name' => $uni ? ($ar ? ($uni->official_name_ar ?: $uni->official_name_en) : ($uni->official_name_en ?: $uni->official_name_ar)) : '', 'name_alt' => $uni ? ($ar ? $uni->official_name_en : $uni->official_name_ar) : '',
+                'city' => $uni->city ?? null, 'website' => $uni->website ?? null, 'logo' => $logo],
+            'student' => ['name' => $r->student_name, 'number' => $r->student_number, 'faculty' => $nm($fac), 'department' => $nm($dep), 'year' => $r->student_year ? (int) $r->student_year : null],
+            'fee' => $fee, 'late_policy_text' => $latePolicy, 'last_due_at' => $lastDue,
+            'methods' => $this->methodsForItem($r), 'payments' => $payments,
+        ]];
+    }
+
     // ---------------------------------------------------------------- payment methods
 
     private function methodsQuery(array $scope)
