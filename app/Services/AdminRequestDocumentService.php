@@ -146,6 +146,53 @@ class AdminRequestDocumentService
     // ================================================================ images
 
     /**
+     * صورة الطالب: بتجرّب صورة الكارت 4×6 ← صورة الحساب (avatar_path) ← الأصل المحمي.
+     * أول واحدة موجودة فعلًا على الديسك (أو متسترجعة من S3) هي اللي بتتحط.
+     *
+     * @return array{0:?array,1:string} [الصورة، سبب الغياب (للتشخيص)]
+     */
+    private function studentPhoto(int $uid): array
+    {
+        if (!$uid) {
+            return [null, 'no user'];
+        }
+        $cands = [];
+        try {
+            $cands['card'] = app(ProfilePhotoService::class)->idPhotoFor($uid);
+        } catch (\Throwable $e) {
+            $cands['card'] = null;
+            @error_log('[AdminRequestDoc] idPhotoFor failed: ' . $e->getMessage());
+        }
+        try {
+            $cands['avatar'] = DB::table('users')->where('id', $uid)->value('avatar_path');
+            if (\Illuminate\Support\Facades\Schema::hasTable('user_profile_photos')) {
+                $cands['original'] = DB::table('user_profile_photos')->where('user_id', $uid)->value('original_path');
+            }
+        } catch (\Throwable $e) {
+        }
+        $why = [];
+        foreach ($cands as $k => $rel) {
+            $rel = trim((string) $rel);
+            if ($rel === '') {
+                $why[] = $k . ':empty';
+                continue;
+            }
+            if (preg_match('~^https?://~i', $rel)) {
+                $why[] = $k . ':external-url';
+                continue;
+            }
+            $img = $this->image($rel);
+            if ($img) {
+                return [$img, ''];
+            }
+            $why[] = $k . ':' . (is_file(FileUploadService::absolutePath((string) (SafePath::clean($rel) ?? ''))) ? 'unreadable' : 'missing');
+        }
+        $msg = implode(' ', $why);
+        @error_log('[AdminRequestDoc] student photo not found for user ' . $uid . ': ' . $msg);
+        return [null, $msg];
+    }
+
+    /**
      * صورة كـ data-URI. المسار بيتحل بـ FileUploadService::absolutePath (الملفات الخاصة زي صور الطلبة + الاسترجاع من S3 لو الديسك اتمسح).
      * webp / gif بيتحوّلوا PNG والصور الكبيرة بتتصغّر (GD) عشان mPDF.
      *
@@ -672,7 +719,7 @@ CSS;
     {
         $inner = !empty($ctx['photo'])
             ? '<div class="photo"><img src="' . $ctx['photo']['data'] . '" style="width:27mm;height:36mm"></div>'
-            : '<table class="photoempty" cellspacing="0" cellpadding="0" style="width:28mm;height:37mm"><tr><td align="center" valign="middle" style="width:28mm;height:37mm">صورة الطالب<br>Student photo</td></tr></table>';
+            : '<table class="photoempty" cellspacing="0" cellpadding="0" style="width:28mm;height:37mm"><tr><td align="center" valign="middle" style="width:28mm;height:37mm">صورة الطالب<br>Student photo' . (!empty($ctx['photo_diag']) ? '<br><span style="font-size:4.5pt;color:#b42318">' . $this->esc(mb_substr((string) $ctx['photo_diag'], 0, 60)) . '</span>' : '') . '</td></tr></table>';
         return '<td style="width:31mm" valign="top" align="center">' . $inner . '</td>';
     }
 
@@ -752,22 +799,14 @@ CSS;
             ];
         }
 
-        $photo = null;
-        try {
-            $uid = (int) ($snap['student']['user_id'] ?? 0);
-            if ($uid) {
-                $photo = $this->image(app(ProfilePhotoService::class)->idPhotoFor($uid));
-            }
-        } catch (\Throwable $e) {
-            $photo = null;
-        }
+        [$photo, $photoDiag] = $this->studentPhoto((int) ($snap['student']['user_id'] ?? 0) ?: (int) DB::table('students')->where('id', $r->student_id)->value('user_id'));
 
         $ctx = [
             'logo' => $this->image($uni->logo_path ?? null), 'faculty_logo' => $fimg('logo_path'),
             'signature' => $fimg('signature_path') ?: $this->image($uni->signature_path ?? null),
             'stamp' => $fimg('stamp_path') ?: $this->image($uni->stamp_path ?? null),
             'dean_signature' => $fimg('dean_signature_path') ?: $this->image($uni->dean_signature_path ?? null),
-            'photo' => $photo,
+            'photo' => $photo, 'photo_diag' => $photoDiag,
             'wet_stamp' => $snap['request']['wet_stamp'] ?? $this->wetStampFor((int) $r->university_id, (string) $r->type),
             'doc_no' => (string) $r->document_no, 'issued_at' => (string) $r->issued_at, 'valid_until' => $r->valid_until, 'student_no' => $snap['student']['number'] ?? '',
             'copies' => max(1, min(10, (int) $r->copies)), 'verify_url' => $verifyUrl,
