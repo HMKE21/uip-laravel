@@ -96,12 +96,13 @@ class CourseTimetableApiController extends Controller
     private function rules(bool $partial): array
     {
         $req = $partial ? 'sometimes|required' : 'required';
+        $reqArr = $partial ? ['sometimes', 'required'] : ['required'];
         $time = ['regex:/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/'];
         return [
             'kind'              => ($partial ? 'sometimes|' : 'nullable|') . 'in:' . implode(',', CourseTimetableService::KINDS),
             'day_of_week'       => $req . '|integer|between:1,7',
-            'start_time'        => array_merge([$req], $time),
-            'end_time'          => array_merge([$req], $time),
+            'start_time'        => array_merge($reqArr, $time),
+            'end_time'          => array_merge($reqArr, $time),
             'room'              => 'nullable|string|max:120',
             'group_label'       => 'nullable|string|max:60',
             'group_id'          => 'nullable|integer|min:1',
