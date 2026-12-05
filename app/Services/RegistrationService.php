@@ -109,7 +109,7 @@ class RegistrationService
 
     // ---------------------------------------------------------------- student state
 
-    private function cumulativeGpa(int $studentId, string $l): ?float
+    public function cumulativeGpa(int $studentId, string $l): ?float
     {
         $t = $this->grading->transcriptData($studentId, $l);
         return $t['cumulative']['gpa'] ?? null;
@@ -126,7 +126,7 @@ class RegistrationService
     }
 
     /** @return array<int,int> مواد نجح فيها الطالب (نتيجة منشورة وغير راسب). */
-    private function passedCourseIds(int $studentId): array
+    public function passedCourseIds(int $studentId): array
     {
         return DB::table('course_final_grades')->where('student_id', $studentId)->where('status', 'published')
             ->where('is_fail', false)->where('deprived', false)->pluck('course_id')->map(fn ($v) => (int) $v)->all();

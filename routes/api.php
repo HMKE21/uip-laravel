@@ -55,6 +55,7 @@ use App\Http\Controllers\Api\CourseVideosApiController;
 use App\Http\Controllers\Api\CourseTimetableApiController;
 use App\Http\Controllers\Api\AdminRequestApiController;
 use App\Http\Controllers\Api\RegistrationApiController;
+use App\Http\Controllers\Api\ScheduleRegistrationApiController;
 use App\Http\Controllers\Api\SummerApiController;
 use App\Http\Controllers\Api\FeeApiController;
 use App\Http\Controllers\Api\IdCardApiController;
@@ -1735,6 +1736,27 @@ Route::prefix('v1')->group(function () {
         Route::delete('/periods/{pid}', [RegistrationApiController::class, 'deletePeriod'])->where('pid', '[0-9]+');
         Route::get('/courses/{id}/prerequisites', [RegistrationApiController::class, 'prerequisites'])->where('id', '[0-9]+');
         Route::put('/courses/{id}/prerequisites', [RegistrationApiController::class, 'savePrerequisites'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+
+        // تسجيل الجدول بالجروبات: الطالب يختار جروب موحّد → مراجعة (إدارة/كلية/جامعة/مرشد/دكاترة) → جدول رسمي.
+        Route::get('/schedule/builder', [ScheduleRegistrationApiController::class, 'builder']);
+        Route::post('/schedule/submit', [ScheduleRegistrationApiController::class, 'submit'])->middleware('throttle:20,1');
+        Route::get('/schedule/official', [ScheduleRegistrationApiController::class, 'official']);
+        Route::post('/schedule/{id}/cancel', [ScheduleRegistrationApiController::class, 'cancel'])->where('id', '[0-9]+');
+        Route::get('/schedule/review', [ScheduleRegistrationApiController::class, 'reviewIndex']);
+        Route::get('/schedule/review/{id}', [ScheduleRegistrationApiController::class, 'reviewShow'])->where('id', '[0-9]+');
+        Route::get('/schedule/review/{id}/catalog', [ScheduleRegistrationApiController::class, 'reviewCatalog'])->where('id', '[0-9]+');
+        Route::post('/schedule/review/{id}/approve', [ScheduleRegistrationApiController::class, 'approve'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::post('/schedule/review/{id}/reject', [ScheduleRegistrationApiController::class, 'reject'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::put('/schedule/review/{id}/items', [ScheduleRegistrationApiController::class, 'editItems'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        // الإرشاد الأكاديمي: مجموعات طلبة لكل مجموعة مرشد.
+        Route::get('/advising', [ScheduleRegistrationApiController::class, 'advisingIndex']);
+        Route::get('/advising/candidates', [ScheduleRegistrationApiController::class, 'advisingCandidates']);
+        Route::post('/advising', [ScheduleRegistrationApiController::class, 'advisingSave'])->middleware('throttle:30,1');
+        Route::put('/advising/{id}', [ScheduleRegistrationApiController::class, 'advisingSave'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::delete('/advising/{id}', [ScheduleRegistrationApiController::class, 'advisingDelete'])->where('id', '[0-9]+');
+        Route::get('/advising/{id}/students', [ScheduleRegistrationApiController::class, 'advisingMembers'])->where('id', '[0-9]+');
+        Route::post('/advising/{id}/students', [ScheduleRegistrationApiController::class, 'advisingAdd'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::delete('/advising/{id}/students/{sid}', [ScheduleRegistrationApiController::class, 'advisingRemove'])->where(['id' => '[0-9]+', 'sid' => '[0-9]+']);
     });
 
     // Courses (المواد): university / faculty / doctor manage them, students enrol, doctors see the roster.
