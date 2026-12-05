@@ -408,7 +408,7 @@ body { font-family: dejavusans; font-size: 10pt; color: #1b1f2a; }
 .refs td { font-size: 8.5pt; color: #4a5168; padding: 1.2mm 0; border-bottom: 0.2mm solid #e4e7f0; }
 .alert { border: 0.5mm solid #b42318; background-color: #fef3f2; color: #b42318; text-align: center; font-weight: bold; margin-bottom: 3mm; }
 .alert td { padding: 2mm; text-align: center; }
-.body { font-size: 10pt; line-height: 1.6; margin: 2mm 0 1mm 0; }
+.body { font-size: 10pt; line-height: 1.65; margin: 2.5mm 0 1mm 0; padding: 2.5mm 4mm; background-color: #fffdf6; border: 0.25mm solid #e7dfc6; border-top: 0.7mm solid {$g}; }
 .body p { margin: 0 0 2mm 0; }
 .kv { border: 0.25mm solid #cfd4e2; margin: 2mm 0 3mm 0; }
 .kv td { padding: 1.1mm 3mm; border-bottom: 0.2mm solid #e4e7f0; font-size: 9.5pt; }
@@ -485,8 +485,55 @@ CSS;
             . '</tr></table>';
     }
 
-    /** حلقات الختم الافتراضي كصورة PNG شفافة (GD). بيرجّع null لو GD مش متاح. */
-    private function sealPng(): ?string
+    /** مسار خط TTF لرسم النصوص الدقيقة (من mPDF نفسه أو من النظام). null لو GD مفيهوش FreeType أو الخط مش موجود. */
+    private function ttfPath(bool $bold = false): ?string
+    {
+        if (!function_exists('imagettftext')) {
+            return null;
+        }
+        $name = $bold ? 'DejaVuSans-Bold.ttf' : 'DejaVuSans.ttf';
+        $c = [];
+        try {
+            if (class_exists(\Mpdf\Mpdf::class)) {
+                $f = (new \ReflectionClass(\Mpdf\Mpdf::class))->getFileName();
+                if ($f) {
+                    $c[] = dirname($f, 2) . '/ttfonts/' . $name;
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+        $c[] = '/usr/share/fonts/truetype/dejavu/' . $name;
+        foreach ($c as $path) {
+            if (is_file($path)) {
+                return $path;
+            }
+        }
+        return null;
+    }
+
+    /** وردة guilloche: حلقات متموّجة متراكبة (موار) — شكل معقّد صعب التزوير بالتصوير أو الرسم اليدوي. */
+    private function rosette($im, float $cx, float $cy, float $rho, float $amp, int $lobes, int $layers, float $step, array $rgb, float $phase): void
+    {
+        $col = imagecolorallocate($im, $rgb[0], $rgb[1], $rgb[2]);
+        for ($i = 0; $i < $layers; $i++) {
+            $base = $rho + $i * $step;
+            $px = null;
+            $py = null;
+            for ($t = 0.0; $t <= 6.3052; $t += 0.012) {
+                $r = $base + $amp * sin($lobes * $t + $i * $phase);
+                $x = $cx + $r * cos($t);
+                $y = $cy + $r * sin($t);
+                if ($px !== null) {
+                    imageline($im, (int) $px, (int) $py, (int) $x, (int) $y, $col);
+                }
+                $px = $x;
+                $py = $y;
+            }
+        }
+    }
+
+    /** حلقات الختم الافتراضي كصورة PNG شفافة (GD): حلقات + حلقة guilloche + اسم الجامعة (لاتيني) على محيط دائري. بيرجّع null لو GD مش متاح. */
+    private function sealPng(array $snap = []): ?string
     {
         if (!function_exists('imagecreatetruecolor')) {
             return null;
@@ -501,14 +548,41 @@ CSS;
         $gold = imagecolorallocate($im, 168, 131, 42);
         $ring = function (int $r, int $w, $c) use ($im, $n) {
             imagesetthickness($im, $w);
-            imageellipse($im, $n / 2, $n / 2, $r * 2, $r * 2, $c);
+            imageellipse($im, (int) ($n / 2), (int) ($n / 2), $r * 2, $r * 2, $c);
         };
-        $ring(288, 14, $navy);
-        $ring(266, 5, $navy);
-        $ring(208, 5, $gold);
-        for ($i = 0; $i < 48; $i++) {
-            $ang = deg2rad($i * 7.5);
-            imagefilledellipse($im, (int) ($n / 2 + cos($ang) * 246), (int) ($n / 2 + sin($ang) * 246), 14, 14, $navy);
+        $ring(288, 12, $navy);
+        $ring(268, 4, $navy);
+        $ring(206, 4, $gold);
+        $ring(190, 2, $navy);
+        $this->rosette($im, $n / 2, $n / 2, 196, 3.0, 40, 3, 2.0, [168, 131, 42], 0.8);
+        $ttf = $this->ttfPath(true);
+        $name = strtoupper((string) (($snap['university']['name_en'] ?? '') ?: ''));
+        $name = trim((string) preg_replace('/[^A-Z0-9 ]+/', '', $name));
+        if ($ttf && $name !== '') {
+            $text = $name . ' - OFFICIAL SEAL - ';
+            while (strlen($text) < 34) {
+                $text .= $text;
+            }
+            $len = strlen($text);
+            $step = 2 * M_PI / $len;
+            for ($i = 0; $i < $len; $i++) {
+                $ch = $text[$i];
+                if ($ch === ' ') {
+                    continue;
+                }
+                $th = $i * $step;
+                $bb = imagettfbbox(21, 0, $ttf, $ch);
+                $cw = abs($bb[2] - $bb[0]);
+                $x = $n / 2 + 226 * sin($th) - ($cw / 2) * cos($th);
+                $y = $n / 2 - 226 * cos($th) - ($cw / 2) * sin($th);
+                imagettftext($im, 21, -rad2deg($th), (int) round($x), (int) round($y), $navy, $ttf, $ch);
+            }
+        } else {
+            imagesetthickness($im, 1);
+            for ($i = 0; $i < 48; $i++) {
+                $ang = deg2rad($i * 7.5);
+                imagefilledellipse($im, (int) ($n / 2 + cos($ang) * 236), (int) ($n / 2 + sin($ang) * 236), 12, 12, $navy);
+            }
         }
         ob_start();
         imagepng($im);
@@ -522,7 +596,7 @@ CSS;
         $u = $snap['university'];
         $one = $lang === 'en' ? 'en' : 'ar';
         $name = (string) ($this->pick($u, 'name', $one) ?? '');
-        $bg = $plain ? null : $this->sealPng();
+        $bg = $plain ? null : $this->sealPng($snap);
         $style = 'width:30mm;height:30mm;padding:6mm 5mm;' . ($bg
             ? 'background-image:url(' . $bg . ');background-repeat:no-repeat;background-position:center;background-image-resize:6;'
             : 'border:0.7mm double ' . self::NAVY . ';');
@@ -719,50 +793,161 @@ CSS;
         return $path;
     }
 
+    /** @var string[] */
+    private array $tmpFiles = [];
+
+    private function cleanTmp(): void
+    {
+        foreach ($this->tmpFiles as $f) {
+            if (is_file($f)) {
+                @unlink($f);
+            }
+        }
+        $this->tmpFiles = [];
+    }
+
+    /** نص دقيق (microprint) أفقي أو رأسي — خط أحرفه ~2pt: بيطلع خط متصل بالطباعة وبيتمسح لو اتصوّر أو اتنسخ. */
+    private function microLine($im, string $unit, int $x, int $y, int $span, bool $vertical, array $rgb, ?string $ttf): void
+    {
+        $col = imagecolorallocate($im, $rgb[0], $rgb[1], $rgb[2]);
+        $size = 4.6;
+        if ($ttf) {
+            $bb = imagettfbbox($size, 0, $ttf, $unit);
+            $tw = max(1, abs($bb[2] - $bb[0]));
+        } else {
+            $tw = max(1, strlen($unit) * 5);
+        }
+        $cnt = max(1, (int) floor($span / $tw));
+        $str = str_repeat($unit, $cnt);
+        $off = (int) floor(($span - $cnt * $tw) / 2);
+        if ($ttf) {
+            if ($vertical) {
+                imagettftext($im, $size, 90, $x, $y + $span - $off, $col, $ttf, $str);
+            } else {
+                imagettftext($im, $size, 0, $x + $off, $y, $col, $ttf, $str);
+            }
+        } elseif ($vertical) {
+            imagestringup($im, 1, $x - 8, $y + $span - $off, $str, $col);
+        } else {
+            imagestring($im, 1, $x + $off, $y - 8, $str, $col);
+        }
+    }
+
     /**
-     * خلفية أمان للصفحة: موجات guilloche رفيعة + سطور نص مصغّر متكررة (بتبوّظ لو اتصوّر المستند أو اتعدّل). بتتولّد مرة وتتخزّن.
-     * بيرجّع مسار الصورة أو null لو GD مش متاح.
+     * خلفية أمان فريدة لكل مستند (بتتولّد من رقم المستند + الرقم القومي + الرقم الجامعي، فمفيش مستندين خلفيتهم واحدة):
+     *   - شريطين ألوان متدرّجة (iris) فوق وتحت.
+     *   - وردة guilloche كبيرة في النص + 4 ورود في الأركان (موار حلقات متراكبة).
+     *   - موجات رفيعة.
+     *   - microprint حوالين الإطار: رقم المستند + اسم الطالب + الرقم القومي.
+     *   - «صورة شبح» باهتة للطالب (لو عنده صورة) — نفس خاصية الوثائق الحكومية.
+     * بتتخزّن كملف مؤقت وبتتمسح بعد الرسم. بيرجّع المسار أو null لو GD مش متاح.
+     *
+     * @param array<string,mixed> $ctx الصور الأصلية (data-URI) قبل تحويلها لمتغيّرات mPDF
      */
-    private function guillochePng(string $dir): ?string
+    private function securityBackground(string $dir, array $snap, array $ctx): ?string
     {
         if (!function_exists('imagecreatetruecolor')) {
             return null;
         }
-        $f = rtrim($dir, '/') . '/uipe_guilloche_v1.png';
-        if (is_file($f) && filesize($f) > 2000) {
-            return $f;
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
         }
+        if (!is_dir($dir) || !is_writable($dir)) {
+            return null;
+        }
+        $st = $snap['student'] ?? [];
+        $docNo = (string) ($ctx['doc_no'] ?? '');
+        $nid = (string) ($st['national_id'] ?? '');
+        $stNo = (string) ($st['number'] ?? '');
+        mt_srand(crc32($docNo . '|' . $nid . '|' . $stNo));
         $w = 1240;
         $h = 1754;
         $im = imagecreatetruecolor($w, $h);
         imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255));
-        $blue = imagecolorallocate($im, 224, 229, 246);
-        $gold = imagecolorallocate($im, 240, 230, 205);
-        $txt = imagecolorallocate($im, 234, 237, 246);
-        imagesetthickness($im, 1);
-        for ($k = 0; $k < 46; $k++) {
-            $y0 = $k * ($h / 45);
-            $amp = 14 + ($k % 5) * 6;
-            $freq = 0.012 + ($k % 4) * 0.002;
+        imageantialias($im, true);
+
+        // 1) شريط iris متدرّج فوق وتحت (ألوان فاتحة جدًا بتتبدّل أفقيًا وبتتلاشى رأسيًا)
+        $pal = [[220, 228, 250], [243, 232, 200], [214, 240, 232], [232, 222, 246], [220, 228, 250]];
+        $bands = [[0, 300, 1], [$h - 230, $h, -1]];
+        foreach ($bands as [$y0, $y1, $dirn]) {
+            $bh = $y1 - $y0;
+            for ($y = $y0; $y < $y1; $y += 2) {
+                $k = $dirn === 1 ? 1 - (($y - $y0) / $bh) : (($y - $y0) / $bh);
+                $f = max(0.0, min(1.0, $k)) * 0.75;
+                for ($x = 0; $x < $w; $x += 8) {
+                    $u = ($x / $w) * (count($pal) - 1);
+                    $i = (int) floor($u);
+                    $t = $u - $i;
+                    $a = $pal[$i];
+                    $b2 = $pal[min($i + 1, count($pal) - 1)];
+                    $rgb = [];
+                    for ($c = 0; $c < 3; $c++) {
+                        $base = $a[$c] + ($b2[$c] - $a[$c]) * $t;
+                        $rgb[$c] = (int) round(255 - (255 - $base) * $f);
+                    }
+                    imagefilledrectangle($im, $x, $y, $x + 7, $y + 1, imagecolorallocate($im, $rgb[0], $rgb[1], $rgb[2]));
+                }
+            }
+        }
+
+        // 2) موجات رفيعة (خفيفة)
+        $wave = imagecolorallocate($im, 236, 240, 251);
+        for ($k = 0; $k < 40; $k++) {
+            $y0 = $k * ($h / 39);
+            $amp = 10 + ($k % 5) * 5;
+            $freq = 0.011 + ($k % 4) * 0.0018;
             $ph = $k * 0.7;
             $px = 0;
             $py = $y0 + sin($ph) * $amp;
-            for ($x = 6; $x <= $w; $x += 6) {
+            for ($x = 8; $x <= $w; $x += 8) {
                 $y = $y0 + sin($x * $freq + $ph) * $amp + sin($x * $freq * 2.3 + $ph) * ($amp * 0.4);
-                imageline($im, (int) $px, (int) $py, $x, (int) $y, $k % 3 === 0 ? $gold : $blue);
+                imageline($im, (int) $px, (int) $py, $x, (int) $y, $wave);
                 $px = $x;
                 $py = $y;
             }
         }
-        for ($y = 10, $row = 0; $y < $h; $y += 22, $row++) {
-            for ($x = ($row % 2) * 70; $x < $w; $x += 200) {
-                imagestring($im, 1, $x, $y, 'UIPE OFFICIAL DOCUMENT', $txt);
+
+        // 3) ورود guilloche (الوسط + الأركان)
+        $lobes = 11 + (mt_rand(0, 6));
+        $this->rosette($im, $w / 2, 930, 120, 20, $lobes, 34, 7, [221, 228, 247], 0.21);
+        $this->rosette($im, $w / 2, 930, 124, 14, $lobes + 5, 22, 10, [238, 227, 196], 0.33);
+        foreach ([[120, 120], [$w - 120, 120], [120, $h - 120], [$w - 120, $h - 120]] as $ci => [$cx, $cy]) {
+            $this->rosette($im, $cx, $cy, 22, 6, 9 + $ci, 12, 4, $ci % 2 ? [226, 232, 248] : [238, 228, 200], 0.4);
+        }
+
+        // 4) microprint حوالين الإطار
+        $ttf = $this->ttfPath(false);
+        $en = trim((string) (($st['name_en'] ?? '') ?: ($st['full_name'] ?? '')));
+        $en = preg_match('/^[\x20-\x7E]+$/', $en) ? strtoupper($en) : '';
+        $unit = 'UIPE ' . $docNo . ' ' . ($en !== '' ? $en . ' ' : '') . $nid . ' - ';
+        $mc = [122, 133, 178];
+        $this->microLine($im, $unit, 70, 47, $w - 140, false, $mc, $ttf);
+        $this->microLine($im, $unit, 70, $h - 41, $w - 140, false, $mc, $ttf);
+        $this->microLine($im, $unit, 47, 70, $h - 140, true, $mc, $ttf);
+        $this->microLine($im, $unit, $w - 41, 70, $h - 140, true, $mc, $ttf);
+
+        // 5) صورة شبح للطالب
+        if (!empty($ctx['photo']['data']) && preg_match('~^data:image/[a-z+]+;base64,(.*)$~s', (string) $ctx['photo']['data'], $m)) {
+            $bin = base64_decode($m[1], true);
+            $ph = $bin ? @imagecreatefromstring($bin) : false;
+            if ($ph) {
+                $gw = 210;
+                $gh = 315;
+                $g = imagecreatetruecolor($gw, $gh);
+                imagecopyresampled($g, $ph, 0, 0, 0, 0, $gw, $gh, imagesx($ph), imagesy($ph));
+                imagefilter($g, IMG_FILTER_GRAYSCALE);
+                imagecopymerge($im, $g, 120, 1130, 0, 0, $gw, $gh, 13);
             }
         }
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
+
+        $file = rtrim($dir, '/') . '/bg_' . bin2hex(random_bytes(6)) . '.png';
+        $ok = @imagepng($im, $file, 6);
+        mt_srand();
+        if (!$ok) {
+            return null;
         }
-        return @imagepng($im, $f, 6) ? $f : null;
+        $this->tmpFiles[] = $file;
+        return $file;
     }
 
     /**
@@ -783,8 +968,10 @@ CSS;
         foreach (['full', 'safe', 'noimg', 'bare'] as $mode) {
             try {
                 $this->renderOnce($path, $snap, $lang, $docState, $ctx, $mode);
+                $this->cleanTmp();
                 return true;
             } catch (\Throwable $e) {
+                $this->cleanTmp();
                 $msg = $mode . ': ' . get_class($e) . ' — ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine();
                 $errs[] = $msg;
                 $line = '[AdminRequestDoc] mPDF failed (' . $msg . ')';
@@ -806,6 +993,7 @@ CSS;
     private function renderOnce(string $path, array $snap, string $lang, ?string $docState, array $ctx, string $mode): void
     {
         $safe = $mode !== 'full';
+        $origCtx = $ctx;
         // mPDF بيفشل (backtrack limit / ذاكرة) مع HTML فيه صور كبيرة، فبنوسّع الحدود.
         @ini_set('pcre.backtrack_limit', '10000000');
         @ini_set('pcre.recursion_limit', '1000000');
@@ -850,7 +1038,7 @@ CSS;
                 $mpdf->SetProtection(['print', 'print-highres', 'copy'], '', bin2hex(random_bytes(8)));   // يتطبع ويتنسخ منه بس ما يتعدّلش
             } catch (\Throwable $e) {
             }
-            $bg = $this->guillochePng(rtrim($tmp, '/') . '/bg');
+            $bg = $this->securityBackground(rtrim($tmp, '/') . '/bg', $snap, $origCtx);
             if ($bg) {
                 $mpdf->SetDefaultBodyCSS('background', "url('" . $bg . "')");
                 $mpdf->SetDefaultBodyCSS('background-image-resize', 6);
