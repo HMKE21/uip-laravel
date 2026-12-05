@@ -400,6 +400,18 @@ class StudentManagementService
      * على صف الطالب) بس من غير نداء الـ chat sync — مفيش تأثير ظاهر
      * للفرونت دلوقتي لأن مفيش Group Chat UI أصلًا يستهلكها.
      */
+    /** الإشعار بيتبعت بعد ما الرد يرجع للمتصفح، فالحفظ مايستناش الإشعار (قاعدة البيانات + Reverb + FCM). أي فشل مبيكسرش الحفظ. */
+    private function notifyAfterResponse(...$args): void
+    {
+        app()->terminating(function () use ($args) {
+            try {
+                $this->notifications->notify(...$args);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
+    }
+
     public function updateAffiliation(
         $id,
         $universityId,
@@ -465,6 +477,10 @@ class StudentManagementService
 
         $facultyChanged    = (int) ($student->faculty_id ?? 0) !== (int) ($faculty?->id ?? 0);
         $departmentChanged = (int) ($student->department_id ?? 0) !== (int) ($department?->id ?? 0);
+        if (!$facultyChanged && !$departmentChanged) {
+            // مفيش تغيير فعلي: مفيش كتابة ولا سجل تدقيق ولا إشعار للطالب.
+            return ['success' => true, 'message' => $locale === 'ar' ? 'تم تحديث تبعية الطالب.' : 'Student affiliation updated.'];
+        }
         $oldGroupId = $student->group_id;
         $shouldClearGroup = ($facultyChanged || $departmentChanged) && $oldGroupId !== null;
 
@@ -485,7 +501,7 @@ class StudentManagementService
             'group_id' => $student->group_id,
         ]);
 
-        $this->notifications->notify(
+        $this->notifyAfterResponse(
             $student->user_id,
             'student_affiliation_updated',
             $locale === 'ar' ? 'تم تحديث بياناتك الأكاديمية' : 'Your academic affiliation was updated',
@@ -535,6 +551,12 @@ class StudentManagementService
             'current_semester' => $student->current_semester,
         ];
 
+        if ((string) $student->student_number === (string) $studentNumber
+            && (int) ($student->academic_year ?? 0) === (int) ($academicYear ?? 0)
+            && (int) ($student->current_semester ?? 0) === (int) ($currentSemester ?? 0)) {
+            return ['success' => true, 'message' => $locale === 'ar' ? 'تم تحديث البيانات الأكاديمية.' : 'Academic details updated.'];
+        }
+
         $student->fill([
             'student_number'   => $studentNumber,
             'academic_year'    => $academicYear,
@@ -546,7 +568,7 @@ class StudentManagementService
             'student_number' => $studentNumber, 'academic_year' => $academicYear, 'current_semester' => $currentSemester,
         ]);
 
-        $this->notifications->notify(
+        $this->notifyAfterResponse(
             $student->user_id,
             'student_academic_details_updated',
             $locale === 'ar' ? 'تم تحديث بياناتك الأكاديمية' : 'Your academic details were updated',
@@ -591,6 +613,11 @@ class StudentManagementService
             'study_start_date'         => $student->study_start_date,
             'expected_graduation_date' => $student->expected_graduation_date,
         ];
+
+        $day = fn ($v) => $v ? substr((string) $v, 0, 10) : null;
+        if ($day($student->study_start_date) === $day($studyStartDate) && $day($student->expected_graduation_date) === $day($expectedGraduationDate)) {
+            return ['success' => true, 'message' => $locale === 'ar' ? 'تم تحديث تواريخ الدراسة.' : 'Study dates updated.'];
+        }
 
         $student->fill([
             'study_start_date'         => $studyStartDate,
@@ -659,6 +686,11 @@ class StudentManagementService
         if (!$changes) {
             return ['success' => false, 'message' => $locale === 'ar' ? 'مفيش حاجة اتغيرت.' : 'Nothing to update.'];
         }
+        $dirty = array_filter($changes, fn ($v, $k) => (string) $user->{$k} !== (string) $v, ARRAY_FILTER_USE_BOTH);
+        if (!$dirty) {
+            return ['success' => true, 'message' => $locale === 'ar' ? 'تم تحديث بيانات الطالب.' : "Student's profile updated."];
+        }
+        $changes = $dirty;
 
         $user->fill($changes);
         $user->save();

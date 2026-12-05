@@ -64,7 +64,7 @@ class University extends Model
         'website', 'logo_path', 'verification_status', 'verified_at', 'verified_by',
         'is_public',
         // Certificate branding (2026_10_25_100000): signature, stamp, dean signature + dean details
-        'signature_path', 'stamp_path', 'dean_signature_path',
+        'signature_path', 'stamp_path', 'seal_path', 'dean_signature_path',
         'dean_name_en', 'dean_name_ar', 'dean_title_en', 'dean_title_ar',
         // Automatic Re-verification (094)
         'verification_period_days', 'verification_expires_at',
@@ -83,6 +83,7 @@ class University extends Model
     public const BRANDING_KINDS = [
         'signature'      => 'signature_path',
         'stamp'          => 'stamp_path',
+        'seal'           => 'seal_path',
         'dean_signature' => 'dean_signature_path',
     ];
 
