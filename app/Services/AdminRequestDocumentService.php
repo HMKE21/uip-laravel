@@ -41,6 +41,9 @@ class AdminRequestDocumentService
     private const MILITARY = ['completed' => ['أدّى الخدمة العسكرية', 'Completed'], 'exempted' => ['معفى', 'Exempted'], 'postponed' => ['مؤجل', 'Postponed'], 'not_required' => ['غير مطلوب', 'Not required']];
     private const GROUPS = ['p' => ['البيانات الشخصية', 'Personal data'], 'a' => ['البيانات الأكاديمية', 'Academic data']];
 
+    /** سبب فشل آخر محاولة رسم (للتشخيص) — بيتملي لما render() ترجّع false. */
+    public ?string $lastRenderError = null;
+
     private function esc($v): string
     {
         return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -481,12 +484,12 @@ CSS;
     }
 
     /** ختم افتراضي (لو الجامعة مرفعتش ختم) — حلقات مزدوجة باسم الجامعة والتاريخ. */
-    private function fallbackSeal(array $snap, string $lang): string
+    private function fallbackSeal(array $snap, string $lang, bool $plain = false): string
     {
         $u = $snap['university'];
         $one = $lang === 'en' ? 'en' : 'ar';
         $name = (string) ($this->pick($u, 'name', $one) ?? '');
-        $bg = $this->sealPng();
+        $bg = $plain ? null : $this->sealPng();
         $style = 'width:34mm;height:34mm;padding:7.5mm 6.5mm;' . ($bg
             ? 'background-image:url(' . $bg . ');background-repeat:no-repeat;background-position:center;background-image-resize:6;'
             : 'border:0.7mm double ' . self::NAVY . ';');
@@ -520,7 +523,7 @@ CSS;
 
         return '<table class="sig" width="100%" cellspacing="0" cellpadding="0" style="margin-top:6mm"><tr>'
             . '<td width="34%">' . $sig($ctx['signature'] ?? null, 15) . '<div class="line"><b>' . $this->esc($issName ?: '—') . '</b><br>' . $this->esc($roleTxt) . '</div></td>'
-            . '<td width="32%" align="center">' . (!empty($ctx['stamp']) ? '<img src="' . $ctx['stamp']['data'] . '" style="width:34mm;height:34mm">' : $this->fallbackSeal($snap, $lang)) . '</td>'
+            . '<td width="32%" align="center">' . (!empty($ctx['stamp']) ? '<img src="' . $ctx['stamp']['data'] . '" style="width:34mm;height:34mm">' : $this->fallbackSeal($snap, $lang, !empty($ctx['bare']))) . '</td>'
             . '<td width="34%">' . $sig($ctx['dean_signature'] ?? null, 15) . '<div class="line"><b>' . $this->esc($deanName ?: '—') . '</b><br>' . $this->esc($deanTitle ?: ($both ? 'رئيس الجامعة / University President' : ($one === 'ar' ? 'رئيس الجامعة' : 'University President'))) . '</div></td>'
             . '</tr></table>';
     }
@@ -544,7 +547,7 @@ CSS;
         $until = !empty($ctx['valid_until']) ? $this->d((string) $ctx['valid_until']) : $this->t($lang, 'بدون انتهاء', 'No expiry');
         $micro = str_repeat('UIPE · ' . $ctx['doc_no'] . ' · ' . ($ctx['student_no'] ?? '') . ' · ', 4);
         return '<table class="qr" width="100%" cellspacing="0" cellpadding="0" style="margin-top:5mm"><tr>'
-            . '<td width="24%" align="center"><barcode code="' . $this->esc($ctx['verify_url']) . '" type="QR" class="barcode" size="0.95" error="M" disableborder="1" /></td>'
+            . '<td width="24%" align="center">' . (empty($ctx['bare']) ? '<barcode code="' . $this->esc($ctx['verify_url']) . '" type="QR" class="barcode" size="0.95" error="M" disableborder="1" />' : '') . '</td>'
             . '<td width="76%"><table class="verify" width="100%" cellspacing="0" cellpadding="0"><tr><td dir="' . ($lang === 'en' ? 'ltr' : 'rtl') . '">'
             . '<b>' . $this->esc($this->t($lang, 'للتحقق من صحة هذا المستند', 'Verify this document')) . '</b><br>'
             . $this->esc($this->t($lang, 'امسح رمز QR أو افتح الرابط وأدخل رقم المستند:', 'Scan the QR code or open the link and enter the document number:')) . '<br>'
@@ -677,6 +680,9 @@ CSS;
         }
         $rows[] = [$ar ? 'رقم المستند' : 'Document no.', $r->document_no];
         $rows[] = [$ar ? 'رابط التحقق' : 'Verify at', $verifyUrl];
+        if ($this->lastRenderError) {
+            $rows[] = [$ar ? 'سبب النسخة المبسطة (تشخيص مؤقت)' : 'Simplified copy reason (temporary)', $this->lastRenderError];
+        }
         PdfWriter::writeTable($path, AdminRequestService::DEFAULTS[$r->type][$ar ? 'ar' : 'en'] ?? (string) $r->type, [$ar ? 'البند' : 'Item', $ar ? 'القيمة' : 'Value'], $rows, $ar);
         return $path;
     }
@@ -736,31 +742,47 @@ CSS;
     public function render(string $path, array $snap, string $lang, ?string $docState, array $ctx): bool
     {
         if (!class_exists(\Mpdf\Mpdf::class)) {
+            $this->lastRenderError = 'mPDF library is not installed (class Mpdf\\Mpdf not found)';
             return false;
         }
-        foreach (['full', 'safe'] as $mode) {
+        $this->lastRenderError = null;
+        $errs = [];
+        // 4 محاولات من الأكمل للأبسط: كاملة ← من غير حماية/خلفية/علامة بالشعار ← من غير صور ← من غير إطار وQR. المستند الرسمي مايتحوّلش للجدول البسيط إلا لو الأربعة فشلوا.
+        foreach (['full', 'safe', 'noimg', 'bare'] as $mode) {
             try {
-                $this->renderOnce($path, $snap, $lang, $docState, $ctx, $mode === 'safe');
+                $this->renderOnce($path, $snap, $lang, $docState, $ctx, $mode);
                 return true;
             } catch (\Throwable $e) {
-                $msg = '[AdminRequestDoc] mPDF ' . $mode . ' failed: ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine();
+                $msg = $mode . ': ' . get_class($e) . ' — ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine();
+                $errs[] = $msg;
+                $line = '[AdminRequestDoc] mPDF failed (' . $msg . ')';
+                @error_log($line);
                 if (class_exists(\Illuminate\Support\Facades\Log::class)) {
                     try {
-                        \Illuminate\Support\Facades\Log::error($msg);
+                        \Illuminate\Support\Facades\Log::error($line);
                     } catch (\Throwable $e2) {
-                        @error_log($msg);
                     }
-                } else {
-                    @error_log($msg);
                 }
             }
         }
+        $clean = preg_replace('~(?:[A-Za-z]:)?[/\\\\][^\s:]*[/\\\\]~', '', implode(' | ', $errs)) ?? '';
+        $this->lastRenderError = mb_substr($clean, 0, 420);
         return false;
     }
 
     /** @throws \Throwable */
-    private function renderOnce(string $path, array $snap, string $lang, ?string $docState, array $ctx, bool $safe): void
+    private function renderOnce(string $path, array $snap, string $lang, ?string $docState, array $ctx, string $mode): void
     {
+        $safe = $mode !== 'full';
+        // mPDF بيفشل (backtrack limit / ذاكرة) مع HTML فيه صور كبيرة، فبنوسّع الحدود.
+        @ini_set('pcre.backtrack_limit', '10000000');
+        @ini_set('pcre.recursion_limit', '1000000');
+        $lim = trim((string) ini_get('memory_limit'));
+        $bytes = (int) $lim * (['g' => 1073741824, 'm' => 1048576, 'k' => 1024][strtolower(substr($lim, -1))] ?? 1);
+        if ($lim !== '-1' && $bytes < 402653184) {
+            @ini_set('memory_limit', '512M');
+        }
+        @set_time_limit(120);
         $tmp = $ctx['tmp_dir'] ?? (function_exists('storage_path') ? storage_path('app/mpdf') : sys_get_temp_dir() . '/mpdf');
         if (!is_dir($tmp)) {
             @mkdir($tmp, 0775, true);
@@ -770,6 +792,21 @@ CSS;
             'default_font' => 'dejavusans', 'default_font_size' => 10, 'autoScriptToLang' => true, 'autoLangToFont' => true,
             'tempDir' => is_dir($tmp) ? $tmp : sys_get_temp_dir(),
         ]);
+        // الصور بتتسجّل كمتغيّرات (var:) بدل data-URI جوه الـ HTML، عشان الـ HTML يفضل صغير ومايفشلش الـ regex بتاع mPDF.
+        foreach (['logo', 'faculty_logo', 'signature', 'stamp', 'dean_signature', 'photo'] as $k) {
+            if ($mode === 'noimg' || $mode === 'bare') {
+                $ctx[$k] = null;
+                continue;
+            }
+            if (!empty($ctx[$k]['data']) && preg_match('~^data:image/[a-z+]+;base64,(.*)$~s', (string) $ctx[$k]['data'], $m)) {
+                $bin = base64_decode($m[1], true);
+                if ($bin !== false && $bin !== '') {
+                    $mpdf->imageVars['uipe_' . $k] = $bin;
+                    $ctx[$k]['data'] = 'var:uipe_' . $k;
+                }
+            }
+        }
+        $ctx['bare'] = $mode === 'bare';
         $type = (string) ($snap['request']['type'] ?? '');
         $mpdf->SetTitle((string) $ctx['doc_no']);
         $mpdf->SetAuthor((string) ($ctx['author'] ?? ''));
@@ -802,7 +839,7 @@ CSS;
             $mpdf->showWatermarkImage = true;
         }
 
-        $mpdf->SetHTMLFooter($this->frame() . '<table width="100%" style="font-size:7pt;color:#667"><tr><td dir="ltr">' . $this->esc($ctx['doc_no']) . '</td><td align="center">UIPE · ' . $this->esc($this->t($lang === 'both' ? 'ar' : $lang, 'مستند إلكتروني رسمي', 'Official electronic document')) . '</td><td align="right" dir="ltr">{PAGENO} / {nbpg}</td></tr></table>');
+        $mpdf->SetHTMLFooter(($mode === 'bare' ? '' : $this->frame()) . '<table width="100%" style="font-size:7pt;color:#667"><tr><td dir="ltr">' . $this->esc($ctx['doc_no']) . '</td><td align="center">UIPE · ' . $this->esc($this->t($lang === 'both' ? 'ar' : $lang, 'مستند إلكتروني رسمي', 'Official electronic document')) . '</td><td align="right" dir="ltr">{PAGENO} / {nbpg}</td></tr></table>');
         $mpdf->WriteHTML('<style>' . $this->css() . '</style>', \Mpdf\HTMLParserMode::HEADER_CSS);
         $copies = max(1, (int) ($ctx['copies'] ?? 1));
         for ($i = 1; $i <= $copies; $i++) {
