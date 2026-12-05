@@ -53,6 +53,7 @@ Schedule::command('notifications:send-emails')->everyMinute()->withoutOverlappin
 // runInBackground: الأمر بيفضل شغّال ~52 ثانية (بيكرر الفحص جواه) — من غير الخلفية كان بيحجز كل الأوامر اللي بعده في نفس الدورة (mail:process وغيره).
 Schedule::command('sfu:health')->everyMinute()->withoutOverlapping(2)->runInBackground();
 Schedule::command('projects:send-deadline-reminders')->hourly()->withoutOverlapping();
+Schedule::command('admin-requests:maintain')->everyTenMinutes()->withoutOverlapping();
 
 // Keep the disposable-email blocklist fresh (new temp-mail domains appear all the time).
 Schedule::command('mail:update-disposable-domains')->weekly()->withoutOverlapping();

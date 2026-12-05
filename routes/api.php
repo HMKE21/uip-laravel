@@ -1719,11 +1719,16 @@ Route::prefix('v1')->group(function () {
     // الطلبات الإدارية (شهادة قيد / بيان درجات / إفادة): طالب ← كلية ← جامعة، وبعد الاعتماد يتحمّل المستند PDF.
     Route::prefix('admin-requests')->middleware(['uip.auth', 'uip.staff_alias'])->group(function () {
         Route::get('/', [AdminRequestApiController::class, 'index']);
+        Route::get('/catalog', [AdminRequestApiController::class, 'catalog']);
+        Route::get('/stats', [AdminRequestApiController::class, 'stats']);
+        Route::put('/types/{key}', [AdminRequestApiController::class, 'saveType'])->where('key', '[a-z_]+')->middleware('throttle:60,1');
         Route::post('/', [AdminRequestApiController::class, 'store'])->middleware('throttle:20,1');
         Route::post('/{id}/cancel', [AdminRequestApiController::class, 'cancel'])->where('id', '[0-9]+');
         Route::post('/{id}/approve', [AdminRequestApiController::class, 'approve'])->where('id', '[0-9]+')->middleware('throttle:60,1');
         Route::post('/{id}/reject', [AdminRequestApiController::class, 'reject'])->where('id', '[0-9]+')->middleware('throttle:60,1');
         Route::get('/{id}/document', [AdminRequestApiController::class, 'document'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::post('/{id}/revoke', [AdminRequestApiController::class, 'revoke'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::post('/{id}/refund', [AdminRequestApiController::class, 'refund'])->where('id', '[0-9]+')->middleware('throttle:60,1');
     });
 
     // التسجيل الأكاديمي: فترات التسجيل + سياسة الساعات/المتطلبات/التعارض + حالة الطالب والكتالوج.
@@ -2767,6 +2772,8 @@ Route::prefix('v1')->group(function () {
         // تحقق من كارت الهوية عن طريق الـ QR المطبوع عليه — بيانات محدودة (اسم/كلية/صلاحية) من غير صورة أو إيميل.
         // تحقق يدوي برقم الكارت (IDC-…) أو الكود — throttle أضيق عشان محدش يخمّن أرقام متسلسلة.
         Route::get('/id-card', [IdCardApiController::class, 'verifyManual'])->middleware('throttle:12,1');
+        Route::get('/admin-document', [AdminRequestApiController::class, 'verify'])->middleware('throttle:12,1');
+        Route::get('/admin-document/{token}', [AdminRequestApiController::class, 'verify'])->where('token', '[0-9a-f]{32}')->middleware('throttle:60,1');
         Route::get('/id-card/{token}', [IdCardApiController::class, 'verify'])->where('token', '[0-9a-f]{32}')->middleware('throttle:60,1');
         // رابط مشاركة ملف/مجلد من "جهازي" — من غير تسجيل دخول؛ الصلاحية = معرفة الـ token (راجع DriveShareService).
         Route::prefix('drive-share/{token}')->where(['token' => '[A-Za-z0-9]{8,64}'])->middleware('throttle:120,1')->group(function () {

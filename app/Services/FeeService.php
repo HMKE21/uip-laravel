@@ -93,6 +93,19 @@ class FeeService
         $status = $paid <= 0 ? 'unpaid' : ($paid >= $total ? 'paid' : 'partial');
         DB::table('student_fees')->where('id', $studentFeeId)->update(['paid_amount' => $this->money($paid), 'status' => $status, 'updated_at' => now()]);
         $this->pricing->refreshDue($studentFeeId);   // مستحق بأقساط: الموعد بيتحرّك للقسط الجاي بعد سداد اللي قبله
+        if ($status === 'paid') {
+            $this->notifyAdminRequests($studentFeeId);   // مطالبة طلب إداري اتسدّدت → الطلب يدخل المراجعة فورًا
+        }
+    }
+
+    /** لو المستحق ده مطالبة طلب إداري: يحرّك الطلب بعد السداد/الإعفاء. مبيكسرش السداد لو فشل. */
+    private function notifyAdminRequests(int $studentFeeId): void
+    {
+        try {
+            app(AdminRequestService::class)->onFeePaid($studentFeeId);
+        } catch (\Throwable $e) {
+            @error_log('[Fees] admin-request hook failed: ' . $e->getMessage());
+        }
     }
 
     /** سطور تفصيل المبلغ مترجمة. @param array<int,int> $ids @return array<int,array> fee_id => lines */
@@ -994,6 +1007,7 @@ class FeeService
                 DB::table('fee_payments')->where('student_fee_id', $f->id)->where('status', 'pending')->update(['status' => 'rejected', 'decision_note' => 'waived', 'decided_at' => now(), 'updated_at' => now()]);
             }
         });
+        $this->notifyAdminRequests((int) $feeId);
         return ['success' => true, 'message' => $this->ar($l) ? 'تم الإعفاء.' : 'Fee waived.'];
     }
 
@@ -1099,6 +1113,26 @@ class FeeService
             $this->uploader->delete((string) $row->proof_path);
         }
         return $n ? ['success' => true, 'message' => $this->ar($l) ? 'تم سحب الإخطار.' : 'Notice withdrawn.'] : $this->fail($l, 'الإخطار غير موجود أو تم البتّ فيه.', 'Notice not found or already handled.', 404);
+    }
+
+    // ---------------------------------------------------------------- claim view (للطلبات الإدارية)
+
+    /**
+     * مطالبة واحدة بتفاصيلها + طرق الدفع المتاحة + كل دفعاتها. من غير فحص صلاحيات — الكالر (AdminRequestService) هو المسؤول عن النطاق.
+     * @return array{fee:array,methods:array,payments:array}|null
+     */
+    public function claimView(int $feeId, string $l): ?array
+    {
+        $r = DB::table('student_fees as f')->join('fee_items as i', 'i.id', '=', 'f.fee_item_id')->where('f.id', $feeId)->first(self::FEE_COLS);
+        if (!$r) {
+            return null;
+        }
+        $lines = $this->linesMap([(int) $r->id], $l);
+        return [
+            'fee' => $this->presentFee($r, $l, $lines[(int) $r->id] ?? null),
+            'methods' => $this->methodsForItem($r),
+            'payments' => DB::table('fee_payments')->where('student_fee_id', $feeId)->orderByDesc('id')->get()->map(fn ($p) => $this->presentPayment($p))->values()->all(),
+        ];
     }
 
     // ---------------------------------------------------------------- receipt

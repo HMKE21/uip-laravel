@@ -13,7 +13,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * /api/v1/admin-requests — الطلبات الإدارية (شهادة قيد / بيان درجات / إفادة): الطالب ← الكلية ← الجامعة.
+ * /api/v1/admin-requests — الطلبات الإدارية (إثبات قيد / بيان درجات / إفادة / إفادة تجنيد / حسن سير وسلوك / إخلاء طرف).
+ * الدورة: طلب ← مطالبة دفع (نظام المصاريف) ← مراجعة الكلية/الجامعة ← إصدار مستند PDF رسمي بـ QR للتحقق.
+ * + /api/v1/public/admin-document[/{token}] — تحقق عام من أي مستند صادر (من غير تسجيل دخول).
  */
 class AdminRequestApiController extends Controller
 {
@@ -60,8 +62,8 @@ class AdminRequestApiController extends Controller
     private function respond(array $res, int $okStatus = 200)
     {
         if ($res['success']) {
-            $data = array_diff_key($res, array_flip(['success', 'message', 'code']));
-            return $this->apiSuccess($data['data'] ?? ($data ?: null), $res['message'] ?? 'OK', $okStatus);
+            $data = array_key_exists('data', $res) ? $res['data'] : null;
+            return $this->apiSuccess($data, $res['message'] ?? 'OK', $okStatus, isset($res['meta']) ? (array) $res['meta'] : null);
         }
         return $this->apiError($res['message'] ?? 'Error', null, $res['code'] ?? 422);
     }
@@ -74,7 +76,41 @@ class AdminRequestApiController extends Controller
     public function index(Request $request)
     {
         $scope = $this->scope($request);
-        return $scope ? $this->respond($this->requests->list($scope, $request->only(['status', 'type']), $this->locale($request))) : $this->denied();
+        return $scope ? $this->respond($this->requests->list($scope, $request->only(['status', 'type', 'q', 'queue', 'id']), $this->locale($request))) : $this->denied();
+    }
+
+    public function catalog(Request $request)
+    {
+        $scope = $this->scope($request);
+        return $scope ? $this->respond($this->requests->catalog($scope, $this->locale($request))) : $this->denied();
+    }
+
+    public function saveType(Request $request, string $key)
+    {
+        $scope = $this->scope($request);
+        if (!$scope) {
+            return $this->denied();
+        }
+        $v = Validator::make($request->all(), [
+            'enabled' => 'sometimes|boolean',
+            'price' => 'sometimes|numeric|min:0|max:100000',
+            'approval' => 'sometimes|in:faculty,university,faculty_university',
+            'validity_days' => 'sometimes|nullable|integer|min:1|max:3650',
+            'processing_days' => 'sometimes|integer|min:1|max:60',
+            'payment_days' => 'sometimes|integer|min:1|max:30',
+            'max_copies' => 'sometimes|integer|min:1|max:10',
+            'requires_purpose' => 'sometimes|boolean',
+        ]);
+        if ($v->fails()) {
+            return $this->apiError($v->errors()->first(), $v->errors()->toArray(), 422);
+        }
+        return $this->respond($this->requests->saveType($scope, $key, $request->only(['enabled', 'price', 'approval', 'validity_days', 'processing_days', 'payment_days', 'max_copies', 'requires_purpose']), $this->locale($request)));
+    }
+
+    public function stats(Request $request)
+    {
+        $scope = $this->scope($request);
+        return $scope ? $this->respond($this->requests->stats($scope, $this->locale($request))) : $this->denied();
     }
 
     public function store(Request $request)
@@ -84,14 +120,19 @@ class AdminRequestApiController extends Controller
             return $this->denied();
         }
         $v = Validator::make($request->all(), [
-            'type' => 'required|in:enrollment_certificate,transcript,statement',
+            'type' => 'required|in:enrollment_certificate,transcript,statement,military_deferment,good_conduct,clearance',
             'purpose' => 'nullable|string|max:200',
             'message' => 'nullable|string|max:2000',
+            'copies' => 'nullable|integer|min:1|max:10',
+            'doc_lang' => 'nullable|in:ar,en,both',
         ]);
         if ($v->fails()) {
             return $this->apiError($v->errors()->first(), $v->errors()->toArray(), 422);
         }
-        return $this->respond($this->requests->create($scope, (string) $request->input('type'), $request->input('purpose'), $request->input('message'), $this->locale($request)), 201);
+        return $this->respond($this->requests->create(
+            $scope, (string) $request->input('type'), $request->input('purpose'), $request->input('message'),
+            (int) ($request->input('copies') ?: 1), $request->input('doc_lang'), $this->locale($request)
+        ), 201);
     }
 
     public function cancel(Request $request, $id)
@@ -112,16 +153,35 @@ class AdminRequestApiController extends Controller
         return $scope ? $this->respond($this->requests->reject($scope, $id, $request->input('note'), $this->locale($request))) : $this->denied();
     }
 
+    public function revoke(Request $request, $id)
+    {
+        $scope = $this->scope($request);
+        return $scope ? $this->respond($this->requests->revoke($scope, $id, $request->input('reason'), $this->locale($request))) : $this->denied();
+    }
+
+    public function refund(Request $request, $id)
+    {
+        $scope = $this->scope($request);
+        return $scope ? $this->respond($this->requests->markRefunded($scope, $id, $request->input('note'), $this->locale($request))) : $this->denied();
+    }
+
     public function document(Request $request, $id)
     {
         $scope = $this->scope($request);
         if (!$scope) {
             return $this->denied();
         }
-        $res = $this->requests->document($scope, $id, $this->locale($request));
+        $res = $this->requests->document($scope, $id, $this->locale($request), $request->input('lang'));
         if (!$res['success']) {
             return $this->respond($res);
         }
         return \App\Support\SafeFile::download((string) $res['data']['path'], basename((string) $res['data']['filename']), ['Content-Type' => 'application/pdf'], true);
+    }
+
+    /** GET /api/v1/public/admin-document/{token} أو ?code=DOC-EC-2028-000012 (من غير تسجيل دخول). */
+    public function verify(Request $request, ?string $token = null)
+    {
+        $res = $this->requests->publicVerify($token, $request->input('code'), $this->locale($request));
+        return $this->respond($res);
     }
 }
