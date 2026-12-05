@@ -145,19 +145,52 @@ class AdminRequestDocumentService
 
     // ================================================================ images
 
-    /** @return array{data:string,file:string}|null */
+    /**
+     * صورة كـ data-URI. المسار بيتحل بـ FileUploadService::absolutePath (الملفات الخاصة زي صور الطلبة + الاسترجاع من S3 لو الديسك اتمسح).
+     * webp / gif بيتحوّلوا PNG والصور الكبيرة بتتصغّر (GD) عشان mPDF.
+     *
+     * @return array{data:string,file:?string}|null
+     */
     private function image(?string $path): ?array
     {
         $rel = $path ? SafePath::clean((string) $path) : null;
         if (!$rel) {
             return null;
         }
-        $full = FileUploadService::diskDir(dirname($rel)) . '/' . basename($rel);
+        $full = FileUploadService::absolutePath($rel);
         $ext = strtolower(pathinfo($full, PATHINFO_EXTENSION));
-        if (!is_file($full) || filesize($full) > 2 * 1024 * 1024 || !in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true)) {
+        if (!is_file($full) || filesize($full) > 8 * 1024 * 1024 || !in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true)) {
             return null;
         }
-        return ['data' => 'data:image/' . ($ext === 'jpg' ? 'jpeg' : $ext) . ';base64,' . base64_encode((string) file_get_contents($full)), 'file' => $full];
+        $bin = (string) file_get_contents($full);
+        $mime = 'image/' . ($ext === 'jpg' ? 'jpeg' : $ext);
+        $file = $full;
+        $needsGd = in_array($ext, ['webp', 'gif'], true) || strlen($bin) > 1536 * 1024;
+        if ($needsGd && function_exists('imagecreatefromstring')) {
+            $im = @imagecreatefromstring($bin);
+            if ($im) {
+                $w = imagesx($im);
+                $h = imagesy($im);
+                $k = min(1, 1200 / max($w, $h));
+                if ($k < 1) {
+                    $re = imagescale($im, max(1, (int) round($w * $k)), max(1, (int) round($h * $k)));
+                    if ($re) {
+                        $im = $re;
+                    }
+                }
+                imagealphablending($im, false);
+                imagesavealpha($im, true);
+                ob_start();
+                imagepng($im);
+                $out = (string) ob_get_clean();
+                if ($out !== '') {
+                    $bin = $out;
+                    $mime = 'image/png';
+                    $file = null;   // مفيش ملف أصلي مطابق للنسخة المحوّلة
+                }
+            }
+        }
+        return ['data' => 'data:' . $mime . ';base64,' . base64_encode($bin), 'file' => $file];
     }
 
     // ================================================================ text pieces
@@ -375,7 +408,7 @@ body { font-family: dejavusans; font-size: 10pt; color: #1b1f2a; }
 .refs td { font-size: 8.5pt; color: #4a5168; padding: 1.2mm 0; border-bottom: 0.2mm solid #e4e7f0; }
 .alert { border: 0.5mm solid #b42318; background-color: #fef3f2; color: #b42318; text-align: center; font-weight: bold; margin-bottom: 3mm; }
 .alert td { padding: 2mm; text-align: center; }
-.body { font-size: 10.5pt; line-height: 1.7; margin: 3mm 0 2mm 0; }
+.body { font-size: 10pt; line-height: 1.6; margin: 2mm 0 1mm 0; }
 .body p { margin: 0 0 2mm 0; }
 .kv { border: 0.25mm solid #cfd4e2; margin: 2mm 0 3mm 0; }
 .kv td { padding: 1.1mm 3mm; border-bottom: 0.2mm solid #e4e7f0; font-size: 9.5pt; }
@@ -415,7 +448,7 @@ CSS;
     {
         $u = $snap['university'];
         $fac = $snap['student'];
-        $img = fn (?array $i) => $i ? '<img src="' . $i['data'] . '" style="width:24mm;height:24mm">' : '';
+        $img = fn (?array $i) => $i ? '<img src="' . $i['data'] . '" style="width:20mm;height:20mm">' : '';
         $uniLogo = $img($ctx['logo'] ?? null);
         $facLogo = $img($ctx['faculty_logo'] ?? null);
         [$left, $right] = $lang === 'en' ? [$uniLogo, $facLogo] : [$facLogo, $uniLogo];
@@ -490,10 +523,10 @@ CSS;
         $one = $lang === 'en' ? 'en' : 'ar';
         $name = (string) ($this->pick($u, 'name', $one) ?? '');
         $bg = $plain ? null : $this->sealPng();
-        $style = 'width:34mm;height:34mm;padding:7.5mm 6.5mm;' . ($bg
+        $style = 'width:30mm;height:30mm;padding:6mm 5mm;' . ($bg
             ? 'background-image:url(' . $bg . ');background-repeat:no-repeat;background-position:center;background-image-resize:6;'
             : 'border:0.7mm double ' . self::NAVY . ';');
-        return '<table align="center" cellspacing="0" cellpadding="0" style="width:34mm;height:34mm"><tr><td align="center" valign="middle" dir="' . ($one === 'ar' ? 'rtl' : 'ltr') . '" style="' . $style . 'color:' . self::NAVY . ';font-weight:bold">'
+        return '<table align="center" cellspacing="0" cellpadding="0" style="width:30mm;height:30mm"><tr><td align="center" valign="middle" dir="' . ($one === 'ar' ? 'rtl' : 'ltr') . '" style="' . $style . 'color:' . self::NAVY . ';font-weight:bold">'
             . '<span style="font-size:5pt">' . $this->esc($lang === 'both' ? 'OFFICIAL SEAL · الختم الرسمي' : ($one === 'ar' ? 'الختم الرسمي' : 'OFFICIAL SEAL')) . '</span><br>'
             . '<span style="font-size:7pt">' . $this->esc(mb_substr($name, 0, 48)) . '</span><br>'
             . '<span style="font-size:5pt;color:' . self::GOLD . '">' . $this->esc($this->d($snap['issued_on'] ?? null)) . '</span></td></tr></table>';
@@ -521,10 +554,10 @@ CSS;
             : ($both ? 'اعتماد الجامعة / University registrar' : ($one === 'ar' ? 'اعتماد الجامعة' : 'University registrar'));
         $sig = fn (?array $img, int $h) => $img ? '<img src="' . $img['data'] . '" style="height:' . $h . 'mm">' : '<div style="height:' . $h . 'mm"></div>';
 
-        return '<table class="sig" width="100%" cellspacing="0" cellpadding="0" style="margin-top:6mm"><tr>'
-            . '<td width="34%">' . $sig($ctx['signature'] ?? null, 15) . '<div class="line"><b>' . $this->esc($issName ?: '—') . '</b><br>' . $this->esc($roleTxt) . '</div></td>'
-            . '<td width="32%" align="center">' . (!empty($ctx['stamp']) ? '<img src="' . $ctx['stamp']['data'] . '" style="width:34mm;height:34mm">' : $this->fallbackSeal($snap, $lang, !empty($ctx['bare']))) . '</td>'
-            . '<td width="34%">' . $sig($ctx['dean_signature'] ?? null, 15) . '<div class="line"><b>' . $this->esc($deanName ?: '—') . '</b><br>' . $this->esc($deanTitle ?: ($both ? 'رئيس الجامعة / University President' : ($one === 'ar' ? 'رئيس الجامعة' : 'University President'))) . '</div></td>'
+        return '<table class="sig" width="100%" cellspacing="0" cellpadding="0" style="margin-top:3mm"><tr>'
+            . '<td width="34%">' . $sig($ctx['signature'] ?? null, 12) . '<div class="line"><b>' . $this->esc($issName ?: '—') . '</b><br>' . $this->esc($roleTxt) . '</div></td>'
+            . '<td width="32%" align="center">' . (!empty($ctx['stamp']) ? '<img src="' . $ctx['stamp']['data'] . '" style="width:28mm;height:28mm">' : $this->fallbackSeal($snap, $lang, !empty($ctx['bare']))) . '</td>'
+            . '<td width="34%">' . $sig($ctx['dean_signature'] ?? null, 12) . '<div class="line"><b>' . $this->esc($deanName ?: '—') . '</b><br>' . $this->esc($deanTitle ?: ($both ? 'رئيس الجامعة / University President' : ($one === 'ar' ? 'رئيس الجامعة' : 'University President'))) . '</div></td>'
             . '</tr></table>';
     }
 
@@ -535,18 +568,17 @@ CSS;
             return '';
         }
         $dir = $lang === 'en' ? 'ltr' : 'rtl';
-        $box = '<td width="46mm" align="center" valign="middle" class="photoempty" style="height:30mm;font-size:8.5pt">'
+        $box = '<td width="46mm" align="center" valign="middle" class="photoempty" style="height:22mm;font-size:8.5pt">'
             . $this->esc($this->t($lang === 'both' ? 'both' : $lang, 'مكان الختم الفعلي', 'Place for the official wet stamp')) . '</td>';
         $note = '<td valign="middle" dir="' . $dir . '" style="font-size:8.5pt;color:#4a5168;padding:0 4mm">'
             . $this->esc($this->t($lang, 'يُختم هذا المستند بالختم الفعلي للكلية / الجامعة عندما تشترط الجهة المستلمة ذلك.', 'This document is stamped with the official wet stamp of the faculty / university when the receiving party requires it.')) . '</td>';
-        return '<table class="wet" width="100%" cellspacing="0" cellpadding="0" style="margin-top:4mm"><tr>' . ($lang === 'en' ? $box . $note : $note . $box) . '</tr></table>';
+        return '<table class="wet" width="100%" cellspacing="0" cellpadding="0" style="margin-top:2mm"><tr>' . ($lang === 'en' ? $box . $note : $note . $box) . '</tr></table>';
     }
 
     private function securityBlock(array $ctx, string $lang): string
     {
         $until = !empty($ctx['valid_until']) ? $this->d((string) $ctx['valid_until']) : $this->t($lang, 'بدون انتهاء', 'No expiry');
-        $micro = str_repeat('UIPE · ' . $ctx['doc_no'] . ' · ' . ($ctx['student_no'] ?? '') . ' · ', 4);
-        return '<table class="qr" width="100%" cellspacing="0" cellpadding="0" style="margin-top:5mm"><tr>'
+        return '<table class="qr" width="100%" cellspacing="0" cellpadding="0" style="margin-top:3mm"><tr>'
             . '<td width="24%" align="center">' . (empty($ctx['bare']) ? '<barcode code="' . $this->esc($ctx['verify_url']) . '" type="QR" class="barcode" size="0.95" error="M" disableborder="1" />' : '') . '</td>'
             . '<td width="76%"><table class="verify" width="100%" cellspacing="0" cellpadding="0"><tr><td dir="' . ($lang === 'en' ? 'ltr' : 'rtl') . '">'
             . '<b>' . $this->esc($this->t($lang, 'للتحقق من صحة هذا المستند', 'Verify this document')) . '</b><br>'
@@ -558,7 +590,7 @@ CSS;
             . '<div class="note" dir="' . ($lang === 'en' ? 'ltr' : 'rtl') . '">' . $this->esc($this->t($lang,
                 'صدر هذا المستند إلكترونيًا ويُعتدّ به عند التحقق من صحته عبر رمز QR أو رقم المستند، ولا يُعتدّ بأي نسخة مُعدَّلة.',
                 'This document was issued electronically and is valid when verified through its QR code or document number. Altered copies are void.')) . '</div>'
-            . '<div class="micro" style="margin-top:2mm">' . $this->esc($micro) . '</div>';
+            ;
     }
 
     /** صندوق صورة الطالب 4×6 (بيظهر جنب جدول البيانات) — لو مفيش صورة بيظهر مربع فاضي بدل ما يختفي. */
@@ -788,7 +820,7 @@ CSS;
             @mkdir($tmp, 0775, true);
         }
         $mpdf = new \Mpdf\Mpdf([
-            'mode' => 'utf-8', 'format' => 'A4', 'margin_left' => 16, 'margin_right' => 16, 'margin_top' => 13, 'margin_bottom' => 20, 'margin_footer' => 9,
+            'mode' => 'utf-8', 'format' => 'A4', 'margin_left' => 16, 'margin_right' => 16, 'margin_top' => 11, 'margin_bottom' => 17, 'margin_footer' => 8,
             'default_font' => 'dejavusans', 'default_font_size' => 10, 'autoScriptToLang' => true, 'autoLangToFont' => true,
             'tempDir' => is_dir($tmp) ? $tmp : sys_get_temp_dir(),
         ]);
@@ -834,7 +866,7 @@ CSS;
             $mpdf->SetWatermarkText('UIPE · ' . $ctx['doc_no'], 0.05);
         }
         $mpdf->showWatermarkText = true;
-        if (!$safe && !$docState && !empty($ctx['logo']['file'])) {
+        if (!$safe && !$docState && !empty($ctx['logo']['file']) && preg_match('/\.(png|jpe?g)$/i', (string) $ctx['logo']['file'])) {
             $mpdf->SetWatermarkImage($ctx['logo']['file'], 0.07, [105, 105], 'P');
             $mpdf->showWatermarkImage = true;
         }
