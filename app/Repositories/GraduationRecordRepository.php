@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Models\GraduationRecord;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * منقولة من app/Repositories/GraduationRecordRepository.php القديمة —
@@ -33,18 +34,43 @@ class GraduationRecordRepository
             ->join('students as s', 's.id', '=', 'gr.student_id')
             ->join('users as u', 'u.id', '=', 's.user_id')
             ->join('universities as uni', 'uni.id', '=', 'gr.university_id')
+            ->leftJoin('faculties as f', 'f.id', '=', 's.faculty_id')
             ->select(
                 'gr.*',
                 'u.full_name as student_name',
                 'u.name_ar as student_name_ar',
                 'u.name_en as student_name_en',
+                's.id as student_pk',
+                's.student_number',
                 'uni.official_name_ar as university_name_ar',
-                'uni.official_name_en as university_name_en'
+                'uni.official_name_en as university_name_en',
+                'uni.logo_path as university_logo',
+                'f.logo_path as faculty_logo'
             )
             ->where('gr.certificate_number', $certificateNumber)
             ->first();
 
-        return $row ? (array) $row : null;
+        if (!$row) {
+            return null;
+        }
+        $out = (array) $row;
+
+        // الرقم القومي بيتعرض مقنّع (آخر 4 أرقام بس): صفحة التحقق عامة وأي حد يقدر يفتحها.
+        $out['national_id_masked'] = null;
+        if (Schema::hasTable('student_personal_data')) {
+            $nid = (string) DB::table('student_personal_data')->where('student_id', $out['student_pk'])->value('national_id');
+            if ($nid !== '') {
+                $out['national_id_masked'] = str_repeat('•', max(0, strlen($nid) - 4)) . substr($nid, -4);
+            }
+        }
+        unset($out['student_pk']);
+
+        foreach (['university_logo', 'faculty_logo'] as $k) {
+            $p = trim((string) ($out[$k] ?? ''));
+            $out[$k] = $p === '' ? null : (preg_match('#^https?://#i', $p) ? $p : asset(ltrim($p, '/')));
+        }
+
+        return $out;
     }
 
     /**

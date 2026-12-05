@@ -194,18 +194,28 @@ class GraduationService
             $finalNotes = $finalNotes !== null ? $finalNotes . "\n\n" . $overrideNote : $overrideNote;
         }
 
+        $facultyNameAr    = $pick('faculty_name_ar', $student['faculty_name_ar'] ?? $student['faculty'] ?? null);
+        $facultyNameEn    = $pick('faculty_name_en', $student['faculty_name_en'] ?? $student['faculty'] ?? null);
+        $departmentNameAr = $pick('department_name_ar', $student['department_name_ar'] ?? $student['department'] ?? null);
+        $departmentNameEn = $pick('department_name_en', $student['department_name_en'] ?? $student['department'] ?? null);
+
+        // الدرجة العلمية: لو الموظف ما كتبهاش، تتملا تلقائي من قالب نوع الكلية (يقدر يعدّلها بعدين).
+        [$degreeAr, $degreeEn] = $this->degreeFromTemplate(
+            $degreeTitleAr, $degreeTitleEn, $facultyNameAr, $facultyNameEn, $departmentNameAr, $departmentNameEn
+        );
+
         $data = [
             'student_id'         => $studentId,
             'university_id'      => $universityId,
             'status'             => 'graduated',
             'graduation_date'    => $graduationDate !== '' ? $graduationDate : now()->toDateString(),
             'final_gpa'          => $hasGpa ? (float) $gpaInput : ($student['gpa'] ?? null),
-            'degree_title_ar'    => ($degreeTitleAr ?? '') !== '' ? $degreeTitleAr : null,
-            'degree_title_en'    => ($degreeTitleEn ?? '') !== '' ? $degreeTitleEn : null,
-            'faculty_name_ar'    => $pick('faculty_name_ar', $student['faculty_name_ar'] ?? $student['faculty'] ?? null),
-            'faculty_name_en'    => $pick('faculty_name_en', $student['faculty_name_en'] ?? $student['faculty'] ?? null),
-            'department_name_ar' => $pick('department_name_ar', $student['department_name_ar'] ?? $student['department'] ?? null),
-            'department_name_en' => $pick('department_name_en', $student['department_name_en'] ?? $student['department'] ?? null),
+            'degree_title_ar'    => $degreeAr,
+            'degree_title_en'    => $degreeEn,
+            'faculty_name_ar'    => $facultyNameAr,
+            'faculty_name_en'    => $facultyNameEn,
+            'department_name_ar' => $departmentNameAr,
+            'department_name_en' => $departmentNameEn,
             'certificate_number' => $certificateNumber,
             'notes'              => $finalNotes,
             'approved_by'        => $approvedByUserId,
@@ -413,15 +423,26 @@ class GraduationService
 
         $before = $record->toArray();
 
+        $facAr = $this->blankToNull($fields['faculty_name_ar'] ?? null);
+        $facEn = $this->blankToNull($fields['faculty_name_en'] ?? null);
+        $depAr = $this->blankToNull($fields['department_name_ar'] ?? null);
+        $depEn = $this->blankToNull($fields['department_name_en'] ?? null);
+        // درجة فاضية = القالب الجاهز لنوع الكلية (مش بتتساب فاضية).
+        [$degreeAr, $degreeEn] = $this->degreeFromTemplate(
+            $fields['degree_title_ar'] ?? null, $fields['degree_title_en'] ?? null,
+            $facAr ?? $record->faculty_name_ar, $facEn ?? $record->faculty_name_en,
+            $depAr ?? $record->department_name_ar, $depEn ?? $record->department_name_en
+        );
+
         $editable = [
             'graduation_date'    => $graduationDate !== '' ? $graduationDate : $record->graduation_date,
             'final_gpa'          => ($finalGpa !== null && $finalGpa !== '') ? (float) $finalGpa : null,
-            'degree_title_ar'    => $this->blankToNull($fields['degree_title_ar'] ?? null),
-            'degree_title_en'    => $this->blankToNull($fields['degree_title_en'] ?? null),
-            'faculty_name_ar'    => $this->blankToNull($fields['faculty_name_ar'] ?? null),
-            'faculty_name_en'    => $this->blankToNull($fields['faculty_name_en'] ?? null),
-            'department_name_ar' => $this->blankToNull($fields['department_name_ar'] ?? null),
-            'department_name_en' => $this->blankToNull($fields['department_name_en'] ?? null),
+            'degree_title_ar'    => $degreeAr,
+            'degree_title_en'    => $degreeEn,
+            'faculty_name_ar'    => $facAr,
+            'faculty_name_en'    => $facEn,
+            'department_name_ar' => $depAr,
+            'department_name_en' => $depEn,
             'notes'              => $this->blankToNull($fields['notes'] ?? null),
         ];
 
@@ -445,6 +466,23 @@ class GraduationService
         }
 
         return ['success' => true, 'message' => $locale === 'ar' ? 'تم تحديث بيانات الشهادة.' : 'Certificate details updated.'];
+    }
+
+    /**
+     * اسم الدرجة (عربي/إنجليزي): اللي الموظف كتبه لو موجود، وإلا القالب الجاهز لنوع الكلية.
+     * كل لغة مستقلة: لو كتب العربي بس، الإنجليزي بيتملا من القالب (والعكس).
+     *
+     * @return array{0:?string, 1:?string}
+     */
+    private function degreeFromTemplate(?string $ar, ?string $en, ?string $facAr, ?string $facEn, ?string $depAr, ?string $depEn): array
+    {
+        $ar = $this->blankToNull($ar);
+        $en = $this->blankToNull($en);
+        if ($ar !== null && $en !== null) {
+            return [$ar, $en];
+        }
+        $tpl = \App\Support\GraduationDegreeTemplates::resolve($facAr, $facEn, $depAr, $depEn);
+        return [$ar ?? ($tpl['ar'] ?? null), $en ?? ($tpl['en'] ?? null)];
     }
 
     private function blankToNull(?string $value): ?string

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Repositories\FacultyRepository;
 use App\Repositories\StudentRepository;
 use App\Repositories\UniversityRepository;
+use App\Services\GraduationCertificateService;
 use App\Services\GraduationService;
 use Illuminate\Http\Request;
 
@@ -247,11 +248,12 @@ class GraduationApiController extends Controller
 
         $university = $this->universities->find($data['graduation']->university_id);
 
-        return $this->apiSuccess([
-            'student'    => $data['student'],
-            'graduation' => $data['graduation']->toArray(),
-            'university' => $university ? array_merge($university->toArray(), $university->brandingUrls()) : null,
-        ], 'Certificate retrieved successfully.');
+        // الشهادة بتاخد كل بياناتها أوتوماتيك: الطالب (كود/رقم قومي/صورة)، شعار الجامعة والكلية،
+        // توقيع وختم العميد، والقالب الجاهز لاسم الدرجة.
+        return $this->apiSuccess(
+            app(GraduationCertificateService::class)->payload($data['student'], $data['graduation'], $university),
+            'Certificate retrieved successfully.'
+        );
     }
 
     // -- helpers --------------------------------------------------------------
