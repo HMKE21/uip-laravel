@@ -174,7 +174,7 @@ class FacultyApiController extends Controller
     }
 
     /**
-     * PATCH /api/v1/faculty/{id} — name_en/name_ar/description/is_public.
+     * PATCH /api/v1/faculty/{id} — name_en/name_ar/description/is_public + mission/vision/website/contact_email/contact_phone/location.
      * Role جامعة بس.
      */
     public function update(Request $request, $id)
@@ -205,6 +205,28 @@ class FacultyApiController extends Controller
         if ($request->input('is_public') !== null) {
             $changes['is_public'] = $request->boolean('is_public');
         }
+        // باقي بيانات الكلية (الجامعة بتتحكم فيها كلها): رسالة/رؤية/موقع/تواصل. النص الفاضي بيمسح القيمة.
+        foreach (['mission' => 5000, 'vision' => 5000, 'website' => 255, 'contact_email' => 190, 'contact_phone' => 50, 'location' => 255] as $field => $max) {
+            if ($request->has($field)) {
+                $v = trim((string) $request->input($field));
+                if (mb_strlen($v) > $max) {
+                    return $this->apiError("The {$field} may not be greater than {$max} characters.", [$field => 'Too long.'], 422);
+                }
+                if ($field === 'contact_email' && $v !== '' && !filter_var($v, FILTER_VALIDATE_EMAIL)) {
+                    return $this->apiError('The contact email must be a valid email address.', ['contact_email' => 'Invalid email.'], 422);
+                }
+                if ($field === 'website' && $v !== '' && !preg_match('#^https?://#i', $v)) {
+                    return $this->apiError('The website must start with http:// or https://.', ['website' => 'Invalid URL.'], 422);
+                }
+                $changes[$field] = $v === '' ? null : $v;
+            }
+        }
+        if (isset($changes['name_en']) && $changes['name_en'] === '') {
+            return $this->apiError('The English name is required.', ['name_en' => 'Required.'], 422);
+        }
+        if (isset($changes['name_ar']) && $changes['name_ar'] === '') {
+            return $this->apiError('The Arabic name is required.', ['name_ar' => 'Required.'], 422);
+        }
 
         if ($changes === []) {
             return $this->apiError('No updatable fields provided.', null, 422);
@@ -216,6 +238,101 @@ class FacultyApiController extends Controller
         $this->auditLog->record($userId, 'faculty.update', 'Faculty', $faculty->id, $before, $faculty->toArray());
 
         return $this->apiSuccess($faculty->toArray(), 'Faculty updated successfully.');
+    }
+
+    /** كلية تابعة لجامعة الكولر (أو null + رد الخطأ). Role جامعة بس. @return array{0:?\App\Models\Faculty,1:int,2:mixed} */
+    private function ownedFacultyFor(Request $request, $id, string $action): array
+    {
+        if ($request->attributes->get('uip_role') !== 'university') {
+            return [null, 0, $this->apiError("Only university accounts can {$action}.", null, 403)];
+        }
+        $userId = (int) $request->attributes->get('uip_user_id');
+        $university = $this->universities->getOrCreate($userId);
+        $faculty = $this->faculties->findOwned($id, $university->id);
+
+        return $faculty ? [$faculty, $userId, null] : [null, $userId, $this->apiError('Faculty not found.', null, 404)];
+    }
+
+    /** POST /api/v1/faculty/{id}/logo — شعار الكلية (multipart: logo). الجامعة بس. */
+    public function uploadFacultyLogo(Request $request, $id)
+    {
+        [$faculty, $userId, $err] = $this->ownedFacultyFor($request, $id, 'change a faculty logo');
+        if ($err) {
+            return $err;
+        }
+        try {
+            $stored = $this->uploads->store($request->file('logo'), 'logos', (string) $faculty->id, 5120);
+        } catch (\RuntimeException $e) {
+            return $this->apiError($e->getMessage(), null, 422);
+        }
+        $old = $faculty->logo_path;
+        $faculty->fill(['logo_path' => $stored['stored_path']]);
+        $faculty->save();
+        if ($old && $old !== $faculty->logo_path) {
+            $this->uploads->delete($old);
+        }
+        $this->auditLog->record($userId, 'faculty.logo_update', 'Faculty', $faculty->id, ['logo_path' => $old], ['logo_path' => $faculty->logo_path]);
+
+        return $this->apiSuccess(['logo_path' => $faculty->logo_path], 'Logo updated successfully.');
+    }
+
+    /** DELETE /api/v1/faculty/{id}/logo — إزالة شعار الكلية. الجامعة بس. */
+    public function deleteFacultyLogo(Request $request, $id)
+    {
+        [$faculty, $userId, $err] = $this->ownedFacultyFor($request, $id, 'remove a faculty logo');
+        if ($err) {
+            return $err;
+        }
+        $old = $faculty->logo_path;
+        if ($old) {
+            $this->uploads->delete($old);
+        }
+        $faculty->fill(['logo_path' => null]);
+        $faculty->save();
+        $this->auditLog->record($userId, 'faculty.logo_remove', 'Faculty', $faculty->id, ['logo_path' => $old], ['logo_path' => null]);
+
+        return $this->apiSuccess(['logo_path' => null], 'Logo removed.');
+    }
+
+    /** POST /api/v1/faculty/{id}/cover — صورة غلاف الكلية (multipart: cover). الجامعة بس. */
+    public function uploadFacultyCover(Request $request, $id)
+    {
+        [$faculty, $userId, $err] = $this->ownedFacultyFor($request, $id, 'change a faculty cover');
+        if ($err) {
+            return $err;
+        }
+        try {
+            $stored = $this->uploads->store($request->file('cover'), 'logos', 'covers/' . $faculty->id, 8192, ['jpg', 'jpeg', 'png', 'webp']);
+        } catch (\RuntimeException $e) {
+            return $this->apiError($e->getMessage(), null, 422);
+        }
+        $old = $faculty->cover_path;
+        $faculty->fill(['cover_path' => $stored['stored_path']]);
+        $faculty->save();
+        if ($old && $old !== $faculty->cover_path) {
+            $this->uploads->delete($old);
+        }
+        $this->auditLog->record($userId, 'faculty.cover_update', 'Faculty', $faculty->id, ['cover_path' => $old], ['cover_path' => $faculty->cover_path]);
+
+        return $this->apiSuccess(['cover_path' => $faculty->cover_path], 'Cover updated successfully.');
+    }
+
+    /** DELETE /api/v1/faculty/{id}/cover — إزالة غلاف الكلية. الجامعة بس. */
+    public function deleteFacultyCover(Request $request, $id)
+    {
+        [$faculty, $userId, $err] = $this->ownedFacultyFor($request, $id, 'remove a faculty cover');
+        if ($err) {
+            return $err;
+        }
+        $old = $faculty->cover_path;
+        if ($old) {
+            $this->uploads->delete($old);
+        }
+        $faculty->fill(['cover_path' => null]);
+        $faculty->save();
+        $this->auditLog->record($userId, 'faculty.cover_remove', 'Faculty', $faculty->id, ['cover_path' => $old], ['cover_path' => null]);
+
+        return $this->apiSuccess(['cover_path' => null], 'Cover removed.');
     }
 
     /**

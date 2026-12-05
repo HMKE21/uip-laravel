@@ -1505,6 +1505,10 @@ Route::prefix('v1')->group(function () {
         Route::patch('/{id}', [FacultyApiController::class, 'update']);
         Route::post('/{id}/archive', [FacultyApiController::class, 'archive']);
         Route::post('/{id}/unarchive', [FacultyApiController::class, 'unarchive']);
+        Route::post('/{id}/logo', [FacultyApiController::class, 'uploadFacultyLogo'])->middleware('throttle:20,1');
+        Route::delete('/{id}/logo', [FacultyApiController::class, 'deleteFacultyLogo'])->middleware('throttle:20,1');
+        Route::post('/{id}/cover', [FacultyApiController::class, 'uploadFacultyCover'])->middleware('throttle:20,1');
+        Route::delete('/{id}/cover', [FacultyApiController::class, 'deleteFacultyCover'])->middleware('throttle:20,1');
         Route::post('/{id}/login', [FacultyApiController::class, 'provisionLogin']);
         Route::post('/{id}/login/reset', [FacultyApiController::class, 'resetLogin']);
         Route::patch('/{id}/login/email', [FacultyApiController::class, 'updateLoginEmail']);
