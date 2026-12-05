@@ -339,7 +339,7 @@ class AdminRequestService
         $isManager = in_array($role, ['faculty', 'university'], true);
         $methodsCache = [];
 
-        return $rows->map(function ($r) use ($role, $l, $facNames, $feeRows, $pays, $events, $cfg, $isManager, &$methodsCache) {
+        return $rows->map(function ($r) use ($role, $l, $withEvents, $facNames, $feeRows, $pays, $events, $cfg, $isManager, &$methodsCache) {
             $pl = collect($pays->get($r->student_fee_id, []));
             $hasPending = $pl->contains(fn ($p) => $p->status === 'pending');
             $fee = $r->student_fee_id ? $feeRows->get($r->student_fee_id) : null;
