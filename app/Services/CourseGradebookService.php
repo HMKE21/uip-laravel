@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Course;
+use App\Support\GradeStructure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -62,7 +63,7 @@ class CourseGradebookService
      * يستبدل إعدادات الدفتر كلها. @param array<int,array{exam_id:int,weight:float|int|string,attempt_policy?:string}> $rows
      * @return array{success:bool,message?:string,code?:int}
      */
-    public function saveItems(Course $course, array $rows, $userId): array
+    public function saveItems(Course $course, array $rows, $userId, string $l = 'ar'): array
     {
         $seen = [];
         $total = 0.0;
@@ -90,6 +91,16 @@ class CourseGradebookService
             if ($ok !== count($seen)) {
                 return ['success' => false, 'message' => 'Every exam must belong to this course.', 'code' => 422];
             }
+        }
+
+        // سقف كل فئة (ميد / فاينل / أعمال فصلية): الامتحانات + المكوّنات مع بعض مش بيعدّوا السقف.
+        $override = [];
+        foreach ($rows as $r) {
+            $override[(int) $r['exam_id']] = (float) $r['weight'];
+        }
+        $usage = GradeStructure::usage(GradeStructure::forCourse((int) $course->id), GradeStructure::examUsage((int) $course->id, $override), GradeStructure::componentUsage((int) $course->id));
+        if ($msg = GradeStructure::overflow($usage, $l)) {
+            return ['success' => false, 'message' => $msg, 'code' => 422];
         }
 
         DB::transaction(function () use ($course, $rows) {

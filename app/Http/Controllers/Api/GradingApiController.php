@@ -22,7 +22,10 @@ use Illuminate\Support\Facades\Validator;
  *    DELETE /grading/scale[?faculty_id=]        — امسح نظامي ← يورث من الأعلى
  *  مديرو المادة (مدرّس / معيد / مشرف / كلية / جامعة):
  *    GET    /grading/courses/{id}                              — إعداد التقييم (المكوّنات + النظام)
- *    PUT    /grading/courses/{id}/components                   — { components:[{id?,kind,ref_id?,title?,weight,max_score?}] }
+ *    PUT    /grading/courses/{id}/components                   — { components:[{id?,kind,category?,ref_id?,title?,weight}] } (سقف كل فئة بيتفحص)
+ *    PUT    /grading/courses/{id}/structure                    — { midterm, final, coursework (مجموعهم 100), final_min_pct? }
+ *    GET    /grading/courses/{id}/matrix                       — درجات كل طالب في كل مكوّن
+ *    PUT    /grading/courses/{id}/scores                       — { scores:[{component_id,student_id,score}] }
  *    GET    /grading/courses/{id}/components/{cid}/scores      — الدرجات اليدوية
  *    PUT    /grading/courses/{id}/components/{cid}/scores      — { scores:[{student_id,score}] }
  *    GET    /grading/courses/{id}/sheet                        — كشف المادة (النتايج + ملخص)
@@ -190,6 +193,7 @@ class GradingApiController extends Controller
             'components'              => 'present|array|max:40',
             'components.*.id'         => 'nullable|integer',
             'components.*.kind'       => 'required|in:assignment,attendance,manual',
+            'components.*.category'   => 'nullable|in:midterm,final,coursework',
             'components.*.ref_id'     => 'nullable|integer',
             'components.*.title'      => 'nullable|string|max:200',
             'components.*.weight'     => 'required|numeric|gt:0|max:100',
@@ -199,6 +203,51 @@ class GradingApiController extends Controller
             return $this->apiError($v->errors()->first(), $v->errors()->toArray(), 422);
         }
         return $this->respond($this->grading->saveComponents($scope, $id, $request->input('components', []), $this->locale($request)));
+    }
+
+    /** PUT /grading/courses/{id}/structure — { midterm, final, coursework (المجموع 100), final_min_pct? } */
+    public function saveStructure(Request $request, $id)
+    {
+        [$scope, $err] = $this->courseScope($request);
+        if ($err) {
+            return $err;
+        }
+        $v = Validator::make($request->all(), [
+            'midterm'       => 'required|numeric|min:0|max:100',
+            'final'         => 'required|numeric|min:0|max:100',
+            'coursework'    => 'required|numeric|min:0|max:100',
+            'final_min_pct' => 'nullable|numeric|min:0|max:100',
+        ]);
+        if ($v->fails()) {
+            return $this->apiError($v->errors()->first(), $v->errors()->toArray(), 422);
+        }
+        return $this->respond($this->grading->saveStructure($scope, $id, $request->all(), $this->locale($request)));
+    }
+
+    /** GET /grading/courses/{id}/matrix — درجات كل طالب في كل مكوّن + مجاميع الفئات والتقدير */
+    public function matrix(Request $request, $id)
+    {
+        [$scope, $err] = $this->courseScope($request);
+        return $err ?? $this->respond($this->grading->matrix($scope, $id, $this->locale($request)));
+    }
+
+    /** PUT /grading/courses/{id}/scores — { scores:[{component_id,student_id,score}] } */
+    public function saveMatrixScores(Request $request, $id)
+    {
+        [$scope, $err] = $this->courseScope($request);
+        if ($err) {
+            return $err;
+        }
+        $v = Validator::make($request->all(), [
+            'scores'                => 'required|array|min:1|max:5000',
+            'scores.*.component_id' => 'required|integer',
+            'scores.*.student_id'   => 'required|integer',
+            'scores.*.score'        => 'nullable|numeric|min:0',
+        ]);
+        if ($v->fails()) {
+            return $this->apiError($v->errors()->first(), $v->errors()->toArray(), 422);
+        }
+        return $this->respond($this->grading->saveMatrixScores($scope, $id, $request->input('scores', []), $this->locale($request)));
     }
 
     public function manualScores(Request $request, $id, $cid)

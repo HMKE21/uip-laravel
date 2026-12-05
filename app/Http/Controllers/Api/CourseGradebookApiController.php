@@ -103,7 +103,7 @@ class CourseGradebookApiController extends Controller
         if ($v->fails()) {
             return $this->apiError($v->errors()->first(), $v->errors()->toArray(), 422);
         }
-        $res = $this->gradebook->saveItems($course, $request->input('items', []), $scope['userId']);
+        $res = $this->gradebook->saveItems($course, $request->input('items', []), $scope['userId'], $this->locale($request));
         if (!$res['success']) {
             return $this->apiError($res['message'], null, $res['code'] ?? 422);
         }

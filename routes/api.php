@@ -1610,6 +1610,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/transcript/pdf', [GradingApiController::class, 'transcriptPdf'])->middleware('throttle:20,1');
         Route::get('/courses/{id}', [GradingApiController::class, 'setup'])->where($ids);
         Route::put('/courses/{id}/components', [GradingApiController::class, 'saveComponents'])->where($ids)->middleware('throttle:30,1');
+        Route::put('/courses/{id}/structure', [GradingApiController::class, 'saveStructure'])->where($ids)->middleware('throttle:30,1');
+        Route::get('/courses/{id}/matrix', [GradingApiController::class, 'matrix'])->where($ids);
+        Route::put('/courses/{id}/scores', [GradingApiController::class, 'saveMatrixScores'])->where($ids)->middleware('throttle:60,1');
         Route::get('/courses/{id}/components/{cid}/scores', [GradingApiController::class, 'manualScores'])->where($ids);
         Route::put('/courses/{id}/components/{cid}/scores', [GradingApiController::class, 'saveManualScores'])->where($ids)->middleware('throttle:60,1');
         Route::get('/courses/{id}/sheet', [GradingApiController::class, 'sheet'])->where($ids);

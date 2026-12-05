@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Course;
 use App\Services\Export\PdfWriter;
+use App\Support\GradeStructure;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -321,11 +322,13 @@ class GradingService
         $examW = $this->examWeight($c);
         $compW = array_sum(array_map(fn ($x) => (float) $x->weight, $comps));
         $scale = $this->scaleForCourse($c);
+        $struct = GradeStructure::forCourse((int) $c->id);
+        $usage = GradeStructure::usage($struct, GradeStructure::examUsage((int) $c->id), GradeStructure::componentUsage((int) $c->id));
 
         return [
             'course' => ['id' => (int) $c->id, 'code' => $c->code, 'name' => $c->name_ar ?: $c->name_en, 'credit_hours' => $c->credit_hours !== null ? (int) $c->credit_hours : null],
             'components' => array_map(fn ($x) => [
-                'id' => (int) $x->id, 'kind' => $x->kind, 'ref_id' => $x->ref_id ? (int) $x->ref_id : null,
+                'id' => (int) $x->id, 'kind' => $x->kind, 'category' => $x->category ?? 'coursework', 'ref_id' => $x->ref_id ? (int) $x->ref_id : null,
                 'title' => $x->title, 'weight' => (float) $x->weight, 'max_score' => $x->max_score !== null ? (float) $x->max_score : null,
                 'assignment_exists' => $x->kind !== 'assignment' || isset($assignTitles[$x->ref_id]),
             ], $comps),
@@ -333,10 +336,29 @@ class GradingService
             'exam_weight' => round($examW, 2),
             'component_weight' => round($compW, 2),
             'total_weight' => round($examW + $compW, 2),
+            'structure' => $struct,
+            'usage' => $usage,
+            'structure_complete' => abs($examW + $compW - GradeStructure::TOTAL) < 0.005,
+            'exam_items' => $this->examItems($c),
             'status' => $this->courseStatus($c),
             'scale' => $this->presentScale($scale),
             'can_publish_directly' => !($scale['require_approval'] && $scope['role'] === 'academic_staff'),
         ];
+    }
+
+    /** امتحانات الدفتر (للعرض داخل فئتها). */
+    private function examItems(Course $c): array
+    {
+        return DB::table('course_grade_items as i')
+            ->join('exams as e', function ($j) use ($c) {
+                $j->on('e.id', '=', 'i.exam_id')->where('e.course_id', '=', $c->id);
+            })
+            ->where('i.course_id', $c->id)->orderBy('i.id')
+            ->get(['i.exam_id', 'i.weight', 'e.title', 'e.exam_type'])
+            ->map(fn ($e) => [
+                'exam_id' => (int) $e->exam_id, 'title' => $e->title, 'exam_type' => $e->exam_type,
+                'category' => GradeStructure::categoryOfExam($e->exam_type), 'weight' => (float) $e->weight,
+            ])->all();
     }
 
     /** يستبدل مكوّنات المقرر. @param array<int,array<string,mixed>> $rows */
@@ -354,6 +376,7 @@ class GradingService
 
         $clean = [];
         $total = $this->examWeight($c);
+        $oldMax = DB::table('course_grade_components')->where('course_id', $c->id)->pluck('max_score', 'id')->all();
         $seenAssign = [];
         $hasAttendance = false;
         foreach ($rows as $i => $r) {
@@ -368,6 +391,13 @@ class GradingService
             $title = trim((string) ($r['title'] ?? ''));
             $ref = null;
             $max = null;
+            $category = (string) ($r['category'] ?? 'coursework');
+            if (!in_array($category, GradeStructure::CATEGORIES, true)) {
+                return $this->fail($l, 'فئة المكوّن غير صحيحة.', 'Invalid component category.');
+            }
+            if ($kind !== 'manual') {
+                $category = 'coursework'; // التكليفات والحضور دايمًا أعمال فصلية
+            }
             if ($kind === 'assignment') {
                 $ref = (int) ($r['ref_id'] ?? 0);
                 if (!isset($assignIds[$ref]) || isset($seenAssign[$ref])) {
@@ -382,30 +412,37 @@ class GradingService
                 $hasAttendance = true;
                 $title = $title !== '' ? $title : ($this->ar($l) ? 'الحضور' : 'Attendance');
             } else {
-                $max = round((float) ($r['max_score'] ?? 0), 2);
+                $max = $w; // الدرجة بتتحط من نفس درجة المكوّن (مثلاً كويز من 5)، فمفيش درجة عظمى منفصلة
                 if ($title === '') {
                     return $this->fail($l, 'اكتب اسم المكوّن اليدوي.', 'Enter a name for the manual component.');
-                }
-                if ($max <= 0) {
-                    return $this->fail($l, 'الدرجة العظمى لازم أكبر من صفر.', 'Max score must be greater than zero.');
                 }
             }
             $total += $w;
             $clean[] = [
                 'id' => isset($r['id']) && in_array((int) $r['id'], $existing, true) ? (int) $r['id'] : null,
-                'kind' => $kind, 'ref_id' => $ref, 'title' => mb_substr($title, 0, 200), 'weight' => $w, 'max_score' => $max, 'sort' => $i,
+                'kind' => $kind, 'category' => $category, 'ref_id' => $ref, 'title' => mb_substr($title, 0, 200), 'weight' => $w, 'max_score' => $max, 'sort' => $i,
             ];
         }
         if ($total > 100.0001) {
-            return $this->fail($l, 'مجموع الأوزان (امتحانات + مكوّنات) لا يزيد عن 100% — الحالي ' . round($total, 2) . '%.', 'Total weight (exams + components) cannot exceed 100% — currently ' . round($total, 2) . '%.');
+            return $this->fail($l, 'مجموع الأوزان (امتحانات + مكوّنات) لا يزيد عن 100 درجة — الحالي ' . round($total, 2) . '.', 'Total marks (exams + components) cannot exceed 100 — currently ' . round($total, 2) . '.');
+        }
+        $struct = GradeStructure::forCourse((int) $c->id);
+        $usage = GradeStructure::usage($struct, GradeStructure::examUsage((int) $c->id), GradeStructure::componentUsage((int) $c->id, array_map(fn ($x) => ['category' => $x['category'], 'weight' => $x['weight']], $clean)));
+        if ($msg = GradeStructure::overflow($usage, $l)) {
+            return $this->fail($l, $msg, $msg);
         }
 
-        DB::transaction(function () use ($c, $clean, $existing) {
+        DB::transaction(function () use ($c, $clean, $existing, $oldMax) {
             $keep = [];
             $now = now();
             foreach ($clean as $r) {
-                $vals = ['kind' => $r['kind'], 'ref_id' => $r['ref_id'], 'title' => $r['title'], 'weight' => $r['weight'], 'max_score' => $r['max_score'], 'sort' => $r['sort'], 'updated_at' => $now];
+                $vals = ['kind' => $r['kind'], 'category' => $r['category'], 'ref_id' => $r['ref_id'], 'title' => $r['title'], 'weight' => $r['weight'], 'max_score' => $r['max_score'], 'sort' => $r['sort'], 'updated_at' => $now];
                 if ($r['id']) {
+                    // لو درجة المكوّن اليدوي اتغيّرت: الدرجات المرصودة بتتحوّل بنفس النسبة عشان نسبة كل طالب تفضل زي ما هي.
+                    $prev = isset($oldMax[$r['id']]) ? (float) $oldMax[$r['id']] : 0.0;
+                    if ($r['kind'] === 'manual' && $prev > 0 && $r['max_score'] !== null && abs($prev - (float) $r['max_score']) > 0.0001) {
+                        DB::table('course_grade_component_scores')->where('component_id', $r['id'])->update(['score' => DB::raw('ROUND(score * ' . ((float) $r['max_score'] / $prev) . ', 2)')]);
+                    }
                     DB::table('course_grade_components')->where('id', $r['id'])->update($vals);
                     $keep[] = $r['id'];
                 } else {
@@ -460,6 +497,9 @@ class GradingService
         if (!$comp) {
             return $this->fail($l, 'المكوّن غير موجود.', 'Component not found.', 404);
         }
+        if ($this->courseStatus($c) === 'published') {
+            return $this->fail($l, 'النتيجة منشورة — الغي النشر الأول قبل تعديل الدرجات.', 'Grades are published — unpublish before editing scores.', 409);
+        }
         $enrolled = DB::table('course_enrollments')->where('course_id', $c->id)->pluck('student_id')->map(fn ($v) => (int) $v)->all();
         $max = (float) $comp->max_score;
         $clean = [];
@@ -497,27 +537,98 @@ class GradingService
 
     // ================================================================== calculation
 
-    /** يحسب النتيجة النهائية لكل المسجّلين (مسودة). التعديلات اليدوية للتقدير بتتحافظ عليها. */
-    public function calculate(array $scope, $courseId, string $l): array
+    // ================================================================== structure (سقف الفئات)
+
+    /** يحدّد سقف كل فئة (ميد/فاينل/أعمال فصلية) — لازم المجموع 100 — + الحد الأدنى لنجاح الفاينل (اختياري). */
+    public function saveStructure(array $scope, $courseId, array $d, string $l): array
     {
         $c = $this->courses->manageableCourse($scope, $courseId, $l);
         if (is_array($c)) {
             return $c;
         }
         if ($this->courseStatus($c) === 'published') {
-            return $this->fail($l, 'النتيجة منشورة — الغي النشر الأول قبل إعادة الحساب.', 'Grades are published — unpublish before recalculating.', 409);
+            return $this->fail($l, 'النتيجة منشورة — الغي النشر الأول قبل تعديل الهيكل.', 'Grades are published — unpublish before editing the structure.', 409);
         }
+        $vals = [];
+        foreach (GradeStructure::CATEGORIES as $cat) {
+            $v = $d[$cat] ?? null;
+            if (!is_numeric($v) || (float) $v < 0 || (float) $v > 100) {
+                return $this->fail($l, 'سقف كل فئة لازم بين 0 و100.', 'Each category cap must be between 0 and 100.');
+            }
+            $vals[$cat] = round((float) $v, 2);
+        }
+        $sum = array_sum($vals);
+        if (abs($sum - GradeStructure::TOTAL) > 0.005) {
+            return $this->fail($l, 'مجموع الفئات لازم يساوي 100 بالظبط — الحالي ' . GradeStructure::n($sum) . '.', 'The categories must add up to exactly 100 — currently ' . GradeStructure::n($sum) . '.');
+        }
+        $min = $d['final_min_pct'] ?? null;
+        if ($min === '' || $min === null) {
+            $min = null;
+        } elseif (!is_numeric($min) || (float) $min < 0 || (float) $min > 100) {
+            return $this->fail($l, 'الحد الأدنى للفاينل نسبة بين 0 و100.', 'Final minimum must be a percentage between 0 and 100.');
+        } else {
+            $min = round((float) $min, 2);
+        }
+        $newStruct = $vals + ['final_min_pct' => $min, 'custom' => true];
+        $usage = GradeStructure::usage($newStruct, GradeStructure::examUsage((int) $c->id), GradeStructure::componentUsage((int) $c->id));
+        if ($msg = GradeStructure::overflow($usage, $l)) {
+            return $this->fail($l, $msg . ' (المستخدم حاليًا أكبر من السقف الجديد — قلّل المكوّنات/أوزان الامتحانات الأول)', $msg . ' (current usage is above the new cap — reduce components/exam weights first)');
+        }
+        $row = ['midterm_max' => $vals['midterm'], 'final_max' => $vals['final'], 'coursework_max' => $vals['coursework'], 'final_min_pct' => $min, 'updated_by_user_id' => $scope['userId'], 'updated_at' => now()];
+        $exists = DB::table('course_grade_structures')->where('course_id', $c->id)->exists();
+        $exists
+            ? DB::table('course_grade_structures')->where('course_id', $c->id)->update($row)
+            : DB::table('course_grade_structures')->insert($row + ['course_id' => $c->id, 'created_at' => now()]);
+        $this->auditLog->record($scope['userId'], 'course.grade_structure_saved', 'Course', $c->id, null, $vals + ['final_min_pct' => $min]);
+
+        return $this->ok($this->setupData($c, $scope), $this->ar($l) ? 'تم حفظ هيكل الدرجات.' : 'Grade structure saved.');
+    }
+
+    // ================================================================== calculation
+
+    /** أقل تقدير رسوب في النظام (اللي بياخده الطالب لو سقط في الحد الأدنى للفاينل). */
+    private function failBand(array $scale): array
+    {
+        $fails = array_values(array_filter($scale['bands'], fn ($b) => $b['is_fail']));
+        return $fails ? end($fails) : end($scale['bands']);
+    }
+
+    /** @return array{percentage:float,letter:string,grade_points:float,is_fail:bool,flags:array<int,string>} */
+    private function decide(float $earned, float $totalW, bool $deprived, array $catPts, array $struct, array $scale): array
+    {
+        $percentage = $totalW > 0 ? round($earned / $totalW * 100, 2) : 0.0;
+        $flags = [];
+        $finalFail = false;
+        if ($struct['final_min_pct'] !== null && $struct['final'] > 0) {
+            $fp = ($catPts['final'] ?? 0) / $struct['final'] * 100;
+            if ($fp + 0.00001 < $struct['final_min_pct']) {
+                $finalFail = true;
+                $flags[] = 'final_min';
+            }
+        }
+        if ($deprived && $scale['deprivation_fails']) {
+            $flags[] = 'deprived';
+            return ['percentage' => $percentage, 'letter' => $scale['deprivation_letter'], 'grade_points' => 0.0, 'is_fail' => true, 'flags' => $flags];
+        }
+        $b = $finalFail ? $this->failBand($scale) : $this->bandFor($percentage, $scale);
+        return ['percentage' => $percentage, 'letter' => $b['letter'], 'grade_points' => (float) $b['points'], 'is_fail' => (bool) $b['is_fail'], 'flags' => $flags];
+    }
+
+    /**
+     * يجمّع درجة كل طالب من كل المصادر (امتحانات + تكليفات + حضور + درجات يدوية) من غير ما يكتب في الداتابيز.
+     * @return array{columns:array,students:array<int,array>,totalW:float,gb:array,struct:array,scale:array}
+     */
+    private function computeParts(Course $c, bool $sweep = true): array
+    {
         $comps = $this->components($c);
         $gb = $this->gradebook->gradebook($c);
         $examW = (float) $gb['total_weight'];
         $compW = array_sum(array_map(fn ($x) => (float) $x->weight, $comps));
-        $totalW = $examW + $compW;
-        if ($totalW <= 0) {
-            return $this->fail($l, 'حدّد أوزان الامتحانات أو مكوّنات الدرجة الأول.', 'Define exam weights or grade components first.');
-        }
-
         $scale = $this->scaleForCourse($c);
-        $this->attendance->sweep((int) $c->id);
+        $struct = GradeStructure::forCourse((int) $c->id);
+        if ($sweep) {
+            $this->attendance->sweep((int) $c->id);
+        }
         $studentIds = DB::table('course_enrollments')->where('course_id', $c->id)->pluck('student_id')->map(fn ($v) => (int) $v)->all();
         $counts = $this->attendance->counts((int) $c->id, $studentIds);
 
@@ -536,85 +647,138 @@ class GradingService
                 $manual[(int) $s->component_id][(int) $s->student_id] = $s->score !== null ? (float) $s->score : null;
             }
         }
-
         $examRows = [];
         foreach ($gb['rows'] as $r) {
             $examRows[(int) $r['student_id']] = $r;
         }
+
+        $columns = [];
+        foreach ($gb['items'] as $it) {
+            $columns[] = ['key' => 'e' . $it['exam_id'], 'type' => 'exam', 'id' => (int) $it['exam_id'], 'title' => $it['title'], 'category' => GradeStructure::categoryOfExam($it['exam_type'] ?? null), 'weight' => (float) $it['weight'], 'max_score' => null, 'editable' => false];
+        }
+        foreach ($comps as $comp) {
+            $columns[] = ['key' => 'c' . $comp->id, 'type' => $comp->kind, 'id' => (int) $comp->id, 'title' => $comp->title, 'category' => $comp->category ?? 'coursework', 'weight' => (float) $comp->weight, 'max_score' => $comp->max_score !== null ? (float) $comp->max_score : null, 'editable' => $comp->kind === 'manual'];
+        }
+
+        $students = [];
+        foreach ($studentIds as $sid) {
+            $parts = [];
+            $earned = 0.0;
+            $er = $examRows[$sid] ?? null;
+            foreach ($gb['items'] as $it) {
+                $cell = $er['cells'][$it['exam_id']] ?? null;
+                $pts = (float) ($cell['points'] ?? 0);
+                $earned += $pts;
+                $parts[] = [
+                    'key' => 'e' . $it['exam_id'], 'type' => 'exam', 'category' => GradeStructure::categoryOfExam($it['exam_type'] ?? null),
+                    'id' => (int) $it['exam_id'], 'title' => $it['title'], 'weight' => (float) $it['weight'],
+                    'points' => round($pts, 2), 'percentage' => $cell['percentage'] ?? null, 'status' => $cell['status'] ?? 'upcoming',
+                ];
+            }
+            foreach ($comps as $comp) {
+                $w = (float) $comp->weight;
+                $pct = null;
+                $status = 'missing';
+                $raw = null;
+                if ($comp->kind === 'assignment') {
+                    $meta = $assignMeta->get((int) $comp->ref_id);
+                    $s = $subs[(int) $comp->ref_id][$sid] ?? null;
+                    if (!$meta) {
+                        $status = 'removed';
+                    } elseif ($s && $s->status === 'graded' && $s->score !== null && (float) $meta->max_score > 0) {
+                        $pct = (float) $s->score / (float) $meta->max_score * 100;
+                        $status = 'graded';
+                    } elseif ($s) {
+                        $status = $s->status === 'returned' ? 'returned' : 'pending';
+                    }
+                } elseif ($comp->kind === 'attendance') {
+                    $cn = $counts[$sid] ?? null;
+                    $counted = $cn ? $cn['total'] - $cn['excused'] : 0;
+                    if ($counted > 0) {
+                        $pct = ($cn['present'] + $cn['late']) / $counted * 100;
+                        $status = 'graded';
+                    } else {
+                        $status = 'no_sessions';
+                    }
+                } else {
+                    $v = $manual[(int) $comp->id][$sid] ?? null;
+                    $raw = $v;
+                    if ($v !== null && (float) $comp->max_score > 0) {
+                        $pct = $v / (float) $comp->max_score * 100;
+                        $status = 'graded';
+                    }
+                }
+                $pts = $pct !== null ? $pct * $w / 100 : 0.0;
+                $earned += $pts;
+                $parts[] = [
+                    'key' => 'c' . $comp->id, 'type' => $comp->kind, 'category' => $comp->category ?? 'coursework', 'id' => (int) $comp->id,
+                    'title' => $comp->title, 'weight' => $w, 'points' => round($pts, 2),
+                    'percentage' => $pct !== null ? round($pct, 2) : null, 'status' => $status, 'score' => $raw,
+                ];
+            }
+            $catPts = array_fill_keys(GradeStructure::CATEGORIES, 0.0);
+            foreach ($parts as $pt) {
+                $catPts[$pt['category']] = ($catPts[$pt['category']] ?? 0) + $pt['points'];
+            }
+            $deprived = ($this->attendance->standing($counts[$sid] ?? null)['state'] ?? 'ok') === 'deprived';
+            $students[$sid] = ['parts' => $parts, 'earned' => $earned, 'cat_points' => $catPts, 'deprived' => $deprived];
+        }
+
+        return ['columns' => $columns, 'students' => $students, 'totalW' => $examW + $compW, 'gb' => $gb, 'struct' => $struct, 'scale' => $scale];
+    }
+
+    /** يحسب النتيجة النهائية لكل المسجّلين (مسودة). التعديلات اليدوية للتقدير بتتحافظ عليها. */
+    public function calculate(array $scope, $courseId, string $l): array
+    {
+        $c = $this->courses->manageableCourse($scope, $courseId, $l);
+        if (is_array($c)) {
+            return $c;
+        }
+        if ($this->courseStatus($c) === 'published') {
+            return $this->fail($l, 'النتيجة منشورة — الغي النشر الأول قبل إعادة الحساب.', 'Grades are published — unpublish before recalculating.', 409);
+        }
+        $d = $this->computeParts($c, true);
+        $totalW = (float) $d['totalW'];
+        if ($totalW <= 0) {
+            return $this->fail($l, 'حدّد أوزان الامتحانات أو مكوّنات الدرجة الأول.', 'Define exam weights or grade components first.');
+        }
+        if (abs($totalW - GradeStructure::TOTAL) > 0.005) {
+            $usage = GradeStructure::usage($d['struct'], GradeStructure::examUsage((int) $c->id), GradeStructure::componentUsage((int) $c->id));
+            $miss = [];
+            foreach (GradeStructure::CATEGORIES as $cat) {
+                if ($usage[$cat]['remaining'] > 0.005) {
+                    $miss[] = GradeStructure::label($cat, $l) . ' ' . GradeStructure::n($usage[$cat]['remaining']);
+                }
+            }
+            return $this->fail(
+                $l,
+                'هيكل الدرجات مش مكتمل: المجموع ' . GradeStructure::n($totalW) . ' من 100. الناقص: ' . implode('، ', $miss) . '.',
+                'The grade structure is incomplete: total ' . GradeStructure::n($totalW) . ' of 100. Missing: ' . implode(', ', $miss) . '.'
+            );
+        }
+
+        $scale = $d['scale'];
+        $struct = $d['struct'];
         $existing = DB::table('course_final_grades')->where('course_id', $c->id)->get()->keyBy('student_id');
         $now = now();
         $count = 0;
+        $studentIds = array_keys($d['students']);
 
-        DB::transaction(function () use ($c, $studentIds, $gb, $examRows, $comps, $assignMeta, $subs, $manual, $counts, $scale, $totalW, $existing, $now, &$count) {
-            foreach ($studentIds as $sid) {
-                $parts = [];
-                $earned = 0.0;
-                $er = $examRows[$sid] ?? null;
-                foreach ($gb['items'] as $it) {
-                    $cell = $er['cells'][$it['exam_id']] ?? null;
-                    $pts = (float) ($cell['points'] ?? 0);
-                    $earned += $pts;
-                    $parts[] = [
-                        'type' => 'exam', 'id' => (int) $it['exam_id'], 'title' => $it['title'], 'weight' => (float) $it['weight'],
-                        'points' => round($pts, 2), 'percentage' => $cell['percentage'] ?? null, 'status' => $cell['status'] ?? 'upcoming',
-                    ];
-                }
-                foreach ($comps as $comp) {
-                    $w = (float) $comp->weight;
-                    $pct = null;
-                    $status = 'missing';
-                    if ($comp->kind === 'assignment') {
-                        $meta = $assignMeta->get((int) $comp->ref_id);
-                        $s = $subs[(int) $comp->ref_id][$sid] ?? null;
-                        if (!$meta) {
-                            $status = 'removed';
-                        } elseif ($s && $s->status === 'graded' && $s->score !== null && (float) $meta->max_score > 0) {
-                            $pct = (float) $s->score / (float) $meta->max_score * 100;
-                            $status = 'graded';
-                        } elseif ($s) {
-                            $status = $s->status === 'returned' ? 'returned' : 'pending';
-                        }
-                    } elseif ($comp->kind === 'attendance') {
-                        $cn = $counts[$sid] ?? null;
-                        $counted = $cn ? $cn['total'] - $cn['excused'] : 0;
-                        if ($counted > 0) {
-                            $pct = ($cn['present'] + $cn['late']) / $counted * 100;
-                            $status = 'graded';
-                        } else {
-                            $status = 'no_sessions';
-                        }
-                    } else {
-                        $v = $manual[(int) $comp->id][$sid] ?? null;
-                        if ($v !== null && (float) $comp->max_score > 0) {
-                            $pct = $v / (float) $comp->max_score * 100;
-                            $status = 'graded';
-                        }
-                    }
-                    $pts = $pct !== null ? $pct * $w / 100 : 0.0;
-                    $earned += $pts;
-                    $parts[] = [
-                        'type' => $comp->kind, 'id' => (int) $comp->id, 'title' => $comp->title, 'weight' => $w,
-                        'points' => round($pts, 2), 'percentage' => $pct !== null ? round($pct, 2) : null, 'status' => $status,
-                    ];
-                }
-
-                $percentage = round($earned / $totalW * 100, 2);
-                $deprived = ($this->attendance->standing($counts[$sid] ?? null)['state'] ?? 'ok') === 'deprived';
+        DB::transaction(function () use ($c, $d, $scale, $struct, $totalW, $existing, $now, $studentIds, &$count) {
+            foreach ($d['students'] as $sid => $st) {
+                $dec = $this->decide($st['earned'], $totalW, $st['deprived'], $st['cat_points'], $struct, $scale);
                 $old = $existing->get($sid);
                 $keepOverride = $old && $old->overridden;
                 if ($keepOverride) {
                     $letter = $old->letter; $gp = (float) $old->grade_points; $fail = (bool) $old->is_fail;
-                } elseif ($deprived && $scale['deprivation_fails']) {
-                    $letter = $scale['deprivation_letter']; $gp = 0.0; $fail = true;
                 } else {
-                    $b = $this->bandFor($percentage, $scale);
-                    $letter = $b['letter']; $gp = (float) $b['points']; $fail = (bool) $b['is_fail'];
+                    $letter = $dec['letter']; $gp = $dec['grade_points']; $fail = $dec['is_fail'];
                 }
                 $vals = [
-                    'points_earned' => round($earned, 2), 'points_total' => round($totalW, 2), 'percentage' => $percentage,
-                    'letter' => $letter, 'grade_points' => $gp, 'is_fail' => $fail ? 1 : 0, 'deprived' => $deprived ? 1 : 0,
+                    'points_earned' => round($st['earned'], 2), 'points_total' => round($totalW, 2), 'percentage' => $dec['percentage'],
+                    'letter' => $letter, 'grade_points' => $gp, 'is_fail' => $fail ? 1 : 0, 'deprived' => $st['deprived'] ? 1 : 0,
                     'overridden' => $keepOverride ? 1 : 0, 'override_reason' => $keepOverride ? $old->override_reason : null,
-                    'status' => 'draft', 'breakdown' => json_encode($parts, JSON_UNESCAPED_UNICODE),
+                    'status' => 'draft', 'breakdown' => json_encode($st['parts'], JSON_UNESCAPED_UNICODE),
                     'calculated_at' => $now, 'updated_at' => $now, 'published_at' => null, 'published_by_user_id' => null,
                 ];
                 $old
@@ -628,6 +792,119 @@ class GradingService
         $this->auditLog->record($scope['userId'], 'course.grades_calculated', 'Course', $c->id, null, ['students' => $count]);
 
         return $this->sheet($scope, $courseId, $l, $this->ar($l) ? 'تم حساب النتائج (مسودة).' : 'Grades calculated (draft).');
+    }
+
+    // ------------------------------------------------------------------ matrix (درجات كل طالب في كل مكوّن)
+
+    /** جدول درجات الطلاب: كل طالب × كل مكوّن + مجاميع الفئات والنسبة والتقدير (حي، من غير حفظ). */
+    public function matrix(array $scope, $courseId, string $l): array
+    {
+        $c = $this->courses->manageableCourse($scope, $courseId, $l);
+        if (is_array($c)) {
+            return $c;
+        }
+        return $this->ok($this->matrixData($c));
+    }
+
+    private function matrixData(Course $c): array
+    {
+        $d = $this->computeParts($c, false);
+        $names = DB::table('course_enrollments as e')
+            ->join('students as s', 's.id', '=', 'e.student_id')
+            ->leftJoin('users as u', 'u.id', '=', 's.user_id')
+            ->where('e.course_id', $c->id)->orderBy('u.full_name')
+            ->get(['s.id', 's.student_number', 'u.full_name']);
+        $rows = [];
+        $entered = [];
+        foreach ($names as $n) {
+            $st = $d['students'][(int) $n->id] ?? null;
+            if (!$st) {
+                continue;
+            }
+            $cells = [];
+            $missing = 0;
+            foreach ($st['parts'] as $pt) {
+                $cells[$pt['key']] = ['points' => $pt['points'], 'percentage' => $pt['percentage'], 'status' => $pt['status'], 'score' => $pt['score'] ?? null];
+                if ($pt['type'] === 'manual') {
+                    if ($pt['score'] !== null) {
+                        $entered[$pt['key']] = ($entered[$pt['key']] ?? 0) + 1;
+                    } else {
+                        $missing++;
+                    }
+                } elseif ($pt['status'] === 'missing') {
+                    $missing++;
+                }
+            }
+            $dec = $this->decide($st['earned'], max($d['totalW'], 0.0001), $st['deprived'], $st['cat_points'], $d['struct'], $d['scale']);
+            $totals = array_map(fn ($v) => round($v, 2), $st['cat_points']);
+            $rows[] = [
+                'student_id' => (int) $n->id, 'student_number' => $n->student_number, 'full_name' => $n->full_name, 'cells' => $cells,
+                'totals' => $totals + ['total' => round($st['earned'], 2)], 'percentage' => $dec['percentage'], 'letter' => $dec['letter'],
+                'grade_points' => $dec['grade_points'], 'is_fail' => $dec['is_fail'], 'flags' => $dec['flags'], 'missing' => $missing,
+            ];
+        }
+        foreach ($d['columns'] as &$col) {
+            if ($col['type'] === 'manual') {
+                $col['entered'] = $entered[$col['key']] ?? 0;
+            }
+        }
+        unset($col);
+        $usage = GradeStructure::usage($d['struct'], GradeStructure::examUsage((int) $c->id), GradeStructure::componentUsage((int) $c->id));
+
+        return [
+            'course' => ['id' => (int) $c->id, 'code' => $c->code, 'name' => $c->name_ar ?: $c->name_en],
+            'structure' => $d['struct'], 'usage' => $usage, 'structure_complete' => abs($d['totalW'] - GradeStructure::TOTAL) < 0.005,
+            'status' => $this->courseStatus($c), 'columns' => $d['columns'], 'rows' => $rows,
+            'scale' => $this->presentScale($d['scale']), 'students' => count($rows),
+        ];
+    }
+
+    /** رصد درجات كذا طالب في كذا مكوّن يدوي مرة واحدة. @param array<int,array{component_id:int,student_id:int,score:mixed}> $items */
+    public function saveMatrixScores(array $scope, $courseId, array $items, string $l): array
+    {
+        $c = $this->courses->manageableCourse($scope, $courseId, $l);
+        if (is_array($c)) {
+            return $c;
+        }
+        if ($this->courseStatus($c) === 'published') {
+            return $this->fail($l, 'النتيجة منشورة — الغي النشر الأول قبل تعديل الدرجات.', 'Grades are published — unpublish before editing scores.', 409);
+        }
+        $comps = DB::table('course_grade_components')->where('course_id', $c->id)->where('kind', 'manual')->get()->keyBy('id');
+        $enrolled = array_flip(DB::table('course_enrollments')->where('course_id', $c->id)->pluck('student_id')->map(fn ($v) => (int) $v)->all());
+        $clean = [];
+        foreach ($items as $r) {
+            $cid = (int) ($r['component_id'] ?? 0);
+            $sid = (int) ($r['student_id'] ?? 0);
+            $comp = $comps->get($cid);
+            if (!$comp || !isset($enrolled[$sid])) {
+                return $this->fail($l, 'مكوّن أو طالب غير صالح.', 'Invalid component or student.');
+            }
+            $v = $r['score'] ?? null;
+            if ($v === null || $v === '') {
+                $clean[] = [$cid, $sid, null];
+                continue;
+            }
+            $max = (float) $comp->max_score;
+            if (!is_numeric($v) || (float) $v < 0 || (float) $v > $max + 0.00001) {
+                return $this->fail($l, '«' . $comp->title . '»: الدرجة لازم بين 0 و' . GradeStructure::n($max) . '.', '"' . $comp->title . '": score must be between 0 and ' . GradeStructure::n($max) . '.');
+            }
+            $clean[] = [$cid, $sid, round((float) $v, 2)];
+        }
+        DB::transaction(function () use ($clean, $scope) {
+            foreach ($clean as [$cid, $sid, $v]) {
+                $q = DB::table('course_grade_component_scores')->where('component_id', $cid)->where('student_id', $sid);
+                if ($v === null) {
+                    $q->delete();
+                } elseif ($q->exists()) {
+                    $q->update(['score' => $v, 'entered_by_user_id' => $scope['userId'], 'updated_at' => now()]);
+                } else {
+                    DB::table('course_grade_component_scores')->insert(['component_id' => $cid, 'student_id' => $sid, 'score' => $v, 'entered_by_user_id' => $scope['userId'], 'created_at' => now(), 'updated_at' => now()]);
+                }
+            }
+        });
+        $this->auditLog->record($scope['userId'], 'course.grade_scores_saved', 'Course', $c->id, null, ['cells' => count($clean)]);
+
+        return $this->ok($this->matrixData($c), $this->ar($l) ? 'تم حفظ الدرجات.' : 'Scores saved.');
     }
 
     // ------------------------------------------------------------------ sheet / override / publish
@@ -702,13 +979,15 @@ class GradingService
         $scale = $this->scaleForCourse($c);
 
         if (!empty($d['clear'])) {
-            $deprived = (bool) $row->deprived;
-            if ($deprived && $scale['deprivation_fails']) {
-                $letter = $scale['deprivation_letter']; $gp = 0.0; $fail = true;
+            // نفس قواعد الحساب (حرمان + الحد الأدنى للفاينل) بدل النسبة بس.
+            $d = $this->computeParts($c, false);
+            $st = $d['students'][(int) $studentId] ?? null;
+            if ($st) {
+                $dec = $this->decide($st['earned'], max((float) $d['totalW'], 0.0001), $st['deprived'], $st['cat_points'], $d['struct'], $scale);
             } else {
-                $b = $this->bandFor((float) $row->percentage, $scale);
-                $letter = $b['letter']; $gp = (float) $b['points']; $fail = (bool) $b['is_fail'];
+                $dec = $this->decide((float) $row->points_earned, max((float) $row->points_total, 0.0001), (bool) $row->deprived, [], GradeStructure::forCourse((int) $c->id), $scale);
             }
+            $letter = $dec['letter']; $gp = $dec['grade_points']; $fail = $dec['is_fail'];
             DB::table('course_final_grades')->where('id', $row->id)->update([
                 'letter' => $letter, 'grade_points' => $gp, 'is_fail' => $fail ? 1 : 0, 'overridden' => 0, 'override_reason' => null, 'updated_at' => now(),
             ]);
