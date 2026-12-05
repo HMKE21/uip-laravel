@@ -133,6 +133,8 @@ return [
         ],
         // Course enrol / drop requests: the student's supporting document (medical note, form, screenshot...).
         'course_requests' => ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'webp', 'zip'],
+        // إيصال دفع المصاريف (صورة التحويل / إيصال الخزينة) — صور و PDF بس.
+        'fee_proofs' => ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
         // Course materials: التضييق per-kind بيحصل في CourseMaterialService::allowedFor().
         // مكتبة فيديوهات الشرح (خاصة: بتتخدم بس من الرابط الموقّع بعد فحص التسجيل/الباسورد).
         'course_videos' => $videoExt,
@@ -216,6 +218,7 @@ return [
         'feed'      => 'uploads/feed',
         'group_files' => 'uploads/group-files',
         'course_requests' => 'uploads/course-requests',
+        'fee_proofs' => 'uploads/fee-proofs',
         'course_materials' => 'uploads/course-materials',
         'course_videos' => 'uploads/course-videos',
         'announcements' => 'uploads/announcements',
@@ -241,7 +244,7 @@ return [
     // (الشات والبوستات والاستوري ومكتبة فيديوهات المادة بتحوّل بنفسها في الـ service بتاعها.)
     'video_normalize_categories' => ['feed', 'announcements', 'group_files', 'research-projects', 'course_materials', 'ai_assistant', 'meetings', 'general'],
 
-    'private_categories' => ['messages', 'posts', 'avatar_originals', 'forms', 'course_videos', 'reports'],
+    'private_categories' => ['messages', 'posts', 'avatar_originals', 'forms', 'course_videos', 'reports', 'fee_proofs'],
 
     /*
     |--------------------------------------------------------------------------

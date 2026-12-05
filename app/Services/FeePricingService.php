@@ -58,7 +58,8 @@ class FeePricingService
             return [];
         }
         $rows = DB::table('fee_discounts')->where('university_id', $item->university_id)->where('active', true)
-            ->where(fn ($q) => $q->whereNull('faculty_id')->when($item->faculty_id, fn ($w) => $w->orWhere('faculty_id', $item->faculty_id)))
+            // بند الجامعة كلها بيشوف كل خصومات الجامعة (حتى المحدّدة بكلية — discountApplies بتفحص كلية الطالب)؛ بند الكلية بيشوف العام + بتاع كليته.
+            ->when($item->faculty_id, fn ($q) => $q->where(fn ($w) => $w->whereNull('faculty_id')->orWhere('faculty_id', $item->faculty_id)))
             ->where(fn ($q) => $q->whereNull('applies_kind')->orWhere('applies_kind', $item->kind))
             ->get()
             // خصم مخصّص لبنود معينة (item_ids) بيتطبّق على البنود دي بس
@@ -189,6 +190,168 @@ class FeePricingService
         $paid = $this->cents(DB::table('fee_payments')->where('student_fee_id', $feeId)->where('status', 'confirmed')->sum('amount'));
         $status = $paid <= 0 ? 'unpaid' : ($paid >= $total ? 'paid' : 'partial');
         DB::table('student_fees')->where('id', $feeId)->update(['amount' => $this->money($total), 'paid_amount' => $this->money($paid), 'status' => $status, 'updated_at' => now()]);
+        $this->syncInstallments($feeId);
+    }
+
+    // ---------------------------------------------------------------- installments
+
+    /** صافي المبلغ من غير الغرامة (بالقروش) — أساس توزيع الأقساط. */
+    public function netCents(int $feeId): int
+    {
+        return $this->cents(DB::table('fee_lines')->where('student_fee_id', $feeId)->where('kind', '!=', 'penalty')->sum('amount'));
+    }
+
+    /**
+     * يقسّم مبلغ على نسب الخطة؛ آخر قسط بياخد باقي القروش عشان المجموع يطلع مظبوط.
+     * @param array<int,float|int|string> $pcts
+     * @return array<int,int> قروش
+     */
+    public function splitByPct(int $total, array $pcts): array
+    {
+        $out = [];
+        $acc = 0;
+        $n = count($pcts);
+        foreach (array_values($pcts) as $i => $p) {
+            if ($i === $n - 1) {
+                $out[] = max(0, $total - $acc);
+                break;
+            }
+            $v = (int) round($total * ((float) $p) / 100);
+            $out[] = $v;
+            $acc += $v;
+        }
+        return $out;
+    }
+
+    /** يربط مستحق بخطة أقساط (أو يرجّعه لدفعة واحدة لو $planId = null) ويولّد الأقساط من صافي المبلغ الحالي. */
+    public function assignPlan(int $feeId, ?int $planId): void
+    {
+        $f = DB::table('student_fees')->where('id', $feeId)->first();
+        if (!$f) {
+            return;
+        }
+        if (!$planId) {
+            DB::table('fee_installments')->where('student_fee_id', $feeId)->delete();
+            $item = DB::table('fee_items')->where('id', $f->fee_item_id)->first();
+            DB::table('student_fees')->where('id', $feeId)->update([
+                'plan_id' => null, 'due_at' => $item->due_at ?? null, 'due_on' => $item->due_on ?? null,
+                'reminder_sent_at' => null, 'overdue_sent_at' => null, 'updated_at' => now(),
+            ]);
+            return;
+        }
+        DB::table('student_fees')->where('id', $feeId)->update(['plan_id' => $planId, 'updated_at' => now()]);
+        $this->syncInstallments($feeId, true);
+    }
+
+    /**
+     * يحدّث مبالغ الأقساط على صافي المبلغ الحالي (بعد خصم/إعادة حساب). المواعيد بتفضل زي ما هي؛ $force بيعيد توليدها من الخطة.
+     */
+    public function syncInstallments(int $feeId, bool $force = false): void
+    {
+        $f = DB::table('student_fees')->where('id', $feeId)->first();
+        if (!$f || !$f->plan_id) {
+            return;
+        }
+        $plan = DB::table('fee_plans')->where('id', $f->plan_id)->first();
+        $rows = $plan ? (array) json_decode((string) $plan->rows, true) : [];
+        if (!$rows) {
+            return;
+        }
+        $this->ensureLines($f);
+        $amounts = $this->splitByPct($this->netCents($feeId), array_column($rows, 'pct'));
+        $existing = DB::table('fee_installments')->where('student_fee_id', $feeId)->orderBy('seq')->get();
+        $now = now();
+        if ($force || $existing->count() !== count($rows)) {
+            DB::table('fee_installments')->where('student_fee_id', $feeId)->delete();
+            $ins = [];
+            foreach (array_values($rows) as $i => $r) {
+                $ins[] = ['student_fee_id' => $feeId, 'seq' => $i + 1, 'amount' => $this->money($amounts[$i]), 'due_at' => $r['due_at'] ?? null, 'created_at' => $now, 'updated_at' => $now];
+            }
+            DB::table('fee_installments')->insert($ins);
+        } else {
+            foreach ($existing->values() as $i => $e) {
+                DB::table('fee_installments')->where('id', $e->id)->update(['amount' => $this->money($amounts[$i]), 'updated_at' => $now]);
+            }
+        }
+        $this->refreshDue($feeId);
+    }
+
+    /**
+     * أقساط المستحق بحالتها: المدفوع المؤكَّد بيتوزّع على الأقساط بالترتيب (الأول فالأول).
+     * @return array<int,array{id:int,seq:int,amount:float,paid:float,balance:float,due_at:?string,status:string,overdue:bool}>
+     */
+    public function installmentsView(int $feeId, ?int $nowTs = null): array
+    {
+        $rows = DB::table('fee_installments')->where('student_fee_id', $feeId)->orderBy('seq')->get();
+        if ($rows->isEmpty()) {
+            return [];
+        }
+        $paid = $this->cents(DB::table('fee_payments')->where('student_fee_id', $feeId)->where('status', 'confirmed')->sum('amount'));
+        $now = $nowTs ?? time();
+        $out = [];
+        foreach ($rows as $r) {
+            $amt = $this->cents($r->amount);
+            $got = min($amt, max(0, $paid));
+            $paid -= $got;
+            $rem = $amt - $got;
+            $ts = $r->due_at ? strtotime($r->due_at . ' UTC') : null;
+            $out[] = [
+                'id' => (int) $r->id, 'seq' => (int) $r->seq, 'amount' => $this->money($amt), 'paid' => $this->money($got), 'balance' => $this->money($rem),
+                'due_at' => $ts ? gmdate('Y-m-d H:i:s', $ts) : null,
+                'status' => $rem <= 0 ? 'paid' : ($got > 0 ? 'partial' : 'unpaid'),
+                'overdue' => $rem > 0 && $ts && $ts < $now,
+            ];
+        }
+        return $out;
+    }
+
+    /** موعد المستحق الفعلي = موعد أول قسط لسه عليه متبقي (أو آخر قسط لو الكل اتسدد). التغيير بيصفّر علامات إيميل التذكير/التأخير. */
+    public function refreshDue(int $feeId): void
+    {
+        $f = DB::table('student_fees')->where('id', $feeId)->first();
+        if (!$f || !$f->plan_id) {
+            return;
+        }
+        $view = $this->installmentsView($feeId);
+        if (!$view) {
+            return;
+        }
+        $target = null;
+        foreach ($view as $v) {
+            if ($v['balance'] > 0) {
+                $target = $v;
+                break;
+            }
+        }
+        $target = $target ?: $view[count($view) - 1];
+        $due = $target['due_at'];
+        if ($due === null) {
+            return;
+        }
+        $cur = $f->due_at ? gmdate('Y-m-d H:i:s', strtotime($f->due_at . ' UTC')) : null;
+        if ($cur === $due) {
+            return;
+        }
+        DB::table('student_fees')->where('id', $feeId)->update(['due_at' => $due, 'due_on' => substr($due, 0, 10), 'reminder_sent_at' => null, 'overdue_sent_at' => null, 'updated_at' => now()]);
+    }
+
+    /**
+     * غرامة مستحق عليه أقساط: كل قسط متأخر بيتغرّم على متبقّيه وموعده هو (مش على المستحق كله)، والإجمالي بيحترم الحد الأقصى.
+     * @param object $item صف فيه late_type/late_value/late_cap/grace_days
+     */
+    public function planPenalty(object $item, int $feeId, ?int $nowTs = null): int
+    {
+        $sum = 0;
+        foreach ($this->installmentsView($feeId, $nowTs) as $v) {
+            if (!$v['overdue'] || !$v['due_at']) {
+                continue;
+            }
+            $sum += $this->penaltyFor($item, $this->cents($v['balance']), strtotime($v['due_at'] . ' UTC'), $nowTs);
+        }
+        if ($item->late_cap !== null && (float) $item->late_cap > 0) {
+            $sum = min($sum, $this->cents($item->late_cap));
+        }
+        return max(0, $sum);
     }
 
     // ---------------------------------------------------------------- late fees
@@ -263,9 +426,14 @@ class FeePricingService
                     }
                     $this->ensureLines($r);
                     $net = $this->cents(DB::table('fee_lines')->where('student_fee_id', $r->id)->where('kind', '!=', 'penalty')->sum('amount'));
-                    $pen = $this->penaltyFor($r, $net, $ts);
                     $existing = DB::table('fee_lines')->where('student_fee_id', $r->id)->where('kind', 'penalty')->first();
                     $old = $existing ? $this->cents($existing->amount) : 0;
+                    if (!empty($r->plan_id)) {
+                        // غرامة الأقساط تتحسب لكل قسط متأخر، ومبتنزلش لما الطالب يسدّد القسط (اللي اتغرّم بيفضل عليه)
+                        $pen = max($old, $this->planPenalty($r, (int) $r->id));
+                    } else {
+                        $pen = $this->penaltyFor($r, $net, $ts);
+                    }
                     if ($pen === $old) {
                         continue;
                     }

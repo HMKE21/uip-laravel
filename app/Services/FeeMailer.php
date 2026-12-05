@@ -92,6 +92,20 @@ class FeeMailer
         return $rows;
     }
 
+    /** جدول الأقساط (لو المستحق عليه خطة): كل قسط بمبلغه وموعده وحالته. @return array<int,array{label:string,value:string}> */
+    private function installmentRows(int $feeId, string $cur, bool $ar): array
+    {
+        $rows = [];
+        foreach ($this->pricing->installmentsView($feeId) as $in) {
+            $state = $in['status'] === 'paid' ? ($ar ? 'مسدّد' : 'paid') : ($in['overdue'] ? ($ar ? 'متأخر' : 'overdue') : ($ar ? 'مستحق' : 'due'));
+            $rows[] = [
+                'label' => ($ar ? 'القسط ' : 'Installment ') . $in['seq'] . ' — ' . $this->fmtDue($in['due_at'] ? strtotime($in['due_at'] . ' UTC') : null, $ar),
+                'value' => $this->fmtMoney($in['amount'], $cur) . ' (' . $state . ')',
+            ];
+        }
+        return $rows;
+    }
+
     /** @return array<int,array{label:string,value:string}> */
     private function methods(object $item, bool $ar): array
     {
@@ -141,7 +155,7 @@ class FeeMailer
             return;
         }
         [$f, $item, $email, $name] = $ctx;
-        if (!$item->send_email && in_array($kind, ['issued', 'reminder'], true)) {
+        if (!$item->send_email && in_array($kind, ['issued', 'reminder', 'repriced'], true)) {
             return;
         }
         $ar = true;
@@ -159,14 +173,17 @@ class FeeMailer
                 $lines[] = "تم إصدار مستحق جديد عليك: «{$item->name}». التفاصيل والمطلوب سداده في الأسفل.";
                 $meta = array_merge($this->breakdown($f->id, $cur, $ar), [
                     ['label' => 'الإجمالي المطلوب', 'value' => $this->fmtMoney((float) $f->amount, $cur)],
-                    ['label' => 'آخر موعد للسداد', 'value' => $this->fmtDue($dueTs, $ar)],
-                ]);
+                    ['label' => $f->plan_id ? 'موعد أول قسط' : 'آخر موعد للسداد', 'value' => $this->fmtDue($dueTs, $ar)],
+                ], $this->installmentRows($f->id, $cur, $ar));
+                if (DB::table('fee_lines')->where('student_fee_id', $f->id)->where('kind', 'discount')->exists()) {
+                    $lines[] = 'تم تطبيق خصم تلقائيًا على المبلغ — التفاصيل في الأسفل.';
+                }
                 break;
             case 'reminder':
                 $subject = "تذكير بسداد المصروفات: {$item->name}";
                 $heading = "تذكير يا {$name}";
                 $lines[] = "اقترب موعد سداد «{$item->name}». المتبقي عليك " . $this->fmtMoney($balance, $cur) . '.';
-                $meta = [['label' => 'آخر موعد للسداد', 'value' => $this->fmtDue($dueTs, $ar)], ['label' => 'المتبقي', 'value' => $this->fmtMoney($balance, $cur)]];
+                $meta = array_merge([['label' => $f->plan_id ? 'موعد القسط القادم' : 'آخر موعد للسداد', 'value' => $this->fmtDue($dueTs, $ar)], ['label' => 'المتبقي', 'value' => $this->fmtMoney($balance, $cur)]], $this->installmentRows($f->id, $cur, $ar));
                 break;
             case 'overdue':
                 $subject = "تأخر سداد المصروفات: {$item->name}";
@@ -175,13 +192,22 @@ class FeeMailer
                 $lines[] = $hasPenalty
                     ? "فات موعد سداد «{$item->name}» وتم تطبيق غرامة التأخير. سدّد في أقرب وقت لتجنّب زيادتها."
                     : "فات موعد سداد «{$item->name}». سدّد في أقرب وقت.";
-                $meta = array_merge($this->breakdown($f->id, $cur, $ar), [['label' => 'المتبقي دلوقتي', 'value' => $this->fmtMoney($balance, $cur)]]);
+                $meta = array_merge($this->breakdown($f->id, $cur, $ar), [['label' => 'المتبقي دلوقتي', 'value' => $this->fmtMoney($balance, $cur)]], $this->installmentRows($f->id, $cur, $ar));
                 break;
             case 'confirmed':
                 $subject = "تم تأكيد دفعتك: {$item->name}";
                 $heading = 'تم استلام دفعتك';
                 $lines[] = "تم تأكيد دفعتك على «{$item->name}». " . ($balance > 0 ? 'المتبقي ' . $this->fmtMoney($balance, $cur) . '.' : 'تم سداد المستحق بالكامل.') . ' الإيصال متاح للتحميل من صفحة المصاريف.';
-                $meta = [['label' => 'المبلغ المؤكَّد', 'value' => (string) $extra], ['label' => 'المتبقي', 'value' => $this->fmtMoney($balance, $cur)]];
+                $meta = array_merge([['label' => 'المبلغ المؤكَّد', 'value' => (string) $extra], ['label' => 'المتبقي', 'value' => $this->fmtMoney($balance, $cur)]], $this->breakdown($f->id, $cur, $ar), $this->installmentRows($f->id, $cur, $ar));
+                break;
+            case 'repriced':
+                $subject = "تم تحديث مبلغ مصروفاتك: {$item->name}";
+                $heading = "أهلاً {$name}";
+                $hasDiscount = DB::table('fee_lines')->where('student_fee_id', $f->id)->where('kind', 'discount')->exists();
+                $lines[] = $hasDiscount
+                    ? "تم تطبيق خصم على «{$item->name}» تلقائيًا. المبلغ المطلوب الآن " . $this->fmtMoney((float) $f->amount, $cur) . '.'
+                    : "تم تحديث مبلغ «{$item->name}» ليصبح " . $this->fmtMoney((float) $f->amount, $cur) . '.';
+                $meta = array_merge($this->breakdown($f->id, $cur, $ar), [['label' => 'المتبقي عليك', 'value' => $this->fmtMoney($balance, $cur)]], $this->installmentRows($f->id, $cur, $ar));
                 break;
             case 'rejected':
                 $subject = "تم رفض إخطار الدفع: {$item->name}";
@@ -193,7 +219,7 @@ class FeeMailer
                 return;
         }
 
-        if (in_array($kind, ['issued', 'reminder', 'overdue', 'rejected'], true)) {
+        if (in_array($kind, ['issued', 'reminder', 'overdue', 'rejected', 'repriced'], true)) {
             if ($line = $this->latePolicyLine($item, $ar)) {
                 $lines[] = $line;
             }
@@ -214,6 +240,16 @@ class FeeMailer
                     $this->send($id, 'issued');
                     DB::table('student_fees')->where('id', $id)->update(['issued_email_at' => now()]);
                 });
+            }
+        });
+    }
+
+    /** إيميل «اتطبّق خصم / اتحدّث المبلغ» بعد إعادة الحساب. @param array<int,int> $feeIds */
+    public function repriced(array $feeIds): void
+    {
+        $this->later(function () use ($feeIds) {
+            foreach ($feeIds as $id) {
+                $this->safe(fn () => $this->send((int) $id, 'repriced'));
             }
         });
     }

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Support\SearchLike;
 use App\Services\Export\PdfWriter;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,11 +18,18 @@ class FeeService
     public const KINDS = ['tuition', 'registration', 'service', 'other'];
     public const METHODS = ['cash', 'bank_transfer', 'instapay', 'wallet', 'card', 'other'];
     public const METHOD_KINDS = ['bank_transfer', 'instapay', 'wallet', 'cash', 'card', 'other'];
+    /** أي طريقة غير النقدي لازم معاها صورة الإيصال (تحويل/إنستاباي/محفظة/بطاقة...). النقدي: الدفع بالخزينة والإيصال بيطلعه الموظف. */
+    public const PROOF_REQUIRED_FOR_NON_CASH = true;
+    public const MAX_PLANS = 6;
+
+    /** @var array<int,string> */
+    private array $planNames = [];
 
     public function __construct(
         private NotificationService $notifications,
         private FeePricingService $pricing,
-        private FeeMailer $mailer
+        private FeeMailer $mailer,
+        private FileUploadService $uploader
     ) {
     }
 
@@ -84,6 +92,7 @@ class FeeService
         $total = $this->cents($f->amount);
         $status = $paid <= 0 ? 'unpaid' : ($paid >= $total ? 'paid' : 'partial');
         DB::table('student_fees')->where('id', $studentFeeId)->update(['paid_amount' => $this->money($paid), 'status' => $status, 'updated_at' => now()]);
+        $this->pricing->refreshDue($studentFeeId);   // مستحق بأقساط: الموعد بيتحرّك للقسط الجاي بعد سداد اللي قبله
     }
 
     /** سطور تفصيل المبلغ مترجمة. @param array<int,int> $ids @return array<int,array> fee_id => lines */
@@ -124,12 +133,31 @@ class FeeService
             ? ['type' => $f->late_type, 'value' => (float) $f->late_value, 'cap' => $f->late_cap !== null ? (float) $f->late_cap : null, 'grace_days' => (int) $f->grace_days]
             : null;
         $penalty = 0.0;
+        $gross = 0.0;
+        $discount = 0.0;
+        $discountNames = [];
         foreach (($lines ?? []) as $ln) {
             if ($ln['kind'] === 'penalty') {
                 $penalty += $ln['amount'];
+            } elseif ($ln['kind'] === 'discount') {
+                $discount += abs($ln['amount']);
+                $discountNames[] = $ln['label'];
+            } elseif ($ln['kind'] === 'base') {
+                $gross += $ln['amount'];
+            }
+        }
+        $planId = !empty($f->plan_id) ? (int) $f->plan_id : null;
+        $installments = ($planId && $f->status !== 'waived') ? $this->pricing->installmentsView((int) $f->id) : [];
+        $nextInst = null;
+        foreach ($installments as $in) {
+            if ($in['balance'] > 0) {
+                $nextInst = $in;
+                break;
             }
         }
         return [
+            'plan_id' => $planId, 'plan_name' => $planId ? $this->planName($planId) : null, 'installments' => $installments, 'next_installment' => $nextInst,
+            'gross' => round($gross, 2), 'discount' => round($discount, 2), 'discount_names' => $discountNames,
             'id' => (int) $f->id, 'item_id' => (int) $f->fee_item_id, 'name' => $f->item_name, 'kind' => $f->item_kind, 'currency' => $f->currency,
             'amount' => (float) $f->amount, 'paid' => (float) $f->paid_amount, 'balance' => $f->status === 'waived' ? 0.0 : $this->money($balance),
             'due_on' => $f->due_on, 'due_at' => $ts ? gmdate('Y-m-d H:i:s', $ts) : null, 'status' => $f->status, 'overdue' => $overdue, 'waive_note' => $f->waive_note,
@@ -139,7 +167,15 @@ class FeeService
         ];
     }
 
-    private const FEE_COLS = ['f.*', 'i.name as item_name', 'i.kind as item_kind', 'i.currency', 'i.due_at as item_due_at', 'i.description as item_description',
+    private function planName(int $planId): ?string
+    {
+        if (!array_key_exists($planId, $this->planNames)) {
+            $this->planNames[$planId] = (string) DB::table('fee_plans')->where('id', $planId)->value('name');
+        }
+        return $this->planNames[$planId] !== '' ? $this->planNames[$planId] : null;
+    }
+
+    private const FEE_COLS = ['f.*', 'i.allow_plan_choice', 'i.name as item_name', 'i.kind as item_kind', 'i.currency', 'i.due_at as item_due_at', 'i.description as item_description',
         'i.late_type', 'i.late_value', 'i.late_cap', 'i.grace_days', 'i.method_ids', 'i.university_id as item_university_id', 'i.faculty_id as item_faculty_id'];
 
     // ---------------------------------------------------------------- management: items
@@ -156,9 +192,11 @@ class FeeService
         $fac = DB::table('faculties')->where('university_id', $scope['universityId'])->get(['id', 'name_ar', 'name_en'])->keyBy('id');
         $dep = DB::table('departments')->whereIn('id', $items->pluck('department_id')->filter()->unique())->get(['id', 'name_ar', 'name_en'])->keyBy('id');
         $nm = fn ($o) => $o ? ($this->ar($l) ? ($o->name_ar ?: $o->name_en) : ($o->name_en ?: $o->name_ar)) : null;
-        return ['success' => true, 'message' => 'OK', 'data' => $items->map(function ($i) use ($stats, $fac, $dep, $nm) {
+        $plansByItem = $this->plansByItem($items->pluck('id')->map(fn ($v) => (int) $v)->all(), false);
+        return ['success' => true, 'message' => 'OK', 'data' => $items->map(function ($i) use ($stats, $fac, $dep, $nm, $plansByItem) {
             $s = $stats->get($i->id);
             return [
+                'allow_plan_choice' => (bool) ($i->allow_plan_choice ?? false), 'plans' => $plansByItem[(int) $i->id] ?? [],
                 'id' => (int) $i->id, 'name' => $i->name, 'kind' => $i->kind, 'amount' => (float) $i->amount, 'currency' => $i->currency,
                 'due_on' => $i->due_on, 'due_at' => $i->due_at ? $this->utcStr($i->due_at) : null, 'faculty_id' => $i->faculty_id ? (int) $i->faculty_id : null,
                 'faculty_name' => $nm($fac->get($i->faculty_id)), 'department_id' => $i->department_id ? (int) $i->department_id : null, 'department_name' => $nm($dep->get($i->department_id)),
@@ -191,6 +229,194 @@ class FeeService
             'items' => $this->items($scope)->orderByDesc('id')->get(['id', 'name', 'kind'])->map(fn ($i) => ['id' => (int) $i->id, 'name' => $i->name, 'kind' => $i->kind])->values()->all(),
             'server_now' => gmdate('Y-m-d H:i:s'),
         ]];
+    }
+
+    // ---------------------------------------------------------------- installment plans
+
+    /**
+     * خطط الأقساط لمجموعة بنود. @param array<int,int> $itemIds @return array<int,array> item_id => plans
+     */
+    private function plansByItem(array $itemIds, bool $onlyActive = true): array
+    {
+        if (!$itemIds) {
+            return [];
+        }
+        $q = DB::table('fee_plans')->whereIn('fee_item_id', $itemIds)->orderBy('sort_order')->orderBy('id');
+        if ($onlyActive) {
+            $q->where('active', true);
+        }
+        $rows = $q->get();
+        $used = DB::table('student_fees')->whereIn('plan_id', $rows->pluck('id'))->selectRaw('plan_id, count(*) as n')->groupBy('plan_id')->pluck('n', 'plan_id');
+        $out = [];
+        foreach ($rows as $p) {
+            $r = (array) json_decode((string) $p->rows, true);
+            $out[(int) $p->fee_item_id][] = [
+                'id' => (int) $p->id, 'name' => $p->name, 'is_default' => (bool) $p->is_default, 'active' => (bool) $p->active, 'count' => count($r),
+                'rows' => array_map(fn ($x) => ['pct' => (float) ($x['pct'] ?? 0), 'due_at' => $x['due_at'] ?? null], $r),
+                'students' => (int) ($used[$p->id] ?? 0),
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * يتحقق من خطط الأقساط الجاية من النموذج ويرجّعها منظّفة. @return array{0:?array,1:?array} [plans, errorResponse]
+     */
+    private function normalizePlans($raw, string $l): array
+    {
+        if ($raw === null) {
+            return [null, null];   // مفيش تغيير في الخطط
+        }
+        $raw = is_array($raw) ? array_values($raw) : [];
+        if (count($raw) > self::MAX_PLANS) {
+            return [null, $this->fail($l, 'أقصى عدد خطط أقساط ' . self::MAX_PLANS . '.', 'At most ' . self::MAX_PLANS . ' installment plans.')];
+        }
+        $out = [];
+        $defaults = 0;
+        foreach ($raw as $pi => $p) {
+            $name = trim((string) ($p['name'] ?? ''));
+            if ($name === '') {
+                return [null, $this->fail($l, 'اكتب اسم لكل خطة أقساط (مثلًا: 4 أقساط).', 'Give every installment plan a name (e.g. 4 installments).')];
+            }
+            $rows = is_array($p['rows'] ?? null) ? array_values($p['rows']) : [];
+            if (count($rows) < 2 || count($rows) > 12) {
+                return [null, $this->fail($l, "الخطة «{$name}»: عدد الأقساط من 2 لـ 12.", "Plan \"{$name}\": 2 to 12 installments.")];
+            }
+            $sum = 0.0;
+            $clean = [];
+            $prev = 0;
+            foreach ($rows as $r) {
+                $pct = round((float) ($r['pct'] ?? 0), 2);
+                if ($pct <= 0 || $pct > 100) {
+                    return [null, $this->fail($l, "الخطة «{$name}»: نسبة كل قسط لازم تكون بين 0 و 100.", "Plan \"{$name}\": each installment percentage must be between 0 and 100.")];
+                }
+                $ts = !empty($r['due_at']) ? strtotime((string) $r['due_at'] . ' UTC') : false;
+                if (!$ts) {
+                    return [null, $this->fail($l, "الخطة «{$name}»: حدّد موعد سداد لكل قسط.", "Plan \"{$name}\": set a due date for every installment.")];
+                }
+                if ($ts < $prev) {
+                    return [null, $this->fail($l, "الخطة «{$name}»: مواعيد الأقساط لازم تبقى مرتّبة من الأقدم للأحدث.", "Plan \"{$name}\": installment dates must be in chronological order.")];
+                }
+                $prev = $ts;
+                $sum += $pct;
+                $clean[] = ['pct' => $pct, 'due_at' => gmdate('Y-m-d H:i:s', $ts)];
+            }
+            if (abs($sum - 100) > 0.01) {
+                return [null, $this->fail($l, "الخطة «{$name}»: مجموع النسب لازم يساوي 100% (الحالي " . rtrim(rtrim(number_format($sum, 2, '.', ''), '0'), '.') . '%).', "Plan \"{$name}\": percentages must add up to 100% (now " . rtrim(rtrim(number_format($sum, 2, '.', ''), '0'), '.') . '%).')];
+            }
+            $isDef = !empty($p['is_default']);
+            $defaults += $isDef ? 1 : 0;
+            $out[] = ['id' => !empty($p['id']) ? (int) $p['id'] : null, 'name' => mb_substr($name, 0, 120), 'rows' => $clean, 'is_default' => $isDef, 'sort_order' => $pi];
+        }
+        if ($defaults > 1) {
+            return [null, $this->fail($l, 'خطة واحدة بس تكون الافتراضية.', 'Only one plan can be the default.')];
+        }
+        return [$out, null];
+    }
+
+    /** يحفظ خطط البند: تعديل/إضافة، والمحذوف بيتحذف (أو بيتوقّف لو عليه طلاب). تعديل خطة بيتطبّق على اللي عليها وغير مسدّدين. */
+    private function syncPlans(int $itemId, array $plans): void
+    {
+        $existing = DB::table('fee_plans')->where('fee_item_id', $itemId)->get()->keyBy('id');
+        $keep = [];
+        foreach ($plans as $p) {
+            $json = json_encode($p['rows']);
+            $row = ['name' => $p['name'], 'rows' => $json, 'is_default' => $p['is_default'], 'active' => true, 'sort_order' => $p['sort_order'], 'updated_at' => now()];
+            if ($p['id'] && $existing->has($p['id'])) {
+                $old = $existing->get($p['id']);
+                DB::table('fee_plans')->where('id', $p['id'])->update($row);
+                $keep[] = (int) $p['id'];
+                if ((string) $old->rows !== $json) {
+                    $feeIds = DB::table('student_fees')->where('plan_id', $p['id'])->whereIn('status', ['unpaid', 'partial'])->pluck('id');
+                    foreach ($feeIds as $fid) {
+                        $this->pricing->syncInstallments((int) $fid, true);
+                    }
+                }
+            } else {
+                $keep[] = (int) DB::table('fee_plans')->insertGetId($row + ['fee_item_id' => $itemId, 'created_at' => now()]);
+            }
+        }
+        foreach ($existing as $pid => $old) {
+            if (in_array((int) $pid, $keep, true)) {
+                continue;
+            }
+            if (DB::table('student_fees')->where('plan_id', $pid)->exists()) {
+                DB::table('fee_plans')->where('id', $pid)->update(['active' => false, 'is_default' => false, 'updated_at' => now()]);
+            } else {
+                DB::table('fee_plans')->where('id', $pid)->delete();
+            }
+        }
+    }
+
+    /** الإدارة بتغيّر خطة أقساط مستحق طالب (أو بترجّعه لدفعة واحدة). */
+    public function setPlan(array $scope, $feeId, ?int $planId, string $l): array
+    {
+        if (!$this->isManager($scope)) {
+            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+        }
+        $f = $this->ledgerQuery($scope)->where('f.id', (int) $feeId)->first(['f.*']);
+        if (!$f) {
+            return $this->fail($l, 'المستحق غير موجود.', 'Fee not found.', 404);
+        }
+        if (in_array($f->status, ['paid', 'waived'], true)) {
+            return $this->fail($l, 'المستحق ده مسدّد أو معفي.', 'This fee is already settled.', 409);
+        }
+        if ($planId && !DB::table('fee_plans')->where('id', $planId)->where('fee_item_id', $f->fee_item_id)->where('active', true)->exists()) {
+            return $this->fail($l, 'الخطة غير موجودة لهذا البند.', 'Plan not found for this item.', 404);
+        }
+        $this->pricing->assignPlan((int) $f->id, $planId);
+        $this->notifyStudent((int) $f->student_id, $planId ? 'تم تغيير خطة سداد مصروفاتك' : 'تم تحويل مصروفاتك لدفعة واحدة', null, '/student/fees');
+        return ['success' => true, 'message' => $planId ? ($this->ar($l) ? 'تم تطبيق خطة الأقساط على الطالب.' : 'Installment plan applied to the student.') : ($this->ar($l) ? 'اتحوّل المستحق لدفعة واحدة.' : 'Fee switched to a single payment.')];
+    }
+
+    /** الطالب بيختار خطة أقساطه (لو البند بيسمح) قبل ما يدفع أي حاجة. */
+    public function choosePlan(array $scope, $feeId, ?int $planId, string $l): array
+    {
+        if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
+            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+        }
+        return DB::transaction(function () use ($scope, $feeId, $planId, $l) {
+            $f = DB::table('student_fees as f')->join('fee_items as i', 'i.id', '=', 'f.fee_item_id')
+                ->where('f.id', (int) $feeId)->where('f.student_id', $scope['studentId'])->lockForUpdate()->first(['f.*', 'i.allow_plan_choice']);
+            if (!$f) {
+                return $this->fail($l, 'المستحق غير موجود.', 'Fee not found.', 404);
+            }
+            if (!$f->allow_plan_choice) {
+                return $this->fail($l, 'اختيار خطة الأقساط غير متاح لهذا البند — كلّم الإدارة.', 'Choosing a plan is not enabled for this item — contact the administration.', 403);
+            }
+            if ($f->status !== 'unpaid' || DB::table('fee_payments')->where('student_fee_id', $f->id)->whereIn('status', ['pending', 'confirmed'])->exists()) {
+                return $this->fail($l, 'مينفعش تغيّر الخطة بعد أول دفعة أو إخطار دفع.', 'The plan cannot be changed after a payment or payment notice.', 409);
+            }
+            if ($planId && !DB::table('fee_plans')->where('id', $planId)->where('fee_item_id', $f->fee_item_id)->where('active', true)->exists()) {
+                return $this->fail($l, 'الخطة غير موجودة.', 'Plan not found.', 404);
+            }
+            $this->pricing->assignPlan((int) $f->id, $planId);
+            return ['success' => true, 'message' => $planId ? ($this->ar($l) ? 'تم اختيار خطة الأقساط.' : 'Installment plan selected.') : ($this->ar($l) ? 'هتدفع دفعة واحدة.' : 'You will pay in one payment.')];
+        });
+    }
+
+    /** يطبّق خطة على كل المستحقات غير المسدّدة (من غير أي دفعة) لبند — لحد ما الإدارة تعدّل لطالب بعينه. */
+    public function assignPlanToItem(array $scope, int $itemId, int $planId, bool $overwrite, string $l): array
+    {
+        if (!$this->isManager($scope)) {
+            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+        }
+        $item = $this->items($scope)->where('id', $itemId)->first();
+        if (!$item) {
+            return $this->fail($l, 'البند غير موجود.', 'Fee item not found.', 404);
+        }
+        if (!DB::table('fee_plans')->where('id', $planId)->where('fee_item_id', $itemId)->where('active', true)->exists()) {
+            return $this->fail($l, 'الخطة غير موجودة لهذا البند.', 'Plan not found for this item.', 404);
+        }
+        $ids = DB::table('student_fees as f')->where('f.fee_item_id', $itemId)->where('f.status', 'unpaid')
+            ->when(!$overwrite, fn ($q) => $q->whereNull('f.plan_id'))
+            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('fee_payments as p')->whereColumn('p.student_fee_id', 'f.id')->whereIn('p.status', ['pending', 'confirmed']))
+            ->pluck('f.id');
+        foreach ($ids as $fid) {
+            $this->pricing->assignPlan((int) $fid, $planId);
+        }
+        $n = $ids->count();
+        return $this->msg($this->manage($scope, $l), $this->ar($l) ? "تم تطبيق الخطة على {$n} مستحق غير مسدّد." : "Plan applied to {$n} unpaid fees.");
     }
 
     public function saveItem(array $scope, ?int $id, array $d, string $l): array
@@ -283,7 +509,14 @@ class FeeService
             $methodIds = $valid ? json_encode(array_values($valid)) : null;
         }
 
+        // خطط الأقساط (null = مفيش تغيير)
+        [$plans, $planErr] = $this->normalizePlans($d['plans'] ?? null, $l);
+        if ($planErr) {
+            return $planErr;
+        }
+
         $row = [
+            'allow_plan_choice' => array_key_exists('allow_plan_choice', $d) ? (bool) $d['allow_plan_choice'] : (bool) ($existing->allow_plan_choice ?? false),
             'name' => trim($d['name']), 'kind' => in_array($d['kind'] ?? 'tuition', self::KINDS, true) ? ($d['kind'] ?? 'tuition') : 'other',
             'amount' => $amount, 'due_on' => $dueOn, 'due_at' => $dueAt, 'department_id' => $deptId, 'academic_year' => $year,
             'description' => isset($d['description']) && trim((string) $d['description']) !== '' ? mb_substr(trim((string) $d['description']), 0, 2000) : null,
@@ -301,18 +534,24 @@ class FeeService
                 $row['faculty_id'] = $facultyId;
             }
             DB::table('fee_items')->where('id', $id)->update($row);
+            if ($plans !== null) {
+                $this->syncPlans($id, $plans);
+            }
             $extend = '';
             if ($issued && $dueAt && $this->utcStr($existing->due_at) !== $dueAt) {
-                DB::table('student_fees')->where('fee_item_id', $id)->whereIn('status', ['unpaid', 'partial'])
+                DB::table('student_fees')->where('fee_item_id', $id)->whereNull('plan_id')->whereIn('status', ['unpaid', 'partial'])
                     ->update(['due_at' => $dueAt, 'due_on' => $dueOn, 'reminder_sent_at' => null, 'overdue_sent_at' => null, 'updated_at' => now()]);
                 $extend = $this->ar($l) ? ' وموعد السداد اتحدّث للمستحقات غير المسدّدة.' : ' The deadline was updated for unpaid fees.';
             }
             $msg = ($this->ar($l) ? 'تم تعديل البند (المبالغ المُصدَرة بتحتفظ بقيمتها — استخدم «إعادة الحساب» لتحديثها).' : 'Item updated (issued amounts keep their value — use "Recalculate" to refresh them).') . $extend;
         } else {
-            DB::table('fee_items')->insert($row + [
+            $newId = (int) DB::table('fee_items')->insertGetId($row + [
                 'university_id' => $scope['universityId'], 'faculty_id' => $facultyId,
                 'created_by_user_id' => $scope['userId'], 'created_at' => now(),
             ]);
+            if ($plans) {
+                $this->syncPlans($newId, $plans);
+            }
             $msg = $this->ar($l) ? 'تم إضافة البند. راجع المعاينة ثم أصدره للطلاب.' : 'Fee item added. Review the preview, then issue it.';
         }
         return $this->msg($this->manage($scope, $l), $msg);
@@ -397,19 +636,24 @@ class FeeService
         $calc = $this->computeAll($item, $students);
         $now = now();
         $feeIds = [];
-        DB::transaction(function () use ($calc, $item, $now, &$feeIds) {
+        $defaultPlanId = (int) DB::table('fee_plans')->where('fee_item_id', $item->id)->where('active', true)->where('is_default', true)->value('id');
+        DB::transaction(function () use ($calc, $item, $now, &$feeIds, $defaultPlanId) {
             foreach ($calc['rows'] as $r) {
                 $feeId = (int) DB::table('student_fees')->insertGetId([
                     'fee_item_id' => $item->id, 'student_id' => $r['student']->id, 'amount' => $this->pricing->money($r['build']['net']), 'paid_amount' => 0,
                     'due_on' => $item->due_on, 'due_at' => $item->due_at, 'credit_hours' => $r['hours'], 'status' => 'unpaid', 'created_at' => $now, 'updated_at' => $now,
                 ]);
                 $this->pricing->writeLines($feeId, $r['build']['lines']);
+                if ($defaultPlanId) {
+                    $this->pricing->assignPlan($feeId, $defaultPlanId);   // الخطة الافتراضية (لو متحددة) بتتطبّق أوتوماتيك
+                }
                 $feeIds[] = $feeId;
             }
         });
         foreach ($calc['rows'] as $r) {
             try {
-                $this->notifications->notify((int) $r['student']->user_id, 'fee_issued', 'مصروفات جديدة: ' . $item->name, $this->pricing->money($r['build']['net']) . ' ' . $item->currency . ($item->due_on ? ' — ' . $item->due_on : ''), '/student/fees', 'normal');
+                $off = $r['build']['gross'] - $r['build']['net'];
+                $this->notifications->notify((int) $r['student']->user_id, 'fee_issued', 'مصروفات جديدة: ' . $item->name, $this->pricing->money($r['build']['net']) . ' ' . $item->currency . ($off > 0 ? ' (بعد خصم ' . $this->pricing->money($off) . ')' : '') . ($item->due_on ? ' — ' . $item->due_on : ''), '/student/fees', 'normal');
             } catch (\Throwable $e) {
             }
         }
@@ -443,27 +687,49 @@ class FeeService
      * @param array<int,int>|null $studentIds null = كل طلاب البند
      * @return array{0:int,1:int} [عدد المستحقات اللي اتفحصت، عدد اللي اتغيّر مبلغها]
      */
-    private function repriceItem(object $item, ?array $studentIds = null): array
+    private function repriceItem(object $item, ?array $studentIds = null, bool $notify = true): array
     {
         $fees = DB::table('student_fees as f')->join('students as s', 's.id', '=', 'f.student_id')
-            ->where('f.fee_item_id', $item->id)->where('f.status', 'unpaid')
+            ->where('f.fee_item_id', $item->id)->whereIn('f.status', ['unpaid', 'partial'])   // المدفوع جزئيًا كمان بيتحسب (من غير ما ينزل عن اللي اتدفع فعلًا)
             ->when($studentIds !== null, fn ($q) => $q->whereIn('f.student_id', $studentIds ?: [0]))
-            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('fee_payments as p')->whereColumn('p.student_fee_id', 'f.id')->whereIn('p.status', ['pending', 'confirmed']))
-            ->get(['f.id', 'f.amount', 's.id as sid', 's.faculty_id', 's.department_id', 's.academic_year', 's.gpa']);
+            ->get(['f.id', 'f.amount', 'f.paid_amount', 's.user_id', 's.id as sid', 's.faculty_id', 's.department_id', 's.academic_year', 's.gpa']);
         $hours = ($item->pricing_mode ?? 'fixed') === 'per_credit' ? $this->pricing->hoursMap($fees->pluck('sid')->map(fn ($v) => (int) $v)->all()) : [];
         $disc = $this->pricing->activeDiscounts($item);
         $changed = 0;
+        $changedFeeIds = [];
         foreach ($fees as $f) {
             $student = (object) ['id' => $f->sid, 'faculty_id' => $f->faculty_id, 'department_id' => $f->department_id, 'academic_year' => $f->academic_year, 'gpa' => $f->gpa];
             $b = $this->pricing->build($item, $student, (int) ($hours[(int) $f->sid] ?? 0), $disc);
             if (!$b) {
                 continue;
             }
+            // الصافي الجديد (+ الغرامة الحالية) مينزلش عن اللي الطالب دفعه فعلًا
+            $penalty = $this->cents(DB::table('fee_lines')->where('student_fee_id', $f->id)->where('kind', 'penalty')->sum('amount'));
+            if ($b['net'] + $penalty < $this->cents($f->paid_amount)) {
+                continue;
+            }
             $this->pricing->writeLines((int) $f->id, $b['lines']);
             DB::table('student_fees')->where('id', $f->id)->update(['credit_hours' => $b['hours']]);
             $this->pricing->rebuildAmount((int) $f->id);
             $new = (float) DB::table('student_fees')->where('id', $f->id)->value('amount');
-            $changed += abs($new - (float) $f->amount) > 0.001 ? 1 : 0;
+            if (abs($new - (float) $f->amount) > 0.001) {
+                $changed++;
+                $changedFeeIds[] = (int) $f->id;
+                if ($notify) {
+                    $off = $b['gross'] - $b['net'];
+                    $names = collect($b['lines'])->where('kind', 'discount')->pluck('label')->filter()->implode('، ');
+                    $body = $off > 0
+                        ? "اتطبّق خصم {$names} على «{$item->name}» (وفّرت " . $this->pricing->money($off) . " {$item->currency}) — المبلغ الجديد " . $this->money($this->cents($new)) . " {$item->currency}"
+                        : "اتحدّث مبلغ «{$item->name}» ليصبح " . $this->money($this->cents($new)) . " {$item->currency}";
+                    try {
+                        $this->notifications->notify((int) $f->user_id, 'fee_issued', $off > 0 ? 'تم تطبيق خصم على مصروفاتك' : 'تم تحديث مبلغ مصروفاتك', $body, '/student/fees', 'normal');
+                    } catch (\Throwable $e) {
+                    }
+                }
+            }
+        }
+        if ($notify && $changedFeeIds && $item->send_email) {
+            $this->mailer->repriced($changedFeeIds);
         }
         return [$fees->count(), $changed];
     }
@@ -570,11 +836,48 @@ class FeeService
         return [
             'id' => (int) $p->id, 'amount' => (float) $p->amount, 'method' => $p->method, 'reference' => $p->reference, 'note' => $p->note,
             'status' => $p->status, 'receipt_no' => $p->receipt_no, 'decision_note' => $p->decision_note, 'created_at' => $p->created_at,
+            'method_id' => !empty($p->method_id) ? (int) $p->method_id : null,
+            'has_proof' => !empty($p->proof_path), 'proof_name' => $p->proof_name ?? null, 'proof_mime' => $p->proof_mime ?? null,
         ];
     }
 
+    /** يخزّن صورة/ملف الإيصال في التخزين الخاص (fee_proofs). @return array{path:string,name:string,mime:?string,size:int}|null */
+    private function storeProof(?UploadedFile $file, string $l): array
+    {
+        try {
+            $r = $this->uploader->store($file, 'fee_proofs', date('Y-m'), 5120);
+        } catch (\RuntimeException $e) {
+            return ['error' => $this->fail($l, 'تعذّر رفع صورة الإيصال: ' . $e->getMessage(), 'Could not upload the receipt: ' . $e->getMessage())];
+        }
+        return ['path' => $r['stored_path'], 'name' => mb_substr((string) $r['original_name'], 0, 255), 'mime' => $r['mime_type'] ?? null, 'size' => (int) $r['size_bytes']];
+    }
+
+    /** تسليم ملف إثبات الدفع (للطالب صاحبه أو للإدارة في نطاقها). */
+    public function proofFile(array $scope, $paymentId, bool $inline, string $l): array
+    {
+        $p = DB::table('fee_payments as p')->join('student_fees as f', 'f.id', '=', 'p.student_fee_id')->join('fee_items as i', 'i.id', '=', 'f.fee_item_id')
+            ->join('students as s', 's.id', '=', 'p.student_id')
+            ->where('p.id', (int) $paymentId)->whereNotNull('p.proof_path')
+            ->first(['p.proof_path', 'p.proof_name', 'p.proof_mime', 'p.student_id', 'i.university_id', 's.faculty_id']);
+        $allowed = $p && match ($scope['role'] ?? null) {
+            'student' => (int) $p->student_id === (int) ($scope['studentId'] ?? 0),
+            'university' => (int) $p->university_id === (int) ($scope['universityId'] ?? 0),
+            'faculty' => (int) $p->university_id === (int) ($scope['universityId'] ?? 0) && (int) $p->faculty_id === (int) ($scope['facultyId'] ?? 0),
+            default => false,
+        };
+        if (!$allowed) {
+            return $this->fail($l, 'الإيصال غير موجود.', 'Receipt image not found.', 404);
+        }
+        $rel = \App\Support\SafePath::clean((string) $p->proof_path);
+        $full = $rel ? FileUploadService::diskDir(dirname($rel)) . '/' . basename($rel) : null;
+        if (!$full || !is_file($full)) {
+            return $this->fail($l, 'ملف الإيصال مش موجود على السيرفر.', 'The receipt file is missing on the server.', 404);
+        }
+        return ['success' => true, 'path' => $full, 'name' => $p->proof_name ?: basename($full), 'mime' => $p->proof_mime ?: 'application/octet-stream', 'inline' => $inline];
+    }
+
     /** إدارة بتسجّل دفعة مؤكَّدة مباشرة (كاش / تحويل استلمته). */
-    public function recordPayment(array $scope, $feeId, array $d, string $l): array
+    public function recordPayment(array $scope, $feeId, array $d, string $l, ?UploadedFile $proof = null): array
     {
         if (!$this->isManager($scope)) {
             return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
@@ -582,7 +885,7 @@ class FeeService
         if (!$this->ledgerQuery($scope)->where('f.id', (int) $feeId)->exists()) {
             return $this->fail($l, 'المستحق غير موجود.', 'Fee not found.', 404);
         }
-        return DB::transaction(function () use ($scope, $feeId, $d, $l) {
+        return DB::transaction(function () use ($scope, $feeId, $d, $l, $proof) {
             $f = DB::table('student_fees')->where('id', (int) $feeId)->lockForUpdate()->first();
             if ($f->status === 'waived') {
                 return $this->fail($l, 'المستحق ده معفي.', 'This fee is waived.', 409);
@@ -592,11 +895,21 @@ class FeeService
             if ($amount <= 0 || $amount > $remaining) {
                 return $this->fail($l, 'المبلغ لازم يكون أكبر من صفر ولا يتعدّى المتبقي (' . $this->money($remaining) . ').', 'The amount must be above zero and not exceed the balance (' . $this->money($remaining) . ').');
             }
+            $method = in_array($d['method'] ?? '', self::METHODS, true) ? $d['method'] : 'cash';
+            $pf = [];
+            if ($proof) {
+                $st = $this->storeProof($proof, $l);
+                if (isset($st['error'])) {
+                    return $st['error'];
+                }
+                $pf = ['proof_path' => $st['path'], 'proof_name' => $st['name'], 'proof_mime' => $st['mime'], 'proof_size' => $st['size']];
+            }
             $id = DB::table('fee_payments')->insertGetId([
                 'student_fee_id' => $f->id, 'student_id' => $f->student_id, 'amount' => $this->money($amount),
-                'method' => in_array($d['method'] ?? '', self::METHODS, true) ? $d['method'] : 'cash', 'reference' => $d['reference'] ?? null, 'note' => $d['note'] ?? null,
+                'method' => $method, 'reference' => isset($d['reference']) && trim((string) $d['reference']) !== '' ? mb_substr(trim((string) $d['reference']), 0, 120) : null,
+                'note' => isset($d['note']) ? mb_substr(trim((string) $d['note']), 0, 2000) : null,
                 'status' => 'confirmed', 'recorded_by_user_id' => $scope['userId'], 'decided_at' => now(), 'created_at' => now(), 'updated_at' => now(),
-            ]);
+            ] + $pf);
             $this->stampReceipt($id);
             $this->recompute((int) $f->id);
             $this->notifyStudent((int) $f->student_id, 'تم تسجيل دفعة', $this->money($amount) . '', '/student/fees');
@@ -728,12 +1041,12 @@ class FeeService
     }
 
     /** الطالب بيبعت إخطار دفع (مرجع التحويل) — بيتأكّد من الإدارة. */
-    public function notice(array $scope, $feeId, array $d, string $l): array
+    public function notice(array $scope, $feeId, array $d, string $l, ?UploadedFile $proof = null): array
     {
         if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
             return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
         }
-        return DB::transaction(function () use ($scope, $feeId, $d, $l) {
+        return DB::transaction(function () use ($scope, $feeId, $d, $l, $proof) {
             $f = DB::table('student_fees')->where('id', (int) $feeId)->where('student_id', $scope['studentId'])->lockForUpdate()->first();
             if (!$f) {
                 return $this->fail($l, 'المستحق غير موجود.', 'Fee not found.', 404);
@@ -741,20 +1054,34 @@ class FeeService
             if (in_array($f->status, ['paid', 'waived'], true)) {
                 return $this->fail($l, 'المستحق ده مسدّد أو معفي.', 'This fee is already settled.', 409);
             }
-            $reference = isset($d['reference']) ? trim($d['reference']) : '';
+            $method = in_array($d['method'] ?? '', self::METHODS, true) ? $d['method'] : 'bank_transfer';
+            if ($method === 'cash') {
+                return $this->fail($l, 'الدفع النقدي بيتم عند الخزينة والموظف هو اللي بيسجّله — مفيش إخطار نقدي. استخدم التحويل وارفع صورة الإيصال.', 'Cash is paid at the cashier and recorded by staff — there is no cash notice. Use a transfer and upload the receipt.');
+            }
+            $reference = isset($d['reference']) ? trim((string) $d['reference']) : '';
             if ($reference === '') {
                 return $this->fail($l, 'اكتب رقم مرجع التحويل أو الإيصال.', 'Enter the transfer or receipt reference.');
             }
+            if (self::PROOF_REQUIRED_FOR_NON_CASH && !$proof) {
+                return $this->fail($l, 'ارفع صورة إيصال التحويل (صورة أو PDF).', 'Upload the transfer receipt (image or PDF).');
+            }
+            $methodId = !empty($d['method_id']) ? (int) $d['method_id'] : null;
             $amount = $this->cents($d['amount'] ?? 0);
             $pending = $this->cents(DB::table('fee_payments')->where('student_fee_id', $f->id)->where('status', 'pending')->sum('amount'));
             $remaining = $this->cents($f->amount) - $this->cents($f->paid_amount) - $pending;
             if ($amount <= 0 || $amount > $remaining) {
                 return $this->fail($l, 'المبلغ لازم يكون أكبر من صفر ولا يتعدّى المتبقي (' . $this->money(max(0, $remaining)) . ').', 'The amount must be above zero and not exceed the balance (' . $this->money(max(0, $remaining)) . ').');
             }
+            $st = $this->storeProof($proof, $l);
+            if (isset($st['error'])) {
+                return $st['error'];
+            }
             $id = DB::table('fee_payments')->insertGetId([
                 'student_fee_id' => $f->id, 'student_id' => $f->student_id, 'amount' => $this->money($amount),
-                'method' => in_array($d['method'] ?? '', self::METHODS, true) ? $d['method'] : 'bank_transfer', 'reference' => mb_substr($reference, 0, 120),
-                'note' => isset($d['note']) ? mb_substr(trim($d['note']), 0, 2000) : null, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+                'method' => $method, 'method_id' => $methodId, 'reference' => mb_substr($reference, 0, 120),
+                'note' => isset($d['note']) ? mb_substr(trim((string) $d['note']), 0, 2000) : null, 'status' => 'pending',
+                'proof_path' => $st['path'], 'proof_name' => $st['name'], 'proof_mime' => $st['mime'], 'proof_size' => $st['size'],
+                'created_at' => now(), 'updated_at' => now(),
             ]);
             $this->notifyManagers($f, (int) $scope['userId'], (int) $scope['facultyId']);
             return ['success' => true, 'message' => $this->ar($l) ? 'تم إرسال إخطار الدفع للمراجعة.' : 'Payment notice sent for review.', 'data' => ['id' => $id]];
@@ -766,7 +1093,11 @@ class FeeService
         if (($scope['role'] ?? null) !== 'student') {
             return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
         }
-        $n = DB::table('fee_payments')->where('id', (int) $paymentId)->where('student_id', $scope['studentId'])->where('status', 'pending')->delete();
+        $row = DB::table('fee_payments')->where('id', (int) $paymentId)->where('student_id', $scope['studentId'])->where('status', 'pending')->first(['id', 'proof_path']);
+        $n = $row ? DB::table('fee_payments')->where('id', $row->id)->where('status', 'pending')->delete() : 0;
+        if ($n && !empty($row->proof_path)) {
+            $this->uploader->delete((string) $row->proof_path);
+        }
         return $n ? ['success' => true, 'message' => $this->ar($l) ? 'تم سحب الإخطار.' : 'Notice withdrawn.'] : $this->fail($l, 'الإخطار غير موجود أو تم البتّ فيه.', 'Notice not found or already handled.', 404);
     }
 
@@ -918,7 +1249,7 @@ class FeeService
         ])->values()->all()];
     }
 
-    public function saveDiscount(array $scope, ?int $id, array $d, string $l): array
+    public function saveDiscount(array $scope, ?int $id, array $d, string $l, bool $reprice = true): array
     {
         if (!$this->isManager($scope)) {
             return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);

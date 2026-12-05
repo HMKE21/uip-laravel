@@ -90,10 +90,62 @@ class FeeApiController extends Controller
 
     public function notice(Request $request, $id)
     {
-        if ($e = $this->check($request, ['amount' => 'required|numeric|min:0.01|max:10000000', 'reference' => 'required|string|max:120', 'method' => 'nullable|in:cash,bank_transfer,card,other', 'note' => 'nullable|string|max:2000'])) {
+        // multipart: صورة/PDF الإيصال (proof) إجبارية لأي طريقة غير نقدي — FeeService بيفرض ده وبيرفض النقدي.
+        if ($e = $this->check($request, [
+            'amount' => 'required|numeric|min:0.01|max:10000000', 'reference' => 'required|string|max:120', 'method_id' => 'nullable|integer',
+            'method' => 'nullable|in:cash,bank_transfer,instapay,wallet,card,other', 'note' => 'nullable|string|max:2000',
+            'proof' => 'nullable|file|max:5120|mimes:jpg,jpeg,png,webp,pdf',
+        ])) {
             return $e;
         }
-        return $this->with($request, fn ($s, $l) => $this->fees->notice($s, $id, $request->only(['amount', 'reference', 'method', 'note']), $l));
+        return $this->with($request, fn ($s, $l) => $this->fees->notice($s, $id, $request->only(['amount', 'reference', 'method', 'method_id', 'note']), $l, $request->file('proof')));
+    }
+
+    /** صورة/PDF إيصال دفعة: الطالب صاحبها أو الإدارة في نطاقها. ?download=1 للتحميل بدل العرض. */
+    public function proof(Request $request, $id)
+    {
+        $scope = $this->scope($request);
+        if (!$scope) {
+            return $this->denied();
+        }
+        $res = $this->fees->proofFile($scope, $id, !$request->boolean('download'), $this->locale($request));
+        if (!$res['success']) {
+            return $this->respond($res);
+        }
+        $name = (string) $res['name'];
+        $disposition = ($res['inline'] ? 'inline' : 'attachment')
+            . '; filename="' . addcslashes(preg_replace('/[^\x20-\x7E]/', '_', $name), '"\\') . '"; filename*=UTF-8\'\'' . rawurlencode($name);
+        return response()->file($res['path'], [
+            'Content-Type' => $res['mime'], 'Content-Disposition' => $disposition,
+            'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, max-age=0, must-revalidate',
+        ]);
+    }
+
+    /** الطالب بيختار خطة أقساطه (plan_id = null → دفعة واحدة). */
+    public function choosePlan(Request $request, $id)
+    {
+        if ($e = $this->check($request, ['plan_id' => 'nullable|integer'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->fees->choosePlan($s, $id, $request->input('plan_id') ? (int) $request->input('plan_id') : null, $l));
+    }
+
+    /** الإدارة بتغيّر خطة أقساط مستحق طالب. */
+    public function setPlan(Request $request, $id)
+    {
+        if ($e = $this->check($request, ['plan_id' => 'nullable|integer'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->fees->setPlan($s, $id, $request->input('plan_id') ? (int) $request->input('plan_id') : null, $l));
+    }
+
+    /** تطبيق خطة على كل المستحقات غير المسدّدة لبند. */
+    public function assignPlan(Request $request, $id)
+    {
+        if ($e = $this->check($request, ['plan_id' => 'required|integer', 'overwrite' => 'nullable|boolean'])) {
+            return $e;
+        }
+        return $this->with($request, fn ($s, $l) => $this->fees->assignPlanToItem($s, (int) $id, (int) $request->input('plan_id'), $request->boolean('overwrite'), $l));
     }
 
     public function cancelNotice(Request $request, $id)
@@ -117,6 +169,11 @@ class FeeApiController extends Controller
             'late_type' => 'nullable|in:none,fixed,percent,per_day,per_week', 'late_value' => 'nullable|numeric|min:0|max:10000000', 'late_cap' => 'nullable|numeric|min:0|max:10000000',
             'grace_days' => 'nullable|integer|min:0|max:60', 'remind_days' => 'nullable|integer|min:0|max:30', 'send_email' => 'nullable|boolean',
             'method_ids' => 'nullable|array|max:50', 'method_ids.*' => 'integer',
+            'allow_plan_choice' => 'nullable|boolean',
+            // خطط الأقساط: FeeService بيتحقق من النسب (=100) والمواعيد (مرتّبة) وعدد الأقساط (2–12)
+            'plans' => 'nullable|array|max:' . FeeService::MAX_PLANS, 'plans.*.id' => 'nullable|integer', 'plans.*.name' => 'required|string|max:120',
+            'plans.*.is_default' => 'nullable|boolean', 'plans.*.rows' => 'required|array|min:2|max:12',
+            'plans.*.rows.*.pct' => 'required|numeric|min:0.01|max:100', 'plans.*.rows.*.due_at' => 'required|date',
         ];
     }
 
@@ -275,10 +332,13 @@ class FeeApiController extends Controller
 
     public function record(Request $request, $id)
     {
-        if ($e = $this->check($request, ['amount' => 'required|numeric|min:0.01|max:10000000', 'method' => 'nullable|in:cash,bank_transfer,card,other', 'reference' => 'nullable|string|max:120', 'note' => 'nullable|string|max:2000'])) {
+        if ($e = $this->check($request, [
+            'amount' => 'required|numeric|min:0.01|max:10000000', 'method' => 'nullable|in:cash,bank_transfer,instapay,wallet,card,other',
+            'reference' => 'nullable|string|max:120', 'note' => 'nullable|string|max:2000', 'proof' => 'nullable|file|max:5120|mimes:jpg,jpeg,png,webp,pdf',
+        ])) {
             return $e;
         }
-        return $this->with($request, fn ($s, $l) => $this->fees->recordPayment($s, $id, $request->only(['amount', 'method', 'reference', 'note']), $l));
+        return $this->with($request, fn ($s, $l) => $this->fees->recordPayment($s, $id, $request->only(['amount', 'method', 'reference', 'note']), $l, $request->file('proof')));
     }
 
     public function waive(Request $request, $id)
