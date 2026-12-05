@@ -1006,6 +1006,20 @@ CSS;
             imagefilledellipse($im, $ox, $oy, 8, 8, imagecolorallocate($im, 255, 255, 255));
         }
 
+        // 5) صورة شبح باهتة للطالب في الخلفية (نفس خاصية الوثائق الحكومية — بتصعّب التزوير باستبدال الصورة الأساسية)
+        if (!empty($ctx['photo']['data']) && preg_match('~^data:image/[a-z+]+;base64,(.*)$~s', (string) $ctx['photo']['data'], $m)) {
+            $bin = base64_decode($m[1], true);
+            $ph = $bin ? @imagecreatefromstring($bin) : false;
+            if ($ph) {
+                $gw = 210;
+                $gh = 315;
+                $g = imagecreatetruecolor($gw, $gh);
+                imagecopyresampled($g, $ph, 0, 0, 0, 0, $gw, $gh, imagesx($ph), imagesy($ph));
+                imagefilter($g, IMG_FILTER_GRAYSCALE);
+                imagecopymerge($im, $g, 120, 1130, 0, 0, $gw, $gh, 13);
+            }
+        }
+
         $file = rtrim($dir, '/') . '/bg_' . bin2hex(random_bytes(6)) . '.png';
         $ok = @imagepng($im, $file, 6);
         mt_srand();
