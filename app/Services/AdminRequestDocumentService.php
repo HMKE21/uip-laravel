@@ -700,7 +700,7 @@ CSS;
     {
         $until = !empty($ctx['valid_until']) ? $this->d((string) $ctx['valid_until']) : $this->t($lang, 'بدون انتهاء', 'No expiry');
         return '<table class="qr" width="100%" cellspacing="0" cellpadding="0" style="margin-top:3mm"><tr>'
-            . '<td width="24%" align="center">' . (empty($ctx['bare']) && empty($ctx['noqr']) ? '<barcode code="' . $this->esc($ctx['verify_url']) . '" type="QR" class="barcode" size="0.95" error="M" disableborder="1" />' : '') . '</td>'
+            . '<td width="24%" align="center">' . (!empty($ctx['qr']) ? '<img src="var:uipe_qr" style="width:27mm;height:27mm">' : '') . '</td>'
             . '<td width="76%"><table class="verify" width="100%" cellspacing="0" cellpadding="0"><tr><td dir="' . ($lang === 'en' ? 'ltr' : 'rtl') . '">'
             . '<b>' . $this->esc($this->t($lang, 'للتحقق من صحة هذا المستند', 'Verify this document')) . '</b><br>'
             . $this->esc($this->t($lang, 'امسح رمز QR أو افتح الرابط وأدخل رقم المستند:', 'Scan the QR code or open the link and enter the document number:')) . '<br>'
@@ -719,7 +719,7 @@ CSS;
     {
         $inner = !empty($ctx['photo'])
             ? '<div class="photo"><img src="' . $ctx['photo']['data'] . '" style="width:27mm;height:36mm"></div>'
-            : '<table class="photoempty" cellspacing="0" cellpadding="0" style="width:28mm;height:37mm"><tr><td align="center" valign="middle" style="width:28mm;height:37mm">صورة الطالب<br>Student photo' . (!empty($ctx['photo_diag']) ? '<br><span style="font-size:4.5pt;color:#b42318">' . $this->esc(mb_substr((string) $ctx['photo_diag'], 0, 60)) . '</span>' : '') . '</td></tr></table>';
+            : '<table class="photoempty" cellspacing="0" cellpadding="0" style="width:28mm;height:37mm"><tr><td align="center" valign="middle" style="width:28mm;height:37mm">صورة الطالب<br>Student photo' . '</td></tr></table>';
         return '<td style="width:31mm" valign="top" align="center">' . $inner . '</td>';
     }
 
@@ -960,16 +960,16 @@ CSS;
         }
 
         // 2c) خط هولوجرام رفيع لامع بين الإطارين بس (الخارجي الكحلي والداخلي الدهبي) — الصفحة نفسها بتفضل هادية
-        for ($x = 39; $x < $w - 39; $x += 2) {
-            foreach ([39, $h - 50] as $yy) {
+        for ($x = 42; $x < $w - 42; $x += 2) {
+            foreach ([42, $h - 47] as $yy) {
                 [$hr, $hg, $hb] = $this->hsv($x / 260.0, 0.38 + 0.12 * sin($x / 9.0), 0.99);
-                imagefilledrectangle($im, $x, $yy, $x + 1, $yy + 10, imagecolorallocate($im, $hr, $hg, $hb));
+                imagefilledrectangle($im, $x, $yy, $x + 1, $yy + 4, imagecolorallocate($im, $hr, $hg, $hb));
             }
         }
-        for ($y = 39; $y < $h - 39; $y += 2) {
-            foreach ([39, $w - 50] as $xx) {
+        for ($y = 42; $y < $h - 42; $y += 2) {
+            foreach ([42, $w - 47] as $xx) {
                 [$hr, $hg, $hb] = $this->hsv($y / 260.0, 0.38 + 0.12 * sin($y / 9.0), 0.99);
-                imagefilledrectangle($im, $xx, $y, $xx + 10, $y + 1, imagecolorallocate($im, $hr, $hg, $hb));
+                imagefilledrectangle($im, $xx, $y, $xx + 4, $y + 1, imagecolorallocate($im, $hr, $hg, $hb));
             }
         }
 
@@ -1004,20 +1004,6 @@ CSS;
         foreach ([[50, 50], [$w - 51, 50], [50, $h - 51], [$w - 51, $h - 51]] as [$ox, $oy]) {
             imagefilledpolygon($im, [$ox, $oy - 12, $ox + 12, $oy, $ox, $oy + 12, $ox - 12, $oy], $goldC);
             imagefilledellipse($im, $ox, $oy, 8, 8, imagecolorallocate($im, 255, 255, 255));
-        }
-
-        // 5) صورة شبح للطالب
-        if (!empty($ctx['photo']['data']) && preg_match('~^data:image/[a-z+]+;base64,(.*)$~s', (string) $ctx['photo']['data'], $m)) {
-            $bin = base64_decode($m[1], true);
-            $ph = $bin ? @imagecreatefromstring($bin) : false;
-            if ($ph) {
-                $gw = 210;
-                $gh = 315;
-                $g = imagecreatetruecolor($gw, $gh);
-                imagecopyresampled($g, $ph, 0, 0, 0, 0, $gw, $gh, imagesx($ph), imagesy($ph));
-                imagefilter($g, IMG_FILTER_GRAYSCALE);
-                imagecopymerge($im, $g, 120, 1130, 0, 0, $gw, $gh, 13);
-            }
         }
 
         $file = rtrim($dir, '/') . '/bg_' . bin2hex(random_bytes(6)) . '.png';
@@ -1110,6 +1096,19 @@ CSS;
         }
         $ctx['bare'] = $mode === 'bare';
         $ctx['noqr'] = in_array($mode, ['noqr', 'bare'], true);
+        // QR التحقق: بيتولّد جوه المشروع (QrPng) بدل مكتبة mpdf/qrcode اللي مش متسطّبة، ويتسجّل كصورة var:
+        $ctx['qr'] = false;
+        if (!$ctx['noqr'] && !empty($ctx['verify_url'])) {
+            try {
+                $qrPng = \App\Support\QrPng::png((string) $ctx['verify_url'], 8, 2);
+                if ($qrPng) {
+                    $mpdf->imageVars['uipe_qr'] = $qrPng;
+                    $ctx['qr'] = true;
+                }
+            } catch (\Throwable $e) {
+                @error_log('[AdminRequestDoc] QR failed: ' . $e->getMessage());
+            }
+        }
         $type = (string) ($snap['request']['type'] ?? '');
         $mpdf->SetTitle((string) $ctx['doc_no']);
         $mpdf->SetAuthor((string) ($ctx['author'] ?? ''));
@@ -1142,7 +1141,7 @@ CSS;
             $mpdf->showWatermarkImage = true;
         }
 
-        $mpdf->SetHTMLFooter((!empty($ctx['diag']) ? '<div dir="ltr" style="font-size:4.5pt;color:#b42318">[render:' . $this->esc($mode) . '] ' . $this->esc((string) $ctx['diag']) . '</div>' : '') . '<table width="100%" style="font-size:7pt;color:#667"><tr><td dir="ltr">' . $this->esc($ctx['doc_no']) . '</td><td align="center">UIPE · ' . $this->esc($this->t($lang === 'both' ? 'ar' : $lang, 'مستند إلكتروني رسمي', 'Official electronic document')) . '</td><td align="right" dir="ltr">{PAGENO} / {nbpg}</td></tr></table>');
+        $mpdf->SetHTMLFooter('<table width="100%" style="font-size:7pt;color:#667"><tr><td dir="ltr">' . $this->esc($ctx['doc_no']) . '</td><td align="center">UIPE · ' . $this->esc($this->t($lang === 'both' ? 'ar' : $lang, 'مستند إلكتروني رسمي', 'Official electronic document')) . '</td><td align="right" dir="ltr">{PAGENO} / {nbpg}</td></tr></table>');
         $mpdf->WriteHTML('<style>' . $this->css() . '</style>', \Mpdf\HTMLParserMode::HEADER_CSS);
         $copies = max(1, (int) ($ctx['copies'] ?? 1));
         for ($i = 1; $i <= $copies; $i++) {
