@@ -1855,7 +1855,12 @@ Route::prefix('v1')->group(function () {
 
     // Bulk student actions (CSV/XLSX import, move to group) — called by the university/faculty students pages.
     Route::prefix('bulk/students')->middleware('uip.auth')->group(function () {
-        Route::post('/import', [BulkApiController::class, 'studentsImport']);
+        Route::post('/import/preview', [BulkApiController::class, 'studentsImportPreview'])->middleware('throttle:30,1');
+        Route::get('/import/template', [BulkApiController::class, 'studentsImportTemplate'])->middleware('throttle:30,1');
+        Route::post('/import', [BulkApiController::class, 'studentsImport'])->middleware('throttle:10,1');
+        Route::get('/columns', [BulkApiController::class, 'studentsColumns']);
+        // GET للفلاتر العادية، POST لما المختارين (ids) كتير ومينفعش يتحطوا في الـ URL.
+        Route::match(['get', 'post'], '/export', [BulkApiController::class, 'studentsExport'])->middleware('throttle:20,1');
         Route::post('/update', [BulkApiController::class, 'studentsUpdate']);
     });
 

@@ -150,6 +150,28 @@ class StudentRepository
         return $base;
     }
 
+    /**
+     * استعلام التصدير: نفس فلاتر الروستر بالظبط (بحث/كلية/مجموعة/قسم/حالة) + اختياريًا IDs محددة (المختارين بس)،
+     * مع join على البيانات الشخصية وكليّة/قسم/مجموعة الطالب. بيرجع Query Builder والخدمة هي اللي بتحدد الأعمدة وبتقرأ بـ chunk.
+     *
+     * @param  'university'|'faculty'  $scope
+     * @param  int[]|null  $ids  لو موجودة بنقيّد على الـ students.id دي بس (الفلاتر لسه شغالة فوقها، فمفيش تخطّي للنطاق)
+     */
+    public function exportBase(string $scope, $scopeId, array $f, ?array $ids = null)
+    {
+        $q = $this->filteredBase($scope, $scopeId, $f, true)
+            ->whereNull('u.deleted_at')
+            ->leftJoin('student_groups as g', 'g.id', '=', 's.group_id')
+            ->leftJoin('faculties as fc', 'fc.id', '=', 's.faculty_id')
+            ->leftJoin('departments as dp', 'dp.id', '=', 's.department_id')
+            ->leftJoin('student_personal_data as p', 'p.student_id', '=', 's.id');
+        if ($ids !== null) {
+            $q->whereIn('s.id', array_values(array_unique(array_map('intval', $ids))));
+        }
+
+        return $q;
+    }
+
     /** @return array{total:int, active:int, inactive:int, suspended:int} عدّادات حالة الحساب بنفس البحث والفلاتر (من غير فلتر الحالة). */
     public function statusCounts(string $scope, $scopeId, array $f): array
     {

@@ -162,7 +162,10 @@ class SpreadsheetWriter
 
         // A genuinely numeric, non-leading-zero value is stored as a real
         // number so Excel treats it as such (sums, right-alignment, etc.).
-        if (is_numeric($value) && !preg_match('/^0[0-9]/', (string) $value)) {
+        // Long digit strings (national IDs, phone numbers, card-like codes — 12+ digits) must stay TEXT:
+        // Excel keeps only 15 significant digits and shows 2.9E+13, which silently corrupts the value.
+        $isLongDigits = is_string($value) && preg_match('/^\d{12,}$/', $value);
+        if (!$isLongDigits && is_numeric($value) && !preg_match('/^0[0-9]/', (string) $value)) {
             return '<c r="' . $ref . '"><v>' . self::escape((string) $value) . '</v></c>';
         }
 

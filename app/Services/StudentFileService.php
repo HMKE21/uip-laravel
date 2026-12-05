@@ -275,7 +275,11 @@ class StudentFileService
         return $out;
     }
 
-    public function savePersonal(array $scope, int $id, array $d, string $l): array
+    /**
+     * $lean = true (الاستيراد الجماعي): نفس التحقق والحفظ والـ audit بالظبط، بس من غير ما نبني ملف الطالب كامل
+     * (show() بيجيب المواد والمصاريف) — مع ألف صف ده الفرق بين ثواني ودقايق.
+     */
+    public function savePersonal(array $scope, int $id, array $d, string $l, bool $lean = false): array
     {
         if (!$this->isManager($scope)) {
             return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
@@ -418,6 +422,10 @@ class StudentFileService
                 $this->audit->record($scope['userId'], 'university.student_personal_update', 'Student', $id, $old, $new);
             } catch (\Throwable $e) {
             }
+        }
+
+        if ($lean) {
+            return ['success' => true, 'message' => $this->ar($l) ? 'تم حفظ بيانات الطالب.' : 'Student data saved.'];
         }
 
         return $this->msg($this->show($scope, $id, $l), $this->ar($l) ? 'تم حفظ بيانات الطالب.' : 'Student data saved.');
