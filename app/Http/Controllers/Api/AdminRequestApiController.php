@@ -100,11 +100,12 @@ class AdminRequestApiController extends Controller
             'payment_days' => 'sometimes|integer|min:1|max:30',
             'max_copies' => 'sometimes|integer|min:1|max:10',
             'requires_purpose' => 'sometimes|boolean',
+            'wet_stamp' => 'sometimes|boolean',
         ]);
         if ($v->fails()) {
             return $this->apiError($v->errors()->first(), $v->errors()->toArray(), 422);
         }
-        return $this->respond($this->requests->saveType($scope, $key, $request->only(['enabled', 'price', 'approval', 'validity_days', 'processing_days', 'payment_days', 'max_copies', 'requires_purpose']), $this->locale($request)));
+        return $this->respond($this->requests->saveType($scope, $key, $request->only(['enabled', 'price', 'approval', 'validity_days', 'processing_days', 'payment_days', 'max_copies', 'requires_purpose', 'wet_stamp']), $this->locale($request)));
     }
 
     public function stats(Request $request)

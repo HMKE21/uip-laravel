@@ -34,7 +34,12 @@ class AdminRequestDocumentService
         'dob' => ['تاريخ الميلاد', 'Date of birth'], 'pob' => ['محل الميلاد', 'Place of birth'], 'nat' => ['الجنسية', 'Nationality'],
         'gpa' => ['المعدل التراكمي', 'Cumulative GPA'], 'hours' => ['الساعات المنجزة', 'Earned hours'], 'purpose' => ['مقدّم إلى', 'Issued to'],
         'copies' => ['عدد النسخ', 'Copies'], 'enrolled' => ['مقيّد حاليًا', 'Currently enrolled'], 'gender' => ['النوع', 'Gender'],
+        'father' => ['اسم الأب', "Father's name"], 'religion' => ['الديانة', 'Religion'], 'address' => ['محل الإقامة', 'Residence'],
+        'military' => ['الموقف من التجنيد', 'Military status'], 'duration' => ['مدة الدراسة بالبرنامج', 'Program duration'],
     ];
+
+    private const MILITARY = ['completed' => ['أدّى الخدمة العسكرية', 'Completed'], 'exempted' => ['معفى', 'Exempted'], 'postponed' => ['مؤجل', 'Postponed'], 'not_required' => ['غير مطلوب', 'Not required']];
+    private const GROUPS = ['p' => ['البيانات الشخصية', 'Personal data'], 'a' => ['البيانات الأكاديمية', 'Academic data']];
 
     private function esc($v): string
     {
@@ -66,8 +71,10 @@ class AdminRequestDocumentService
             ->leftJoin('student_personal_data as p', 'p.student_id', '=', 's.id')
             ->leftJoin('faculties as f', 'f.id', '=', 's.faculty_id')
             ->leftJoin('departments as d', 'd.id', '=', 's.department_id')
+            ->leftJoin('programs as pr', 'pr.id', '=', 's.program_id')
             ->where('s.id', $r->student_id)
-            ->first(['s.user_id', 's.student_number', 's.academic_year', 's.current_semester', 's.study_start_date', 's.expected_graduation_date', 's.gpa',
+            ->first(['s.faculty_id', 'p.religion', 'p.father_name', 'p.address', 'p.city', 'p.residence_governorate', 'p.governorate', 'p.military_status',
+                'pr.name_ar as prog_ar', 'pr.name_en as prog_en', 'pr.duration_years as prog_years', 's.user_id', 's.student_number', 's.academic_year', 's.current_semester', 's.study_start_date', 's.expected_graduation_date', 's.gpa',
                 'u.full_name', 'u.name_ar', 'u.name_en', 'p.national_id', 'p.gender', 'p.birth_date', 'p.birth_place', 'p.nationality',
                 'f.name_ar as fac_ar', 'f.name_en as fac_en', 'd.name_ar as dep_ar', 'd.name_en as dep_en']);
         $uni = DB::table('universities')->where('id', $r->university_id)->first();
@@ -77,7 +84,10 @@ class AdminRequestDocumentService
             'issued_on' => date('Y-m-d'),
             'academic_year' => $this->academicYear(),
             'student' => [
-                'user_id' => isset($st->user_id) ? (int) $st->user_id : null,
+                'user_id' => isset($st->user_id) ? (int) $st->user_id : null, 'faculty_id' => ($st->faculty_id ?? null) ? (int) $st->faculty_id : null,
+                'religion' => $st->religion ?? null, 'father_name' => $st->father_name ?? null, 'military_status' => $st->military_status ?? null,
+                'address' => implode('، ', array_filter([$st->address ?? null, $st->city ?? null, $st->residence_governorate ?? null])) ?: null,
+                'program_years' => ($st->prog_years ?? null) !== null ? (float) $st->prog_years : null,
                 'name_ar' => ($st->name_ar ?? null) ?: ($st->full_name ?? null), 'name_en' => ($st->name_en ?? null) ?: ($st->full_name ?? null), 'full_name' => $st->full_name ?? null,
                 'number' => $st->student_number ?? null, 'national_id' => $st->national_id ?? null, 'gender' => $st->gender ?? null,
                 'birth_date' => $st->birth_date ?? null, 'birth_place' => $st->birth_place ?? null, 'nationality' => $st->nationality ?? null,
@@ -92,7 +102,8 @@ class AdminRequestDocumentService
                 'dean_title_ar' => $uni->dean_title_ar ?? null, 'dean_title_en' => $uni->dean_title_en ?? null,
             ],
             'issuer' => $issuer,
-            'request' => ['ref_no' => $r->ref_no, 'type' => $r->type, 'purpose' => $r->purpose, 'copies' => (int) $r->copies, 'created_at' => (string) $r->created_at],
+            'request' => ['ref_no' => $r->ref_no, 'type' => $r->type, 'purpose' => $r->purpose, 'copies' => (int) $r->copies, 'created_at' => (string) $r->created_at,
+                'wet_stamp' => $this->wetStampFor((int) $r->university_id, (string) $r->type)],
             'extra' => [],
         ];
 
@@ -105,6 +116,21 @@ class AdminRequestDocumentService
             $snap['extra']['outstanding'] = $this->outstanding((int) $r->student_id);
         }
         return $snap;
+    }
+
+    /** النوع ده محتاج ختم فعلي؟ (إعداد الجامعة، وإلا الافتراضي بتاع النوع). */
+    public function wetStampFor(int $universityId, string $type): bool
+    {
+        $default = (bool) (AdminRequestService::DEFAULTS[$type]['wet_stamp'] ?? false);
+        try {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('admin_request_types', 'wet_stamp')) {
+                return $default;
+            }
+            $v = DB::table('admin_request_types')->where('university_id', $universityId)->where('type_key', $type)->value('wet_stamp');
+            return $v === null ? $default : (bool) $v;
+        } catch (\Throwable $e) {
+            return $default;
+        }
     }
 
     /** عدد المستحقات غير المسدّدة (من غير رسوم الطلبات الإدارية نفسها). */
@@ -212,46 +238,61 @@ class AdminRequestDocumentService
         return $g === 'female' ? ($lang === 'ar' ? 'أنثى' : 'Female') : ($lang === 'ar' ? 'ذكر' : 'Male');
     }
 
-    /** صفوف جدول البيانات: [labelKey, ar value, en value]. */
+    /** صفوف جدول البيانات: [labelKey, ar value, en value, group p|a]. */
     private function dataRows(string $type, array $snap): array
     {
         $s = $snap['student'];
-        $row = fn (string $k, $ar, $en = null) => ($ar === null || $ar === '') && ($en === null || $en === '') ? null : [$k, (string) ($ar ?? $en), (string) ($en ?? $ar)];
-        $rows = [
-            $row('name', $s['name_ar'] ?: $s['full_name'], $s['name_en'] ?: $s['full_name']),
-            $row('number', $s['number'], $s['number']),
-        ];
+        $mk = fn (string $g, string $k, $ar, $en = null) => ($ar === null || $ar === '') && ($en === null || $en === '') ? null : [$k, (string) ($ar ?? $en), (string) ($en ?? $ar), $g];
+        $dt = fn ($v) => !empty($v) ? $this->d((string) $v) : null;
+        $full = in_array($type, ['enrollment_certificate', 'military_deferment', 'good_conduct'], true);
+        $name = $s['name_ar'] ?? $s['full_name'] ?? null;
+        $nameEn = $s['name_en'] ?? $s['full_name'] ?? null;
+
+        $rows = [$mk('p', 'name', $name ?: $nameEn, $nameEn ?: $name)];
         if ($type !== 'transcript') {
-            $rows[] = $row('nid', $s['national_id'], $s['national_id']);
+            $rows[] = $mk('p', 'nid', $s['national_id'] ?? null);
         }
-        $rows[] = $row('faculty', $s['faculty_ar'], $s['faculty_en']);
-        $rows[] = $row('department', $s['department_ar'], $s['department_en']);
-        $rows[] = $row('program', $s['program_ar'], $s['program_en']);
-        $rows[] = $row('year', $this->yearLabel($s['year'] ?? null, 'ar'), $this->yearLabel($s['year'] ?? null, 'en'));
-        if (in_array($type, ['enrollment_certificate', 'statement', 'military_deferment'], true)) {
-            $rows[] = $row('semester', $s['semester'] ? (string) $s['semester'] : null, $s['semester'] ? (string) $s['semester'] : null);
+        if ($full) {
+            $rows[] = $mk('p', 'gender', $this->gender($s['gender'] ?? null, 'ar'), $this->gender($s['gender'] ?? null, 'en'));
+            $rows[] = $mk('p', 'dob', $dt($s['birth_date'] ?? null));
+            $rows[] = $mk('p', 'pob', $s['birth_place'] ?? null);
+            $rows[] = $mk('p', 'nat', $s['nationality'] ?? null);
+            $rows[] = $mk('p', 'religion', $s['religion'] ?? null);
+            $rows[] = $mk('p', 'father', $s['father_name'] ?? null);
+            $rows[] = $mk('p', 'address', $s['address'] ?? null);
+            if ($type === 'military_deferment' && !empty($s['military_status'])) {
+                $m = self::MILITARY[$s['military_status']] ?? null;
+                $rows[] = $mk('p', 'military', $m[0] ?? $s['military_status'], $m[1] ?? $s['military_status']);
+            }
         }
-        $rows[] = $row('ay', $snap['academic_year'], $snap['academic_year']);
-        if (in_array($type, ['military_deferment', 'enrollment_certificate', 'statement'], true) && !empty($s['study_start'])) {
-            $rows[] = $row('start', $this->d($s['study_start']), $this->d($s['study_start']));
+
+        $rows[] = $mk('a', 'number', $s['number'] ?? null);
+        $rows[] = $mk('a', 'faculty', $s['faculty_ar'] ?? null, $s['faculty_en'] ?? null);
+        $rows[] = $mk('a', 'department', $s['department_ar'] ?? null, $s['department_en'] ?? null);
+        $rows[] = $mk('a', 'program', $s['program_ar'] ?? null, $s['program_en'] ?? null);
+        $rows[] = $mk('a', 'year', $this->yearLabel($s['year'] ?? null, 'ar'), $this->yearLabel($s['year'] ?? null, 'en'));
+        if (in_array($type, ['enrollment_certificate', 'statement', 'military_deferment'], true) && !empty($s['semester'])) {
+            $rows[] = $mk('a', 'semester', (string) $s['semester']);
         }
-        if (in_array($type, ['military_deferment', 'enrollment_certificate'], true) && !empty($s['expected_graduation'])) {
-            $rows[] = $row('grad', $this->d($s['expected_graduation']), $this->d($s['expected_graduation']));
+        $rows[] = $mk('a', 'ay', $snap['academic_year'] ?? null);
+        if (in_array($type, ['military_deferment', 'enrollment_certificate', 'statement'], true)) {
+            $rows[] = $mk('a', 'start', $dt($s['study_start'] ?? null));
         }
-        if (in_array($type, ['enrollment_certificate', 'military_deferment', 'good_conduct'], true)) {
-            $rows[] = $row('gender', $this->gender($s['gender'] ?? null, 'ar'), $this->gender($s['gender'] ?? null, 'en'));
-            $rows[] = $row('dob', !empty($s['birth_date']) ? $this->d($s['birth_date']) : null, !empty($s['birth_date']) ? $this->d($s['birth_date']) : null);
-            $rows[] = $row('pob', $s['birth_place'] ?? null, $s['birth_place'] ?? null);
-            $rows[] = $row('nat', $s['nationality'] ?? null, $s['nationality'] ?? null);
+        if (in_array($type, ['military_deferment', 'enrollment_certificate'], true)) {
+            $rows[] = $mk('a', 'grad', $dt($s['expected_graduation'] ?? null));
+            if (!empty($s['program_years'])) {
+                $y = rtrim(rtrim(number_format((float) $s['program_years'], 1), '0'), '.');
+                $rows[] = $mk('a', 'duration', $y . ' سنوات', $y . ' years');
+            }
         }
         if ($type === 'transcript') {
-            $rows[] = $row('gpa', $s['gpa'] !== null ? (string) $s['gpa'] : null, $s['gpa'] !== null ? (string) $s['gpa'] : null);
-            $rows[] = $row('hours', isset($s['earned_hours']) ? (string) $s['earned_hours'] : null, isset($s['earned_hours']) ? (string) $s['earned_hours'] : null);
+            $rows[] = $mk('a', 'gpa', isset($s['gpa']) && $s['gpa'] !== null ? (string) $s['gpa'] : null);
+            $rows[] = $mk('a', 'hours', isset($s['earned_hours']) ? (string) $s['earned_hours'] : null);
         } else {
-            $rows[] = $row('status', self::L['enrolled'][0], self::L['enrolled'][1]);
+            $rows[] = $mk('a', 'status', self::L['enrolled'][0], self::L['enrolled'][1]);
         }
         if (!empty($snap['request']['purpose']) && $type !== 'statement') {
-            $rows[] = $row('purpose', $snap['request']['purpose'], $snap['request']['purpose']);
+            $rows[] = $mk('a', 'purpose', $snap['request']['purpose']);
         }
         return array_values(array_filter($rows));
     }
@@ -260,16 +301,22 @@ class AdminRequestDocumentService
     {
         $rows = $this->dataRows($type, $snap);
         $both = $lang === 'both';
+        $dir = $lang === 'en' ? 'ltr' : 'rtl';
         $o = '<table class="kv" width="100%" cellspacing="0" cellpadding="0">';
         $i = 0;
-        foreach ($rows as [$k, $ar, $en]) {
+        $group = null;
+        foreach ($rows as [$k, $ar, $en, $g]) {
+            if ($g !== $group) {
+                $group = $g;
+                $i = 0;
+                $o .= '<tr><td class="gh" colspan="' . ($both ? 3 : 2) . '" dir="' . $dir . '">' . $this->esc($both ? self::GROUPS[$g][0] . ' · ' . self::GROUPS[$g][1] : self::GROUPS[$g][$lang === 'en' ? 1 : 0]) . '</td></tr>';
+            }
             $z = ($i++ % 2) ? ' class="z"' : '';
             if ($both) {
                 $o .= "<tr{$z}><td class=\"kl\" dir=\"rtl\" width=\"24%\">" . $this->esc($this->lbl($k, 'ar')) . '</td><td class="kv2" width="52%" align="center">'
                     . '<span dir="rtl">' . $this->esc($ar) . '</span>' . ($ar !== $en ? '<br><span dir="ltr" class="sub">' . $this->esc($en) . '</span>' : '')
                     . '</td><td class="kl" dir="ltr" width="24%" align="left">' . $this->esc($this->lbl($k, 'en')) . '</td></tr>';
             } else {
-                $dir = $lang === 'ar' ? 'rtl' : 'ltr';
                 $val = $lang === 'ar' ? $ar : $en;
                 $o .= "<tr{$z}><td class=\"kl\" dir=\"{$dir}\" width=\"34%\">" . $this->esc($this->lbl($k, $lang)) . "</td><td class=\"kv2\" dir=\"{$dir}\">" . $this->esc($val) . '</td></tr>';
             }
@@ -348,6 +395,10 @@ body { font-family: dejavusans; font-size: 10pt; color: #1b1f2a; }
 .verify td { padding: 2mm; }
 .note { font-size: 7.5pt; color: #667085; text-align: center; margin-top: 2mm; }
 .micro { font-size: 4.2pt; color: #8e95ad; letter-spacing: 0.5pt; text-align: center; }
+.gh { background-color: {$n}; color: #ffffff; font-weight: bold; font-size: 9pt; padding: 1.3mm 3mm; border-bottom: 0.4mm solid {$g}; }
+.title { border-bottom: 0.9mm solid {$g}; }
+.photoempty { border: 0.35mm dashed #8a93ad; color: #8a93ad; font-size: 7pt; text-align: center; }
+.wet td { vertical-align: middle; }
 barcode { padding: 0; margin: 0; color: #000000; }
 CSS;
     }
@@ -361,16 +412,20 @@ CSS;
     {
         $u = $snap['university'];
         $fac = $snap['student'];
-        $copyTxt = ($ctx['copies'] ?? 1) > 1 ? '<br>' . $this->esc($this->t($lang, 'نسخة', 'Copy') . ' ' . ($ctx['copy_no'] ?? 1) . '/' . $ctx['copies']) : '';
+        $img = fn (?array $i) => $i ? '<img src="' . $i['data'] . '" style="width:24mm;height:24mm">' : '';
+        $uniLogo = $img($ctx['logo'] ?? null);
+        $facLogo = $img($ctx['faculty_logo'] ?? null);
+        [$left, $right] = $lang === 'en' ? [$uniLogo, $facLogo] : [$facLogo, $uniLogo];
         $o = '<table class="hd" width="100%" cellspacing="0" cellpadding="0"><tr>';
-        $o .= '<td width="22%" align="center">' . (!empty($ctx['logo']) ? '<img src="' . $ctx['logo']['data'] . '" style="width:24mm;height:24mm">' : '') . '</td>';
-        $o .= '<td width="56%" align="center">'
+        $o .= '<td width="20%" align="center">' . $left . '</td>';
+        $o .= '<td width="60%" align="center">'
             . '<div class="uni" dir="rtl">' . $this->esc($u['name_ar'] ?? $u['name_en']) . '</div>'
             . (!empty($u['name_en']) ? '<div class="uni2" dir="ltr">' . $this->esc($u['name_en']) . '</div>' : '')
             . (!empty($fac['faculty_ar']) || !empty($fac['faculty_en']) ? '<div class="fac">' . $this->esc(($fac['faculty_ar'] ?? '') ?: ($fac['faculty_en'] ?? '')) . (!empty($fac['faculty_en']) && !empty($fac['faculty_ar']) ? ' · ' . $this->esc($fac['faculty_en']) : '') . '</div>' : '')
             . '</td>';
-        $o .= '<td width="22%" align="center"><table class="meta" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center"><b dir="ltr">' . $this->esc($ctx['doc_no']) . '</b><br>' . $this->esc($this->d($ctx['issued_at'])) . '<br><span dir="ltr">' . $this->esc($snap['request']['ref_no'] ?? '') . '</span>' . $copyTxt . '</td></tr></table></td>';
-        return $o . '</tr></table><div class="rule"></div>';
+        $o .= '<td width="20%" align="center">' . $right . '</td>';
+        $micro = str_repeat('UIPE · ' . $ctx['doc_no'] . ' · ', 9);
+        return $o . '</tr></table><div class="rule"></div><div class="micro">' . $this->esc($micro) . '</div>';
     }
 
     private function titleBar(string $type, string $lang): string
@@ -381,13 +436,14 @@ CSS;
             . ($lang === 'both' ? '<br><span dir="ltr" style="font-size:9.5pt;color:#e9d9a6">' . $this->esc($en) . '</span>' : '') . '</div>';
     }
 
-    /** شريط مرجعي تحت العنوان: رقم المستند · تاريخ الإصدار · الصلاحية · رقم الطلب. */
+    /** شريط مرجعي تحت العنوان: رقم المستند · تاريخ الإصدار · الصلاحية (· رقم النسخة). */
     private function refsBar(array $snap, array $ctx, string $lang): string
     {
         $until = !empty($ctx['valid_until']) ? $this->d((string) $ctx['valid_until']) : $this->t($lang, 'بدون انتهاء', 'No expiry');
         $dir = $lang === 'en' ? 'ltr' : 'rtl';
+        $copy = ($ctx['copies'] ?? 1) > 1 ? ' · ' . $this->esc($this->t($lang, 'نسخة', 'Copy') . ' ' . ($ctx['copy_no'] ?? 1) . '/' . $ctx['copies']) : '';
         return '<table class="refs" width="100%" cellspacing="0" cellpadding="0" dir="' . $dir . '"><tr>'
-            . '<td>' . $this->esc($this->t($lang, 'رقم المستند', 'Document no.')) . ': <b dir="ltr">' . $this->esc($ctx['doc_no']) . '</b></td>'
+            . '<td>' . $this->esc($this->t($lang, 'رقم المستند', 'Document no.')) . ': <b dir="ltr">' . $this->esc($ctx['doc_no']) . '</b>' . $copy . '</td>'
             . '<td align="center">' . $this->esc($this->t($lang, 'تاريخ الإصدار', 'Issued')) . ': <b>' . $this->esc($this->d($ctx['issued_at'])) . '</b></td>'
             . '<td align="' . ($dir === 'rtl' ? 'left' : 'right') . '">' . $this->esc($this->t($lang, 'صالح حتى', 'Valid until')) . ': <b dir="ltr">' . $this->esc($until) . '</b></td>'
             . '</tr></table>';
@@ -443,11 +499,20 @@ CSS;
     private function signatures(array $snap, array $ctx, string $lang): string
     {
         $u = $snap['university'];
+        $fb = $snap['faculty_brand'] ?? [];
         $iss = $snap['issuer'] ?? [];
         $both = $lang === 'both';
         $one = $lang === 'en' ? 'en' : 'ar';
-        $deanName = $both ? trim(($u['dean_name_ar'] ?? '') . (!empty($u['dean_name_en']) ? ' / ' . $u['dean_name_en'] : '')) : (string) ($this->pick($u, 'dean_name', $one) ?? '');
-        $deanTitle = $both ? trim(($u['dean_title_ar'] ?? '') . (!empty($u['dean_title_en']) ? ' / ' . $u['dean_title_en'] : '')) : (string) ($this->pick($u, 'dean_title', $one) ?? '');
+        // بيانات العميد: الكلية الأول، وإلا الجامعة.
+        $val = function (string $base) use ($fb, $u, $both, $one): string {
+            $g = fn (string $l) => (string) (($fb[$base . '_' . $l] ?? null) ?: ($u[$base . '_' . $l] ?? ''));
+            if ($both) {
+                return trim($g('ar') . ($g('en') !== '' ? ' / ' . $g('en') : ''), ' /');
+            }
+            return $g($one) !== '' ? $g($one) : $g($one === 'ar' ? 'en' : 'ar');
+        };
+        $deanName = $val('dean_name');
+        $deanTitle = $val('dean_title');
         $issName = (string) ($this->pick($iss, 'name', $one) ?? '');
         $roleTxt = ($iss['role'] ?? '') === 'faculty' ? ($both ? 'مسؤول الكلية / Faculty office' : ($one === 'ar' ? 'اعتماد الكلية' : 'Faculty office'))
             : ($both ? 'اعتماد الجامعة / University registrar' : ($one === 'ar' ? 'اعتماد الجامعة' : 'University registrar'));
@@ -458,6 +523,20 @@ CSS;
             . '<td width="32%" align="center">' . (!empty($ctx['stamp']) ? '<img src="' . $ctx['stamp']['data'] . '" style="width:34mm;height:34mm">' : $this->fallbackSeal($snap, $lang)) . '</td>'
             . '<td width="34%">' . $sig($ctx['dean_signature'] ?? null, 15) . '<div class="line"><b>' . $this->esc($deanName ?: '—') . '</b><br>' . $this->esc($deanTitle ?: ($both ? 'رئيس الجامعة / University President' : ($one === 'ar' ? 'رئيس الجامعة' : 'University President'))) . '</div></td>'
             . '</tr></table>';
+    }
+
+    /** مكان الختم الفعلي (لو نوع المستند بيحتاجه): مربع متقطّع + ملاحظة. */
+    private function wetStampBlock(array $ctx, string $lang): string
+    {
+        if (empty($ctx['wet_stamp'])) {
+            return '';
+        }
+        $dir = $lang === 'en' ? 'ltr' : 'rtl';
+        $box = '<td width="46mm" align="center" valign="middle" class="photoempty" style="height:30mm;font-size:8.5pt">'
+            . $this->esc($this->t($lang === 'both' ? 'both' : $lang, 'مكان الختم الفعلي', 'Place for the official wet stamp')) . '</td>';
+        $note = '<td valign="middle" dir="' . $dir . '" style="font-size:8.5pt;color:#4a5168;padding:0 4mm">'
+            . $this->esc($this->t($lang, 'يُختم هذا المستند بالختم الفعلي للكلية / الجامعة عندما تشترط الجهة المستلمة ذلك.', 'This document is stamped with the official wet stamp of the faculty / university when the receiving party requires it.')) . '</td>';
+        return '<table class="wet" width="100%" cellspacing="0" cellpadding="0" style="margin-top:4mm"><tr>' . ($lang === 'en' ? $box . $note : $note . $box) . '</tr></table>';
     }
 
     private function securityBlock(array $ctx, string $lang): string
@@ -479,13 +558,13 @@ CSS;
             . '<div class="micro" style="margin-top:2mm">' . $this->esc($micro) . '</div>';
     }
 
-    /** صندوق صورة الطالب 4×6 (بيظهر جنب جدول البيانات). */
+    /** صندوق صورة الطالب 4×6 (بيظهر جنب جدول البيانات) — لو مفيش صورة بيظهر مربع فاضي بدل ما يختفي. */
     private function photoCell(array $ctx): string
     {
-        if (empty($ctx['photo'])) {
-            return '';
-        }
-        return '<td style="width:31mm" valign="top" align="center"><div class="photo"><img src="' . $ctx['photo']['data'] . '" style="width:27mm;height:36mm"></div></td>';
+        $inner = !empty($ctx['photo'])
+            ? '<div class="photo"><img src="' . $ctx['photo']['data'] . '" style="width:27mm;height:36mm"></div>'
+            : '<table class="photoempty" cellspacing="0" cellpadding="0" style="width:28mm;height:37mm"><tr><td align="center" valign="middle" style="width:28mm;height:37mm">صورة الطالب<br>Student photo</td></tr></table>';
+        return '<td style="width:31mm" valign="top" align="center">' . $inner . '</td>';
     }
 
     private function body(array $snap, array $ctx, string $lang): string
@@ -534,6 +613,7 @@ CSS;
         }
         $o .= $this->body($snap, $ctx, $lang);
         $o .= $this->signatures($snap, $ctx, $lang);
+        $o .= $this->wetStampBlock($ctx, $lang);
         $o .= $this->securityBlock($ctx, $lang);
         return $o;
     }
@@ -541,7 +621,8 @@ CSS;
     // ================================================================ pdf
 
     /**
-     * يبني ملف PDF ويرجّع مساره. بيجمّع الصور من الـ DB وبعدين render().
+     * يبني ملف PDF ويرجّع مساره. بيجمّع الصور من الـ DB (الجامعة + الكلية: شعار / ختم / توقيعات) وبعدين render().
+     * هوية الكلية ليها الأولوية على هوية الجامعة لو الكلية رفعتها.
      */
     public function pdf(object $r, array $snap, string $lang, ?string $docState, string $verifyUrl): string
     {
@@ -551,6 +632,16 @@ CSS;
         }
         $path = $dir . '/adminreq_' . (int) $r->id . '_' . date('Ymd_His') . '.pdf';
         $uni = DB::table('universities')->where('id', $r->university_id)->first(['logo_path', 'signature_path', 'stamp_path', 'dean_signature_path', 'official_name_en', 'official_name_ar']);
+
+        $fid = (int) ($snap['student']['faculty_id'] ?? 0) ?: (int) DB::table('students')->where('id', $r->student_id)->value('faculty_id');
+        $fac = $fid ? DB::table('faculties')->where('id', $fid)->first() : null;
+        $fimg = fn (string $col) => $fac && !empty($fac->{$col}) ? $this->image((string) $fac->{$col}) : null;
+        if ($fac) {
+            $snap['faculty_brand'] = [
+                'dean_name_ar' => $fac->dean_name_ar ?? null, 'dean_name_en' => $fac->dean_name_en ?? null,
+                'dean_title_ar' => $fac->dean_title_ar ?? null, 'dean_title_en' => $fac->dean_title_en ?? null,
+            ];
+        }
 
         $photo = null;
         try {
@@ -563,8 +654,12 @@ CSS;
         }
 
         $ctx = [
-            'logo' => $this->image($uni->logo_path ?? null), 'signature' => $this->image($uni->signature_path ?? null),
-            'stamp' => $this->image($uni->stamp_path ?? null), 'dean_signature' => $this->image($uni->dean_signature_path ?? null), 'photo' => $photo,
+            'logo' => $this->image($uni->logo_path ?? null), 'faculty_logo' => $fimg('logo_path'),
+            'signature' => $fimg('signature_path') ?: $this->image($uni->signature_path ?? null),
+            'stamp' => $fimg('stamp_path') ?: $this->image($uni->stamp_path ?? null),
+            'dean_signature' => $fimg('dean_signature_path') ?: $this->image($uni->dean_signature_path ?? null),
+            'photo' => $photo,
+            'wet_stamp' => $snap['request']['wet_stamp'] ?? $this->wetStampFor((int) $r->university_id, (string) $r->type),
             'doc_no' => (string) $r->document_no, 'issued_at' => (string) $r->issued_at, 'valid_until' => $r->valid_until, 'student_no' => $snap['student']['number'] ?? '',
             'copies' => max(1, min(10, (int) $r->copies)), 'verify_url' => $verifyUrl,
             'author' => (string) (($uni->official_name_en ?? '') ?: ($uni->official_name_ar ?? '')),
@@ -577,8 +672,8 @@ CSS;
         // احتياطي: PDF بسيط بنفس البيانات عشان التحميل ميتعطّلش.
         $ar = $lang !== 'en';
         $rows = [];
-        foreach ($this->dataRows((string) $r->type, $snap) as [$k, $a, $e]) {
-            $rows[] = [$this->lbl($k, $ar ? 'ar' : 'en'), $ar ? $a : $e];
+        foreach ($this->dataRows((string) $r->type, $snap) as $row) {
+            $rows[] = [$this->lbl($row[0], $ar ? 'ar' : 'en'), $ar ? $row[1] : $row[2]];
         }
         $rows[] = [$ar ? 'رقم المستند' : 'Document no.', $r->document_no];
         $rows[] = [$ar ? 'رابط التحقق' : 'Verify at', $verifyUrl];
@@ -587,63 +682,133 @@ CSS;
     }
 
     /**
-     * الرسم الفعلي بـ mPDF (من غير DB). بيرجّع false لو mPDF مش موجود أو فشل.
+     * خلفية أمان للصفحة: موجات guilloche رفيعة + سطور نص مصغّر متكررة (بتبوّظ لو اتصوّر المستند أو اتعدّل). بتتولّد مرة وتتخزّن.
+     * بيرجّع مسار الصورة أو null لو GD مش متاح.
+     */
+    private function guillochePng(string $dir): ?string
+    {
+        if (!function_exists('imagecreatetruecolor')) {
+            return null;
+        }
+        $f = rtrim($dir, '/') . '/uipe_guilloche_v1.png';
+        if (is_file($f) && filesize($f) > 2000) {
+            return $f;
+        }
+        $w = 1240;
+        $h = 1754;
+        $im = imagecreatetruecolor($w, $h);
+        imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255));
+        $blue = imagecolorallocate($im, 224, 229, 246);
+        $gold = imagecolorallocate($im, 240, 230, 205);
+        $txt = imagecolorallocate($im, 234, 237, 246);
+        imagesetthickness($im, 1);
+        for ($k = 0; $k < 46; $k++) {
+            $y0 = $k * ($h / 45);
+            $amp = 14 + ($k % 5) * 6;
+            $freq = 0.012 + ($k % 4) * 0.002;
+            $ph = $k * 0.7;
+            $px = 0;
+            $py = $y0 + sin($ph) * $amp;
+            for ($x = 6; $x <= $w; $x += 6) {
+                $y = $y0 + sin($x * $freq + $ph) * $amp + sin($x * $freq * 2.3 + $ph) * ($amp * 0.4);
+                imageline($im, (int) $px, (int) $py, $x, (int) $y, $k % 3 === 0 ? $gold : $blue);
+                $px = $x;
+                $py = $y;
+            }
+        }
+        for ($y = 10, $row = 0; $y < $h; $y += 22, $row++) {
+            for ($x = ($row % 2) * 70; $x < $w; $x += 200) {
+                imagestring($im, 1, $x, $y, 'UIPE OFFICIAL DOCUMENT', $txt);
+            }
+        }
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+        return @imagepng($im, $f, 6) ? $f : null;
+    }
+
+    /**
+     * الرسم الفعلي بـ mPDF (من غير DB). بيجرّب النسخة الكاملة (خلفية أمان + علامة مائية بالشعار + حماية)،
+     * ولو فشلت لأي سبب بيعيد المحاولة بنسخة آمنة (من غير الإضافات) قبل ما يرجّع false — فالمستند الرسمي مايتحوّلش للنسخة البسيطة.
      *
-     * @param array<string,mixed> $ctx logo/signature/stamp/dean_signature/photo (array|null) + doc_no, issued_at, valid_until, student_no, copies, verify_url, author, tmp_dir?
+     * @param array<string,mixed> $ctx logo/faculty_logo/signature/stamp/dean_signature/photo (array|null) + wet_stamp, doc_no, issued_at, valid_until, student_no, copies, verify_url, author, tmp_dir?
      */
     public function render(string $path, array $snap, string $lang, ?string $docState, array $ctx): bool
     {
         if (!class_exists(\Mpdf\Mpdf::class)) {
             return false;
         }
-        try {
-            $tmp = $ctx['tmp_dir'] ?? (function_exists('storage_path') ? storage_path('app/mpdf') : sys_get_temp_dir() . '/mpdf');
-            if (!is_dir($tmp)) {
-                @mkdir($tmp, 0775, true);
+        foreach (['full', 'safe'] as $mode) {
+            try {
+                $this->renderOnce($path, $snap, $lang, $docState, $ctx, $mode === 'safe');
+                return true;
+            } catch (\Throwable $e) {
+                $msg = '[AdminRequestDoc] mPDF ' . $mode . ' failed: ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine();
+                if (class_exists(\Illuminate\Support\Facades\Log::class)) {
+                    try {
+                        \Illuminate\Support\Facades\Log::error($msg);
+                    } catch (\Throwable $e2) {
+                        @error_log($msg);
+                    }
+                } else {
+                    @error_log($msg);
+                }
             }
-            $mpdf = new \Mpdf\Mpdf([
-                'mode' => 'utf-8', 'format' => 'A4', 'margin_left' => 16, 'margin_right' => 16, 'margin_top' => 13, 'margin_bottom' => 20, 'margin_footer' => 9,
-                'default_font' => 'dejavusans', 'default_font_size' => 10, 'autoScriptToLang' => true, 'autoLangToFont' => true,
-                'tempDir' => is_dir($tmp) ? $tmp : sys_get_temp_dir(),
-            ]);
-            $type = (string) ($snap['request']['type'] ?? '');
-            $mpdf->SetTitle((string) $ctx['doc_no']);
-            $mpdf->SetAuthor((string) ($ctx['author'] ?? ''));
-            $mpdf->SetSubject(AdminRequestService::DEFAULTS[$type]['en'] ?? $type);
-            $mpdf->SetCreator('Unified Integrated Platform Ecosystem');
+        }
+        return false;
+    }
+
+    /** @throws \Throwable */
+    private function renderOnce(string $path, array $snap, string $lang, ?string $docState, array $ctx, bool $safe): void
+    {
+        $tmp = $ctx['tmp_dir'] ?? (function_exists('storage_path') ? storage_path('app/mpdf') : sys_get_temp_dir() . '/mpdf');
+        if (!is_dir($tmp)) {
+            @mkdir($tmp, 0775, true);
+        }
+        $mpdf = new \Mpdf\Mpdf([
+            'mode' => 'utf-8', 'format' => 'A4', 'margin_left' => 16, 'margin_right' => 16, 'margin_top' => 13, 'margin_bottom' => 20, 'margin_footer' => 9,
+            'default_font' => 'dejavusans', 'default_font_size' => 10, 'autoScriptToLang' => true, 'autoLangToFont' => true,
+            'tempDir' => is_dir($tmp) ? $tmp : sys_get_temp_dir(),
+        ]);
+        $type = (string) ($snap['request']['type'] ?? '');
+        $mpdf->SetTitle((string) $ctx['doc_no']);
+        $mpdf->SetAuthor((string) ($ctx['author'] ?? ''));
+        $mpdf->SetSubject(AdminRequestService::DEFAULTS[$type]['en'] ?? $type);
+        $mpdf->SetCreator('Unified Integrated Platform Ecosystem');
+
+        if (!$safe) {
             try {
                 $mpdf->SetProtection(['print', 'print-highres', 'copy'], '', bin2hex(random_bytes(8)));   // يتطبع ويتنسخ منه بس ما يتعدّلش
             } catch (\Throwable $e) {
             }
-            try {
-                if ($docState === 'revoked') {
-                    $mpdf->SetWatermarkText('REVOKED', 0.12);
-                    $mpdf->showWatermarkText = true;
-                } elseif ($docState === 'expired') {
-                    $mpdf->SetWatermarkText('EXPIRED', 0.1);
-                    $mpdf->showWatermarkText = true;
-                } elseif (!empty($ctx['logo'])) {
-                    $mpdf->SetWatermarkImage($ctx['logo']['data'], 0.07, [105, 105], 'P');
-                    $mpdf->showWatermarkImage = true;
-                } else {
-                    $mpdf->SetWatermarkText('UIPE', 0.06);
-                    $mpdf->showWatermarkText = true;
-                }
-            } catch (\Throwable $e) {
-                @error_log('[AdminRequestDoc] watermark skipped: ' . $e->getMessage());
+            $bg = $this->guillochePng(rtrim($tmp, '/') . '/bg');
+            if ($bg) {
+                $mpdf->SetDefaultBodyCSS('background', "url('" . $bg . "')");
+                $mpdf->SetDefaultBodyCSS('background-image-resize', 6);
             }
-                        $mpdf->SetHTMLFooter($this->frame() . '<table width="100%" style="font-size:7pt;color:#667"><tr><td dir="ltr">' . $this->esc($ctx['doc_no']) . '</td><td align="center">UIPE · ' . $this->esc($this->t($lang === 'both' ? 'ar' : $lang, 'مستند إلكتروني رسمي', 'Official electronic document')) . '</td><td align="right" dir="ltr">{PAGENO} / {nbpg}</td></tr></table>');
-            $mpdf->WriteHTML('<style>' . $this->css() . '</style>', \Mpdf\HTMLParserMode::HEADER_CSS);
-            $copies = max(1, (int) ($ctx['copies'] ?? 1));
-            for ($i = 1; $i <= $copies; $i++) {
-                $mpdf->AddPage();
-                $mpdf->WriteHTML($this->html($snap, $lang, $docState, ['copy_no' => $i] + $ctx), \Mpdf\HTMLParserMode::HTML_BODY);
-            }
-            $mpdf->Output($path, \Mpdf\Output\Destination::FILE);
-            return true;
-        } catch (\Throwable $e) {
-            @error_log('[AdminRequestDoc] mPDF failed: ' . $e->getMessage());
-            return false;
         }
+
+        // علامة مائية: نص برقم المستند دايمًا + شعار الجامعة (في النسخة الكاملة).
+        if ($docState === 'revoked') {
+            $mpdf->SetWatermarkText('REVOKED', 0.12);
+        } elseif ($docState === 'expired') {
+            $mpdf->SetWatermarkText('EXPIRED', 0.1);
+        } else {
+            $mpdf->SetWatermarkText('UIPE · ' . $ctx['doc_no'], 0.05);
+        }
+        $mpdf->showWatermarkText = true;
+        if (!$safe && !$docState && !empty($ctx['logo']['file'])) {
+            $mpdf->SetWatermarkImage($ctx['logo']['file'], 0.07, [105, 105], 'P');
+            $mpdf->showWatermarkImage = true;
+        }
+
+        $mpdf->SetHTMLFooter($this->frame() . '<table width="100%" style="font-size:7pt;color:#667"><tr><td dir="ltr">' . $this->esc($ctx['doc_no']) . '</td><td align="center">UIPE · ' . $this->esc($this->t($lang === 'both' ? 'ar' : $lang, 'مستند إلكتروني رسمي', 'Official electronic document')) . '</td><td align="right" dir="ltr">{PAGENO} / {nbpg}</td></tr></table>');
+        $mpdf->WriteHTML('<style>' . $this->css() . '</style>', \Mpdf\HTMLParserMode::HEADER_CSS);
+        $copies = max(1, (int) ($ctx['copies'] ?? 1));
+        for ($i = 1; $i <= $copies; $i++) {
+            $mpdf->AddPage();
+            $mpdf->WriteHTML($this->html($snap, $lang, $docState, ['copy_no' => $i] + $ctx), \Mpdf\HTMLParserMode::HTML_BODY);
+        }
+        $mpdf->Output($path, \Mpdf\Output\Destination::FILE);
     }
 }

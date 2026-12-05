@@ -26,37 +26,37 @@ class AdminRequestService
     /** إعدادات افتراضية لكل نوع — بتتغيّر لكل جامعة من admin_request_types. */
     public const DEFAULTS = [
         'enrollment_certificate' => [
-            'prefix' => 'EC', 'icon' => 'file-check', 'price' => 50, 'approval' => 'faculty', 'validity_days' => 90, 'processing_days' => 2, 'payment_days' => 3, 'max_copies' => 3, 'requires_purpose' => false,
+            'prefix' => 'EC', 'wet_stamp' => false, 'icon' => 'file-check', 'price' => 50, 'approval' => 'faculty', 'validity_days' => 90, 'processing_days' => 2, 'payment_days' => 3, 'max_copies' => 3, 'requires_purpose' => false,
             'ar' => 'إثبات قيد', 'en' => 'Enrollment certificate',
             'desc_ar' => 'يثبت أن الطالب مقيّد بالجامعة حاليًا مع الكلية والقسم والفرقة والعام الدراسي.',
             'desc_en' => 'Confirms the student is currently enrolled, with faculty, department, year and academic year.',
         ],
         'transcript' => [
-            'prefix' => 'TR', 'icon' => 'file-text', 'price' => 100, 'approval' => 'faculty_university', 'validity_days' => 180, 'processing_days' => 5, 'payment_days' => 3, 'max_copies' => 3, 'requires_purpose' => false,
+            'prefix' => 'TR', 'wet_stamp' => true, 'icon' => 'file-text', 'price' => 100, 'approval' => 'faculty_university', 'validity_days' => 180, 'processing_days' => 5, 'payment_days' => 3, 'max_copies' => 3, 'requires_purpose' => false,
             'ar' => 'بيان درجات', 'en' => 'Grade statement',
             'desc_ar' => 'كل المواد المعتمدة بالفصول والتقديرات والمعدل الفصلي والتراكمي والساعات المنجزة.',
             'desc_en' => 'All published course results by term, with term and cumulative GPA and earned hours.',
         ],
         'statement' => [
-            'prefix' => 'ST', 'icon' => 'mail', 'price' => 30, 'approval' => 'faculty', 'validity_days' => 90, 'processing_days' => 2, 'payment_days' => 3, 'max_copies' => 3, 'requires_purpose' => true,
+            'prefix' => 'ST', 'wet_stamp' => true, 'icon' => 'mail', 'price' => 30, 'approval' => 'faculty', 'validity_days' => 90, 'processing_days' => 2, 'payment_days' => 3, 'max_copies' => 3, 'requires_purpose' => true,
             'ar' => 'إفادة', 'en' => 'Statement letter',
             'desc_ar' => 'خطاب رسمي موجّه لجهة محددة (سفارة، شركة، بنك...) يفيد بقيد الطالب.',
             'desc_en' => 'An official letter addressed to a specific party (embassy, company, bank…) confirming enrollment.',
         ],
         'military_deferment' => [
-            'prefix' => 'MD', 'icon' => 'shield', 'price' => 30, 'approval' => 'faculty', 'validity_days' => 90, 'processing_days' => 2, 'payment_days' => 3, 'max_copies' => 3, 'requires_purpose' => false,
+            'prefix' => 'MD', 'wet_stamp' => true, 'icon' => 'shield', 'price' => 30, 'approval' => 'faculty', 'validity_days' => 90, 'processing_days' => 2, 'payment_days' => 3, 'max_copies' => 3, 'requires_purpose' => false,
             'ar' => 'إفادة للتجنيد', 'en' => 'Military service letter',
             'desc_ar' => 'إفادة لمكتب التجنيد بقيد الطالب وفترة الدراسة وموعد التخرج المتوقع.',
             'desc_en' => 'A letter for the recruitment office with the enrollment status, study period and expected graduation.',
         ],
         'good_conduct' => [
-            'prefix' => 'GC', 'icon' => 'award', 'price' => 40, 'approval' => 'faculty_university', 'validity_days' => 90, 'processing_days' => 3, 'payment_days' => 3, 'max_copies' => 3, 'requires_purpose' => false,
+            'prefix' => 'GC', 'wet_stamp' => true, 'icon' => 'award', 'price' => 40, 'approval' => 'faculty_university', 'validity_days' => 90, 'processing_days' => 3, 'payment_days' => 3, 'max_copies' => 3, 'requires_purpose' => false,
             'ar' => 'حسن سير وسلوك', 'en' => 'Good conduct certificate',
             'desc_ar' => 'شهادة بحسن سير وسلوك الطالب أثناء فترة دراسته بالجامعة.',
             'desc_en' => 'A certificate of good standing and conduct during the student\'s time at the university.',
         ],
         'clearance' => [
-            'prefix' => 'CL', 'icon' => 'check-circle', 'price' => 50, 'approval' => 'faculty_university', 'validity_days' => 30, 'processing_days' => 3, 'payment_days' => 3, 'max_copies' => 1, 'requires_purpose' => false,
+            'prefix' => 'CL', 'wet_stamp' => true, 'icon' => 'check-circle', 'price' => 50, 'approval' => 'faculty_university', 'validity_days' => 30, 'processing_days' => 3, 'payment_days' => 3, 'max_copies' => 1, 'requires_purpose' => false,
             'ar' => 'إخلاء طرف', 'en' => 'Clearance certificate',
             'desc_ar' => 'براءة ذمة مالية: يثبت عدم وجود مستحقات مالية على الطالب وقت الإصدار.',
             'desc_en' => 'A financial clearance: confirms the student has no outstanding fees at the time of issue.',
@@ -127,6 +127,8 @@ class AdminRequestService
                 'payment_days' => $r ? (int) $r->payment_days : $d['payment_days'],
                 'max_copies' => $r ? (int) $r->max_copies : $d['max_copies'],
                 'requires_purpose' => $r ? (bool) $r->requires_purpose : $d['requires_purpose'],
+                // يحتاج ختم فعلي (مكان مخصّص له على المستند). null في الجدول = الافتراضي بتاع النوع.
+                'wet_stamp' => ($r && isset($r->wet_stamp) && $r->wet_stamp !== null) ? (bool) $r->wet_stamp : (bool) ($d['wet_stamp'] ?? false),
             ];
         }
         return $out;
@@ -235,6 +237,9 @@ class AdminRequestService
             'requires_purpose' => array_key_exists('requires_purpose', $d) ? (bool) $d['requires_purpose'] : $cur['requires_purpose'],
             'updated_by_user_id' => $scope['userId'], 'updated_at' => now(),
         ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('admin_request_types', 'wet_stamp')) {
+            $row['wet_stamp'] = array_key_exists('wet_stamp', $d) ? (bool) $d['wet_stamp'] : $cur['wet_stamp'];
+        }
         $exists = DB::table('admin_request_types')->where('university_id', $scope['universityId'])->where('type_key', $key)->exists();
         if ($exists) {
             DB::table('admin_request_types')->where('university_id', $scope['universityId'])->where('type_key', $key)->update($row);

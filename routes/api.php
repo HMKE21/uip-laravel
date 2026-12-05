@@ -59,6 +59,7 @@ use App\Http\Controllers\Api\ScheduleRegistrationApiController;
 use App\Http\Controllers\Api\SummerApiController;
 use App\Http\Controllers\Api\FeeApiController;
 use App\Http\Controllers\Api\IdCardApiController;
+use App\Http\Controllers\Api\AdminDocBrandingApiController;
 use App\Http\Controllers\Api\UniversityEmailApiController;
 use App\Http\Controllers\Api\AcademicCalendarApiController;
 use App\Http\Controllers\Api\CourseAttendanceApiController;
@@ -1722,6 +1723,11 @@ Route::prefix('v1')->group(function () {
         Route::get('/catalog', [AdminRequestApiController::class, 'catalog']);
         Route::get('/stats', [AdminRequestApiController::class, 'stats']);
         Route::put('/types/{key}', [AdminRequestApiController::class, 'saveType'])->where('key', '[a-z_]+')->middleware('throttle:60,1');
+        // هوية الكلية على المستندات (شعار / ختم / توقيعات / العميد) — للكلية والجامعة.
+        Route::get('/branding', [AdminDocBrandingApiController::class, 'show']);
+        Route::patch('/branding/dean', [AdminDocBrandingApiController::class, 'saveDean'])->middleware('throttle:30,1');
+        Route::post('/branding/{kind}', [AdminDocBrandingApiController::class, 'upload'])->where('kind', 'logo|stamp|signature|dean_signature')->middleware('throttle:30,1');
+        Route::delete('/branding/{kind}', [AdminDocBrandingApiController::class, 'remove'])->where('kind', 'logo|stamp|signature|dean_signature')->middleware('throttle:30,1');
         Route::post('/', [AdminRequestApiController::class, 'store'])->middleware('throttle:20,1');
         Route::post('/{id}/cancel', [AdminRequestApiController::class, 'cancel'])->where('id', '[0-9]+');
         Route::post('/{id}/approve', [AdminRequestApiController::class, 'approve'])->where('id', '[0-9]+')->middleware('throttle:60,1');
