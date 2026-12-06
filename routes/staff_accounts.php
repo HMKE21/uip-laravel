@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\StaffAccessRequestApiController;
 use App\Http\Controllers\Api\StaffAccountApiController;
 use App\Http\Controllers\Api\StaffGovernanceApiController;
 use App\Http\Controllers\Api\StaffServicesApiController;
@@ -33,6 +34,18 @@ Route::prefix('v1/staff')->middleware(['uip.auth', 'uip.staff:@pending_ok'])->gr
     Route::get('/me', [StaffAccountApiController::class, 'me'])->middleware('throttle:120,1');
     Route::post('/me/password', [StaffAccountApiController::class, 'changePassword'])->middleware('throttle:10,1');
     Route::get('/me/services', [StaffServicesApiController::class, 'myServices'])->middleware('throttle:120,1');
+    // طلب صلاحية من جوّا الصفحة المقفولة + تفضيلاتي (الإعدادات).
+    Route::get('/me/access-requests', [StaffAccessRequestApiController::class, 'mine'])->middleware('throttle:60,1');
+    Route::post('/me/access-requests', [StaffAccessRequestApiController::class, 'create'])->middleware('throttle:10,1');
+    Route::post('/me/access-requests/{id}/cancel', [StaffAccessRequestApiController::class, 'cancel'])->middleware('throttle:20,1')->where('id', '[0-9]+');
+    Route::get('/me/preferences', [StaffAccessRequestApiController::class, 'preferences'])->middleware('throttle:120,1');
+    Route::put('/me/preferences', [StaffAccessRequestApiController::class, 'savePreferences'])->middleware('throttle:30,1');
+});
+
+// صندوق طلبات الصلاحية للجهة المسؤولة (جامعة/كلية/أمن/أدمن، والموظف المفوَّض بـ staff.manage).
+Route::prefix('v1/staff-access-requests')->middleware(['uip.auth'])->group(function () {
+    Route::get('/', [StaffAccessRequestApiController::class, 'inbox'])->middleware(['uip.staff:staff.view', 'throttle:60,1']);
+    Route::post('/{id}/decision', [StaffAccessRequestApiController::class, 'decide'])->middleware(['uip.staff:staff.manage', 'throttle:30,1'])->where('id', '[0-9]+');
 });
 
 // داشبورد الموظف نفسه (المرحلة C): لازم يكون غيّر الباسورد المؤقت.

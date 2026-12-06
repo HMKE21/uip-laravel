@@ -137,6 +137,8 @@ class IdCardApiController extends Controller
         }
         $params = $request->only(['q', 'status', 'reason', 'faculty_id', 'page', 'per_page']);
         $params['overdue'] = $request->boolean('overdue');
+        // موظف مقيّد بأقسام: الـ middleware (uip.acting) بيحط أقسامه، والفلترة بيها إجبارية مهما بعت.
+        $params['department_ids'] = (array) $request->attributes->get('uip_staff_department_ids', []);
         $scope = $this->scope($request);
         if (!$scope || !in_array($scope['role'], ['university', 'faculty'], true)) {
             return $this->denied();

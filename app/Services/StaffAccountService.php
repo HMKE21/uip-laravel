@@ -27,8 +27,12 @@ use Illuminate\Support\Facades\Schema;
  */
 class StaffAccountService
 {
-    /** صلاحيات كل موظف نشط (خدمات الحساب العادية) — بتتضاف لو موجودة في الكتالوج. */
-    public const BASE_PERMISSIONS = ['posts.use', 'ai.assistant_use'];
+    /**
+     * صلاحيات كل موظف نشط (خدمات الحساب العادية) — بتتضاف لو موجودة في الكتالوج.
+     * المساعد الذكي (ai.assistant_use) مش هنا عمدًا: مبقاش افتراضي، الجامعة/الكلية هي اللي بتديه لوظيفة أو لموظف بعينه
+     * (من قالب الوظيفة أو من الاستثناءات grant).
+     */
+    public const BASE_PERMISSIONS = ['posts.use'];
 
     public const SCOPE_TYPES = ['university', 'faculty', 'security', 'platform'];
     public const STATUSES = ['active', 'suspended', 'inactive'];
@@ -668,6 +672,16 @@ class StaffAccountService
     {
         $ar = $locale === 'ar';
         $scopeType = (string) ($in['scope_type'] ?? '');
+        if ($scopeType === '') {
+            // إنشاء مبسّط: لو النطاق مش مبعوت ناخد مستوى اللي بينشئ (كلية → كليته، جامعة → الجامعة، أمن → أمن، موظف مفوَّض → نطاقه).
+            $scopeType = match ($actor['kind']) {
+                'faculty' => 'faculty',
+                'university' => !empty($in['faculty_id']) ? 'faculty' : 'university',
+                'security_admin' => 'security',
+                'employee' => (string) ($actor['ownScope'] ?? ''),
+                default => (!empty($in['faculty_id']) ? 'faculty' : (!empty($in['university_id']) ? 'university' : '')),
+            };
+        }
         if (!in_array($scopeType, self::SCOPE_TYPES, true) || !in_array($scopeType, $actor['scopeTypes'], true)) {
             return $this->fail($ar ? 'نوع النطاق مش مسموح لك.' : 'This scope type is not allowed for you.', 403, ['scope_type' => 'forbidden']);
         }

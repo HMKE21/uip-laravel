@@ -41,7 +41,9 @@ class IdCardFeeFollowService
             ->where('i.source', 'id_card')
             ->where('i.university_id', $uid)
             ->when(!empty($scope['facultyId']), fn ($q) => $q->where('s.faculty_id', (int) $scope['facultyId']))
-            ->when(empty($scope['facultyId']) && !empty($params['faculty_id']), fn ($q) => $q->where('s.faculty_id', (int) $params['faculty_id']));
+            ->when(empty($scope['facultyId']) && !empty($params['faculty_id']), fn ($q) => $q->where('s.faculty_id', (int) $params['faculty_id']))
+            // موظف مقيّد بأقسام: يشوف رسوم طلاب أقسامه بس (العدّادات فوق كمان).
+            ->when(!empty($params['department_ids']), fn ($q) => $q->whereIn('s.department_id', array_map('intval', (array) $params['department_ids'])));
 
         // الفلاتر اللي بتأثر على القايمة (مش على العدّادات فوق).
         $filtered = function () use ($base, $params, $now) {
