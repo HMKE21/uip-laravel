@@ -9,10 +9,10 @@ use App\Repositories\DepartmentRepository;
 use App\Repositories\ProjectRepository;
 use App\Repositories\UniversityRepository;
 use App\Services\AnalyticsService;
+use App\Services\Export\ExportFileBuilder;
+use App\Services\Export\ExportLocalizer;
 use App\Services\UniversityAcademicAnalyticsService;
-use App\Support\AcademicInsights;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -227,7 +227,12 @@ class AnalyticsApiController extends Controller
         );
     }
 
-    /** GET /api/v1/analytics/academic/export — CSV (ملخص كل كلية)، نفس الفلتر والصلاحيات. */
+    /**
+     * GET /api/v1/analytics/academic/export — تصدير (أو معاينة قبل التنزيل: الفرونت بيعرض نفس الملف) بأي صيغة من
+     * ExportFileBuilder::FORMATS (pdf/docx/xlsx/csv/json/html/md/txt/xml)، بالعربي أو الإنجليزي.
+     * Query: dataset (overview|faculties|gpa|fees|schedules|trends|alerts|all — افتراضي faculties)، format (افتراضي csv)،
+     * lang (ar|en)، faculty_id (اختياري). نفس الصلاحيات والنطاق. الملف مؤقت ومبيتسجّلش في reports.
+     */
     public function academicExport(Request $request)
     {
         [$universityId, $facultyId, $error] = $this->academicScope($request);
@@ -235,13 +240,46 @@ class AnalyticsApiController extends Controller
             return $error;
         }
 
-        $service = app(UniversityAcademicAnalyticsService::class);
-        $csv = AcademicInsights::csv(UniversityAcademicAnalyticsService::CSV_HEADER, $service->csvRows($service->build($universityId, $facultyId)));
+        $dataset = (string) $request->input('dataset', 'faculties');
+        $format = (string) $request->input('format', 'csv');
+        $lang = (string) ($request->input('lang') ?: $request->header('X-Locale', 'en')) === 'ar' ? 'ar' : 'en';
 
-        return new Response($csv, 200, [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="academic-analytics-' . date('Y-m-d_His') . '.csv"',
-        ]);
+        if (!in_array($dataset, UniversityAcademicAnalyticsService::EXPORT_DATASETS, true)) {
+            return $this->apiError('Unknown dataset.', ['dataset' => ['Must be one of ' . implode(', ', UniversityAcademicAnalyticsService::EXPORT_DATASETS) . '.']], 422);
+        }
+        if (!ExportFileBuilder::supports($format)) {
+            return $this->apiError('Unknown export format.', ['format' => ['Must be one of ' . implode(', ', ExportFileBuilder::FORMATS) . '.']], 422);
+        }
+
+        $service = app(UniversityAcademicAnalyticsService::class);
+        $previous = app()->getLocale();
+        $dir = storage_path('app/tmp-reports');
+        $path = $dir . '/analytics_' . $dataset . '_' . bin2hex(random_bytes(6)) . '.' . $format;
+
+        try {
+            if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+                throw new \RuntimeException('Could not prepare the export folder.');
+            }
+            app()->setLocale($lang);
+            [$title, $header, $rows] = $service->exportDataset($service->build($universityId, $facultyId), $dataset);
+            if ($lang === 'ar') {
+                $title = ExportLocalizer::text($title);
+                $header = ExportLocalizer::headers($header);
+            }
+            if ($facultyId) {
+                $faculty = DB::table('faculties')->where('id', $facultyId)->first(['name_ar', 'name_en']);
+                $fname = $faculty ? ($lang === 'ar' ? ($faculty->name_ar ?: $faculty->name_en) : ($faculty->name_en ?: $faculty->name_ar)) : '';
+                $fname !== '' && $title .= ' — ' . $fname;
+            }
+            ExportFileBuilder::write($format, $path, $title, $header, $rows, $lang === 'ar');
+        } catch (\Throwable $e) {
+            report($e);
+            return $this->apiError('Could not build the export.', null, 422);
+        } finally {
+            app()->setLocale($previous);
+        }
+
+        return response()->download($path, 'university-analytics-' . $dataset . '-' . date('Y-m-d') . '.' . $format, ['Content-Type' => ExportFileBuilder::mime($format)])->deleteFileAfterSend(true);
     }
 
     /** @return array{0:?int,1:?int,2:mixed} [universityId, facultyId, errorResponse] */

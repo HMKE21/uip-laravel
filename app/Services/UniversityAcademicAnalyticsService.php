@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Export\ExportLocalizer;
 use App\Support\AcademicInsights as AI;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -71,17 +72,104 @@ class UniversityAcademicAnalyticsService
         ];
     }
 
-    /** صفوف CSV: ملخص + سطر لكل كلية. */
-    public function csvRows(array $data): array
-    {
-        $rows = [];
-        foreach ($data['faculty_rows'] as $f) {
-            $rows[] = [$f['name_en'], $f['name_ar'], $f['students'], $f['avg_gpa'], $f['courses'], $f['coverage_rate'], $f['attendance_rate'], $f['collection_rate'], $f['overdue_pct'], $f['pending_schedules'], $f['health']];
-        }
-        return $rows;
-    }
+    /** أقسام التصدير المتاحة (dataset). كل قسم جدول واحد، فيتصدّر بأي صيغة من ExportFileBuilder::FORMATS. */
+    public const EXPORT_DATASETS = ['overview', 'faculties', 'gpa', 'fees', 'schedules', 'trends', 'alerts', 'all'];
 
-    public const CSV_HEADER = ['Faculty (EN)', 'Faculty (AR)', 'Students', 'Avg GPA', 'Active courses', 'Timetable coverage %', 'Attendance %', 'Fee collection %', 'Overdue %', 'Pending schedules', 'Health score'];
+    /**
+     * جدول جاهز للتصدير من نتيجة build(). اللغة بتتحدد من app()->getLocale() (الكنترولر بيضبطها) عن طريق ExportLocalizer.
+     * @return array{0:string,1:string[],2:array<int,array<int,mixed>>} [title, header, rows] — العناوين بالإنجليزي، الكنترولر بيترجمها.
+     */
+    public function exportDataset(array $data, string $dataset): array
+    {
+        $T = fn (string $en) => ExportLocalizer::text($en);
+        $loc = app()->getLocale() === 'ar' ? 'ar' : 'en';
+        $name = fn (array $f) => $loc === 'ar' ? (($f['name_ar'] ?? '') !== '' ? $f['name_ar'] : ($f['name_en'] ?? '')) : (($f['name_en'] ?? '') !== '' ? $f['name_en'] : ($f['name_ar'] ?? ''));
+        $S = $data['summary'] ?? [];
+
+        $overview = [
+            ['Students', $S['students'] ?? null], ['Average GPA', $S['avg_gpa'] ?? null], ['On Probation', $S['probation'] ?? null],
+            ['Probation %', $S['probation_pct'] ?? null], ['Honors', $S['honors'] ?? null],
+            ['Active Courses', $S['courses'] ?? null], ['Enrollments', $S['enrollments'] ?? null],
+            ['Timetable Coverage %', $S['coverage_rate'] ?? null], ['Courses Without Timetable', $S['courses_without_timetable'] ?? null],
+            ['Courses Without Students', $S['courses_without_students'] ?? null],
+            ['Attendance %', $S['attendance_rate'] ?? null],
+            ['Fee Collection %', $S['collection_rate'] ?? null], ['Overdue %', $S['overdue_pct'] ?? null],
+            ['Billed Amount', $S['billed'] ?? null], ['Collected Amount', $S['collected'] ?? null], ['Overdue Amount', $S['overdue'] ?? null],
+            ['Pending Schedules', $S['pending_schedules'] ?? null], ['Pending Over 7 Days', $S['pending_old'] ?? null],
+            ['Exam Pass Rate %', $S['exam_pass_rate'] ?? null], ['Exam Average Score', $S['exam_avg_score'] ?? null],
+        ];
+
+        $faculties = [];
+        foreach ($data['faculty_rows'] ?? [] as $f) {
+            $faculties[] = [$name($f), $f['students'], $f['avg_gpa'], $f['probation'], $f['courses'], $f['enrollments'], $f['coverage_rate'], $f['attendance_rate'],
+                $f['collection_rate'], $f['overdue_pct'], $f['pending_schedules'], $f['exam_pass_rate'], $f['health']];
+        }
+        $facultyHeader = ['Faculty', 'Students', 'Avg GPA', 'On Probation', 'Active Courses', 'Enrollments', 'Timetable Coverage %', 'Attendance %', 'Fee Collection %', 'Overdue %', 'Pending Schedules', 'Exam Pass Rate %', 'Health Score'];
+
+        $gpa = [];
+        $g = $data['gpa'] ?? null;
+        $labels = ['lt1' => '< 1.0', '1_2' => '1.0 – 2.0', '2_25' => '2.0 – 2.5', '25_3' => '2.5 – 3.0', '3_35' => '3.0 – 3.5', 'gte35' => '≥ 3.5'];
+        foreach ($g['buckets'] ?? [] as $b) {
+            $gpa[] = [$labels[$b['key']] ?? $b['key'], $b['count'], AI::pct($b['count'], $g['count'])];
+        }
+        if ($g) {
+            $gpa[] = [$T('Total'), $g['count'], $g['count'] ? 100.0 : null];
+        }
+
+        $fees = [];
+        foreach ($data['fees']['by_kind'] ?? [] as $k) {
+            $fees[] = [$k['kind'], $k['billed'], $k['paid'], $k['collection_rate']];
+        }
+        if (!empty($data['fees'])) {
+            $fees[] = [$T('Total'), $data['fees']['billed'], $data['fees']['collected'], $data['fees']['collection_rate']];
+        }
+
+        $schedules = [];
+        foreach ($data['schedule_requests']['by_status'] ?? [] as $status => $n) {
+            $schedules[] = [$status, $n];
+        }
+        if (!empty($data['schedule_requests'])) {
+            $schedules[] = [$T('Total'), $data['schedule_requests']['total']];
+        }
+
+        $trends = array_map(fn ($r) => [$r['month'], $r['enrollments'], $r['attendance_rate']], $data['trends'] ?? []);
+
+        $sev = ['block' => $T('Blocking'), 'warn' => $T('Warning'), 'info' => $T('Info')];
+        $alerts = array_map(fn ($a) => [$sev[$a['severity']] ?? $a['severity'], $loc === 'ar' ? $a['ar'] : $a['en']], $data['alerts'] ?? []);
+
+        $tables = [
+            'overview'  => ['University Analytics Overview', ['Metric', 'Value'], array_map(fn ($r) => [$T($r[0]), $r[1]], $overview)],
+            'faculties' => ['University Analytics Faculties', $facultyHeader, $faculties],
+            'gpa'       => ['University Analytics GPA', ['GPA Range', 'Students', 'Share %'], $gpa],
+            'fees'      => ['University Analytics Fees', ['Fee Type', 'Billed', 'Collected', 'Collection %'], $fees],
+            'schedules' => ['University Analytics Schedule Requests', ['Status', 'Count'], $schedules],
+            'trends'    => ['University Analytics Monthly Trends', ['Month', 'Enrollments', 'Attendance %'], $trends],
+            'alerts'    => ['University Analytics Alerts', ['Severity', 'Alert'], $alerts],
+        ];
+
+        if ($dataset === 'all') {
+            $sections = ['overview' => 'Overview', 'faculties' => 'Faculty Scorecard', 'gpa' => 'GPA Distribution', 'fees' => 'Fees by Type', 'schedules' => 'Schedule Requests', 'trends' => 'Monthly Trends', 'alerts' => 'Alerts'];
+            $rows = [];
+            foreach ($sections as $key => $label) {
+                [, $header, $body] = $tables[$key];
+                foreach ($body as $r) {
+                    // أول عمود = اسم البند، والباقي بيتجمّع في "القيمة" بصيغة "عمود: قيمة" عشان جدول واحد يشيل كل الأقسام.
+                    $first = array_shift($r);
+                    $parts = [];
+                    foreach ($r as $i => $v) {
+                        $parts[] = (count($r) > 1 ? ExportLocalizer::text($header[$i + 1]) . ': ' : '') . ($v ?? '—');
+                    }
+                    $rows[] = [$T($label), $first, implode(' | ', $parts)];
+                }
+            }
+            return ['University Analytics Full Report', ['Section', 'Item', 'Value'], $rows];
+        }
+
+        if (!isset($tables[$dataset])) {
+            throw new \InvalidArgumentException('Unknown dataset.');
+        }
+        return $tables[$dataset];
+    }
 
     // ───────────────────────── sections ─────────────────────────
 
