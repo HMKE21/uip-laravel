@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Services\Comms\CommNotifier;
+use App\Services\Comms\PhoneNumber;
 use App\Support\SafeUrl;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
@@ -18,7 +20,7 @@ use Illuminate\Support\Facades\Http;
  */
 class EscalationNotifier
 {
-    public const TYPES = ['email', 'slack', 'telegram', 'webhook'];
+    public const TYPES = ['email', 'sms', 'slack', 'telegram', 'webhook'];
     public const SEVERITIES = ['info', 'low', 'warning', 'medium', 'high', 'critical'];
     private const SECRET_KEYS = ['webhook_url', 'bot_token', 'url', 'secret'];
 
@@ -98,6 +100,31 @@ class EscalationNotifier
 
                 return ['recipients' => array_keys($emails)];
 
+            case 'sms':
+                // (البند 3) قناة SMS للمناوبين: أرقام بصيغة مصرية أو دولية، بتتحوّل E.164 وتتخزّن مشفّرة زي باقي إعدادات القناة.
+                $raw = $in['recipients'] ?? ($existing['recipients'] ?? []);
+                $list = is_array($raw) ? $raw : preg_split('/[\s,;]+/', (string) $raw);
+                $phones = [];
+                foreach ($list as $ph) {
+                    $ph = trim((string) $ph);
+                    if ($ph === '') {
+                        continue;
+                    }
+                    $e164 = PhoneNumber::normalize($ph);
+                    if (!$e164) {
+                        throw new \InvalidArgumentException("Invalid mobile number: {$ph}");
+                    }
+                    $phones[$e164] = true;
+                }
+                if (!$phones) {
+                    throw new \InvalidArgumentException('Add at least one recipient mobile number.');
+                }
+                if (count($phones) > 10) {
+                    throw new \InvalidArgumentException('An SMS channel can have at most 10 recipients.');
+                }
+
+                return ['recipients' => array_keys($phones)];
+
             case 'slack':
                 $url = $pick('webhook_url');
                 // وقت الحفظ بنتحقق من الشكل بس (من غير DNS)؛ فحص الـ IP العام بيتعمل وقت الإرسال.
@@ -149,6 +176,7 @@ class EscalationNotifier
     {
         return match ($type) {
             'email'    => ['recipients' => $config['recipients'] ?? []],
+            'sms'      => ['recipients' => array_map(fn ($p) => PhoneNumber::mask((string) $p), (array) ($config['recipients'] ?? []))],
             'slack'    => ['webhook_hint' => self::hint((string) ($config['webhook_url'] ?? ''), true), 'has_secret' => !empty($config['webhook_url'])],
             'telegram' => ['chat_id' => $config['chat_id'] ?? '', 'token_hint' => '…' . substr((string) ($config['bot_token'] ?? ''), -4), 'has_secret' => !empty($config['bot_token'])],
             'webhook'  => ['url_hint' => self::hint((string) ($config['url'] ?? ''), true), 'signed' => !empty($config['secret']), 'has_secret' => !empty($config['url'])],
@@ -208,6 +236,7 @@ class EscalationNotifier
         try {
             return match ($channel['type']) {
                 'email'    => $this->sendEmail($channel['config'], $msg),
+                'sms'      => $this->sendSmsChannel($channel['config'], $msg),
                 'slack'    => $this->sendSlack($channel['config'], $msg),
                 'telegram' => $this->sendTelegram($channel['config'], $msg),
                 'webhook'  => $this->sendWebhook($channel['config'], $msg),
@@ -225,7 +254,13 @@ class EscalationNotifier
         foreach ($msg['fields'] ?? [] as $k => $v) {
             $lines[] = "{$k}: {$v}";
         }
-        $ok = $this->mail->sendSecurityEscalation($to, '[' . strtoupper($msg['severity']) . '] ' . $msg['title'], $msg['title'], $lines, $msg['url'] ?? null);
+        // (البند 3) عبر بوابة الاتصالات: بيتسجّل في comm_messages (الغرض escalation) من غير تغيير في شكل الإيميل.
+        $ok = app(CommNotifier::class)->emailVia(
+            'escalation',
+            $to,
+            fn () => (bool) $this->mail->sendSecurityEscalation($to, '[' . strtoupper($msg['severity']) . '] ' . $msg['title'], $msg['title'], $lines, $msg['url'] ?? null),
+            'en'
+        );
 
         return [$ok, null, $ok ? null : mb_substr((string) $this->mail->getLastError(), 0, 240)];
     }
@@ -240,6 +275,43 @@ class EscalationNotifier
             if (!$ok) {
                 $okAll = false;
                 $err = $err ?? $e;
+            }
+        }
+
+        return [$okAll, null, $err];
+    }
+
+    /** نص SMS قصير للتصعيد: [SEVERITY] العنوان + أول سطر (من غير لينك). */
+    private static function smsText(array $msg): string
+    {
+        // البند 4: قالب escalation.alert (قابل للتخصيص من الأدمن)؛ الافتراضي = نفس الشكل القديم.
+        $t = app(\App\Services\Comms\CommTemplateService::class)->smsFor('escalation.alert', 'en', [
+            'severity' => strtoupper((string) $msg['severity']), 'title' => (string) $msg['title'], 'detail' => (string) ($msg['lines'][0] ?? ''),
+        ]);
+        if ($t === null) {
+            $t = 'UIPE ALERT [' . strtoupper((string) $msg['severity']) . '] ' . $msg['title'];
+            if (!empty($msg['lines'][0])) {
+                $t .= ' - ' . $msg['lines'][0];
+            }
+        }
+        $t = trim((string) preg_replace('/\s+/u', ' ', $t));
+        $max = max(60, (int) config('comms.notify.sms_max_chars', 200));
+
+        return mb_strlen($t) > $max ? rtrim(mb_substr($t, 0, $max - 1)) . '…' : $t;
+    }
+
+    /** @return array{0:bool,1:?int,2:?string} */
+    private function sendSmsChannel(array $c, array $msg): array
+    {
+        $notifier = app(CommNotifier::class);
+        $text = self::smsText($msg);
+        $okAll = true;
+        $err = null;
+        foreach ((array) ($c['recipients'] ?? []) as $phone) {
+            $res = $notifier->smsVia('escalation', (string) $phone, $text, 'en', null, 'escalation.alert');
+            if (!$res->ok) {
+                $okAll = false;
+                $err = $err ?? mb_substr((string) $res->firstError(), 0, 240);
             }
         }
 

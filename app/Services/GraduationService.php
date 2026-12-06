@@ -33,7 +33,8 @@ class GraduationService
         private ProjectGradeRepository $grades,
         private StudentRepository $students,
         private AuditLogService $auditLog,
-        private NotificationService $notifications
+        private NotificationService $notifications,
+        private AcademicProgressService $progress
     ) {
     }
 
@@ -55,6 +56,14 @@ class GraduationService
         $finalizedGrade = $finalGrades[0] ?? null;
         $existing = $this->records->findByStudent($studentId);
 
+        // التقدّم الأكاديمي الحقيقي: ساعات / معدل تراكمي / رسوب / مواد إجبارية / مدة / مستحقات / حالة القيد.
+        $progress = $this->progress->progress($studentId, 'ar');
+        $req = $progress['requirements'] ?? $this->progress->defaults();
+        // students.gpa بيتحدّث بعد كل نشر نتايج، لكن القيمة المحسوبة دلوقتي هي الأدق (حتى لو الـ sync ماتشغّلش بعد).
+        if ($progress && $progress['academic']['cgpa'] !== null) {
+            $studentRow['gpa'] = $progress['academic']['cgpa'];
+        }
+
         $accountActive = ($studentRow['account_status'] ?? null) === 'active';
         $hasFinalGrade = $finalizedGrade !== null;
         $passingGrade = $hasFinalGrade && ($finalizedGrade['letter_grade'] ?? null) !== self::FAILING_LETTER;
@@ -64,17 +73,23 @@ class GraduationService
                 'en' => 'Student account is active',
                 'ar' => 'حساب الطالب فعّال',
             ]],
-            ['key' => 'project_graded', 'met' => $hasFinalGrade, 'label' => [
+        ];
+        foreach (($progress['checks'] ?? []) as $c) {
+            $checks[] = ['key' => $c['key'], 'met' => $c['met'], 'label' => $c['label'], 'detail' => $c['detail'] ?? []];
+        }
+        if (!empty($req['require_project'])) {
+            $checks[] = ['key' => 'project_graded', 'met' => $hasFinalGrade, 'label' => [
                 'en' => 'Graduation project has a finalized grade',
                 'ar' => 'مشروع التخرج له تقييم نهائي معتمد',
-            ]],
-            ['key' => 'passing_grade', 'met' => $passingGrade, 'label' => [
+            ]];
+            $checks[] = ['key' => 'passing_grade', 'met' => $passingGrade, 'label' => [
                 'en' => 'Final project grade is passing',
                 'ar' => 'درجة المشروع النهائية ناجحة',
-            ]],
-        ];
+            ]];
+        }
 
-        $eligible = $accountActive && $hasFinalGrade && $passingGrade && (!$existing || $existing->status === 'revoked');
+        $allMet = count(array_filter($checks, fn ($c) => !$c['met'])) === 0;
+        $eligible = $allMet && (!$existing || $existing->status === 'revoked');
 
         return [
             'eligible'          => $eligible,
@@ -84,6 +99,11 @@ class GraduationService
             'finalized_grade'   => $finalizedGrade,
             'student'           => $studentRow,
             'existing_record'   => $existing,
+            'progress'          => $progress ? [
+                'academic' => $progress['academic'], 'timeline' => $progress['timeline'],
+                'failed_courses' => count($progress['failed_courses']), 'required_missing' => count($progress['required_missing']),
+                'summer' => $progress['summer'],
+            ] : null,
         ];
     }
 
@@ -172,6 +192,7 @@ class GraduationService
             'met_count'       => count($checks) - count($missing),
             'missing'         => $missing,
             'finalized_grade' => $result['finalized_grade'],
+            'progress'        => $result['progress'] ?? null,
         ];
     }
 
@@ -334,6 +355,7 @@ class GraduationService
             $this->records->create($data);
         }
 
+        $this->progress->markGraduated($studentId, true, $approvedByUserId);
         $auditAction = $isOverride ? 'university.graduation_manual_override' : 'university.graduation_approve';
         $this->auditLog->record($approvedByUserId, $auditAction, 'Student', $studentId, null, $data + ['manual_override' => $isOverride, 'override_reason' => $isOverride ? $overrideReason : null]);
 
@@ -394,6 +416,7 @@ class GraduationService
         $record->save();
 
         $this->auditLog->record($revokedByUserId, 'university.graduation_revoke', 'Student', $studentId, $before, $record->toArray());
+        $this->progress->markGraduated($studentId, false, $revokedByUserId, $reason);
         Log::info('Graduation revoked', ['student_id' => $studentId, 'university_id' => $universityId]);
 
         $student = $this->students->find($studentId);
@@ -450,6 +473,7 @@ class GraduationService
         $record->save();
 
         $this->auditLog->record($restoredByUserId, 'university.graduation_restore', 'Student', $studentId, $before, $record->toArray());
+        $this->progress->markGraduated($studentId, true, $restoredByUserId);
         Log::info('Graduation revoke withdrawn (restored)', ['student_id' => $studentId, 'university_id' => $universityId, 'certificate_number' => $record->certificate_number]);
 
         $student = $this->students->find($studentId);

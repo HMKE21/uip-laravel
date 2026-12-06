@@ -55,11 +55,11 @@ Schedule::command('sfu:health')->everyMinute()->withoutOverlapping(2)->runInBack
 Schedule::command('projects:send-deadline-reminders')->hourly()->withoutOverlapping();
 Schedule::command('admin-requests:maintain')->everyTenMinutes()->withoutOverlapping();
 
-// الحضور والغياب: قفل التحضيرات المنتهية + تسجيل الحصص اللي ما اتعقدتش (من غير غياب على حد) — كل دقيقة.
-Schedule::command('attendance:sweep')->everyMinute()->withoutOverlapping(5);
-
-// التكليفات: نشر المجدول + تذكيرات الموعد النهائي (assignments.reminder_hours) — كل دقيقة. محتاج cron schedule:run.
-Schedule::command('assignments:notify')->everyMinute()->withoutOverlapping(5);
+// UIPE Communication Gateway — SMS الإشعارات (بند 3) + مراقبة SMS pumping كل 5 دقايق وصيانة/احتفاظ يومي (بند 5).
+// على قاعدة المنصة الأم بس (جداول comm_* واحدة للمنصة وكل الجامعات).
+Schedule::command('comms:send-sms-queue')->everyMinute()->withoutOverlapping();
+Schedule::command('comms:watch')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('comms:maintain')->dailyAt('03:20')->withoutOverlapping();
 
 // Keep the disposable-email blocklist fresh (new temp-mail domains appear all the time).
 Schedule::command('mail:update-disposable-domains')->weekly()->withoutOverlapping();

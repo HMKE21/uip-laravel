@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Repositories\FacultyRepository;
 use App\Repositories\StudentRepository;
 use App\Repositories\UniversityRepository;
+use App\Services\AcademicProgressService;
 use App\Services\GraduationCertificateService;
 use App\Services\GraduationService;
 use Illuminate\Http\Request;
@@ -35,7 +36,8 @@ class GraduationApiController extends Controller
         private StudentRepository $students,
         private UniversityRepository $universities,
         private FacultyRepository $faculties,
-        private GraduationService $graduation
+        private GraduationService $graduation,
+        private AcademicProgressService $academic
     ) {
     }
 
@@ -424,6 +426,177 @@ class GraduationApiController extends Controller
             ),
             'Certificate preview generated successfully.'
         );
+    }
+
+    // -- الدورة الأكاديمية (progress / requirements / status / sync) ----------------
+
+    /** يتأكد إن الطالب في نطاق المستخدم (طالب = نفسه). @return int|\Illuminate\Http\JsonResponse رقم الطالب أو رد خطأ */
+    private function authorizeStudent(Request $request, int $studentId)
+    {
+        if ($this->role($request) === 'student') {
+            $own = $this->students->getOrCreate($this->userId($request));
+            return (int) $own->id === $studentId ? $studentId : $this->apiError('Student not found.', null, 404);
+        }
+        if ($scope = $this->universityOrFacultyScope($request)) {
+            return $this->students->findOwned($studentId, $scope['university_id'], $scope['faculty_id'])
+                ? $studentId : $this->apiError('Student not found within your scope.', null, 404);
+        }
+        return $this->apiError('Only student, university, or faculty accounts can view graduation data.', null, 403);
+    }
+
+    /** GET /api/v1/graduation/progress — الطالب: تقدّمه هو. */
+    public function myProgress(Request $request)
+    {
+        if ($this->role($request) !== 'student') {
+            return $this->apiError('Students only.', null, 403);
+        }
+        $own = $this->students->getOrCreate($this->userId($request));
+        return $this->progressResponse((int) $own->id, $request);
+    }
+
+    /** GET /api/v1/graduation/{studentId}/progress */
+    public function progress(Request $request, string $studentId)
+    {
+        $id = $this->authorizeStudent($request, (int) $studentId);
+        return is_int($id) ? $this->progressResponse($id, $request) : $id;
+    }
+
+    private function progressResponse(int $studentId, Request $request)
+    {
+        $l = $request->header('X-Locale') === 'en' ? 'en' : 'ar';
+        $p = $this->academic->progress($studentId, $l);
+        if (!$p) {
+            return $this->apiError('Student not found.', null, 404);
+        }
+        $p['events'] = $this->academic->timeline($studentId);
+        return $this->apiSuccess($p, 'Academic progress retrieved successfully.');
+    }
+
+    /** POST /api/v1/graduation/{studentId}/status — {status: active|suspended|withdrawn|dismissed, reason, terms?} */
+    public function setStatus(Request $request, string $studentId)
+    {
+        if (!$this->universityOrFacultyScope($request)) {
+            return $this->apiError('Only university or faculty accounts can change enrolment status.', null, 403);
+        }
+        $id = $this->authorizeStudent($request, (int) $studentId);
+        if (!is_int($id)) {
+            return $id;
+        }
+        $res = $this->academic->setStatus($id, (string) $request->input('status'), $request->input('reason'), $this->userId($request), (int) $request->input('terms', 1));
+        if (!$res['success']) {
+            return $this->apiError($res['message'], null, $res['code'] ?? 422);
+        }
+        $this->academic->sync($id);
+        return $this->apiSuccess($res['data'], 'Enrolment status updated successfully.');
+    }
+
+    /** POST /api/v1/graduation/sync — يعيد حساب GPA/الساعات/الموقف لكل طلاب النطاق (لتحديث البيانات القديمة). */
+    public function syncAll(Request $request)
+    {
+        $scope = $this->universityOrFacultyScope($request);
+        if (!$scope) {
+            return $this->apiError('Only university or faculty accounts can run a sync.', null, 403);
+        }
+        $q = DB::table('students')->where('university_id', $scope['university_id']);
+        if ($scope['faculty_id'] !== null) {
+            $q->where('faculty_id', $scope['faculty_id']);
+        }
+        $n = 0;
+        $q->orderBy('id')->chunkById(200, function ($rows) use (&$n) {
+            foreach ($rows as $r) {
+                $this->academic->sync((int) $r->id);
+                $n++;
+            }
+        });
+        return $this->apiSuccess(['synced' => $n], 'Academic records synced successfully.');
+    }
+
+    /** مستوى (scope) مسموح للمستخدم يقراه/يعدّله؟ @return array{0:string,1:int}|null */
+    private function requirementScope(Request $request, string $type, int $id): ?array
+    {
+        $role = $this->role($request);
+        if ($role === 'admin') {
+            return $type === 'global' ? ['global', 0] : null;
+        }
+        $scope = $this->universityOrFacultyScope($request);
+        if (!$scope) {
+            return null;
+        }
+        if ($type === 'university') {
+            return $scope['faculty_id'] === null && $id === $scope['university_id'] ? ['university', $id] : null;
+        }
+        if ($type === 'faculty') {
+            $f = DB::table('faculties')->where('id', $id)->first(['university_id']);
+            if (!$f || (int) $f->university_id !== $scope['university_id']) {
+                return null;
+            }
+            return $scope['faculty_id'] === null || $scope['faculty_id'] === $id ? ['faculty', $id] : null;
+        }
+        if ($type === 'department') {
+            $d = DB::table('departments as d')->join('faculties as f', 'f.id', '=', 'd.faculty_id')->where('d.id', $id)->first(['f.id as fid', 'f.university_id']);
+            if (!$d || (int) $d->university_id !== $scope['university_id']) {
+                return null;
+            }
+            return $scope['faculty_id'] === null || $scope['faculty_id'] === (int) $d->fid ? ['department', $id] : null;
+        }
+        return null;
+    }
+
+    /** GET /api/v1/graduation/requirements/scopes — المستويات اللي المستخدم يقدر يضبط شروطها (جامعة/كليات/أقسام) + أسماؤها. */
+    public function requirementScopes(Request $request)
+    {
+        $scope = $this->universityOrFacultyScope($request);
+        if ($this->role($request) === 'admin') {
+            return $this->apiSuccess(['global' => true, 'university' => null, 'faculties' => [], 'departments' => []], 'OK');
+        }
+        if (!$scope) {
+            return $this->apiError('Only university or faculty accounts can view this.', null, 403);
+        }
+        $fq = DB::table('faculties')->where('university_id', $scope['university_id']);
+        if ($scope['faculty_id'] !== null) {
+            $fq->where('id', $scope['faculty_id']);
+        }
+        $faculties = $fq->orderBy('name_en')->get(['id', 'name_ar', 'name_en'])->map(fn ($f) => (array) $f)->all();
+        $departments = DB::table('departments')->whereIn('faculty_id', array_column($faculties, 'id') ?: [0])
+            ->orderBy('name_en')->get(['id', 'faculty_id', 'name_ar', 'name_en'])->map(fn ($d) => (array) $d)->all();
+        $uni = $scope['faculty_id'] === null ? ['id' => $scope['university_id']] : null;
+
+        return $this->apiSuccess(['global' => false, 'university' => $uni, 'faculties' => $faculties, 'departments' => $departments], 'OK');
+    }
+
+    /** GET /api/v1/graduation/requirements?scope_type=&scope_id= */
+    public function requirements(Request $request)
+    {
+        $type = (string) $request->query('scope_type', $this->role($request) === 'faculty' ? 'faculty' : ($this->role($request) === 'admin' ? 'global' : 'university'));
+        $id = (int) $request->query('scope_id', 0);
+        if ($id === 0 && $type !== 'global') {
+            $scope = $this->universityOrFacultyScope($request);
+            $id = $type === 'university' ? (int) ($scope['university_id'] ?? 0) : (int) ($scope['faculty_id'] ?? 0);
+        }
+        $ok = $this->requirementScope($request, $type, $id);
+        if (!$ok) {
+            return $this->apiError('You can\'t view the requirements of this level.', null, 403);
+        }
+        return $this->apiSuccess($this->academic->requirementEditor($ok[0], $ok[1]), 'Graduation requirements retrieved successfully.');
+    }
+
+    /** PUT /api/v1/graduation/requirements — {scope_type, scope_id, ...fields} (null = يورّث) | {reset:true} */
+    public function saveRequirements(Request $request)
+    {
+        $type = (string) $request->input('scope_type', '');
+        $ok = $this->requirementScope($request, $type, (int) $request->input('scope_id', 0));
+        if (!$ok) {
+            return $this->apiError('You can\'t edit the requirements of this level.', null, 403);
+        }
+        if ($request->boolean('reset')) {
+            $this->academic->resetRequirement($ok[0], $ok[1]);
+            return $this->apiSuccess($this->academic->requirementEditor($ok[0], $ok[1]), 'Graduation requirements reset successfully.');
+        }
+        $res = $this->academic->saveRequirement($ok[0], $ok[1], $request->all(), $this->userId($request), $request->header('X-Locale') === 'en' ? 'en' : 'ar');
+        if (!$res['success']) {
+            return $this->apiError($res['message'], null, $res['code'] ?? 422);
+        }
+        return $this->apiSuccess($res['data'], 'Graduation requirements saved successfully.');
     }
 
     // -- helpers --------------------------------------------------------------

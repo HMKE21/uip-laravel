@@ -1049,6 +1049,7 @@ class GradingService
             'status' => 'published', 'published_at' => now(), 'published_by_user_id' => $scope['userId'], 'updated_at' => now(),
         ]);
         $this->auditLog->record($scope['userId'], 'course.grades_published', 'Course', $c->id, null, ['students' => $rows->count()]);
+        app(AcademicProgressService::class)->syncMany($rows->pluck('student_id')->all());
         $uids = DB::table('students')->whereIn('id', $rows->pluck('student_id')->all())->pluck('user_id');
         foreach ($uids as $uid) {
             $this->notifyUser($uid, 'نزلت نتيجتك: ' . $this->courseLabel($c), 'تقدر تشوف درجتك والمعدل التراكمي في كشف الدرجات.', '/student/grades');
@@ -1068,7 +1069,13 @@ class GradingService
         if ($status === 'published' && $scale['require_approval'] && $scope['role'] === 'academic_staff') {
             return $this->fail($l, 'إلغاء نشر نتيجة معتمدة من صلاحية الكلية/الجامعة.', 'Only the faculty/university can unpublish an approved result.', 403);
         }
+        $progress = app(AcademicProgressService::class);
+        $was = DB::table('course_final_grades')->where('course_id', $c->id)->where('status', 'published')->get();
+        foreach ($was as $old) {
+            $progress->archiveAttempt($old);
+        }
         DB::table('course_final_grades')->where('course_id', $c->id)->update(['status' => 'draft', 'published_at' => null, 'published_by_user_id' => null, 'updated_at' => now()]);
+        $progress->syncMany($was->pluck('student_id')->all());
         $this->auditLog->record($scope['userId'], 'course.grades_unpublished', 'Course', $c->id, null, null);
 
         return $this->ok($this->sheetData($c, $scope), $this->ar($l) ? 'رجعت النتيجة مسودة.' : 'Reverted to draft.');

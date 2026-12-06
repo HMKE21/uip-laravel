@@ -109,7 +109,7 @@ class StudentTeamService
         $linkUrl = '/team-invites/' . $member->id;
 
         $this->notifications->notify($invitedUser->id, 'team_invite', $title, $body, $linkUrl);
-        $this->mail->sendNotificationEmail($invitedUser->email, $invitedUser->full_name ?? '', $title, $body, $linkUrl, $locale);
+        app(\App\Services\Comms\CommNotifier::class)->notice('notify', (string) $invitedUser->email, (string) ($invitedUser->full_name ?? ''), $title, $body, $linkUrl, $locale, (int) $invitedUser->id);
 
         $this->auditLog->record($ownerId, 'student.team_invite', 'Project', $project->id, null, ['email' => $email]);
 

@@ -362,6 +362,16 @@ class SummerRegistrationService
         } elseif ($term->closes_at < $now) {
             $reasons[] = $this->ar($l) ? 'التسجيل اتقفل.' : 'Registration is closed.';
         }
+        $progress = app(AcademicProgressService::class);
+        $life = $progress->canRegister((int) ($scope['studentId'] ?? 0), $l);
+        if (!$life['allowed']) {
+            $reasons[] = (string) $life['message'];
+        }
+        $stu = DB::table('students')->where('id', (int) ($scope['studentId'] ?? 0))->first(['department_id', 'faculty_id', 'university_id']);
+        $req = $progress->requirementFor($stu && $stu->department_id ? (int) $stu->department_id : null, $stu && $stu->faculty_id ? (int) $stu->faculty_id : null, $stu && $stu->university_id ? (int) $stu->university_id : null);
+        if (empty($req['summer_allowed'])) {
+            $reasons[] = $this->ar($l) ? 'الفصل الصيفي غير مسموح لكليتك/قسمك.' : 'Summer terms are not allowed for your faculty/department.';
+        }
         if (in_array((int) $course->id, $ctx['taken'], true)) {
             $reasons[] = $this->ar($l) ? 'مسجّل أو ناجح في المادة دي.' : 'Already enrolled in or passed this course.';
         }

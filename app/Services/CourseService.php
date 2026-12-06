@@ -118,6 +118,7 @@ class CourseService
             'credit_hours'    => $c->credit_hours !== null ? (int) $c->credit_hours : null,
             'academic_year'   => $c->academic_year !== null ? (int) $c->academic_year : null,
             'semester'        => $c->semester !== null ? (int) $c->semester : null,
+            'is_required'     => !isset($c->is_required) || (bool) $c->is_required,
             'status'          => $c->status,
             'faculty_id'      => $c->faculty_id ? (int) $c->faculty_id : null,
             'faculty_name'    => $this->ar($locale) ? ($c->faculty_name_ar ?: $c->faculty_name_en) : $c->faculty_name_en,
@@ -268,6 +269,7 @@ class CourseService
                 'credit_hours'       => $d['credit_hours'] ?? null,
                 'academic_year'      => $d['academic_year'] ?? null,
                 'semester'           => $d['semester'] ?? null,
+                'is_required'        => array_key_exists('is_required', $d) ? filter_var($d['is_required'], FILTER_VALIDATE_BOOLEAN) : true,
                 'status'             => 'active',
                 'created_by_user_id' => $scope['userId'],
             ]);
@@ -324,6 +326,9 @@ class CourseService
                 $v = is_string($d[$k]) ? trim($d[$k]) : $d[$k];
                 $fill[$k] = $v === '' ? null : $v;
             }
+        }
+        if (array_key_exists('is_required', $d)) {
+            $fill['is_required'] = filter_var($d['is_required'], FILTER_VALIDATE_BOOLEAN);
         }
         $c->fill($fill)->save();
         // keep exam subject labels in sync with the course name

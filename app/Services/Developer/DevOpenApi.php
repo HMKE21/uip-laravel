@@ -143,6 +143,16 @@ final class DevOpenApi
                 'body' => self::obj(['title' => self::str(null, ['maxLength' => 120]), 'body' => self::str(null, ['maxLength' => 500])], ['title']), 'bodyRequired' => true,
                 'data' => self::obj(['delivered' => self::bool(), 'sandbox' => self::bool()], ['delivered'])],
 
+            'POST /sms/messages' => ['id' => 'sendSms', 'tag' => 'SMS', 'summary' => 'Send an SMS', 'modes' => 'both', 'ok' => 201,
+                'description' => 'Sends through your university\'s SMS provider (same limits, quota and number protection as the platform). `to` must be an international number. Sandbox keys send nothing: numbers ending in `0000` fail with `unreachable`, every other number is delivered. Fires `sms.message.sent` then `sms.message.delivered` or `sms.message.failed` to your webhooks (live: the provider delivery report decides).',
+                'body' => self::obj(['to' => self::str('International number, e.g. +201001234567.', ['maxLength' => 32]), 'text' => self::str(null, ['maxLength' => 1000]), 'client_ref' => self::str('Your own reference, returned with every event.', ['maxLength' => 64]), 'locale' => self::str(null, ['enum' => ['ar', 'en']])], ['to', 'text']), 'bodyRequired' => true,
+                'data' => self::obj(['id' => self::str(), 'to' => self::str('Masked.'), 'status' => self::str(null, ['enum' => ['queued', 'sent', 'delivered', 'failed']]), 'segments' => self::int(), 'client_ref' => self::str(), 'error_code' => self::str(), 'created_at' => self::str(null, ['format' => 'date-time']), 'sent_at' => self::str(null, ['format' => 'date-time']), 'delivered_at' => self::str(null, ['format' => 'date-time']), 'sandbox' => self::bool()], ['id', 'status'])],
+            'GET /sms/messages' => ['id' => 'listSms', 'tag' => 'SMS', 'summary' => 'List SMS you sent', 'modes' => 'both',
+                'query' => [['name' => 'status', 'schema' => self::str()], ['name' => 'client_ref', 'schema' => self::str()], ['name' => 'page', 'schema' => self::int(null, ['minimum' => 1, 'default' => 1])], ['name' => 'per_page', 'schema' => self::int(null, ['minimum' => 1, 'maximum' => 50, 'default' => 25])]],
+                'data' => self::obj(['items' => self::arr(['type' => 'object', 'additionalProperties' => true]), 'total' => self::int(), 'page' => self::int(), 'per_page' => self::int()], ['items'])],
+            'GET /sms/messages/{id}' => ['id' => 'getSms', 'tag' => 'SMS', 'summary' => 'Get an SMS status', 'modes' => 'both', 'path' => [['name' => 'id', 'in' => 'path', 'required' => true, 'schema' => self::str()]],
+                'data' => ['type' => 'object', 'additionalProperties' => true]],
+
             'GET /webhooks' => ['id' => 'listWebhooks', 'tag' => 'Webhooks', 'summary' => 'List webhooks', 'modes' => 'both',
                 'description' => 'Only the webhooks of the credential\'s own mode: a live credential never sees sandbox webhooks, and the other way round.',
                 'data' => self::obj(['webhooks' => self::arr(self::ref('Webhook'))], ['webhooks'])],
@@ -188,6 +198,7 @@ final class DevOpenApi
                 'description' => 'Drops a message in the sandbox inbox and fires `mail.message.received` to your sandbox webhooks. Sandbox credentials only.',
                 'body' => self::obj(['from' => self::str(null, ['format' => 'email']), 'from_name' => self::str(null, ['maxLength' => 120]), 'subject' => self::str(null, ['maxLength' => 250]), 'body' => self::str(null, ['maxLength' => 50000])]),
                 'data' => self::ref('Message')],
+            'POST /sandbox/sms/reset' => ['id' => 'sandboxSmsReset', 'tag' => 'Sandbox', 'summary' => 'Reset the sandbox SMS log', 'modes' => 'sandbox', 'description' => 'Sandbox credentials only (needs `sms.send`).', 'data' => null],
             'POST /sandbox/reset' => ['id' => 'sandboxReset', 'tag' => 'Sandbox', 'summary' => 'Reset the sandbox mailbox', 'modes' => 'sandbox', 'description' => 'Sandbox credentials only.', 'data' => null],
 
             'POST /oauth/token' => ['id' => 'oauthToken', 'tag' => 'OAuth', 'summary' => 'Get or refresh an access token', 'oauth' => true],

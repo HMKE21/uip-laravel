@@ -5,7 +5,6 @@ namespace App\Repositories;
 use App\Support\SearchLike;
 use App\Models\University;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
@@ -167,61 +166,10 @@ class UniversityRepository
                     ->whereColumn('p.university_id', 'uni.id')
                     ->where('p.status', 'published');
             }, 'published_projects_count')
-            ->selectSub(function ($q) {
-                // كليات عامة ونشطة بس — اللي فعلًا بتظهر في الصفحة العامة.
-                $q->selectRaw('COUNT(*)')->from('faculties as f')
-                    ->whereColumn('f.university_id', 'uni.id')
-                    ->where('f.status', 'active')
-                    ->where('f.is_public', 1);
-            }, 'faculties_count')
             ->where('uni.id', $id)
             ->first();
 
-        if (!$row) {
-            return null;
-        }
-        $out = (array) $row;
-        $out['live_demos_count'] = $this->liveDemosCount((int) $id);
-
-        return $out;
-    }
-
-    /** عدد المشاريع المنشورة اللي ليها رابط عرض حي (live demo) — العمود ممكن مايكونش موجود في بيئة قديمة. */
-    public function liveDemosCount(int $universityId): int
-    {
-        if (!Schema::hasColumn('projects', 'live_demo_url')) {
-            return 0;
-        }
-
-        return (int) DB::table('projects')
-            ->where('university_id', $universityId)
-            ->where('status', 'published')
-            ->whereNotNull('live_demo_url')
-            ->where('live_demo_url', '!=', '')
-            ->count();
-    }
-
-    /**
-     * كليات الجامعة العامة والنشطة، بالحقول الآمنة للعرض العام بس (من غير إيميل/تليفون/user_id)،
-     * مع عدد المشاريع المنشورة لكل كلية. @return array<int,array<string,mixed>>
-     */
-    public function publicFaculties($universityId, int $limit = 24): array
-    {
-        $rows = DB::table('faculties as f')
-            ->where('f.university_id', $universityId)
-            ->where('f.status', 'active')
-            ->where('f.is_public', 1)
-            ->orderBy('f.name_en')
-            ->limit($limit)
-            ->get(['f.id', 'f.name_ar', 'f.name_en', 'f.slug', 'f.logo_path']);
-
-        return $rows->map(fn ($r) => [
-            'id'       => (int) $r->id,
-            'name_ar'  => $r->name_ar,
-            'name_en'  => $r->name_en,
-            'slug'     => $r->slug,
-            'logo_url' => University::publicFileUrl($r->logo_path),
-        ])->all();
+        return $row ? (array) $row : null;
     }
 
     /**
@@ -465,7 +413,7 @@ class UniversityRepository
             }
 
             try { $notifications->notify((int) $row->id, 'university_status', $title, $body, null, 'high'); } catch (\Throwable $e) { report($e); }
-            try { $mail->sendNotificationEmail((string) $row->email, (string) $row->full_name, $title, $body, null, $ar ? 'ar' : 'en'); } catch (\Throwable $e) { report($e); }
+            try { app(\App\Services\Comms\CommNotifier::class)->notice('notify', (string) $row->email, (string) $row->full_name, $title, $body, null, $ar ? 'ar' : 'en', (int) $row->id); } catch (\Throwable $e) { report($e); }
         }
     }
 
@@ -484,7 +432,7 @@ class UniversityRepository
                          : 'The university account and everyone linked to it were reactivated. You can sign in again.';
         }
         try { app(\App\Services\NotificationService::class)->notify((int) $account->id, 'university_status', $title, $body, null, 'high'); } catch (\Throwable $e) { report($e); }
-        try { app(\App\Services\MailService::class)->sendNotificationEmail((string) $account->email, (string) $account->full_name, $title, $body, null, $ar ? 'ar' : 'en'); } catch (\Throwable $e) { report($e); }
+        try { app(\App\Services\Comms\CommNotifier::class)->notice('notify', (string) $account->email, (string) $account->full_name, $title, $body, null, $ar ? 'ar' : 'en', (int) $account->id); } catch (\Throwable $e) { report($e); }
     }
 
     /** جامعة واحدة بالـ slug العام (migration 137). */

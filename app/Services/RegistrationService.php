@@ -237,6 +237,11 @@ class RegistrationService
             if (!empty($gate['required']) && empty($gate['satisfied'])) {
                 $add('payment', (string) $gate['message'], (string) $gate['message']);
             }
+            // حالة القيد: موقوف / منسحب / مفصول / متخرّج ممنوع من التسجيل.
+            $life = app(AcademicProgressService::class)->canRegister($studentId, $l);
+            if (!$life['allowed']) {
+                $add('enrolment_status', (string) $life['message'], (string) $life['message']);
+            }
             if ($policy['enforce_prerequisites']) {
                 $missing = $ctx['missing'] ?? $this->missingPrerequisites((int) $course->id, $studentId, $l);
                 if ($missing) {

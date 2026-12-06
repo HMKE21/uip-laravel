@@ -121,6 +121,8 @@ class OtpService
         }
 
         OtpGuard::recordSuccess($scope);
+        // UIPE Gateway (بند 5): علّم آخر SMS كود للمستخدم إنه اتدخل (مقياس التحويل ضد SMS pumping). آمن ومبيرميش استثناء.
+        \App\Services\Comms\CommWatchService::markVerified($purpose, $userId);
 
         return self::OK;
     }

@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Services\Comms\CommNotifier;
+use App\Services\Comms\CommTemplateService;
+use App\Services\Comms\OtpDelivery;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -10,6 +13,8 @@ use Throwable;
 /**
  * إيميلات المصاريف للطلاب: مصروفات جديدة · تذكير قبل الاستحقاق · تأخير + غرامة · تأكيد دفع · رفض إخطار.
  * كل رسالة فيها المبلغ والتفصيل وموعد الاستحقاق (بتوقيت القاهرة) وطرق الدفع وزر لصفحة المصاريف.
+ * (البند 3) الإرسال بيعدّي على بوابة الاتصالات (CommNotifier::toUser): الإيميل بالقالب القائم + SMS مختصر لمن فعّله
+ * (تفضيلات المستخدم، فئة fees) أو لو الأدمن ضابط وضع الغرض fees على sms/both — برقم متوثّق ومزوّد متظبط بس، وإلا إيميل زي الأول.
  * الإرسال بيتأجّل لبعد الرد على الطلب (أو فورًا لو الأمر من الـ CLI) عشان إصدار لمئات الطلاب ميبطّأش الصفحة،
  * وأي فشل بيتسجّل في الـ log من غير ما يكسر العملية.
  */
@@ -58,7 +63,7 @@ class FeeMailer
         return $c->format('Y-m-d h:i A') . ($ar ? ' (بتوقيت القاهرة)' : ' (Cairo time)');
     }
 
-    /** @return array{0:object,1:object,2:string,3:string}|null [fee, item, email, name] */
+    /** @return array{0:object,1:object,2:string,3:string,4:int}|null [fee, item, email, name, userId] */
     private function load(int $feeId): ?array
     {
         $f = DB::table('student_fees')->where('id', $feeId)->first();
@@ -66,11 +71,11 @@ class FeeMailer
             return null;
         }
         $item = DB::table('fee_items')->where('id', $f->fee_item_id)->first();
-        $row = DB::table('students as s')->join('users as u', 'u.id', '=', 's.user_id')->where('s.id', $f->student_id)->first(['u.email', 'u.full_name']);
+        $row = DB::table('students as s')->join('users as u', 'u.id', '=', 's.user_id')->where('s.id', $f->student_id)->first(['u.id as user_id', 'u.email', 'u.full_name']);
         if (!$item || !$row || !$row->email) {
             return null;
         }
-        return [$f, $item, (string) $row->email, (string) ($row->full_name ?: '')];
+        return [$f, $item, (string) $row->email, (string) ($row->full_name ?: ''), (int) $row->user_id];
     }
 
     /** @return array<int,array{label:string,value:string}> */
@@ -88,20 +93,6 @@ class FeeMailer
                 default => $ln->label ?: ($ar ? 'تعديل' : 'Adjustment'),
             };
             $rows[] = ['label' => $label, 'value' => $this->fmtMoney((float) $ln->amount, $cur)];
-        }
-        return $rows;
-    }
-
-    /** جدول الأقساط (لو المستحق عليه خطة): كل قسط بمبلغه وموعده وحالته. @return array<int,array{label:string,value:string}> */
-    private function installmentRows(int $feeId, string $cur, bool $ar): array
-    {
-        $rows = [];
-        foreach ($this->pricing->installmentsView($feeId) as $in) {
-            $state = $in['status'] === 'paid' ? ($ar ? 'مسدّد' : 'paid') : ($in['overdue'] ? ($ar ? 'متأخر' : 'overdue') : ($ar ? 'مستحق' : 'due'));
-            $rows[] = [
-                'label' => ($ar ? 'القسط ' : 'Installment ') . $in['seq'] . ' — ' . $this->fmtDue($in['due_at'] ? strtotime($in['due_at'] . ' UTC') : null, $ar),
-                'value' => $this->fmtMoney($in['amount'], $cur) . ' (' . $state . ')',
-            ];
         }
         return $rows;
     }
@@ -154,8 +145,8 @@ class FeeMailer
         if (!$ctx) {
             return;
         }
-        [$f, $item, $email, $name] = $ctx;
-        if (!$item->send_email && in_array($kind, ['issued', 'reminder', 'repriced'], true)) {
+        [$f, $item, $email, $name, $userId] = $ctx;
+        if (!$item->send_email && in_array($kind, ['issued', 'reminder'], true)) {
             return;
         }
         $ar = true;
@@ -165,6 +156,11 @@ class FeeMailer
         $lines = [];
         $meta = [];
         $variant = 'info';
+        $itemName = mb_substr((string) $item->name, 0, 40);
+        $smsDue = $dueTs ? Carbon::createFromTimestampUTC($dueTs)->setTimezone(self::TZ)->format('Y-m-d') : 'غير محدد';
+        $smsText = null;
+        $smsVars = ['item' => $itemName];   // البند 4: متغيرات قالب fees.{kind}
+        $priority = 'normal';
 
         switch ($kind) {
             case 'issued':
@@ -173,17 +169,19 @@ class FeeMailer
                 $lines[] = "تم إصدار مستحق جديد عليك: «{$item->name}». التفاصيل والمطلوب سداده في الأسفل.";
                 $meta = array_merge($this->breakdown($f->id, $cur, $ar), [
                     ['label' => 'الإجمالي المطلوب', 'value' => $this->fmtMoney((float) $f->amount, $cur)],
-                    ['label' => $f->plan_id ? 'موعد أول قسط' : 'آخر موعد للسداد', 'value' => $this->fmtDue($dueTs, $ar)],
-                ], $this->installmentRows($f->id, $cur, $ar));
-                if (DB::table('fee_lines')->where('student_fee_id', $f->id)->where('kind', 'discount')->exists()) {
-                    $lines[] = 'تم تطبيق خصم تلقائيًا على المبلغ — التفاصيل في الأسفل.';
-                }
+                    ['label' => 'آخر موعد للسداد', 'value' => $this->fmtDue($dueTs, $ar)],
+                ]);
+                $smsText = "UIPE: مصروفات جديدة «{$itemName}» بقيمة " . $this->fmtMoney((float) $f->amount, $cur) . ". آخر موعد: {$smsDue}.";
+                $smsVars += ['amount' => $this->fmtMoney((float) $f->amount, $cur), 'due' => $smsDue];
                 break;
             case 'reminder':
                 $subject = "تذكير بسداد المصروفات: {$item->name}";
                 $heading = "تذكير يا {$name}";
                 $lines[] = "اقترب موعد سداد «{$item->name}». المتبقي عليك " . $this->fmtMoney($balance, $cur) . '.';
-                $meta = array_merge([['label' => $f->plan_id ? 'موعد القسط القادم' : 'آخر موعد للسداد', 'value' => $this->fmtDue($dueTs, $ar)], ['label' => 'المتبقي', 'value' => $this->fmtMoney($balance, $cur)]], $this->installmentRows($f->id, $cur, $ar));
+                $meta = [['label' => 'آخر موعد للسداد', 'value' => $this->fmtDue($dueTs, $ar)], ['label' => 'المتبقي', 'value' => $this->fmtMoney($balance, $cur)]];
+                $smsText = "UIPE: تذكير بسداد «{$itemName}». المتبقي " . $this->fmtMoney($balance, $cur) . ". آخر موعد: {$smsDue}.";
+                $smsVars += ['balance' => $this->fmtMoney($balance, $cur), 'due' => $smsDue];
+                $priority = 'high';
                 break;
             case 'overdue':
                 $subject = "تأخر سداد المصروفات: {$item->name}";
@@ -192,41 +190,51 @@ class FeeMailer
                 $lines[] = $hasPenalty
                     ? "فات موعد سداد «{$item->name}» وتم تطبيق غرامة التأخير. سدّد في أقرب وقت لتجنّب زيادتها."
                     : "فات موعد سداد «{$item->name}». سدّد في أقرب وقت.";
-                $meta = array_merge($this->breakdown($f->id, $cur, $ar), [['label' => 'المتبقي دلوقتي', 'value' => $this->fmtMoney($balance, $cur)]], $this->installmentRows($f->id, $cur, $ar));
+                $meta = array_merge($this->breakdown($f->id, $cur, $ar), [['label' => 'المتبقي دلوقتي', 'value' => $this->fmtMoney($balance, $cur)]]);
+                $smsText = "UIPE: تأخر سداد «{$itemName}». المتبقي " . $this->fmtMoney($balance, $cur) . '. سدّد في أقرب وقت لتجنّب زيادة الغرامة.';
+                $smsVars += ['balance' => $this->fmtMoney($balance, $cur)];
+                $priority = 'high';
                 break;
             case 'confirmed':
                 $subject = "تم تأكيد دفعتك: {$item->name}";
                 $heading = 'تم استلام دفعتك';
                 $lines[] = "تم تأكيد دفعتك على «{$item->name}». " . ($balance > 0 ? 'المتبقي ' . $this->fmtMoney($balance, $cur) . '.' : 'تم سداد المستحق بالكامل.') . ' الإيصال متاح للتحميل من صفحة المصاريف.';
-                $meta = array_merge([['label' => 'المبلغ المؤكَّد', 'value' => (string) $extra], ['label' => 'المتبقي', 'value' => $this->fmtMoney($balance, $cur)]], $this->breakdown($f->id, $cur, $ar), $this->installmentRows($f->id, $cur, $ar));
-                break;
-            case 'repriced':
-                $subject = "تم تحديث مبلغ مصروفاتك: {$item->name}";
-                $heading = "أهلاً {$name}";
-                $hasDiscount = DB::table('fee_lines')->where('student_fee_id', $f->id)->where('kind', 'discount')->exists();
-                $lines[] = $hasDiscount
-                    ? "تم تطبيق خصم على «{$item->name}» تلقائيًا. المبلغ المطلوب الآن " . $this->fmtMoney((float) $f->amount, $cur) . '.'
-                    : "تم تحديث مبلغ «{$item->name}» ليصبح " . $this->fmtMoney((float) $f->amount, $cur) . '.';
-                $meta = array_merge($this->breakdown($f->id, $cur, $ar), [['label' => 'المتبقي عليك', 'value' => $this->fmtMoney($balance, $cur)]], $this->installmentRows($f->id, $cur, $ar));
+                $meta = [['label' => 'المبلغ المؤكَّد', 'value' => (string) $extra], ['label' => 'المتبقي', 'value' => $this->fmtMoney($balance, $cur)]];
+                $smsText = "UIPE: تم تأكيد دفعتك على «{$itemName}» ({$extra}). " . ($balance > 0 ? 'المتبقي ' . $this->fmtMoney($balance, $cur) . '.' : 'تم السداد بالكامل.');
+                $smsVars += ['extra' => (string) $extra, 'balance_note' => $balance > 0 ? 'المتبقي ' . $this->fmtMoney($balance, $cur) . '.' : 'تم السداد بالكامل.'];
                 break;
             case 'rejected':
                 $subject = "تم رفض إخطار الدفع: {$item->name}";
                 $heading = 'إخطار الدفع مرفوض';
                 $lines[] = "تم رفض إخطار الدفع الخاص بـ «{$item->name}». راجع السبب وأعد الإرسال.";
                 $meta = [['label' => 'السبب', 'value' => (string) $extra]];
+                $smsText = "UIPE: تم رفض إخطار الدفع لـ «{$itemName}». السبب: " . mb_substr((string) $extra, 0, 60) . '. راجع صفحة المصاريف.';
+                $smsVars += ['reason' => mb_substr((string) $extra, 0, 60)];
+                $priority = 'high';
                 break;
             default:
                 return;
         }
 
-        if (in_array($kind, ['issued', 'reminder', 'overdue', 'rejected', 'repriced'], true)) {
+        if (in_array($kind, ['issued', 'reminder', 'overdue', 'rejected'], true)) {
             if ($line = $this->latePolicyLine($item, $ar)) {
                 $lines[] = $line;
             }
             $meta = array_merge($meta, $this->methods($item, $ar));
         }
 
-        $this->mail->sendFeeEmail($email, $subject, $heading, $lines, ['label' => 'فتح صفحة المصاريف', 'url' => $this->frontend('/student/fees')], $meta, 'ar');
+        // البند 4: نص الـ SMS من القالب (جامعة ← عام ← افتراضي). لو القالب مش متاح بنكمّل بالنص المكتوب فوق.
+        $tpl = app(CommTemplateService::class)->smsFor('fees.' . $kind, 'ar', $smsVars, OtpDelivery::universityIdFor((int) $userId));
+        if ($tpl !== null) {
+            $smsText = $tpl;
+        }
+
+        $button = ['label' => 'فتح صفحة المصاريف', 'url' => $this->frontend('/student/fees')];
+        app(CommNotifier::class)->toUser(
+            $userId, 'fees', 'fees', 'ar', $smsText,
+            fn () => (bool) $this->mail->sendFeeEmail($email, $subject, $heading, $lines, $button, $meta, 'ar'),
+            $priority, $email, $name, templateKey: 'fees.' . $kind,
+        );
     }
 
     // ---------------------------------------------------------------- public (deferred)
@@ -240,16 +248,6 @@ class FeeMailer
                     $this->send($id, 'issued');
                     DB::table('student_fees')->where('id', $id)->update(['issued_email_at' => now()]);
                 });
-            }
-        });
-    }
-
-    /** إيميل «اتطبّق خصم / اتحدّث المبلغ» بعد إعادة الحساب. @param array<int,int> $feeIds */
-    public function repriced(array $feeIds): void
-    {
-        $this->later(function () use ($feeIds) {
-            foreach ($feeIds as $id) {
-                $this->safe(fn () => $this->send((int) $id, 'repriced'));
             }
         });
     }

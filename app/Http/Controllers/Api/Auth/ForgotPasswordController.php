@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Auth;
 
+use App\Services\Comms\OtpDelivery;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\MailService;
@@ -65,14 +66,13 @@ class ForgotPasswordController extends Controller
                     ]);
                 }
 
-                $sent = $this->mail->sendPasswordResetOtp(
-                    (string) $user->email,
-                    (string) ($user->full_name ?? ''),
-                    $code,
-                    OtpService::TTL_MINUTES,
-                    $request->ip(),
-                    (string) ($user->preferred_language ?? 'ar')
-                );
+                $locale = (string) ($user->preferred_language ?? 'ar');
+                // البوابة: إيميل (القالب القديم) و/أو SMS لرقم متوثّق — حسب channel المطلوب أو الإعداد. الرد للمستخدم ثابت في كل الأحوال.
+                $sent = app(OtpDelivery::class)->send(
+                    $user, 'password_reset', $code, OtpService::TTL_MINUTES, $locale,
+                    fn () => $this->mail->sendPasswordResetOtp((string) $user->email, (string) ($user->full_name ?? ''), $code, OtpService::TTL_MINUTES, $request->ip(), $locale),
+                    $request->input('channel')
+                )->ok;
 
                 if (!$sent) {
                     $otp->forget(self::OTP_PURPOSE, (int) $user->id);

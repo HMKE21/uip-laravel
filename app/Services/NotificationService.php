@@ -129,6 +129,14 @@ class NotificationService
         } catch (\Throwable $e) {
             // تجاهل عمدًا
         }
+
+        // UIPE Communication Gateway (البند 3): SMS للمستخدم لو فعّله (أو الأدمن ضابط الغرض على sms) — بيدخل طابور notification_sms_queue بس،
+        // والإرسال الفعلي عبر البوابة في comms:send-sms-queue. أي مشكلة بتتسجّل من جوّه الخدمة ومبتكسرش الإشعار الداخلي.
+        try {
+            app(\App\Services\Comms\CommNotifier::class)->queueSmsForNotification($notification);
+        } catch (\Throwable $e) {
+            // تجاهل عمدًا
+        }
     }
 
     /** @return array<int,array<string,mixed>> شكله للـ Notifications view */

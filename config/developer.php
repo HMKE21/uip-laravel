@@ -18,6 +18,11 @@ return [
         'ai_per_min'        => 20,
     ],
 
+    /** البند 7: حدود إرسال SMS من الـ API (لكل مفتاح/توكن، live بس؛ الحصة الشهرية بتتحكم فيها جامعة المطوّر من بوابة الرسائل). */
+    'sms' => [
+        'per_hour' => (int) env('DEV_SMS_PER_HOUR', 100),
+    ],
+
     'oauth' => [
         'code_ttl'          => 600,       // ثواني
         'access_ttl'        => 3600,
@@ -57,6 +62,8 @@ return [
         'meetings.write'      => ['sensitive' => true,  'en' => 'Create meetings from mail',                   'ar' => 'إنشاء اجتماعات من البريد'],
         'drive.write'         => ['sensitive' => true,  'en' => 'Save mail and attachments to your Drive',     'ar' => 'حفظ الرسائل والمرفقات في Drive'],
         'ai.use'              => ['sensitive' => false, 'en' => 'Use the AI assistant on your mail',           'ar' => 'استخدام المساعد الذكي على بريدك'],
+        'sms.send'            => ['sensitive' => true,  'en' => 'Send SMS messages from your university account', 'ar' => 'إرسال رسائل SMS من حساب جامعتك'],
+        'sms.read'            => ['sensitive' => false, 'en' => 'Read the status of SMS messages you sent',      'ar' => 'قراءة حالة رسائل SMS اللي أرسلتها'],
         'notifications.write' => ['sensitive' => false, 'en' => 'Send you notifications',                      'ar' => 'إرسال إشعارات لك'],
         'participants.manage' => ['sensitive' => true,  'en' => 'Manage your workspace participants',          'ar' => 'إدارة مشاركي مساحة العمل'],
         'embed.sessions'      => ['sensitive' => true,  'en' => 'Create meeting join links for participants',  'ar' => 'إنشاء روابط دخول الاجتماعات للمشاركين'],
@@ -67,6 +74,9 @@ return [
     'events' => [
         'mail.message.received' => 'A new message arrived in the inbox',
         'mail.message.sent'     => 'A message was sent from the mailbox',
+        'sms.message.sent'      => 'An SMS was accepted by the provider',
+        'sms.message.delivered' => 'An SMS was delivered to the handset',
+        'sms.message.failed'    => 'An SMS failed or was blocked',
         'app.authorized'        => 'A user authorized your OAuth app',
         'app.revoked'           => 'A user revoked your OAuth app',
         'webhook.test'          => 'Test ping',

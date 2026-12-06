@@ -10,7 +10,7 @@ class Course extends Model
 
     protected $fillable = [
         'university_id', 'faculty_id', 'department_id', 'code', 'name_en', 'name_ar', 'description',
-        'credit_hours', 'academic_year', 'semester', 'status', 'created_by_user_id',
+        'credit_hours', 'academic_year', 'semester', 'is_required', 'status', 'created_by_user_id',
     ];
 
     public function name(string $locale = 'en'): string

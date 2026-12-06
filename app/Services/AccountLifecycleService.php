@@ -196,7 +196,7 @@ class AccountLifecycleService
                          : 'Your account has been restored. You can sign in again.';
         }
         try { app(NotificationService::class)->notify((int) $user->id, 'account_status', $title, $body, null, 'high'); } catch (\Throwable $e) { report($e); }
-        try { app(MailService::class)->sendNotificationEmail((string) $user->email, (string) $user->full_name, $title, $body, null, $ar ? 'ar' : 'en'); } catch (\Throwable $e) { report($e); }
+        try { app(\App\Services\Comms\CommNotifier::class)->notice('notify', (string) $user->email, (string) $user->full_name, $title, $body, null, $ar ? 'ar' : 'en', (int) $user->id); } catch (\Throwable $e) { report($e); }
     }
 
     /** لو الحساب طالب/مشرف/هيئة: نبلّغ حساب جامعته (داخل المنصة). */

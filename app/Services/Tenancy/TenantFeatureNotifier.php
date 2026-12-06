@@ -38,7 +38,7 @@ final class TenantFeatureNotifier
                         Log::warning('Feature request in-app notice failed', ['admin' => $a->id, 'error' => $e->getMessage()]);
                     }
                     try {
-                        app(\App\Services\MailService::class)->sendNotificationEmail((string) $a->email, (string) $a->full_name, $title, $body, null, $ar ? 'ar' : 'en');
+                        app(\App\Services\Comms\CommNotifier::class)->notice('notify', (string) $a->email, (string) $a->full_name, $title, $body, null, $ar ? 'ar' : 'en', (int) $a->id);
                     } catch (\Throwable $e) {
                         Log::notice('Feature request email failed', ['error' => $e->getMessage()]);
                     }
@@ -73,7 +73,7 @@ final class TenantFeatureNotifier
                 $body = $labels . ($note ? ($ar ? " — السبب: {$note}" : " — Reason: {$note}") : '');
                 app(\App\Services\NotificationService::class)->notify((int) $p->id, 'tenant_feature', $title, $body, '/developer');
                 try {
-                    app(\App\Services\MailService::class)->sendNotificationEmail((string) $p->email, (string) $p->full_name, $title, $body, null, $ar ? 'ar' : 'en');
+                    app(\App\Services\Comms\CommNotifier::class)->notice('notify', (string) $p->email, (string) $p->full_name, $title, $body, null, $ar ? 'ar' : 'en', (int) $p->id);
                 } catch (\Throwable $e) {
                     Log::notice('Feature decision email failed', ['error' => $e->getMessage()]);
                 }

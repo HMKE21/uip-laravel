@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Comms\OtpDelivery;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -48,13 +49,12 @@ class EmailVerificationService
             return false; // الحساب محظور مؤقتًا من طلب رموز (OtpGuard)
         }
 
-        $sent = $this->mail->sendEmailVerificationOtp(
-            (string) $user->email,
-            (string) ($user->full_name ?? ''),
-            $code,
-            OtpService::TTL_MINUTES,
-            (string) ($user->preferred_language ?? 'ar')
-        );
+        $locale = (string) ($user->preferred_language ?? 'ar');
+        // البوابة: الإيميل الأول، وSMS كـ fallback لو الرقم متوثّق (حسب إعداد comms_mode_otp_email_verify).
+        $sent = app(OtpDelivery::class)->send(
+            $user, 'email_verify', $code, OtpService::TTL_MINUTES, $locale,
+            fn () => $this->mail->sendEmailVerificationOtp((string) $user->email, (string) ($user->full_name ?? ''), $code, OtpService::TTL_MINUTES, $locale)
+        )->ok;
         if (!$sent) {
             $otp->forget(self::OTP_PURPOSE, (int) $user->id);
             Log::error('Verification email failed', ['user_id' => $user->id, 'error' => $this->mail->getLastError()]);

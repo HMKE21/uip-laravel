@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\Comms\OtpDelivery;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\DesktopResetService;
@@ -473,7 +474,11 @@ class DesktopSettingsApiController extends Controller
         if ($code === '') {
             return $this->apiError(OtpGuard::message($ar), null, 429);
         }
-        $sent = $this->mail->sendDesktopLockOtp((string) $user->email, (string) ($user->full_name ?? ''), $code, OtpService::TTL_MINUTES, $request->ip(), $ar ? 'ar' : 'en');
+        $sent = app(OtpDelivery::class)->send(
+            $user, 'desktop_lock', $code, OtpService::TTL_MINUTES, $ar ? 'ar' : 'en',
+            fn () => $this->mail->sendDesktopLockOtp((string) $user->email, (string) ($user->full_name ?? ''), $code, OtpService::TTL_MINUTES, $request->ip(), $ar ? 'ar' : 'en'),
+            $request->input('channel')
+        )->ok;
         if (!$sent) {
             $this->otp->forget(self::OTP_PURPOSE, $uid);
             Log::error('Desktop lock OTP email failed', ['user_id' => $uid, 'error' => $this->mail->getLastError()]);

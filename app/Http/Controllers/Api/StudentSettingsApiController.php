@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\Comms\OtpDelivery;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Repositories\SettingRepository;
@@ -323,7 +324,11 @@ class StudentSettingsApiController extends Controller
         if ($issued['otp'] === null) {
             return $this->apiError($ar ? "استنى {$issued['retry_after']} ثانية قبل طلب كود جديد." : "Wait {$issued['retry_after']}s before requesting a new code.", ['retry_after' => $issued['retry_after']], 429);
         }
-        $sent = $this->mail->sendAccountRecoveryOtp((string) $user->email, (string) $user->full_name, $issued['otp'], $this->otp->ttl(), 'delete', $request->ip(), $ar ? 'ar' : 'en');
+        $sent = app(OtpDelivery::class)->send(
+            $user, 'self_delete', (string) $issued['otp'], $this->otp->ttl(), $ar ? 'ar' : 'en',
+            fn () => $this->mail->sendAccountRecoveryOtp((string) $user->email, (string) $user->full_name, $issued['otp'], $this->otp->ttl(), 'delete', $request->ip(), $ar ? 'ar' : 'en'),
+            $request->input('channel')
+        )->ok;
         if (!$sent) {
             $this->otp->consume('self-delete:' . $userId);
             return $this->apiError($ar ? 'تعذّر إرسال الكود. حاول بعد شوية.' : 'Could not send the code. Try again shortly.', null, 502);

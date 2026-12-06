@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Auth;
 
+use App\Services\Comms\OtpDelivery;
 use App\Http\Controllers\Controller;
 use App\Models\RefreshToken;
 use App\Models\User;
@@ -101,7 +102,11 @@ class SessionTakeoverController extends Controller
         ], now()->addMinutes(self::OTP_TTL_MINUTES));
 
         $locale = $this->locale($request);
-        $sent = $this->mail->sendSessionTakeoverOtp((string) $user->email, (string) ($user->full_name ?? ''), $otp, self::OTP_TTL_MINUTES, $request->ip(), $locale);
+        $sent = app(OtpDelivery::class)->send(
+            $user, 'session_takeover', $otp, self::OTP_TTL_MINUTES, $locale,
+            fn () => $this->mail->sendSessionTakeoverOtp((string) $user->email, (string) ($user->full_name ?? ''), $otp, self::OTP_TTL_MINUTES, $request->ip(), $locale),
+            $request->input('channel')
+        )->ok;
         if (!$sent) {
             Cache::forget($key);
             return $this->apiError($this->t($request, 'تعذّر إرسال الرمز حاليًا. حاول بعد شوية.', 'We could not send the code right now. Please try again shortly.'), null, 502);

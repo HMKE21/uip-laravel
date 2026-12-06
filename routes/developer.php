@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\DevAdminController;
 use App\Http\Controllers\Api\DevApiController;
 use App\Http\Controllers\Api\DevParticipantController;
+use App\Http\Controllers\Api\DevSmsController;
 use App\Http\Controllers\Api\EmbedPublicController;
 use App\Http\Controllers\Api\DevDocsController;
 use App\Http\Controllers\Api\DevSdkDownloadController;
@@ -74,6 +75,9 @@ Route::prefix('v1/developer')->middleware('uip.auth')->group(function () {
     Route::delete('/sandbox/messages/{id}', [DeveloperCenterController::class, 'sandboxDelete'])->whereNumber('id')->middleware('throttle:120,1');
     Route::post('/sandbox/simulate-incoming', [DeveloperCenterController::class, 'sandboxSimulate'])->middleware('throttle:60,1');
     Route::post('/sandbox/reset', [DeveloperCenterController::class, 'sandboxReset'])->middleware('throttle:10,1');
+    Route::get('/sandbox/sms', [DevSmsController::class, 'uiList'])->middleware('throttle:120,1');
+    Route::post('/sandbox/sms', [DevSmsController::class, 'uiSend'])->middleware('throttle:60,1');
+    Route::post('/sandbox/sms/reset', [DevSmsController::class, 'uiReset'])->middleware('throttle:10,1');
 
     Route::get('/logs', [DeveloperCenterController::class, 'logs'])->middleware('throttle:120,1');
 
@@ -263,6 +267,10 @@ Route::prefix('dev/v1')->group(function () {
     Route::post('/mail/ai/{action}', [DevApiController::class, 'ai'])->middleware('dev.auth:ai.use');
     Route::post('/notifications', [DevApiController::class, 'notify'])->middleware('dev.auth:notifications.write');
 
+    Route::post('/sms/messages', [DevSmsController::class, 'send'])->middleware('dev.auth:sms.send');
+    Route::get('/sms/messages', [DevSmsController::class, 'index'])->middleware('dev.auth:sms.read');
+    Route::get('/sms/messages/{id}', [DevSmsController::class, 'show'])->where('id', '[0-9a-fA-F-]{36}')->middleware('dev.auth:sms.read');
+
     Route::get('/webhooks', [DevApiController::class, 'webhooks'])->middleware('dev.auth:webhooks.manage');
     Route::post('/webhooks', [DevApiController::class, 'createWebhook'])->middleware('dev.auth:webhooks.manage');
     Route::delete('/webhooks/{id}', [DevApiController::class, 'deleteWebhook'])->whereNumber('id')->middleware('dev.auth:webhooks.manage');
@@ -275,5 +283,6 @@ Route::prefix('dev/v1')->group(function () {
     Route::post('/embed/sessions', [DevParticipantController::class, 'embedSession'])->middleware('dev.auth:embed.sessions');
 
     Route::post('/sandbox/simulate-incoming', [DevApiController::class, 'sandboxSimulate'])->middleware('dev.auth:mail.read');
+    Route::post('/sandbox/sms/reset', [DevSmsController::class, 'sandboxReset'])->middleware('dev.auth:sms.send');
     Route::post('/sandbox/reset', [DevApiController::class, 'sandboxReset'])->middleware('dev.auth:mail.read');
 });

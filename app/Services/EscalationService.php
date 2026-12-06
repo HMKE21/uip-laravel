@@ -347,7 +347,7 @@ class EscalationService
         }
         $type = $existing ? $existing->type : (string) ($in['type'] ?? '');
         if (!in_array($type, EscalationNotifier::TYPES, true)) {
-            throw new \InvalidArgumentException('Pick a channel type: email, Slack, Telegram or webhook.');
+            throw new \InvalidArgumentException('Pick a channel type: email, SMS, Slack, Telegram or webhook.');
         }
         $name = trim((string) ($in['name'] ?? ($existing->name ?? '')));
         if ($name === '' || mb_strlen($name) > 120) {

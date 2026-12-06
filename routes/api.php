@@ -2913,6 +2913,15 @@ Route::prefix('v1')->group(function () {
     Route::prefix('graduation')->middleware('uip.auth')->group(function () {
         Route::get('/', [GraduationApiController::class, 'index']);
 
+        // الدورة الأكاديمية: التقدّم / شروط التخرج بالمستويات / حالة القيد / إعادة حساب البيانات القديمة.
+        Route::get('/progress', [GraduationApiController::class, 'myProgress']);
+        Route::get('/requirements/scopes', [GraduationApiController::class, 'requirementScopes']);
+        Route::get('/requirements', [GraduationApiController::class, 'requirements']);
+        Route::put('/requirements', [GraduationApiController::class, 'saveRequirements']);
+        Route::post('/sync', [GraduationApiController::class, 'syncAll']);
+        Route::get('/{studentId}/progress', [GraduationApiController::class, 'progress'])->where('studentId', '[0-9]+');
+        Route::post('/{studentId}/status', [GraduationApiController::class, 'setStatus'])->where('studentId', '[0-9]+');
+
         Route::get('/{studentId}/certificate', [GraduationApiController::class, 'certificate'])->where('studentId', '[0-9]+');
         Route::post('/{studentId}/certificate-preview', [GraduationApiController::class, 'certificatePreview'])->where('studentId', '[0-9]+');
         // Bulk (لازم قبل /{studentId}/… — مفيش تعارض لأن الباقي where numeric).
@@ -3396,3 +3405,6 @@ require __DIR__ . '/tenant_features.php';
 
 // UIPE Bot — شات الموقع + Telegram + إدارة قاعدة المعرفة (/api/v1/bot/*, /api/v1/admin/bot/*)
 require __DIR__ . '/bot.php';
+
+// UIPE Communication Gateway — SMS + إيميل (البند 1)
+require __DIR__ . '/comms.php';

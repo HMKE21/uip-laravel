@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Notification;
+use App\Services\Comms\CommNotifier;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -15,6 +16,9 @@ use Illuminate\Support\Facades\Log;
  * الإيميل بيدخل جدول notification_email_queue، ومعالج الطابور (notifications:send-emails) هو
  * اللي بيرسل فعليًا عبر MailService — فالفشل المؤقت (SMTP واقع) بيتعاد بتأخير متزايد ومبيكسرش
  * الطلب الأصلي.
+ *
+ * (البند 3) الإرسال الفعلي بيعدّي على بوابة الاتصالات (CommNotifier::emailVia → Gateway) فبيتسجّل في comm_messages. الـ SMS لنفس الإشعارات بيتعامل معاه
+ * CommNotifier::queueSmsForNotification (طابور منفصل notification_sms_queue).
  *
  * بيحترم تفضيلات المستخدم: كتم فئة "projects"، تكرار الإرسال (فوري / ملخص يومي / أسبوعي)،
  * وساعات الهدوء. الأولوية high/urgent (زي آخر يوم قبل الموعد) بتتخطى الملخص وساعات الهدوء.
@@ -145,7 +149,9 @@ class NotificationEmailService
             if (!$this->claim($row->id)) {
                 continue;
             }
-            $ok = $this->mail->sendNotificationEmail((string) $row->to_email, (string) ($row->to_name ?? ''), (string) $row->subject, $row->body, $row->link_url, (string) $row->locale);
+            $ok = app(CommNotifier::class)->emailVia('notify.project', (string) $row->to_email, fn () => $this->mail->sendNotificationEmail(
+                (string) $row->to_email, (string) ($row->to_name ?? ''), (string) $row->subject, $row->body, $row->link_url, (string) $row->locale
+            ), (string) $row->locale, (int) $row->user_id);
             $this->settle([$row->id], $ok, (int) $row->attempts, (int) $row->max_attempts, $r);
         }
 
@@ -168,7 +174,9 @@ class NotificationEmailService
             }
             $first = $rows->first();
             $items = $rows->map(fn ($x) => ['title' => (string) $x->subject, 'body' => $x->body, 'link' => $x->link_url])->all();
-            $ok = $this->mail->sendNotificationDigest((string) $first->to_email, (string) ($first->to_name ?? ''), $items, (string) $first->locale);
+            $ok = app(CommNotifier::class)->emailVia('notify.digest', (string) $first->to_email, fn () => $this->mail->sendNotificationDigest(
+                (string) $first->to_email, (string) ($first->to_name ?? ''), $items, (string) $first->locale
+            ), (string) $first->locale, (int) $first->user_id);
             $r['digests']++;
             $this->settle($ids, $ok, (int) $first->attempts, (int) $first->max_attempts, $r);
         }

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Comms\CommNotifier;
 use App\Models\User;
 use App\Repositories\SecurityPolicyRepository;
 use App\Repositories\UserRepository;
@@ -194,7 +195,7 @@ class AccountLockoutService
     }
 
     /**
-     * بيبعت لصاحب الحساب نفسه إيميل "في حد حاول يدخل على حسابك" + لينك
+     * بيبعت لصاحب الحساب نفسه (عبر بوابة الاتصالات: إيميل + SMS لو متاح/مفعّل) إشعار "في حد حاول يدخل على حسابك" + لينك
      * إعادة تعيين الباسورد. بيتنادى مرة واحدة بس لحظة القفل (مش مع كل
      * محاولة فاشلة) عشان محدش يقدر يستخدمه في spam على صاحب الإيميل.
      * أي فشل هنا بيتسجل بس ومبيكسرش رد تسجيل الدخول.
@@ -212,16 +213,41 @@ class AccountLockoutService
 
             $resetUrl = \App\Support\PasswordResetLink::for((int) $user->id, $plainToken);
 
-            $this->mail->sendAccountLockedNotice(
-                (string) $user->email,
-                (string) ($user->full_name ?? ''),
-                $permanent,
-                $lockedUntil,
-                (string) ($policy['support_email'] ?? ''),
-                (string) ($policy['support_phone'] ?? ''),
-                (string) ($user->preferred_language ?? $locale),
-                $resetUrl,
-                $ip
+            $lang = (string) ($user->preferred_language ?? $locale);
+            $ar = $lang !== 'en';
+            $until = $lockedUntil ? ($ar ? " لحد {$lockedUntil}" : " until {$lockedUntil}") : '';
+            $support = trim((string) ($policy['support_phone'] ?? ''));
+            $smsText = $permanent
+                ? ($ar ? 'UIPE: تم قفل حسابك قفلًا دائمًا بعد محاولات دخول فاشلة. لو مش إنت تواصل مع الدعم' : 'UIPE: Your account was permanently locked after failed sign-in attempts. If this was not you, contact support')
+                : ($ar ? "UIPE: تم قفل حسابك مؤقتًا{$until} بعد محاولات دخول فاشلة. لو مش إنت غيّر كلمة السر فورًا" : "UIPE: Your account was temporarily locked{$until} after failed sign-in attempts. If this was not you, change your password now");
+            $smsText .= $support !== '' ? ($ar ? " ({$support})." : " ({$support}).") : '.';
+
+            // البند 4: قالب SMS قابل للتخصيص (account_lock.temporary / permanent). لو مش متاح بنكمّل بالنص فوق.
+            $lockKey = $permanent ? 'account_lock.permanent' : 'account_lock.temporary';
+            $tpl = app(\App\Services\Comms\CommTemplateService::class)->smsFor(
+                $lockKey, $lang === 'en' ? 'en' : 'ar', ['until' => (string) $lockedUntil, 'support' => $support],
+                \App\Services\Comms\OtpDelivery::universityIdFor((int) $user->id)
+            );
+            if ($tpl !== null) {
+                $smsText = $tpl;
+            }
+
+            // (البند 3) عبر بوابة الاتصالات: إيميل بالقالب القائم + SMS مختصر (من غير لينك) لو الغرض account_lock أو تفضيلات المستخدم بتسمح.
+            app(CommNotifier::class)->toUser(
+                (int) $user->id, 'account_lock', 'security', $lang === 'en' ? 'en' : 'ar', $smsText,
+                fn () => (bool) $this->mail->sendAccountLockedNotice(
+                    (string) $user->email,
+                    (string) ($user->full_name ?? ''),
+                    $permanent,
+                    $lockedUntil,
+                    (string) ($policy['support_email'] ?? ''),
+                    (string) ($policy['support_phone'] ?? ''),
+                    $lang,
+                    $resetUrl,
+                    $ip
+                ),
+                'urgent', (string) $user->email, (string) ($user->full_name ?? ''),
+                templateKey: $lockKey,
             );
         } catch (\Throwable $e) {
             Log::error('Lockout notice email failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
