@@ -2813,6 +2813,7 @@ Route::prefix('v1')->group(function () {
     Route::prefix('reports')->middleware('uip.auth')->group(function () {
         Route::get('/', [ReportsApiController::class, 'index']);
         Route::post('/generate', [ReportsApiController::class, 'generate']);
+        Route::get('/preview', [ReportsApiController::class, 'preview']);
         Route::post('/delete-selected', [ReportsApiController::class, 'destroySelected']);
         Route::post('/delete-all', [ReportsApiController::class, 'destroyAll']);
         Route::delete('/{id}', [ReportsApiController::class, 'delete'])->where('id', '[0-9]+');

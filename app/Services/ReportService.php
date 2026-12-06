@@ -42,7 +42,15 @@ class ReportService
     /** بند 25 batch 5 — تقارير Security Portal، platform-wide زي القديمة بالظبط. */
     public const SECURITY_TYPES = ['security_incident_summary', 'vulnerability_summary'];
 
-    public const UNIVERSITY_TYPES = ['university_student_roster', 'university_project_log'];
+    /**
+     * تقارير الجامعة. أول اتنين قديمين، والباقي في UniversityReportBuilder::TYPES (لازم القايمتين يفضلوا متطابقتين —
+     * مغطّى بـ tests/university_reports_test.php).
+     */
+    public const UNIVERSITY_TYPES = [
+        'university_student_roster', 'university_project_log',
+        'university_academic_scorecard', 'university_gpa_distribution', 'university_course_catalog',
+        'university_attendance_summary', 'university_fee_collection', 'university_schedule_requests', 'university_exam_results',
+    ];
 
     public function __construct(
         private ReportRepository $reports,
@@ -63,9 +71,10 @@ class ReportService
      * @param int|null $scheduleId لو الجري ده جه من صف report_schedules، بيربط reports.schedule_id بيه
      *        عشان ReportRepository::forSchedule() تعرض تاريخ تنفيذ حقيقي لكل جدولة.
      * @param string|null $lang 'ar'|'en' لغة عناوين/أعمدة الملف. null = زي الأول (إنجليزي، من غير تعريب).
+     * @param array $filters faculty_id / date_from / date_to — لتقارير الجامعة بس (التانيين بيتجاهلوها). الكنترولر هو اللي بيتحقق منها.
      * @throws \InvalidArgumentException|\RuntimeException
      */
-    public function generate(string $type, $userId, ?int $scopeId = null, string $format = 'csv', ?int $scheduleId = null, ?string $lang = null): Report
+    public function generate(string $type, $userId, ?int $scopeId = null, string $format = 'csv', ?int $scheduleId = null, ?string $lang = null, array $filters = []): Report
     {
         $this->assertValid($type, $scopeId, $format);
 
@@ -78,7 +87,7 @@ class ReportService
         $filename = $type . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $format;
         $fullPath = $dir . '/' . $filename;
 
-        $this->writeFile($type, $format, $fullPath, $scopeId, $lang);
+        $this->writeFile($type, $format, $fullPath, $scopeId, $lang, $filters);
 
         return $this->reports->create([
             'generated_by' => $userId,
@@ -96,7 +105,7 @@ class ReportService
      * ويمسحه بعد الإرسال.
      * @throws \InvalidArgumentException|\RuntimeException
      */
-    public function previewFile(string $type, string $format, ?string $lang = null, ?int $scopeId = null): string
+    public function previewFile(string $type, string $format, ?string $lang = null, ?int $scopeId = null, array $filters = []): string
     {
         $this->assertValid($type, $scopeId, $format);
 
@@ -105,7 +114,7 @@ class ReportService
             throw new \RuntimeException('Could not prepare the preview folder.');
         }
         $fullPath = $dir . '/preview_' . $type . '_' . bin2hex(random_bytes(6)) . '.' . $format;
-        $this->writeFile($type, $format, $fullPath, $scopeId, $lang);
+        $this->writeFile($type, $format, $fullPath, $scopeId, $lang, $filters);
 
         return $fullPath;
     }
@@ -132,7 +141,7 @@ class ReportService
     }
 
     /** بيبني الصفوف ويكتب الملف بالصيغة واللغة المطلوبة (بيرجّع لغة التطبيق زي ما كانت بعدها). */
-    private function writeFile(string $type, string $format, string $fullPath, ?int $scopeId, ?string $lang): void
+    private function writeFile(string $type, string $format, string $fullPath, ?int $scopeId, ?string $lang, array $filters = []): void
     {
         $previous = app()->getLocale();
         $ar = $lang === 'ar';
@@ -140,11 +149,15 @@ class ReportService
         app()->setLocale($ar ? 'ar' : 'en');
 
         try {
-            [$header, $rows] = $this->buildRows($type, $scopeId);
+            [$header, $rows] = $this->buildRows($type, $scopeId, $filters);
             $title = self::typeLabel($type);
             if ($ar) {
                 $header = ExportLocalizer::headers($header);
                 $title = ExportLocalizer::text($title);
+            }
+            // نطاق الفلاتر في عنوان الملف (كلية / فترة) عشان اللي بيقرأ التقرير يعرف هو عن إيه.
+            if ($scopeId && in_array($type, self::UNIVERSITY_TYPES, true) && ($scope = app(UniversityReportBuilder::class)->describeFilters($scopeId, $filters)) !== '') {
+                $title .= ' — ' . $scope;
             }
             ExportFileBuilder::write($format, $fullPath, $title, $header, $rows, $ar);
         } finally {
@@ -172,15 +185,19 @@ class ReportService
     }
 
     /** @return array{0:string[],1:array<int,array<int,mixed>>} */
-    private function buildRows(string $type, ?int $scopeId = null): array
+    private function buildRows(string $type, ?int $scopeId = null, array $filters = []): array
     {
+        if (UniversityReportBuilder::handles($type)) {
+            return app(UniversityReportBuilder::class)->rows($type, (int) $scopeId, $filters);
+        }
+
         return match ($type) {
             'platform_usage_summary'        => $this->platformUsageSummary(),
             'university_onboarding_digest'  => $this->universityOnboardingDigest(),
             'audit_log_export'              => $this->auditLogExport(),
             'platform_growth_report'        => $this->platformGrowthReport(),
-            'university_student_roster'     => $this->universityStudentRoster($scopeId),
-            'university_project_log'        => $this->universityProjectLog($scopeId),
+            'university_student_roster'     => $this->universityStudentRoster($scopeId, $filters),
+            'university_project_log'        => $this->universityProjectLog($scopeId, $filters),
             'analytics_platform_export'     => $this->analyticsPlatformExport(),
             'security_incident_summary'     => $this->securityIncidentSummary(),
             'vulnerability_summary'         => $this->vulnerabilitySummary(),
@@ -232,10 +249,14 @@ class ReportService
         return [['Metric', 'Value'], $rows];
     }
 
-    private function universityStudentRoster(int $universityId): array
+    private function universityStudentRoster(int $universityId, array $filters = []): array
     {
         $rows = [];
+        $fid = !empty($filters['faculty_id']) ? (int) $filters['faculty_id'] : null;
         foreach ($this->students->forUniversityWithStats($universityId) as $s) {
+            if ($fid && (int) ($s['faculty_id'] ?? 0) !== $fid) {
+                continue;
+            }
             $rows[] = [
                 $s['full_name'],
                 $s['student_number'],
@@ -250,10 +271,20 @@ class ReportService
         return [['Student', 'Student No.', 'Faculty', 'Department', 'Year', 'Projects', 'Published', 'Account Status'], $rows];
     }
 
-    private function universityProjectLog(int $universityId): array
+    private function universityProjectLog(int $universityId, array $filters = []): array
     {
         $rows = [];
+        $fid = !empty($filters['faculty_id']) ? (int) $filters['faculty_id'] : null;
+        $from = $this->validDate($filters['date_from'] ?? null);
+        $to = $this->validDate($filters['date_to'] ?? null);
         foreach ($this->projects->forUniversityWithOwner($universityId) as $p) {
+            if ($fid && (int) ($p['owner_faculty_id'] ?? 0) !== $fid) {
+                continue;
+            }
+            $day = substr((string) ($p['created_at'] ?? ''), 0, 10);
+            if (($from && $day < $from) || ($to && $day > $to)) {
+                continue;
+            }
             $rows[] = [
                 $p['title_en'] ?: $p['title_ar'],
                 $p['owner_name'],
@@ -265,6 +296,11 @@ class ReportService
             ];
         }
         return [['Title', 'Student', 'Faculty', 'Status', 'Category', 'Submitted', 'Published'], $rows];
+    }
+
+    private function validDate($d): ?string
+    {
+        return is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) ? $d : null;
     }
 
     private function platformUsageSummary(): array

@@ -238,7 +238,7 @@ class ProjectRepository
             ->join('users as u', 'u.id', '=', 'p.owner_id')
             ->leftJoin('students as s', 's.user_id', '=', 'p.owner_id')
             ->where('p.university_id', $universityId)
-            ->select('p.*', 'u.full_name as owner_name', 's.faculty as owner_faculty')
+            ->select('p.*', 'u.full_name as owner_name', 's.faculty as owner_faculty', 's.faculty_id as owner_faculty_id')
             ->orderByDesc('p.created_at')
             ->get()
             ->map(fn ($r) => (array) $r)->all();

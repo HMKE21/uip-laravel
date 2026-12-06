@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Repositories\ReportRepository;
 use App\Repositories\UniversityRepository;
+use App\Services\Export\ExportFileBuilder;
 use App\Services\ReportSchedulerService;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * منقولة من app/Controllers/Api/ReportsApiController.php القديمة —
@@ -79,40 +81,113 @@ class ReportsApiController extends Controller
         }
         unset($schedule);
 
+        $faculties = DB::table('faculties')->where('university_id', $role['scope_id'])->orderBy('name_en')
+            ->get(['id', 'name_ar', 'name_en'])->map(fn ($f) => ['id' => (int) $f->id, 'name_ar' => $f->name_ar, 'name_en' => $f->name_en])->all();
+
         return $this->apiSuccess([
-            'reports'   => $this->reports->forUser($userId),
+            'reports'   => $this->reports->forUser($userId, 200),
             'schedules' => $schedules,
-        ], 'Reports retrieved successfully.', 200, ['allowed_types' => $role['types']]);
+            'faculties' => $faculties,
+        ], 'Reports retrieved successfully.', 200, ['allowed_types' => $role['types'], 'allowed_formats' => ExportFileBuilder::FORMATS]);
     }
 
     // -- Generate ---------------------------------------------------------------
 
-    /** POST /api/v1/reports/generate — body: report_type, format (csv|pdf|xlsx|json|docx، افتراضي csv). */
+    /**
+     * POST /api/v1/reports/generate — body: report_type، format (أي صيغة في ExportFileBuilder::FORMATS، افتراضي csv)،
+     * lang (ar|en — لغة الملف)، وللجامعة: faculty_id / date_from / date_to (اختياريين).
+     */
     public function generate(Request $request)
     {
+        [$type, $format, $lang, $scopeId, $filters, $error] = $this->resolveRequest($request, 'generate');
+        if ($error) {
+            return $error;
+        }
+
+        return $this->doGenerate($type, (int) $request->attributes->get('uip_user_id'), $scopeId, $format, $lang, $filters);
+    }
+
+    /**
+     * GET /api/v1/reports/preview — معاينة *قبل* الإنشاء: نفس الملف بالظبط (نفس النوع/الصيغة/اللغة/الفلاتر)
+     * بيتكتب في مسار مؤقت ويتبعت من غير ما يتسجّل في reports، وبيتمسح بعد الإرسال.
+     */
+    public function preview(Request $request)
+    {
+        [$type, $format, $lang, $scopeId, $filters, $error] = $this->resolveRequest($request, 'preview');
+        if ($error) {
+            return $error;
+        }
+
+        try {
+            $path = $this->reportService->previewFile($type, $format, $lang, $scopeId, $filters);
+        } catch (\InvalidArgumentException|\RuntimeException $e) {
+            return $this->apiError($e->getMessage(), null, 422);
+        } catch (\Throwable $e) {
+            report($e);
+            return $this->apiError('Could not build the preview.', null, 422);
+        }
+
+        return response()->file($path, ['Content-Type' => ExportFileBuilder::mime($format)])->deleteFileAfterSend(true);
+    }
+
+    /**
+     * بيحل ويتحقق من مدخلات generate/preview مع بعض (نفس القواعد بالظبط، فالمعاينة = الملف اللي هيتعمل).
+     * @return array{0:string,1:string,2:string,3:?int,4:array,5:mixed} [type, format, lang, scopeId, filters, errorResponse]
+     */
+    private function resolveRequest(Request $request, string $verb): array
+    {
+        $fail = fn ($resp) => ['', '', 'en', null, [], $resp];
+
         $type = (string) $request->input('report_type', '');
         $format = (string) $request->input('format', 'csv');
-        $userId = (int) $request->attributes->get('uip_user_id');
+        $lang = (string) ($request->input('lang') ?: $request->header('X-Locale', 'en')) === 'ar' ? 'ar' : 'en';
+
+        if (!ExportFileBuilder::supports($format)) {
+            return $fail($this->apiError('Unknown export format.', ['format' => ['Must be one of ' . implode(', ', ExportFileBuilder::FORMATS) . '.']], 422));
+        }
 
         if ($request->attributes->get('uip_role') === 'admin') {
-            return $this->doGenerate($type, $userId, null, $format);
+            return [$type, $format, $lang, null, [], null];
         }
 
         $role = $this->resolveScope($request);
         if (!$role) {
-            return $this->apiError('Only admin or university accounts can generate reports.', null, 403);
+            return $fail($this->apiError("Only admin or university accounts can {$verb} reports.", null, 403));
         }
         if (!in_array($type, $role['types'], true)) {
-            return $this->apiError('That report type is not available for your account.', null, 422);
+            return $fail($this->apiError('That report type is not available for your account.', null, 422));
         }
 
-        return $this->doGenerate($type, $userId, $role['scope_id'], $format);
+        $filters = [];
+        $raw = $request->input('faculty_id');
+        if ($raw !== null && $raw !== '') {
+            if (!ctype_digit((string) $raw) || !DB::table('faculties')->where('id', (int) $raw)->where('university_id', $role['scope_id'])->exists()) {
+                return $fail($this->apiError('Invalid faculty.', ['faculty_id' => ['Faculty does not belong to your university.']], 422));
+            }
+            $filters['faculty_id'] = (int) $raw;
+        }
+        foreach (['date_from', 'date_to'] as $key) {
+            $d = trim((string) $request->input($key, ''));
+            if ($d === '') {
+                continue;
+            }
+            $dt = \DateTime::createFromFormat('Y-m-d', $d);
+            if (!$dt || $dt->format('Y-m-d') !== $d) {
+                return $fail($this->apiError('Invalid date.', [$key => ['Use the format YYYY-MM-DD.']], 422));
+            }
+            $filters[$key] = $d;
+        }
+        if (isset($filters['date_from'], $filters['date_to']) && $filters['date_from'] > $filters['date_to']) {
+            return $fail($this->apiError('Invalid date range.', ['date_to' => ['End date must not be before start date.']], 422));
+        }
+
+        return [$type, $format, $lang, $role['scope_id'], $filters, null];
     }
 
-    private function doGenerate(string $type, int $userId, ?int $scopeId, string $format)
+    private function doGenerate(string $type, int $userId, ?int $scopeId, string $format, string $lang = 'en', array $filters = [])
     {
         try {
-            $report = $this->reportService->generate($type, $userId, $scopeId, $format);
+            $report = $this->reportService->generate($type, $userId, $scopeId, $format, null, $lang, $filters);
         } catch (\InvalidArgumentException|\RuntimeException $e) {
             return $this->apiError($e->getMessage(), null, 422);
         }
