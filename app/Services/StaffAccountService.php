@@ -236,6 +236,47 @@ class StaffAccountService
         })->all();
     }
 
+    // ------------------------------------------------------------------ خيارات النطاق (للواجهة)
+
+    /**
+     * الجامعات والكليات والأقسام اللي الـ actor يقدر يختار منها وهو بينشئ/يعدّل موظف:
+     *   admin    → كل الجامعات؛ والكليات بتاعة university_id المبعوت (من غيره: فاضية).
+     *   university / employee(جامعة) → كليات جامعته (والموظف المحدّد بكليات: كلياته بس).
+     *   faculty / employee(كلية)     → كليته بس.
+     *   security_admin → مفيش (نطاق الأمن مش بيتحدد بكلية).
+     *
+     * @return array{universities:array,faculties:array}
+     */
+    public function scopeOptions(array $actor, int $universityId = 0): array
+    {
+        $universities = [];
+        if ($actor['kind'] === 'admin') {
+            $universities = DB::table('universities')->orderBy('official_name_en')
+                ->get(['id', 'official_name_ar', 'official_name_en'])
+                ->map(fn ($u) => ['id' => (int) $u->id, 'name' => ['ar' => $u->official_name_ar, 'en' => $u->official_name_en]])->all();
+            $uid = $universityId;
+        } else {
+            $uid = (int) ($actor['universityId'] ?? 0);
+        }
+        if ($uid < 1 || $actor['kind'] === 'security_admin') {
+            return ['universities' => $universities, 'faculties' => []];
+        }
+        $q = DB::table('faculties')->where('university_id', $uid)->where('status', '!=', 'archived');
+        if ($actor['facultyIds']) {
+            $q->whereIn('id', $actor['facultyIds']);
+        }
+        $faculties = $q->orderBy('name_en')->get(['id', 'university_id', 'name_ar', 'name_en']);
+        $depts = DB::table('departments')->whereIn('faculty_id', $faculties->pluck('id'))->where('status', '!=', 'inactive')
+            ->orderBy('name_en')->get(['id', 'faculty_id', 'name_ar', 'name_en'])->groupBy('faculty_id');
+        return [
+            'universities' => $universities,
+            'faculties' => $faculties->map(fn ($f) => [
+                'id' => (int) $f->id, 'university_id' => (int) $f->university_id, 'name' => ['ar' => $f->name_ar, 'en' => $f->name_en],
+                'departments' => ($depts[$f->id] ?? collect())->map(fn ($d) => ['id' => (int) $d->id, 'name' => ['ar' => $d->name_ar, 'en' => $d->name_en]])->values()->all(),
+            ])->all(),
+        ];
+    }
+
     // ------------------------------------------------------------------ الإنشاء
 
     /**

@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
  * حسابات الموظفين — إدارة (جامعة / كلية / أمن / أدمن / موظف مفوَّض) + حساب الموظف نفسه.
  *
  *   GET    /staff-accounts/catalog            الصلاحيات المتاحة لي + الوظائف + أنواع النطاق المسموحة
+ *   GET    /staff-accounts/scope-options      الجامعات (أدمن) + الكليات والأقسام اللي أقدر أحط الموظف عليها (university_id للأدمن)
  *   GET    /staff-accounts                    قايمة (q, scope_type, faculty_id, job_template_id, status, university_id, page, per_page)
  *   POST   /staff-accounts                    إنشاء (بيرجّع الباسورد المؤقت مرة واحدة)
  *   POST   /staff-accounts/import             استيراد جماعي { rows[], defaults{}, dry_run }
@@ -57,6 +58,14 @@ class StaffAccountApiController extends Controller
         $actor = $this->actor($request);
         return $actor
             ? $this->apiSuccess($this->accounts->catalog($actor, $request->query('scope_type') ?: null), 'Catalog retrieved successfully.')
+            : $this->denied($request);
+    }
+
+    public function scopeOptions(Request $request)
+    {
+        $actor = $this->actor($request);
+        return $actor
+            ? $this->apiSuccess($this->accounts->scopeOptions($actor, (int) $request->query('university_id', 0)), 'Scope options retrieved successfully.')
             : $this->denied($request);
     }
 
