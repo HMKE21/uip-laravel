@@ -125,7 +125,8 @@ class UniversitiesApiController extends Controller
         $stats = $this->universities->withProfileStats((int) $university->id);
 
         return $this->apiSuccess([
-            'university'               => array_merge($university->toArray(), $stats ?? [], $university->brandingUrls()),
+            // logo_url = اللوجو كرابط من جذر الموقع (/uploads/...) — logo_path الخام نسبي ومكسور في <img>.
+            'university'               => array_merge($university->toArray(), $stats ?? [], $university->brandingUrls(), ['logo_url' => $university->logoUrl()]),
             'user'                     => $user?->toArray(),
             'share_url'                => $this->publicBaseUrl() . '/u/' . ($user->uuid ?? ''),
             'auto_approve_threshold'   => (int) $this->settingsValue($userId, 'auto_approve_threshold', '80'),
@@ -256,7 +257,7 @@ class UniversitiesApiController extends Controller
 
         $this->auditLog->record($userId, 'university.logo_update', 'University', $university->id, null, ['logo_path' => $stored['stored_path']]);
 
-        return $this->apiSuccess(['logo_path' => $university->logo_path], 'Logo updated successfully.');
+        return $this->apiSuccess(['logo_path' => $university->logo_path, 'logo_url' => $university->logoUrl()], 'Logo updated successfully.');
     }
 
     // -- Certificate branding (signature / stamp / dean signature + dean details) ----
@@ -510,6 +511,7 @@ class UniversitiesApiController extends Controller
             'city'                      => $row['city'],
             'website'                   => $row['website'],
             'logo_path'                 => $row['logo_path'],
+            'logo_url'                  => University::publicFileUrl($row['logo_path'] ?? null),
             'students_count'            => (int) ($row['students_count'] ?? 0),
             'published_projects_count'  => (int) ($row['published_projects_count'] ?? ($row['projects_count'] ?? 0)),
         ];

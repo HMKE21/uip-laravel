@@ -109,6 +109,35 @@ class University extends Model
         return $out;
     }
 
+    /**
+     * مسار ملف مخزّن (زي uploads/logos/1/x.png) → رابط من جذر الموقع (/uploads/...).
+     * المسار النسبي الخام كان بيتحلّ نسبةً لصفحة الفرونت (/university/portfolio →
+     * /university/uploads/...) فاللوجو يظهر مكسور — لازم يبدأ بـ "/" (الـ proxy
+     * بتاع الفرونت بيمرّر /uploads/* للباك إند). روابط http(s)/data: بتعدّي زي ما هي،
+     * وأي مسار فيه ".." أو حروف تحكّم بيتجاهل (null).
+     */
+    public static function publicFileUrl(?string $path): ?string
+    {
+        $v = trim((string) $path);
+        if ($v === '' || preg_match('/[\x00-\x1f\x7f]/', $v)) {
+            return null;
+        }
+        if (preg_match('#^(https?:)?//#i', $v) || stripos($v, 'data:image/') === 0) {
+            return $v;
+        }
+        $v = str_replace('\\', '/', $v);
+        if (preg_match('#(^|/)\.\.(/|$)#', $v)) {
+            return null;
+        }
+        return '/' . ltrim($v, '/');
+    }
+
+    /** رابط لوجو الجامعة الجاهز للعرض (أو null لو مفيش لوجو). */
+    public function logoUrl(): ?string
+    {
+        return self::publicFileUrl($this->logo_path);
+    }
+
     public function isVerified(): bool
     {
         return $this->verification_status === 'verified';

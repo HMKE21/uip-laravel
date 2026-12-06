@@ -360,16 +360,32 @@ class PublicApiController extends Controller
             return $this->apiError('Page not found.', null, 404);
         }
 
-        $stats = $this->universities->withProfileStats((int) $university->id);
-        // Certificate signature/stamp/dean details are for certificates only, not the public profile page.
-        if ($stats) {
-            unset($stats['signature_path'], $stats['stamp_path'], $stats['seal_path'], $stats['dean_signature_path'],
-                $stats['dean_name_en'], $stats['dean_name_ar'], $stats['dean_title_en'], $stats['dean_title_ar']);
-        }
+        $stats = $this->universities->withProfileStats((int) $university->id) ?? [];
+
+        // Whitelist — الصفحة العامة بتعرض حقول العرض بس. قبل كده كان بيترجع صف الجامعة كله
+        // (verified_by، فترات إعادة التوثيق، مسارات ملفات الشهادات…) لأي زائر بدون تسجيل دخول.
+        $verified = $university->verification_status === 'verified';
+        $projects = $this->projects->publishedByUniversity((int) $university->id);
 
         return $this->apiSuccess([
-            'university' => $stats ?? $university->makeHidden(['signature_path', 'stamp_path', 'seal_path', 'dean_signature_path', 'dean_name_en', 'dean_name_ar', 'dean_title_en', 'dean_title_ar'])->toArray(),
-            'projects'   => $this->projects->publishedByUniversity((int) $university->id),
+            'university' => [
+                'id'                       => (int) $university->id,
+                'official_name_ar'         => $university->official_name_ar,
+                'official_name_en'         => $university->official_name_en,
+                'slug'                     => $university->slug,
+                'country'                  => $university->country,
+                'city'                     => $university->city,
+                'website'                  => $university->website,
+                'logo_url'                 => $university->logoUrl(),
+                'verification_status'      => $verified ? 'verified' : 'unverified',
+                'verified_at'              => $verified && $university->verified_at ? $university->verified_at->toIso8601String() : null,
+                'students_count'           => (int) ($stats['students_count'] ?? 0),
+                'published_projects_count' => (int) ($stats['published_projects_count'] ?? 0),
+                'faculties_count'          => (int) ($stats['faculties_count'] ?? 0),
+                'live_demos_count'         => (int) ($stats['live_demos_count'] ?? 0),
+            ],
+            'faculties'  => $this->universities->publicFaculties((int) $university->id),
+            'projects'   => $projects,
         ], 'University profile retrieved successfully.');
     }
 
