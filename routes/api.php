@@ -1555,11 +1555,11 @@ Route::prefix('v1')->group(function () {
     // و dashboard-stats و dashboard-stats/live لازم يتسجلوا قبل /{id} —
     // نفس ترتيب faculty/me فوق، عشان Laravel ميحاولش يطابقهم كـ {id}.
     Route::prefix('students')->middleware('uip.auth')->group(function () {
-        Route::get('/', [StudentsApiController::class, 'index']);
-        Route::post('/', [StudentsApiController::class, 'store']);
+        Route::get('/', [StudentsApiController::class, 'index'])->middleware(['uip.staff:students.view', 'uip.acting']);
+        Route::post('/', [StudentsApiController::class, 'store'])->middleware(['uip.staff:students.manage', 'uip.acting']);
 
-        Route::get('/facets', [StudentsApiController::class, 'facets']);
-        Route::post('/ids', [StudentsApiController::class, 'matchingIds'])->middleware('throttle:60,1');
+        Route::get('/facets', [StudentsApiController::class, 'facets'])->middleware(['uip.staff:students.view', 'uip.acting']);
+        Route::post('/ids', [StudentsApiController::class, 'matchingIds'])->middleware('throttle:60,1')->middleware(['uip.staff:students.view', 'uip.acting']);
         Route::get('/dashboard-stats', [StudentsApiController::class, 'dashboardStats']);
         Route::get('/dashboard-stats/live', [StudentsApiController::class, 'dashboardStatsLive']);
 
@@ -1572,16 +1572,16 @@ Route::prefix('v1')->group(function () {
         Route::get('/me/file', [\App\Http\Controllers\Api\StudentFileApiController::class, 'meFile']);
         Route::put('/me/personal', [\App\Http\Controllers\Api\StudentFileApiController::class, 'meSavePersonal'])->middleware('throttle:30,1');
 
-        Route::get('/{id}', [StudentsApiController::class, 'show']);
-        Route::patch('/{id}', [StudentsApiController::class, 'update']);
+        Route::get('/{id}', [StudentsApiController::class, 'show'])->middleware(['uip.staff:students.view', 'uip.acting']);
+        Route::patch('/{id}', [StudentsApiController::class, 'update'])->middleware(['uip.staff:students.manage', 'uip.acting']);
         Route::delete('/{id}', [StudentsApiController::class, 'delete']);
-        Route::post('/{id}/resend', [StudentsApiController::class, 'resend']);
+        Route::post('/{id}/resend', [StudentsApiController::class, 'resend'])->middleware(['uip.staff:students.manage', 'uip.acting']);
         Route::patch('/{id}/password', [StudentsApiController::class, 'setPassword'])->where('id', '[0-9]+');
 
         // ملف الطالب (جامعة/كلية): بيانات شخصية وقانونية + أكاديمي + مصاريف + خصومات مباشرة من لوحة الطلبة.
-        Route::get('/{id}/file', [\App\Http\Controllers\Api\StudentFileApiController::class, 'show'])->where('id', '[0-9]+');
-        Route::put('/{id}/personal', [\App\Http\Controllers\Api\StudentFileApiController::class, 'savePersonal'])->where('id', '[0-9]+')->middleware('throttle:60,1');
-        Route::get('/{id}/discounts', [\App\Http\Controllers\Api\StudentFileApiController::class, 'discounts'])->where('id', '[0-9]+');
+        Route::get('/{id}/file', [\App\Http\Controllers\Api\StudentFileApiController::class, 'show'])->where('id', '[0-9]+')->middleware(['uip.staff:students.view', 'uip.acting']);
+        Route::put('/{id}/personal', [\App\Http\Controllers\Api\StudentFileApiController::class, 'savePersonal'])->where('id', '[0-9]+')->middleware('throttle:60,1')->middleware(['uip.staff:students.manage', 'uip.acting']);
+        Route::get('/{id}/discounts', [\App\Http\Controllers\Api\StudentFileApiController::class, 'discounts'])->where('id', '[0-9]+')->middleware(['uip.staff:fees.view', 'uip.acting']);
         Route::post('/{id}/discounts', [\App\Http\Controllers\Api\StudentFileApiController::class, 'grantDiscount'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         Route::delete('/{id}/discounts/{did}', [\App\Http\Controllers\Api\StudentFileApiController::class, 'revokeDiscount'])->where(['id' => '[0-9]+', 'did' => '[0-9]+']);
     });
@@ -1669,73 +1669,74 @@ Route::prefix('v1')->group(function () {
     // كروت الهوية الجامعية: إعدادات/رسوم + قائمة الطلاب بحالة الكارت + إصدار فردي وجماعي + بدل فاقد/تالف (مطالبة في المصاريف) + طباعة + إلغاء.
     // الدور بيتحدد جوه IdCardApiController::scope() (جامعة/كلية = إدارة، طالب = كارته هو بس).
     Route::prefix('id-cards')->middleware(['uip.auth', 'uip.staff_alias'])->group(function () {
-        Route::get('/', [IdCardApiController::class, 'index'])->middleware('throttle:120,1');
-        Route::get('/settings', [IdCardApiController::class, 'settings']);
-        Route::put('/settings', [IdCardApiController::class, 'saveSettings'])->middleware('throttle:30,1');
-        Route::put('/rules', [IdCardApiController::class, 'saveRules'])->middleware('throttle:30,1');
-        Route::post('/logo', [IdCardApiController::class, 'uploadLogo'])->middleware('throttle:20,1');
-        Route::delete('/logo', [IdCardApiController::class, 'deleteLogo'])->middleware('throttle:20,1');
+        Route::get('/', [IdCardApiController::class, 'index'])->middleware('throttle:120,1')->middleware(['uip.staff:idcards.view', 'uip.acting']);
+        Route::get('/settings', [IdCardApiController::class, 'settings'])->middleware(['uip.staff:idcards.view', 'uip.acting']);
+        Route::put('/settings', [IdCardApiController::class, 'saveSettings'])->middleware('throttle:30,1')->middleware(['uip.staff:idcards.settings']);
+        Route::put('/rules', [IdCardApiController::class, 'saveRules'])->middleware('throttle:30,1')->middleware(['uip.staff:idcards.settings']);
+        Route::post('/logo', [IdCardApiController::class, 'uploadLogo'])->middleware('throttle:20,1')->middleware(['uip.staff:idcards.settings']);
+        Route::delete('/logo', [IdCardApiController::class, 'deleteLogo'])->middleware('throttle:20,1')->middleware(['uip.staff:idcards.settings']);
         Route::get('/mine', [IdCardApiController::class, 'mine']);
         Route::post('/mine/request', [IdCardApiController::class, 'requestMine'])->middleware('throttle:10,1');
-        Route::post('/bulk-issue', [IdCardApiController::class, 'bulkIssue'])->middleware('throttle:10,1');
-        Route::post('/prepare', [IdCardApiController::class, 'prepare'])->middleware('throttle:10,1');
-        Route::post('/print', [IdCardApiController::class, 'print'])->middleware('throttle:30,1');
+        Route::post('/bulk-issue', [IdCardApiController::class, 'bulkIssue'])->middleware('throttle:10,1')->middleware(['uip.staff:idcards.issue', 'uip.acting']);
+        Route::post('/prepare', [IdCardApiController::class, 'prepare'])->middleware('throttle:10,1')->middleware(['uip.staff:idcards.issue', 'uip.acting']);
+        Route::post('/print', [IdCardApiController::class, 'print'])->middleware('throttle:30,1')->middleware(['uip.staff:idcards.issue', 'uip.acting']);
         // كروت هيئة التدريس والعاملين (دكتور / معيد / عميد / موظف)
         Route::prefix('staff')->group(function () {
-            Route::get('/', [IdCardApiController::class, 'staffIndex'])->middleware('throttle:120,1');
+            Route::get('/', [IdCardApiController::class, 'staffIndex'])->middleware('throttle:120,1')->middleware(['uip.staff:idcards.view', 'uip.acting']);
             Route::get('/mine', [IdCardApiController::class, 'staffMine']);
             Route::post('/mine/request', [IdCardApiController::class, 'staffRequestMine'])->middleware('throttle:10,1');
-            Route::post('/bulk-issue', [IdCardApiController::class, 'staffBulkIssue'])->middleware('throttle:10,1');
-            Route::post('/print', [IdCardApiController::class, 'staffPrint'])->middleware('throttle:30,1');
-            Route::get('/member/{staffId}', [IdCardApiController::class, 'staffHistory'])->where('staffId', '[0-9]+');
-            Route::post('/member/{staffId}/request', [IdCardApiController::class, 'staffRequest'])->where('staffId', '[0-9]+')->middleware('throttle:30,1');
-            Route::get('/{id}/preview', [IdCardApiController::class, 'staffPreview'])->where('id', '[0-9]+')->middleware('throttle:120,1');
-            Route::post('/{id}/void', [IdCardApiController::class, 'staffVoid'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+            Route::post('/bulk-issue', [IdCardApiController::class, 'staffBulkIssue'])->middleware('throttle:10,1')->middleware(['uip.staff:idcards.issue', 'uip.acting']);
+            Route::post('/print', [IdCardApiController::class, 'staffPrint'])->middleware('throttle:30,1')->middleware(['uip.staff:idcards.issue', 'uip.acting']);
+            Route::get('/member/{staffId}', [IdCardApiController::class, 'staffHistory'])->where('staffId', '[0-9]+')->middleware(['uip.staff:idcards.view', 'uip.acting']);
+            Route::post('/member/{staffId}/request', [IdCardApiController::class, 'staffRequest'])->where('staffId', '[0-9]+')->middleware('throttle:30,1')->middleware(['uip.staff:idcards.issue', 'uip.acting']);
+            Route::get('/{id}/preview', [IdCardApiController::class, 'staffPreview'])->where('id', '[0-9]+')->middleware('throttle:120,1')->middleware(['uip.staff:idcards.view', 'uip.acting']);
+            Route::post('/{id}/void', [IdCardApiController::class, 'staffVoid'])->where('id', '[0-9]+')->middleware('throttle:30,1')->middleware(['uip.staff:idcards.issue', 'uip.acting']);
         });
-        Route::get('/student/{studentId}', [IdCardApiController::class, 'history'])->where('studentId', '[0-9]+');
-        Route::post('/student/{studentId}/request', [IdCardApiController::class, 'request'])->where('studentId', '[0-9]+')->middleware('throttle:30,1');
-        Route::get('/{id}/preview', [IdCardApiController::class, 'preview'])->where('id', '[0-9]+')->middleware('throttle:120,1');
-        Route::post('/{id}/void', [IdCardApiController::class, 'void'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::get('/student/{studentId}', [IdCardApiController::class, 'history'])->where('studentId', '[0-9]+')->middleware(['uip.staff:idcards.view', 'uip.acting']);
+        Route::post('/student/{studentId}/request', [IdCardApiController::class, 'request'])->where('studentId', '[0-9]+')->middleware('throttle:30,1')->middleware(['uip.staff:idcards.issue', 'uip.acting']);
+        Route::get('/{id}/preview', [IdCardApiController::class, 'preview'])->where('id', '[0-9]+')->middleware('throttle:120,1')->middleware(['uip.staff:idcards.view', 'uip.acting']);
+        Route::post('/{id}/void', [IdCardApiController::class, 'void'])->where('id', '[0-9]+')->middleware('throttle:30,1')->middleware(['uip.staff:idcards.issue', 'uip.acting']);
     });
 
     // المصاريف: بنود رسوم + إصدار + دفعات (إخطار الطالب يتأكد من الإدارة) + إيصال PDF. مفيش بوابة دفع أونلاين.
+    // موظف المالية (دفعة B2): عرض (fees.view) + تحصيل (fees.manage: تسجيل دفعة، تأكيد/رفض إخطار، خطة قسط لمستحق). تعريف البنود وإصدارها وطرق الدفع والخصومات والإعفاء من رسم = سياسة مالية، للجامعة/الكلية بس (من غير uip.staff فالموظف بيتقفل 403).
     Route::prefix('fees')->middleware(['uip.auth', 'uip.staff_alias'])->group(function () {
         Route::get('/mine', [FeeApiController::class, 'mine']);
         Route::post('/{id}/notice', [FeeApiController::class, 'notice'])->where('id', '[0-9]+')->middleware('throttle:20,1');
         Route::delete('/notices/{id}', [FeeApiController::class, 'cancelNotice'])->where('id', '[0-9]+');
-        Route::get('/payments/{id}/receipt', [FeeApiController::class, 'receipt'])->where('id', '[0-9]+')->middleware('throttle:30,1');
-        Route::get('/{id}/statement', [FeeApiController::class, 'statement'])->where('id', '[0-9]+')->middleware('throttle:30,1');
-        Route::get('/payments/{id}/proof', [FeeApiController::class, 'proof'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::get('/payments/{id}/receipt', [FeeApiController::class, 'receipt'])->where('id', '[0-9]+')->middleware('throttle:30,1')->middleware(['uip.staff:fees.view,admin_requests.view', 'uip.acting']);
+        Route::get('/{id}/statement', [FeeApiController::class, 'statement'])->where('id', '[0-9]+')->middleware('throttle:30,1')->middleware(['uip.staff:fees.view', 'uip.acting']);
+        Route::get('/payments/{id}/proof', [FeeApiController::class, 'proof'])->where('id', '[0-9]+')->middleware('throttle:60,1')->middleware(['uip.staff:fees.view', 'uip.acting']);
         Route::post('/{id}/plan', [FeeApiController::class, 'choosePlan'])->where('id', '[0-9]+')->middleware('throttle:20,1');
-        Route::post('/ledger/{id}/plan', [FeeApiController::class, 'setPlan'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::post('/ledger/{id}/plan', [FeeApiController::class, 'setPlan'])->where('id', '[0-9]+')->middleware('throttle:30,1')->middleware(['uip.staff:fees.manage', 'uip.acting']);
         Route::post('/items/{id}/assign-plan', [FeeApiController::class, 'assignPlan'])->where('id', '[0-9]+')->middleware('throttle:10,1');
-        Route::get('/items', [FeeApiController::class, 'manage']);
+        Route::get('/items', [FeeApiController::class, 'manage'])->middleware(['uip.staff:fees.view', 'uip.acting']);
         Route::post('/items', [FeeApiController::class, 'createItem'])->middleware('throttle:30,1');
         Route::put('/items/{id}', [FeeApiController::class, 'updateItem'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         Route::delete('/items/{id}', [FeeApiController::class, 'deleteItem'])->where('id', '[0-9]+');
         Route::post('/items/{id}/issue', [FeeApiController::class, 'issue'])->where('id', '[0-9]+')->middleware('throttle:10,1');
-        Route::get('/options', [FeeApiController::class, 'options']);
-        Route::get('/items/{id}/preview', [FeeApiController::class, 'preview'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::get('/options', [FeeApiController::class, 'options'])->middleware(['uip.staff:fees.view', 'uip.acting']);
+        Route::get('/items/{id}/preview', [FeeApiController::class, 'preview'])->where('id', '[0-9]+')->middleware('throttle:30,1')->middleware(['uip.staff:fees.view', 'uip.acting']);
         Route::post('/items/{id}/recalculate', [FeeApiController::class, 'recalculate'])->where('id', '[0-9]+')->middleware('throttle:10,1');
-        Route::get('/methods', [FeeApiController::class, 'methods']);
+        Route::get('/methods', [FeeApiController::class, 'methods'])->middleware(['uip.staff:fees.view', 'uip.acting']);
         Route::post('/methods', [FeeApiController::class, 'createMethod'])->middleware('throttle:30,1');
         Route::put('/methods/{id}', [FeeApiController::class, 'updateMethod'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         Route::delete('/methods/{id}', [FeeApiController::class, 'deleteMethod'])->where('id', '[0-9]+');
-        Route::get('/discounts', [FeeApiController::class, 'discounts']);
-        Route::get('/discounts/student-search', [FeeApiController::class, 'searchDiscountStudents'])->middleware('throttle:120,1');
-        Route::get('/discounts/{id}/eligible', [FeeApiController::class, 'discountEligible'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::get('/discounts', [FeeApiController::class, 'discounts'])->middleware(['uip.staff:fees.view', 'uip.acting']);
+        Route::get('/discounts/student-search', [FeeApiController::class, 'searchDiscountStudents'])->middleware('throttle:120,1')->middleware(['uip.staff:fees.view', 'uip.acting']);
+        Route::get('/discounts/{id}/eligible', [FeeApiController::class, 'discountEligible'])->where('id', '[0-9]+')->middleware('throttle:60,1')->middleware(['uip.staff:fees.view', 'uip.acting']);
         Route::post('/discounts', [FeeApiController::class, 'createDiscount'])->middleware('throttle:30,1');
         Route::put('/discounts/{id}', [FeeApiController::class, 'updateDiscount'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         Route::delete('/discounts/{id}', [FeeApiController::class, 'deleteDiscount'])->where('id', '[0-9]+');
         Route::post('/discounts/{id}/apply', [FeeApiController::class, 'applyDiscount'])->where('id', '[0-9]+')->middleware('throttle:10,1');
-        Route::get('/discounts/{id}/students', [FeeApiController::class, 'discountStudents'])->where('id', '[0-9]+');
+        Route::get('/discounts/{id}/students', [FeeApiController::class, 'discountStudents'])->where('id', '[0-9]+')->middleware(['uip.staff:fees.view', 'uip.acting']);
         Route::post('/discounts/{id}/students', [FeeApiController::class, 'grantDiscount'])->where('id', '[0-9]+')->middleware('throttle:20,1');
         Route::delete('/discounts/{id}/students/{sid}', [FeeApiController::class, 'revokeDiscount'])->where(['id' => '[0-9]+', 'sid' => '[0-9]+']);
-        Route::get('/ledger', [FeeApiController::class, 'ledger']);
-        Route::post('/ledger/{id}/payments', [FeeApiController::class, 'record'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::get('/ledger', [FeeApiController::class, 'ledger'])->middleware(['uip.staff:fees.view', 'uip.acting']);
+        Route::post('/ledger/{id}/payments', [FeeApiController::class, 'record'])->where('id', '[0-9]+')->middleware('throttle:60,1')->middleware(['uip.staff:fees.manage', 'uip.acting']);
         Route::post('/ledger/{id}/waive', [FeeApiController::class, 'waive'])->where('id', '[0-9]+')->middleware('throttle:30,1');
-        Route::post('/payments/{id}/confirm', [FeeApiController::class, 'confirm'])->where('id', '[0-9]+')->middleware('throttle:60,1');
-        Route::post('/payments/{id}/reject', [FeeApiController::class, 'reject'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::post('/payments/{id}/confirm', [FeeApiController::class, 'confirm'])->where('id', '[0-9]+')->middleware('throttle:60,1')->middleware(['uip.staff:fees.manage', 'uip.acting']);
+        Route::post('/payments/{id}/reject', [FeeApiController::class, 'reject'])->where('id', '[0-9]+')->middleware('throttle:60,1')->middleware(['uip.staff:fees.manage', 'uip.acting']);
     });
 
     // الإيميل الجامعي: دومين الجامعة + توليد عنوان رسمي لكل طالب (بيتحوّل لإيميله الشخصي). مفيش صندوق وارد على المنصة.
@@ -1773,9 +1774,9 @@ Route::prefix('v1')->group(function () {
 
     // الطلبات الإدارية (شهادة قيد / بيان درجات / إفادة): طالب ← كلية ← جامعة، وبعد الاعتماد يتحمّل المستند PDF.
     Route::prefix('admin-requests')->middleware(['uip.auth', 'uip.staff_alias'])->group(function () {
-        Route::get('/', [AdminRequestApiController::class, 'index']);
-        Route::get('/catalog', [AdminRequestApiController::class, 'catalog']);
-        Route::get('/stats', [AdminRequestApiController::class, 'stats']);
+        Route::get('/', [AdminRequestApiController::class, 'index'])->middleware(['uip.staff:admin_requests.view', 'uip.acting']);
+        Route::get('/catalog', [AdminRequestApiController::class, 'catalog'])->middleware(['uip.staff:admin_requests.view', 'uip.acting']);
+        Route::get('/stats', [AdminRequestApiController::class, 'stats'])->middleware(['uip.staff:admin_requests.view', 'uip.acting']);
         Route::put('/types/{key}', [AdminRequestApiController::class, 'saveType'])->where('key', '[a-z_]+')->middleware('throttle:60,1');
         // هوية الكلية على المستندات (شعار / ختم / توقيعات / العميد) — للكلية والجامعة.
         Route::get('/branding', [AdminDocBrandingApiController::class, 'show']);
@@ -1784,11 +1785,11 @@ Route::prefix('v1')->group(function () {
         Route::delete('/branding/{kind}', [AdminDocBrandingApiController::class, 'remove'])->where('kind', 'logo|stamp|signature|seal|dean_signature')->middleware('throttle:30,1');
         Route::post('/', [AdminRequestApiController::class, 'store'])->middleware('throttle:20,1');
         Route::post('/{id}/cancel', [AdminRequestApiController::class, 'cancel'])->where('id', '[0-9]+');
-        Route::post('/{id}/approve', [AdminRequestApiController::class, 'approve'])->where('id', '[0-9]+')->middleware('throttle:60,1');
-        Route::post('/{id}/reject', [AdminRequestApiController::class, 'reject'])->where('id', '[0-9]+')->middleware('throttle:60,1');
-        Route::get('/{id}/document', [AdminRequestApiController::class, 'document'])->where('id', '[0-9]+')->middleware('throttle:30,1');
-        Route::post('/{id}/revoke', [AdminRequestApiController::class, 'revoke'])->where('id', '[0-9]+')->middleware('throttle:60,1');
-        Route::post('/{id}/refund', [AdminRequestApiController::class, 'refund'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::post('/{id}/approve', [AdminRequestApiController::class, 'approve'])->where('id', '[0-9]+')->middleware('throttle:60,1')->middleware(['uip.staff:admin_requests.process', 'uip.acting']);
+        Route::post('/{id}/reject', [AdminRequestApiController::class, 'reject'])->where('id', '[0-9]+')->middleware('throttle:60,1')->middleware(['uip.staff:admin_requests.process', 'uip.acting']);
+        Route::get('/{id}/document', [AdminRequestApiController::class, 'document'])->where('id', '[0-9]+')->middleware('throttle:30,1')->middleware(['uip.staff:admin_requests.view', 'uip.acting']);
+        Route::post('/{id}/revoke', [AdminRequestApiController::class, 'revoke'])->where('id', '[0-9]+')->middleware('throttle:60,1')->middleware(['uip.staff:admin_requests.process', 'uip.acting']);
+        Route::post('/{id}/refund', [AdminRequestApiController::class, 'refund'])->where('id', '[0-9]+')->middleware('throttle:60,1')->middleware(['uip.staff:fees.manage', 'uip.acting']);
     });
 
     // التسجيل الأكاديمي: فترات التسجيل + سياسة الساعات/المتطلبات/التعارض + حالة الطالب والكتالوج.

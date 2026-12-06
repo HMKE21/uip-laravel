@@ -24,6 +24,17 @@ class AuditLogService
 
     public function record($userId, string $action, ?string $subjectType = null, $subjectId = null, ?array $oldValues = null, ?array $newValues = null, ?string $ip = null): void
     {
+        // موظف بيشتغل بالنيابة عن الجامعة/الكلية (uip.acting): الإجراء بيتسجّل باسم الموظف نفسه، ومكتوب جواه بيشتغل لحساب مين.
+        try {
+            $req = app()->bound('request') ? request() : null;
+            $actor = $req ? (int) $req->attributes->get('uip_actor_user_id', 0) : 0;
+            if ($actor > 0 && (int) $userId === (int) $req->attributes->get('uip_acting_for', 0)) {
+                $newValues = ($newValues ?? []) + ['acting_for_user_id' => (int) $userId, 'acting_role' => (string) $req->attributes->get('uip_role')];
+                $userId = $actor;
+            }
+        } catch (\Throwable $e) {
+            // التسجيل ما يقعش بسبب كده
+        }
         $attrs = [
             'user_id'      => $userId,
             'action'       => $action,

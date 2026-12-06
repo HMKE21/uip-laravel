@@ -32,7 +32,8 @@ class FeeApiController extends Controller
     {
         $role = $request->attributes->get('uip_role');
         $userId = (int) $request->attributes->get('uip_user_id');
-        $base = ['role' => $role, 'userId' => $userId, 'facultyId' => null, 'staffId' => null, 'studentId' => null];
+        // actorUserId = الإنسان اللي بيتصرف فعلاً (الموظف لو شغال بالنيابة عن الجامعة/الكلية عن طريق uip.acting)، userId = صاحب النطاق.
+        $base = ['role' => $role, 'userId' => $userId, 'actorUserId' => (int) ($request->attributes->get('uip_actor_user_id') ?: $userId), 'facultyId' => null, 'staffId' => null, 'studentId' => null];
 
         switch ($role) {
             case 'university':

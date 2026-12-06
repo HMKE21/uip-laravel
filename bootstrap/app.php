@@ -90,6 +90,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'uip.staff_alias' => \App\Http\Middleware\UipSupervisorAsStaffMiddleware::class,
             // بوابة الموظف (role=employee): حساب نشط + باسورد مؤقت اتغيّر + صلاحية الوظيفة + نطاقه. باقي الأدوار بتعدّي. شوف docblock الميدلوير.
             'uip.staff' => \App\Http\Middleware\UipStaffMiddleware::class,
+            // الموظف يشتغل بنطاق الجامعة/الكلية على شاشاتهم الموجودة (بعد uip.staff:<صلاحية>). باقي الأدوار بتعدّي. شوف docblock الميدلوير.
+            'uip.acting' => \App\Http\Middleware\UipActingMiddleware::class,
 
             // بند 17 — يطابق app/Middleware/FeedCommentRateLimitMiddleware.php
             // القديمة. غطا إضافي فوق UipRateLimitMiddleware العام (اللي

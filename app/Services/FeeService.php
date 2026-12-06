@@ -560,7 +560,7 @@ class FeeService
         } else {
             $newId = (int) DB::table('fee_items')->insertGetId($row + [
                 'university_id' => $scope['universityId'], 'faculty_id' => $facultyId,
-                'created_by_user_id' => $scope['userId'], 'created_at' => now(),
+                'created_by_user_id' => (int) ($scope['actorUserId'] ?? $scope['userId']), 'created_at' => now(),
             ]);
             if ($plans) {
                 $this->syncPlans($newId, $plans);
@@ -921,7 +921,7 @@ class FeeService
                 'student_fee_id' => $f->id, 'student_id' => $f->student_id, 'amount' => $this->money($amount),
                 'method' => $method, 'reference' => isset($d['reference']) && trim((string) $d['reference']) !== '' ? mb_substr(trim((string) $d['reference']), 0, 120) : null,
                 'note' => isset($d['note']) ? mb_substr(trim((string) $d['note']), 0, 2000) : null,
-                'status' => 'confirmed', 'recorded_by_user_id' => $scope['userId'], 'decided_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+                'status' => 'confirmed', 'recorded_by_user_id' => (int) ($scope['actorUserId'] ?? $scope['userId']), 'decided_at' => now(), 'created_at' => now(), 'updated_at' => now(),
             ] + $pf);
             $this->stampReceipt($id);
             $this->recompute((int) $f->id);
@@ -972,7 +972,7 @@ class FeeService
                 }
             }
             DB::table('fee_payments')->where('id', $p->id)->update([
-                'status' => $ok ? 'confirmed' : 'rejected', 'decision_note' => $note, 'recorded_by_user_id' => $scope['userId'], 'decided_at' => now(), 'updated_at' => now(),
+                'status' => $ok ? 'confirmed' : 'rejected', 'decision_note' => $note, 'recorded_by_user_id' => (int) ($scope['actorUserId'] ?? $scope['userId']), 'decided_at' => now(), 'updated_at' => now(),
             ]);
             if ($ok) {
                 $this->stampReceipt((int) $p->id);
@@ -1341,7 +1341,7 @@ class FeeService
         } else {
             DB::table('fee_methods')->insert($row + [
                 'university_id' => $scope['universityId'], 'faculty_id' => $scope['role'] === 'faculty' ? (int) $scope['facultyId'] : null,
-                'created_by_user_id' => $scope['userId'], 'created_at' => now(),
+                'created_by_user_id' => (int) ($scope['actorUserId'] ?? $scope['userId']), 'created_at' => now(),
             ]);
         }
         return $this->msg($this->methods($scope, $l), $this->ar($l) ? 'تم حفظ طريقة الدفع.' : 'Payment method saved.');
@@ -1451,7 +1451,7 @@ class FeeService
         } else {
             DB::table('fee_discounts')->insert($row + [
                 'university_id' => $scope['universityId'], 'faculty_id' => $scope['role'] === 'faculty' ? (int) $scope['facultyId'] : null,
-                'created_by_user_id' => $scope['userId'], 'created_at' => now(),
+                'created_by_user_id' => (int) ($scope['actorUserId'] ?? $scope['userId']), 'created_at' => now(),
             ]);
         }
         return $this->msg($this->discounts($scope, $l), $this->ar($l) ? 'تم حفظ الخصم. هيتطبّق على اللي هيتصدر بعد كده — وللمستحقات غير المسدّدة الموجودة دوس «تطبيق على غير المسدّد» على الخصم.' : 'Discount saved. It applies to fees issued from now on — press "Apply to unpaid" on the discount for existing unpaid fees.');
@@ -1699,7 +1699,7 @@ class FeeService
             if (!$made['success']) {
                 return $made;
             }
-            $discountId = (int) DB::table('fee_discounts')->where('university_id', $scope['universityId'])->where('created_by_user_id', $scope['userId'])->max('id');
+            $discountId = (int) DB::table('fee_discounts')->where('university_id', $scope['universityId'])->where('created_by_user_id', (int) ($scope['actorUserId'] ?? $scope['userId']))->max('id');
         }
         $res = $this->grantDiscount($scope, $discountId, '', $l, [$studentId]);
         if (!$res['success']) {

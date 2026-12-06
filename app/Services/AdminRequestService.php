@@ -661,7 +661,7 @@ class AdminRequestService
 
             if ($decision === 'approved' && $scope['role'] === 'faculty' && $cfg && $cfg['approval'] === 'faculty_university') {
                 DB::table('admin_requests')->where('id', $r->id)->update(['stage' => 'university', 'updated_at' => now()]);
-                $this->event((int) $r->id, $scope['userId'], 'faculty', 'forwarded', $note);
+                $this->event((int) $r->id, (int) ($scope['actorUserId'] ?? $scope['userId']), 'faculty', 'forwarded', $note);
                 $this->notifyReviewers((int) $r->university_id, null, 'university', (int) $r->id, $r->type, (int) $this->studentUserId((int) $r->student_id));
                 $this->notifyStudent($r, 'forwarded', $note);
                 return ['success' => true, 'message' => $this->t($l, 'تمت الموافقة وتحويل الطلب للجامعة.', 'Approved and forwarded to the university.')];
@@ -671,13 +671,13 @@ class AdminRequestService
                 if ($r->type === 'clearance' && ($owed = $this->docs->outstanding((int) $r->student_id)) > 0) {
                     return $this->fail($l, "لا يمكن اعتماد إخلاء الطرف: على الطالب {$owed} مستحقات غير مسدّدة. ارفض الطلب بسبب واضح أو انتظر السداد.", "Cannot approve the clearance: the student has {$owed} unpaid fee(s). Reject with a clear reason or wait for payment.", 409);
                 }
-                $issued = $this->issue($r, $scope['userId'], $scope['role'], $note);
+                $issued = $this->issue($r, (int) ($scope['actorUserId'] ?? $scope['userId']), $scope['role'], $note, (int) $scope['userId']);
                 $this->auditLog->record($scope['userId'], 'admin_request.approved', 'AdminRequest', $r->id, null, ['type' => $r->type, 'document_no' => $issued['document_no']]);
                 $this->notifyStudent($r, 'approved', $note);
                 return ['success' => true, 'message' => $this->t($l, 'تم اعتماد الطلب وإصدار المستند.', 'Request approved and the document issued.'), 'data' => ['document_no' => $issued['document_no']]];
             }
 
-            $upd = ['status' => 'rejected', 'decided_by_user_id' => $scope['userId'], 'decided_by_role' => $scope['role'], 'decision_note' => $note, 'decided_at' => now(), 'updated_at' => now()];
+            $upd = ['status' => 'rejected', 'decided_by_user_id' => (int) ($scope['actorUserId'] ?? $scope['userId']), 'decided_by_role' => $scope['role'], 'decision_note' => $note, 'decided_at' => now(), 'updated_at' => now()];
             $paidAmt = $r->student_fee_id ? round((float) DB::table('student_fees')->where('id', $r->student_fee_id)->where('status', '!=', 'waived')->value('paid_amount'), 2) : 0.0;
             $refund = $paidAmt > 0;   // الإعفاء مش دفع: مفيش استرداد لمطالبة اتعفت
             if ($refund) {
@@ -685,7 +685,7 @@ class AdminRequestService
                 $upd['refund_amount'] = $paidAmt;
             }
             DB::table('admin_requests')->where('id', $r->id)->update($upd);
-            $this->event((int) $r->id, $scope['userId'], $scope['role'], 'rejected', $note);
+            $this->event((int) $r->id, (int) ($scope['actorUserId'] ?? $scope['userId']), $scope['role'], 'rejected', $note);
             $this->auditLog->record($scope['userId'], 'admin_request.rejected', 'AdminRequest', $r->id, null, ['type' => $r->type, 'refund_due' => $refund]);
             $this->notifyStudent($r, 'rejected', $note . ($refund ? ' — الرسوم المدفوعة مستحقة الاسترداد.' : ''));
             return ['success' => true, 'message' => $this->t($l, $refund ? 'تم رفض الطلب والرسوم المدفوعة مستحقة الاسترداد.' : 'تم رفض الطلب.', $refund ? 'Request rejected; the paid fee is due for refund.' : 'Request rejected.')];
@@ -696,14 +696,16 @@ class AdminRequestService
      * يصدر المستند: رقم + كود تحقق + نسخة ثابتة من البيانات + الصلاحية. لازم يتنادى جوه transaction والصف مقفول.
      * @return array{document_no:string,verify_token:string}
      */
-    private function issue(object $r, ?int $byUserId, ?string $byRole, ?string $note): array
+    private function issue(object $r, ?int $byUserId, ?string $byRole, ?string $note, ?int $signerUserId = null): array
     {
         $cfg = $this->typeConfig((int) $r->university_id)[$r->type] ?? self::DEFAULTS[$r->type] + ['validity_days' => null];
         $prefix = self::DEFAULTS[$r->type]['prefix'] ?? 'DC';
         $no = sprintf('DOC-%s-%s-%06d', $prefix, date('Y'), (int) $r->id);
         $token = bin2hex(random_bytes(16));
         $validity = $cfg['validity_days'] ?? null;
-        $issuer = $byUserId ? DB::table('users')->where('id', $byUserId)->first(['full_name', 'name_ar', 'name_en']) : null;
+        // اسم الجهة المُصدِرة على المستند الرسمي = صاحب النطاق (الكلية/الجامعة)، حتى لو الموظف هو اللي ضغط اعتماد؛ الموظف الفعلي متسجّل في issued_by_user_id والسجل.
+        $signerId = $signerUserId ?: $byUserId;
+        $issuer = $signerId ? DB::table('users')->where('id', $signerId)->first(['full_name', 'name_ar', 'name_en']) : null;
         $snapshot = $this->docs->buildSnapshot($r, [
             'name_ar' => $issuer->name_ar ?? ($issuer->full_name ?? null), 'name_en' => $issuer->name_en ?? ($issuer->full_name ?? null), 'role' => $byRole,
         ], $this->grading);
@@ -735,8 +737,8 @@ class AdminRequestService
             if (!$r || $r->status !== 'approved' || $r->revoked_at) {
                 return $this->fail($l, 'المستند غير صادر أو مُبطل بالفعل.', 'The document is not issued or is already revoked.', 409);
             }
-            DB::table('admin_requests')->where('id', $r->id)->update(['revoked_at' => now(), 'revoked_reason' => mb_substr($reason, 0, 500), 'revoked_by_user_id' => $scope['userId'], 'updated_at' => now()]);
-            $this->event((int) $r->id, $scope['userId'], $scope['role'], 'revoked', $reason);
+            DB::table('admin_requests')->where('id', $r->id)->update(['revoked_at' => now(), 'revoked_reason' => mb_substr($reason, 0, 500), 'revoked_by_user_id' => (int) ($scope['actorUserId'] ?? $scope['userId']), 'updated_at' => now()]);
+            $this->event((int) $r->id, (int) ($scope['actorUserId'] ?? $scope['userId']), $scope['role'], 'revoked', $reason);
             $this->auditLog->record($scope['userId'], 'admin_request.revoked', 'AdminRequest', $r->id, null, ['document_no' => $r->document_no]);
             $this->notify($this->studentUserId((int) $r->student_id), 'admin_request_result', 'تم إبطال مستندك: ' . $this->typeLabel($r->type, 'ar'), $reason, '/student/admin-requests?request=' . $r->id);
             return ['success' => true, 'message' => $this->t($l, 'تم إبطال المستند. أي تحقق منه هيظهر إنه مُبطل.', 'Document revoked. Any verification will show it as revoked.')];
@@ -758,7 +760,7 @@ class AdminRequestService
             return $this->fail($l, 'مفيش استرداد مستحق لهذا الطلب.', 'No refund is due for this request.', 409);
         }
         $r = DB::table('admin_requests')->where('id', (int) $id)->first();
-        $this->event((int) $id, $scope['userId'], $scope['role'], 'refunded', $note ?: null);
+        $this->event((int) $id, (int) ($scope['actorUserId'] ?? $scope['userId']), $scope['role'], 'refunded', $note ?: null);
         $amt = (float) ($r->refund_amount ?? 0) > 0 ? (float) $r->refund_amount : (float) $r->fee_amount;
         $this->auditLog->record($scope['userId'], 'admin_request.refunded', 'AdminRequest', $id, null, ['amount' => $amt]);
         $this->notify($this->studentUserId((int) $r->student_id), 'admin_request_result', 'تم استرداد رسوم طلبك', number_format($amt, 2) . ' جنيه' . ($note ? " — {$note}" : ''), '/student/admin-requests?request=' . $id);

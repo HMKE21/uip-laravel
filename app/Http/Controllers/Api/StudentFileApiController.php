@@ -40,11 +40,11 @@ class StudentFileApiController extends Controller
         if ($role === 'university') {
             $user = User::find($userId);
             $u = $this->universities->getOrCreate($userId, (string) ($user->full_name ?? ''));
-            return ['role' => 'university', 'userId' => $userId, 'universityId' => $u->id, 'facultyId' => null];
+            return ['role' => 'university', 'userId' => $userId, 'actorUserId' => (int) ($request->attributes->get('uip_actor_user_id') ?: $userId), 'universityId' => $u->id, 'facultyId' => null];
         }
         if ($role === 'faculty') {
             $f = $this->faculties->findByUserId($userId);
-            return $f ? ['role' => 'faculty', 'userId' => $userId, 'universityId' => $f->university_id, 'facultyId' => (int) $f->id] : null;
+            return $f ? ['role' => 'faculty', 'userId' => $userId, 'actorUserId' => (int) ($request->attributes->get('uip_actor_user_id') ?: $userId), 'universityId' => $f->university_id, 'facultyId' => (int) $f->id] : null;
         }
         return null;
     }
@@ -115,7 +115,20 @@ class StudentFileApiController extends Controller
 
     public function show(Request $request, $id)
     {
-        return $this->with($request, fn ($s, $l) => $this->files->show($s, (int) $id, $l));
+        return $this->with($request, function ($s, $l) use ($request, $id) {
+            $res = $this->files->show($s, (int) $id, $l);
+            // موظف شؤون الطلبة من غير fees.view مايشوفش مصاريف الطالب: الكتلة بتترجّع فاضية (hidden) من السيرفر نفسه، مش بس متخفية في الواجهة.
+            if (($res['success'] ?? false) && $this->feesHiddenFromActor($request)) {
+                $res['data']['fees'] = ['totals' => ['total' => 0.0, 'paid' => 0.0, 'balance' => 0.0, 'overdue' => 0, 'open' => 0], 'rows' => [], 'discounts' => null, 'hidden' => true];
+            }
+            return $res;
+        });
+    }
+
+    private function feesHiddenFromActor(Request $request): bool
+    {
+        $actor = (int) $request->attributes->get('uip_actor_user_id', 0);
+        return $actor > 0 && !app(\App\Services\PermissionService::class)->userHasPermission($actor, 'fees.view');
     }
 
     public function savePersonal(Request $request, $id)
