@@ -87,15 +87,23 @@ class GraduationService
         ];
     }
 
+    /** أقصى عدد صفوف "غير جاهزين" بيرجعها listForUniversity() — الباقي بيتعدّ في pending_total بس. */
+    public const PENDING_CAP = 500;
+
     /**
-     * كل طلاب جامعة مقسّمين eligible / graduated / revoked لقائمة
+     * كل طلاب جامعة مقسّمين eligible / graduated / revoked / pending لقائمة
      * بورتال الجامعة. $facultyId اختياري وإضافي (نفس اتفاقية
      * StudentRepository::findOwned()) — بورتال الجامعة مش بيمررها،
      * بورتال الكلية دايمًا بيمرر faculty_id بتاعته.
+     *
+     * pending = طلاب ملهمش سجل ومش مؤهلين لسه، ومعاهم قايمة الشروط الناقصة (checks) عشان الموظف يعرف
+     * إيه اللي مانع كل طالب (حساب موقوف / مشروع بلا تقييم نهائي / تقييم راسب). نفس نتيجة checkEligibility()
+     * اللي كانت بتتحسب وتتبعت للأرشيف أصلًا — فمفيش استعلامات زيادة. الأقرب للأهلية الأول، ومحدودة بـ PENDING_CAP.
      */
     public function listForUniversity(int $universityId, ?int $facultyId = null): array
     {
         $eligible = [];
+        $pending = [];
         $graduated = $this->records->forUniversity($universityId, 'graduated', $facultyId);
         $revoked = $this->records->forUniversity($universityId, 'revoked', $facultyId);
 
@@ -103,18 +111,108 @@ class GraduationService
             ? $this->students->forFaculty($facultyId)
             : $this->students->forUniversity($universityId);
 
+        // الطلاب اللي ليهم سجل (graduated/revoked) متحمّلين فوق بالفعل — بنستبعدهم من الذاكرة بدل
+        // استعلام findByStudent() لكل طالب في الروستر (كان N+1 بيبطّأ الصفحة على الجامعات الكبيرة).
+        $recorded = array_flip(array_map('intval', array_column(array_merge($graduated, $revoked), 'student_id')));
+
         foreach ($roster as $student) {
-            $existing = $this->records->findByStudent($student->id);
-            if ($existing) {
+            if (isset($recorded[(int) $student->id])) {
                 continue; // أصلًا ظاهر في قوائم graduated/revoked فوق
             }
             $result = $this->checkEligibility((int) $student->id);
             if ($result['eligible']) {
                 $eligible[] = $result;
+            } elseif ($result['student'] !== null) {
+                $pending[] = $this->pendingRow($result);
             }
         }
 
-        return ['eligible' => $eligible, 'graduated' => $graduated, 'revoked' => $revoked];
+        // الأقرب للأهلية الأول (أكتر شروط متحققة)، وبعدها بالاسم — ثبات الترتيب مهم عشان الصفحة ماتتلخبطش بين تحديثين.
+        usort($pending, fn ($a, $b) => [$b['met_count'], (string) ($a['student']['name_en'] ?? $a['student']['full_name'] ?? '')]
+            <=> [$a['met_count'], (string) ($b['student']['name_en'] ?? $b['student']['full_name'] ?? '')]);
+        $pendingTotal = count($pending);
+
+        return [
+            'eligible'      => $eligible,
+            'graduated'     => $graduated,
+            'revoked'       => $revoked,
+            'pending'       => array_slice($pending, 0, self::PENDING_CAP),
+            'pending_total' => $pendingTotal,
+        ];
+    }
+
+    /**
+     * صف مختصر لطالب مش مؤهل بعد: بيانات التعريف بس (مش كل أعمدة students/users) + الشروط ونتيجتها.
+     * @return array{student:array, checks:array, met_count:int, missing:string[], finalized_grade:?array}
+     */
+    private function pendingRow(array $result): array
+    {
+        $s = $result['student'];
+        $checks = $result['checks'];
+        $missing = array_values(array_map(fn ($c) => $c['key'], array_filter($checks, fn ($c) => !$c['met'])));
+
+        return [
+            'student' => [
+                'id'                 => (int) $s['id'],
+                'name_ar'            => $s['name_ar'] ?? null,
+                'name_en'            => $s['name_en'] ?? null,
+                'full_name'          => $s['full_name'] ?? null,
+                'student_number'     => $s['student_number'] ?? null,
+                'gpa'                => isset($s['gpa']) ? (float) $s['gpa'] : null,
+                'academic_year'      => isset($s['academic_year']) ? (int) $s['academic_year'] : null,
+                'faculty_id'         => isset($s['faculty_id']) ? (int) $s['faculty_id'] : null,
+                'department_id'      => isset($s['department_id']) ? (int) $s['department_id'] : null,
+                'faculty_name_ar'    => $s['faculty_name_ar'] ?? null,
+                'faculty_name_en'    => $s['faculty_name_en'] ?? null,
+                'department_name_ar' => $s['department_name_ar'] ?? null,
+                'department_name_en' => $s['department_name_en'] ?? null,
+                'account_status'     => $s['account_status'] ?? null,
+            ],
+            'checks'          => $checks,
+            'met_count'       => count($checks) - count($missing),
+            'missing'         => $missing,
+            'finalized_grade' => $result['finalized_grade'],
+        ];
+    }
+
+    /**
+     * سجل نشاط التخرج لطالب واحد (اعتماد/اعتماد يدوي/إلغاء/سحب إلغاء/تعديل شهادة) من audit_logs، الأحدث أولًا،
+     * بنفس الأفعال اللي approve/revoke/restore/editCertificate بتسجّلها — مفيش جدول موازي.
+     *
+     * @return array<int,array{id:int,action:string,actor:?string,at:mixed,certificate_number:?string,reason:?string}>
+     */
+    public function historyFor(int $studentId, int $limit = 50): array
+    {
+        $rows = DB::table('audit_logs as a')
+            ->leftJoin('users as u', 'u.id', '=', 'a.user_id')
+            ->where('a.subject_type', 'Student')
+            ->where('a.subject_id', $studentId)
+            ->where('a.action', 'like', 'university.graduation%')
+            ->orderByDesc('a.created_at')->orderByDesc('a.id')
+            ->limit(max(1, min(200, $limit)))
+            ->get(['a.id', 'a.action', 'a.created_at', 'a.old_values', 'a.new_values', 'u.full_name as actor']);
+
+        $decode = function ($v): array {
+            if (is_array($v)) {
+                return $v;
+            }
+            $d = is_string($v) ? json_decode($v, true) : null;
+            return is_array($d) ? $d : [];
+        };
+
+        return $rows->map(function ($r) use ($decode) {
+            $new = $decode($r->new_values);
+            $reason = $new['revoke_reason'] ?? $new['override_reason'] ?? null;
+
+            return [
+                'id'                 => (int) $r->id,
+                'action'             => (string) $r->action,
+                'actor'              => $r->actor,
+                'at'                 => $r->created_at,
+                'certificate_number' => $new['certificate_number'] ?? null,
+                'reason'             => ($reason !== null && trim((string) $reason) !== '') ? (string) $reason : null,
+            ];
+        })->all();
     }
 
     /**
