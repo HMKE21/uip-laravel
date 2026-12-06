@@ -1672,10 +1672,10 @@ Route::prefix('v1')->group(function () {
         Route::get('/', [IdCardApiController::class, 'index'])->middleware('throttle:120,1')->middleware(['uip.staff:idcards.view', 'uip.acting']);
         Route::get('/fees', [IdCardApiController::class, 'fees'])->middleware('throttle:120,1')->middleware(['uip.staff:idcards.fees', 'uip.acting']);
         Route::get('/settings', [IdCardApiController::class, 'settings'])->middleware(['uip.staff:idcards.view', 'uip.acting']);
-        Route::put('/settings', [IdCardApiController::class, 'saveSettings'])->middleware('throttle:30,1')->middleware(['uip.staff:idcards.settings']);
-        Route::put('/rules', [IdCardApiController::class, 'saveRules'])->middleware('throttle:30,1')->middleware(['uip.staff:idcards.settings']);
-        Route::post('/logo', [IdCardApiController::class, 'uploadLogo'])->middleware('throttle:20,1')->middleware(['uip.staff:idcards.settings']);
-        Route::delete('/logo', [IdCardApiController::class, 'deleteLogo'])->middleware('throttle:20,1')->middleware(['uip.staff:idcards.settings']);
+        Route::put('/settings', [IdCardApiController::class, 'saveSettings'])->middleware('throttle:30,1')->middleware(['uip.staff:idcards.settings', 'uip.acting']);
+        Route::put('/rules', [IdCardApiController::class, 'saveRules'])->middleware('throttle:30,1')->middleware(['uip.staff:idcards.settings', 'uip.acting']);
+        Route::post('/logo', [IdCardApiController::class, 'uploadLogo'])->middleware('throttle:20,1')->middleware(['uip.staff:idcards.settings', 'uip.acting']);
+        Route::delete('/logo', [IdCardApiController::class, 'deleteLogo'])->middleware('throttle:20,1')->middleware(['uip.staff:idcards.settings', 'uip.acting']);
         Route::get('/mine', [IdCardApiController::class, 'mine']);
         Route::post('/mine/request', [IdCardApiController::class, 'requestMine'])->middleware('throttle:10,1');
         Route::post('/bulk-issue', [IdCardApiController::class, 'bulkIssue'])->middleware('throttle:10,1')->middleware(['uip.staff:idcards.issue', 'uip.acting']);
