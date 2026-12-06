@@ -9,7 +9,11 @@ use App\Repositories\DepartmentRepository;
 use App\Repositories\ProjectRepository;
 use App\Repositories\UniversityRepository;
 use App\Services\AnalyticsService;
+use App\Services\UniversityAcademicAnalyticsService;
+use App\Support\AcademicInsights;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 /**
  * منقولة من app/Controllers/Api/AnalyticsApiController.php القديمة —
@@ -200,6 +204,64 @@ class AnalyticsApiController extends Controller
             'departments'                 => $departmentOptions,
             'filters'                     => $filters,
         ], 'Innovation statistics retrieved successfully.');
+    }
+
+    // -- Academic analytics (university only) ---------------------------------
+
+    /**
+     * GET /api/v1/analytics/academic?faculty_id=
+     * التحليلات الأكاديمية للجامعة: طلاب/GPA، مواد، حضور، مصاريف، جداول، امتحانات،
+     * درجة صحة لكل كلية، وتنبيهات. حساب جامعة بس؛ university_id بيتحل من الـ session.
+     * faculty_id اختياري ولازم يكون تابع للجامعة (وإلا 422).
+     */
+    public function academic(Request $request)
+    {
+        [$universityId, $facultyId, $error] = $this->academicScope($request);
+        if ($error) {
+            return $error;
+        }
+
+        return $this->apiSuccess(
+            app(UniversityAcademicAnalyticsService::class)->build($universityId, $facultyId),
+            'University academic analytics retrieved successfully.'
+        );
+    }
+
+    /** GET /api/v1/analytics/academic/export — CSV (ملخص كل كلية)، نفس الفلتر والصلاحيات. */
+    public function academicExport(Request $request)
+    {
+        [$universityId, $facultyId, $error] = $this->academicScope($request);
+        if ($error) {
+            return $error;
+        }
+
+        $service = app(UniversityAcademicAnalyticsService::class);
+        $csv = AcademicInsights::csv(UniversityAcademicAnalyticsService::CSV_HEADER, $service->csvRows($service->build($universityId, $facultyId)));
+
+        return new Response($csv, 200, [
+            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="academic-analytics-' . date('Y-m-d_His') . '.csv"',
+        ]);
+    }
+
+    /** @return array{0:?int,1:?int,2:mixed} [universityId, facultyId, errorResponse] */
+    private function academicScope(Request $request): array
+    {
+        $universityId = $this->ownUniversityId($request);
+        if (!$universityId) {
+            return [null, null, $this->apiError('Only university accounts can view academic analytics.', null, 403)];
+        }
+
+        $facultyId = null;
+        $raw = $request->input('faculty_id');
+        if ($raw !== null && $raw !== '') {
+            if (!ctype_digit((string) $raw) || !DB::table('faculties')->where('id', (int) $raw)->where('university_id', $universityId)->exists()) {
+                return [null, null, $this->apiError('Invalid faculty.', ['faculty_id' => ['Faculty does not belong to your university.']], 422)];
+            }
+            $facultyId = (int) $raw;
+        }
+
+        return [$universityId, $facultyId, null];
     }
 
     // -- helpers --------------------------------------------------------------

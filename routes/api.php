@@ -2198,6 +2198,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/overview', [AnalyticsApiController::class, 'overview']);
         Route::get('/trends', [AnalyticsApiController::class, 'trends']);
         Route::get('/innovation-statistics', [AnalyticsApiController::class, 'innovationStatistics']);
+        Route::get('/academic', [AnalyticsApiController::class, 'academic']);
+        Route::get('/academic/export', [AnalyticsApiController::class, 'academicExport']);
     });
 
     // بند 24 — Data Analysis Portal. مدخل البورتال + batch 1 (Saved
