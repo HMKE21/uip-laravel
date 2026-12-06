@@ -88,6 +88,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'uip.realtime' => \App\Http\Middleware\UipRealtimeMiddleware::class,
             // المشرف/المعيد يستخدم سطح الدكتور (امتحانات/بنوك/مواد) — شوف docblock الميدلوير.
             'uip.staff_alias' => \App\Http\Middleware\UipSupervisorAsStaffMiddleware::class,
+            // بوابة الموظف (role=employee): حساب نشط + باسورد مؤقت اتغيّر + صلاحية الوظيفة + نطاقه. باقي الأدوار بتعدّي. شوف docblock الميدلوير.
+            'uip.staff' => \App\Http\Middleware\UipStaffMiddleware::class,
 
             // بند 17 — يطابق app/Middleware/FeedCommentRateLimitMiddleware.php
             // القديمة. غطا إضافي فوق UipRateLimitMiddleware العام (اللي

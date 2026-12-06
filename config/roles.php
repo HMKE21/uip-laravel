@@ -7,7 +7,7 @@ return [
     'available' => [
         'student', 'university', 'admin',
         'security_admin', 'security_officer', 'data_analyst',
-        'supervisor', 'academic_staff', 'faculty',
+        'supervisor', 'academic_staff', 'faculty', 'employee',
     ],
 
     'home_route' => [
@@ -20,6 +20,7 @@ return [
         'supervisor'       => '/supervisor/dashboard',
         'academic_staff'   => '/academic-staff/dashboard',
         'faculty'          => '/faculty/dashboard',
+        'employee'         => '/staff/dashboard',
     ],
 
     'portal_prefixes' => [

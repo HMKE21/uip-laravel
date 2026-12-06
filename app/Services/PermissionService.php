@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\DB;
  * مفيش Core\Session ثابت هنا، فالكولر (uip.auth middleware بيحط
  * uip_user_id/uip_role في $request->attributes) بيمررهم صراحة.
  *
+ * الموظف (staff_accounts): بتتضاف صلاحيات وظيفته (staff_job_templates) قبل الاستثناءات، وحسابه الموقوف مفيهوش أي صلاحية.
+ *
  * "أدمن دايمًا true" — عشان تعديل صلاحية أبدًا ميقفلش حساب الأدمن نفسه بالغلط.
  */
 class PermissionService
@@ -43,6 +45,18 @@ class PermissionService
             ->get(['p.slug', 'upo.effect']);
 
         $set = array_fill_keys($fromRoles, true);
+
+        // الموظف (role=employee): صلاحيات وظيفته + الأساسيات. الحساب الموقوف/المعطّل = مفيش صلاحيات خالص (حتى الاستثناءات).
+        $job = StaffAccountService::jobPermissionSet($userId);
+        if ($job !== null) {
+            if (!$job['active']) {
+                return [];
+            }
+            foreach ($job['slugs'] as $slug) {
+                $set[$slug] = true;
+            }
+        }
+
         foreach ($overrides as $o) {
             if ($o->effect === 'grant') {
                 $set[$o->slug] = true;
