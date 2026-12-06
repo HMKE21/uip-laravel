@@ -22,6 +22,17 @@ class StaffServicePolicyService
     private const RANK = ['read_only' => 1, 'blocked' => 2];
     private const SUBJECTS = ['university', 'faculty', 'job', 'account'];
 
+    /**
+     * مسارات مش مفتوحة للموظف غير بصلاحية صريحة (أول segment بعد api/v1 => الصلاحية).
+     * المساعد الذكي وجهازي (الملفات والسطح) مش افتراضيين: الجهة اللي أنشأت الحساب هي اللي تفتحهم، أو توافق على طلب الموظف.
+     * ده فحص من السيرفر؛ إخفاء الزرار في الواجهة لوحده مش كفاية.
+     */
+    public const PERMISSION_GATES = [
+        'ai-assistant' => 'ai.assistant_use', 'ai-conversations' => 'ai.assistant_use',
+        'desktop' => 'mypc.use', 'drive' => 'mypc.use', 'drive-share' => 'mypc.use', 'library-lock' => 'mypc.use',
+        'terminal-token' => 'mypc.use', 'vscode-token' => 'mypc.use',
+    ];
+
     public function __construct(private AuditLogService $audit)
     {
     }
@@ -99,6 +110,13 @@ class StaffServicePolicyService
             return null;
         }
         $p = TenantFeatures::normalizePath($path);
+        if ($p !== null && ($need = self::PERMISSION_GATES[explode('/', trim($p, '/'))[0] ?? ''] ?? null)
+            && !app(PermissionService::class)->userHasPermission($userId, $need)) {
+            return [
+                'code' => 'staff_permission_required', 'service' => TenantFeatures::classify($p) ?: $need, 'mode' => 'permission',
+                'source' => 'permission', 'reason' => null, 'permission' => $need,
+            ];
+        }
         $service = $p === null ? null : TenantFeatures::classify($p);
         if (!$service || !in_array($service, self::SERVICES, true)) {
             return null;
@@ -174,7 +192,10 @@ class StaffServicePolicyService
     /** الخدمات اللي الموظف نفسه مقيّد فيها (للواجهة: تخفي القوايم المقفولة). */
     public function mine(int $userId): array
     {
-        return ['services' => $this->catalog(), 'restrictions' => (object) $this->effective($userId)];
+        $have = app(PermissionService::class)->permissionsForUser($userId);
+        // الصلاحيات الصريحة الناقصة (المساعد الذكي / جهازي): الواجهة تخفيهم وتعرض «اطلب الصلاحية».
+        $missing = array_values(array_diff(array_unique(array_values(self::PERMISSION_GATES)), $have));
+        return ['services' => $this->catalog(), 'restrictions' => (object) $this->effective($userId), 'missing_permissions' => $missing];
     }
 
     // ------------------------------------------------------------------ الصلاحية على الموضوع

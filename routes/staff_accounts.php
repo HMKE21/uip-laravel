@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\StaffAccessRequestApiController;
 use App\Http\Controllers\Api\StaffAccountApiController;
 use App\Http\Controllers\Api\StaffGovernanceApiController;
+use App\Http\Controllers\Api\StaffProfileApiController;
 use App\Http\Controllers\Api\StaffServicesApiController;
 use Illuminate\Support\Facades\Route;
 
@@ -38,6 +39,11 @@ Route::prefix('v1/staff')->middleware(['uip.auth', 'uip.staff:@pending_ok'])->gr
     Route::get('/me/access-requests', [StaffAccessRequestApiController::class, 'mine'])->middleware('throttle:60,1');
     Route::post('/me/access-requests', [StaffAccessRequestApiController::class, 'create'])->middleware('throttle:10,1');
     Route::post('/me/access-requests/{id}/cancel', [StaffAccessRequestApiController::class, 'cancel'])->middleware('throttle:20,1')->where('id', '[0-9]+');
+    // بروفايلي: بيانات الحساب + حقول أعدّلها بنفسي + الصورة.
+    Route::get('/me/profile', [StaffProfileApiController::class, 'show'])->middleware('throttle:120,1');
+    Route::put('/me/profile', [StaffProfileApiController::class, 'update'])->middleware('throttle:20,1');
+    Route::post('/me/avatar', [StaffProfileApiController::class, 'uploadAvatar'])->middleware('throttle:10,1');
+    Route::delete('/me/avatar', [StaffProfileApiController::class, 'removeAvatar'])->middleware('throttle:10,1');
     Route::get('/me/preferences', [StaffAccessRequestApiController::class, 'preferences'])->middleware('throttle:120,1');
     Route::put('/me/preferences', [StaffAccessRequestApiController::class, 'savePreferences'])->middleware('throttle:30,1');
 });

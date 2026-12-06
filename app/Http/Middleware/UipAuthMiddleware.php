@@ -188,12 +188,15 @@ class UipAuthMiddleware
         if ($claimRole === 'employee' && ($svc = app(\App\Services\StaffServicePolicyService::class)->check((int) $claims['sub'], $request->path(), $request->method()))) {
             $ar = $request->header('X-Locale', 'en') === 'ar';
             $blocked = $svc['code'] === 'staff_service_blocked';
+            $needsPermission = $svc['code'] === 'staff_permission_required';
             return response()->json([
                 'success' => false,
-                'message' => $ar
-                    ? ($blocked ? 'الخدمة دي معطّلة لحسابك بقرار من الإدارة.' : 'الخدمة دي للقراءة فقط على حسابك بقرار من الإدارة.')
-                    : ($blocked ? 'This service is disabled for your account by your administration.' : 'This service is read-only for your account by your administration.'),
-                'data'    => ['service' => $svc['service'], 'mode' => $svc['mode'], 'source' => $svc['source'], 'reason' => $svc['reason']],
+                'message' => $needsPermission
+                    ? ($ar ? 'الخدمة دي مش مفتوحة لحسابك. اطلب الصلاحية من الجهة المسؤولة عنك.' : 'This service is not enabled for your account. Request access from your administration.')
+                    : ($ar
+                        ? ($blocked ? 'الخدمة دي معطّلة لحسابك بقرار من الإدارة.' : 'الخدمة دي للقراءة فقط على حسابك بقرار من الإدارة.')
+                        : ($blocked ? 'This service is disabled for your account by your administration.' : 'This service is read-only for your account by your administration.')),
+                'data'    => ['service' => $svc['service'], 'mode' => $svc['mode'], 'source' => $svc['source'], 'reason' => $svc['reason'], 'permission' => $svc['permission'] ?? null],
                 'errors'  => ['code' => $svc['code'], 'service' => $svc['service']],
                 'meta'    => (object) [],
             ], 403);
