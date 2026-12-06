@@ -1023,7 +1023,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/github', [ProjectsApiController::class, 'githubOverview']);
 
         // سايكل المشروع — بحث الأشخاص (لازم قبل /{id}).
-        Route::get('/people/search', [\App\Http\Controllers\Api\ProjectCollaborationApiController::class, 'searchPeople'])->middleware('throttle:120,1');
+        Route::get('/people/search', [\App\Http\Controllers\Api\ProjectCollaborationApiController::class, 'searchPeople'])->middleware('throttle:40,1');
         Route::get('/people/filters', [\App\Http\Controllers\Api\ProjectCollaborationApiController::class, 'peopleFilters']);
 
         Route::get('/{id}', [ProjectsApiController::class, 'show']);
