@@ -187,6 +187,7 @@ class ProjectsApiController extends Controller
             'published_at'    => $project->published_at,
             'grade'           => $feedback['grade'],
             'my_grade'        => $feedback['my_grade'],
+            'advisory_grades' => $feedback['advisory_grades'] ?? [],
             'supervisor_name' => $feedback['supervisor_name'],
         ], 'Approval status retrieved successfully.');
     }

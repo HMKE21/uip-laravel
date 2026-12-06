@@ -641,10 +641,28 @@ class ProjectApprovalService
                 }
             }
         }
+        $advisory = [];
         if ($grade) {
+            // تفصيل الدرجة الرسمية (rubric) للطالب: بنود + درجة كل بند + اسم اللي قيّم.
+            $grade['criteria'] = \Illuminate\Support\Facades\DB::table('project_grade_criteria')
+                ->where('project_grade_id', $grade['grade_id'])->orderBy('sort_order')->orderBy('id')
+                ->get(['criterion', 'max_score', 'score', 'comments'])->map(fn ($c) => (array) $c)->all();
+            // تقييم المعيد الاستشاري (النهائي بس) باسمه ودوره في المشروع، عشان الطالب يشوف تقدير كل دور.
+            $advisory = \Illuminate\Support\Facades\DB::table('project_advisory_grades as a')
+                ->join('users as u', 'u.id', '=', 'a.graded_by')
+                ->leftJoin('project_team_members as m', function ($j) use ($project) {
+                    $j->on('m.user_id', '=', 'a.graded_by')->where('m.project_id', '=', $project->id);
+                })
+                ->where('a.project_id', $project->id)->where('a.status', 'final')
+                ->get(['u.full_name as grader_name', 'm.role as grader_role', 'a.total_score', 'a.max_score', 'a.letter_grade', 'a.overall_comments', 'a.criteria', 'a.graded_at'])
+                ->map(function ($a) {
+                    $row = (array) $a;
+                    $row['criteria'] = json_decode((string) $a->criteria, true) ?: [];
+                    return $row;
+                })->all();
             unset($grade['grade_id'], $grade['reopen_reason'], $grade['reopened_at']);
         }
-        return ['history' => $x['history'], 'grade' => $grade, 'my_grade' => $myGrade, 'supervisor_name' => $x['supervisor_name'], 'flow' => $x['flow']];
+        return ['history' => $x['history'], 'grade' => $grade, 'my_grade' => $myGrade, 'advisory_grades' => $advisory, 'supervisor_name' => $x['supervisor_name'], 'flow' => $x['flow']];
     }
 
     private function lastDecision(int $projectId): ?string
