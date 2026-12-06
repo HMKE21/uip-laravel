@@ -53,6 +53,7 @@ use App\Http\Controllers\Api\CourseApiController;
 use App\Http\Controllers\Api\CourseMaterialsApiController;
 use App\Http\Controllers\Api\CourseVideosApiController;
 use App\Http\Controllers\Api\CourseTimetableApiController;
+use App\Http\Controllers\Api\TimetablePlannerApiController;
 use App\Http\Controllers\Api\AdminRequestApiController;
 use App\Http\Controllers\Api\RegistrationApiController;
 use App\Http\Controllers\Api\ScheduleRegistrationApiController;
@@ -1805,6 +1806,37 @@ Route::prefix('v1')->group(function () {
         Route::get('/advising/{id}/students', [ScheduleRegistrationApiController::class, 'advisingMembers'])->where('id', '[0-9]+');
         Route::post('/advising/{id}/students', [ScheduleRegistrationApiController::class, 'advisingAdd'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         Route::delete('/advising/{id}/students/{sid}', [ScheduleRegistrationApiController::class, 'advisingRemove'])->where(['id' => '[0-9]+', 'sid' => '[0-9]+']);
+    });
+
+    // مخطّط الجداول (Timetable Planner): قواعد + قاعات + مسودات + نشر/تراجع — الجامعة والكلية فقط (التحقق في الكنترولر).
+    Route::prefix('timetable-planner')->middleware(['uip.auth'])->group(function () {
+        Route::get('/overview', [TimetablePlannerApiController::class, 'overview'])->middleware('throttle:60,1');
+        Route::post('/check', [TimetablePlannerApiController::class, 'check'])->middleware('throttle:300,1');
+        Route::get('/rules', [TimetablePlannerApiController::class, 'rulesShow']);
+        Route::put('/rules', [TimetablePlannerApiController::class, 'rulesSave'])->middleware('throttle:30,1');
+        Route::get('/rooms', [TimetablePlannerApiController::class, 'roomsIndex']);
+        Route::post('/rooms', [TimetablePlannerApiController::class, 'roomStore'])->middleware('throttle:60,1');
+        Route::put('/rooms/{id}', [TimetablePlannerApiController::class, 'roomUpdate'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::delete('/rooms/{id}', [TimetablePlannerApiController::class, 'roomDestroy'])->where('id', '[0-9]+');
+        Route::get('/blackouts', [TimetablePlannerApiController::class, 'blackoutsIndex']);
+        Route::post('/blackouts', [TimetablePlannerApiController::class, 'blackoutStore'])->middleware('throttle:60,1');
+        Route::put('/blackouts/{id}', [TimetablePlannerApiController::class, 'blackoutUpdate'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::delete('/blackouts/{id}', [TimetablePlannerApiController::class, 'blackoutDestroy'])->where('id', '[0-9]+');
+        Route::put('/staff/{id}/availability', [TimetablePlannerApiController::class, 'availabilitySave'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::get('/drafts', [TimetablePlannerApiController::class, 'draftsIndex']);
+        Route::post('/drafts', [TimetablePlannerApiController::class, 'draftStore'])->middleware('throttle:30,1');
+        Route::get('/drafts/{id}', [TimetablePlannerApiController::class, 'draftShow'])->where('id', '[0-9]+')->middleware('throttle:120,1');
+        Route::post('/drafts/{id}/changes', [TimetablePlannerApiController::class, 'changeStore'])->where('id', '[0-9]+')->middleware('throttle:300,1');
+        Route::delete('/drafts/{id}/changes/{cid}', [TimetablePlannerApiController::class, 'changeDestroy'])->where(['id' => '[0-9]+', 'cid' => '[0-9]+']);
+        Route::post('/drafts/{id}/auto', [TimetablePlannerApiController::class, 'auto'])->where('id', '[0-9]+')->middleware('throttle:10,1');
+        Route::post('/drafts/{id}/submit', [TimetablePlannerApiController::class, 'submit'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::post('/drafts/{id}/approve', [TimetablePlannerApiController::class, 'approve'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::post('/drafts/{id}/reject', [TimetablePlannerApiController::class, 'reject'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::post('/drafts/{id}/publish', [TimetablePlannerApiController::class, 'publish'])->where('id', '[0-9]+')->middleware('throttle:10,1');
+        Route::post('/drafts/{id}/archive', [TimetablePlannerApiController::class, 'archive'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::get('/snapshots', [TimetablePlannerApiController::class, 'snapshots']);
+        Route::post('/snapshots/{id}/rollback', [TimetablePlannerApiController::class, 'rollback'])->where('id', '[0-9]+')->middleware('throttle:10,1');
+        Route::get('/audit', [TimetablePlannerApiController::class, 'audit']);
     });
 
     // Courses (المواد): university / faculty / doctor manage them, students enrol, doctors see the roster.
