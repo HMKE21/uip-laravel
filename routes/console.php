@@ -58,6 +58,9 @@ Schedule::command('admin-requests:maintain')->everyTenMinutes()->withoutOverlapp
 // الحضور والغياب: قفل التحضيرات المنتهية + تسجيل الحصص اللي ما اتعقدتش (من غير غياب على حد) — كل دقيقة.
 Schedule::command('attendance:sweep')->everyMinute()->withoutOverlapping(5);
 
+// التكليفات: نشر المجدول + تذكيرات الموعد النهائي (assignments.reminder_hours) — كل دقيقة. محتاج cron schedule:run.
+Schedule::command('assignments:notify')->everyMinute()->withoutOverlapping(5);
+
 // Keep the disposable-email blocklist fresh (new temp-mail domains appear all the time).
 Schedule::command('mail:update-disposable-domains')->weekly()->withoutOverlapping();
 

@@ -1570,19 +1570,29 @@ Route::prefix('v1')->group(function () {
     });
 
     // التكليفات والتسليمات: مديرو المادة ينزّلوا ويصحّحوا، والطالب يسلّم ويشوف درجته.
+    // نشر مجدول، محاولات، خصم تأخير، تمديد فردي، قفل، إعلان الدرجات، سجل نسخ، تصدير CSV، وسجل دائم.
     Route::prefix('assignments')->middleware(['uip.auth', 'uip.staff_alias'])->group(function () {
         Route::get('/my', [CourseAssignmentApiController::class, 'mine']);
-        $ids = ['id' => '[0-9]+', 'aid' => '[0-9]+', 'sid' => '[0-9]+'];
+        $ids = ['id' => '[0-9]+', 'aid' => '[0-9]+', 'sid' => '[0-9]+', 'vid' => '[0-9]+'];
         Route::get('/courses/{id}', [CourseAssignmentApiController::class, 'index'])->where($ids);
         Route::post('/courses/{id}', [CourseAssignmentApiController::class, 'store'])->where($ids)->middleware('throttle:30,1');
+        Route::get('/courses/{id}/audit', [CourseAssignmentApiController::class, 'audit'])->where($ids);
         Route::post('/courses/{id}/{aid}', [CourseAssignmentApiController::class, 'update'])->where($ids)->middleware('throttle:30,1');
         Route::patch('/courses/{id}/{aid}', [CourseAssignmentApiController::class, 'update'])->where($ids);
         Route::delete('/courses/{id}/{aid}', [CourseAssignmentApiController::class, 'destroy'])->where($ids);
+        Route::post('/courses/{id}/{aid}/duplicate', [CourseAssignmentApiController::class, 'duplicate'])->where($ids)->middleware('throttle:30,1');
+        Route::put('/courses/{id}/{aid}/closed', [CourseAssignmentApiController::class, 'closed'])->where($ids)->middleware('throttle:60,1');
+        Route::put('/courses/{id}/{aid}/release', [CourseAssignmentApiController::class, 'release'])->where($ids)->middleware('throttle:30,1');
         Route::get('/courses/{id}/{aid}/file', [CourseAssignmentApiController::class, 'attachment'])->where($ids);
+        Route::get('/courses/{id}/{aid}/export', [CourseAssignmentApiController::class, 'export'])->where($ids)->middleware('throttle:20,1');
         Route::post('/courses/{id}/{aid}/submit', [CourseAssignmentApiController::class, 'submit'])->where($ids)->middleware('throttle:20,1');
         Route::get('/courses/{id}/{aid}/submissions', [CourseAssignmentApiController::class, 'submissions'])->where($ids);
         Route::get('/courses/{id}/{aid}/submissions/{sid}/file', [CourseAssignmentApiController::class, 'submissionFile'])->where($ids);
+        Route::get('/courses/{id}/{aid}/submissions/{sid}/history', [CourseAssignmentApiController::class, 'history'])->where($ids);
+        Route::get('/courses/{id}/{aid}/submissions/{sid}/versions/{vid}/file', [CourseAssignmentApiController::class, 'versionFile'])->where($ids);
         Route::put('/courses/{id}/{aid}/submissions/{sid}/grade', [CourseAssignmentApiController::class, 'grade'])->where($ids)->middleware('throttle:120,1');
+        Route::put('/courses/{id}/{aid}/extensions/{sid}', [CourseAssignmentApiController::class, 'grantExtension'])->where($ids)->middleware('throttle:60,1');
+        Route::delete('/courses/{id}/{aid}/extensions/{sid}', [CourseAssignmentApiController::class, 'revokeExtension'])->where($ids)->middleware('throttle:60,1');
     });
 
     // الحضور والغياب (QR متغيّر + جيوفنس + جدول المحاضرات + تحضير يدوي + أعذار + سجل دائم). مديرو المادة يفتحوا ويديروا، والطالب يسجّل ويشوف نسبته.
