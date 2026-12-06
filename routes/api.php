@@ -478,9 +478,9 @@ Route::prefix('v1')->group(function () {
     });
 
     Route::prefix('faculty/join-requests')->middleware('uip.auth')->group(function () {
-        Route::get('/', [\App\Http\Controllers\Api\AccountAccessApiController::class, 'facultyIndex']);
-        Route::post('/{id}/approve', [\App\Http\Controllers\Api\AccountAccessApiController::class, 'facultyApprove'])->where('id', '[0-9]+');
-        Route::post('/{id}/reject', [\App\Http\Controllers\Api\AccountAccessApiController::class, 'facultyReject'])->where('id', '[0-9]+');
+        Route::get('/', [\App\Http\Controllers\Api\AccountAccessApiController::class, 'facultyIndex'])->middleware(['uip.staff:admission.manage', 'uip.acting']);
+        Route::post('/{id}/approve', [\App\Http\Controllers\Api\AccountAccessApiController::class, 'facultyApprove'])->where('id', '[0-9]+')->middleware(['uip.staff:admission.manage', 'uip.acting']);
+        Route::post('/{id}/reject', [\App\Http\Controllers\Api\AccountAccessApiController::class, 'facultyReject'])->where('id', '[0-9]+')->middleware(['uip.staff:admission.manage', 'uip.acting']);
     });
 
     Route::prefix('faculty/approvals')->middleware('uip.auth')->group(function () {
@@ -1646,30 +1646,31 @@ Route::prefix('v1')->group(function () {
     // كشف الدرجات والـ GPA: نظام التقديرات (أدمن/جامعة/كلية) + درجة المقرر النهائية (مديرو المادة) + كشف الطالب.
     Route::prefix('grading')->middleware(['uip.auth', 'uip.staff_alias'])->group(function () {
         $ids = ['id' => '[0-9]+', 'cid' => '[0-9]+', 'sid' => '[0-9]+'];
-        Route::get('/scale', [GradingApiController::class, 'scaleShow']);
-        Route::put('/scale', [GradingApiController::class, 'scaleSave'])->middleware('throttle:30,1');
-        Route::delete('/scale', [GradingApiController::class, 'scaleReset'])->middleware('throttle:10,1');
-        Route::get('/transcript', [GradingApiController::class, 'transcript']);
-        Route::get('/transcript/pdf', [GradingApiController::class, 'transcriptPdf'])->middleware('throttle:20,1');
-        Route::get('/courses/{id}', [GradingApiController::class, 'setup'])->where($ids);
-        Route::put('/courses/{id}/components', [GradingApiController::class, 'saveComponents'])->where($ids)->middleware('throttle:30,1');
-        Route::put('/courses/{id}/structure', [GradingApiController::class, 'saveStructure'])->where($ids)->middleware('throttle:30,1');
-        Route::get('/courses/{id}/matrix', [GradingApiController::class, 'matrix'])->where($ids);
-        Route::put('/courses/{id}/scores', [GradingApiController::class, 'saveMatrixScores'])->where($ids)->middleware('throttle:60,1');
-        Route::get('/courses/{id}/components/{cid}/scores', [GradingApiController::class, 'manualScores'])->where($ids);
-        Route::put('/courses/{id}/components/{cid}/scores', [GradingApiController::class, 'saveManualScores'])->where($ids)->middleware('throttle:60,1');
-        Route::get('/courses/{id}/sheet', [GradingApiController::class, 'sheet'])->where($ids);
-        Route::post('/courses/{id}/calculate', [GradingApiController::class, 'calculate'])->where($ids)->middleware('throttle:20,1');
-        Route::put('/courses/{id}/students/{sid}', [GradingApiController::class, 'override'])->where($ids)->middleware('throttle:120,1');
-        Route::post('/courses/{id}/publish', [GradingApiController::class, 'publish'])->where($ids)->middleware('throttle:20,1');
-        Route::post('/courses/{id}/unpublish', [GradingApiController::class, 'unpublish'])->where($ids)->middleware('throttle:20,1');
-        Route::get('/courses/{id}/export', [GradingApiController::class, 'export'])->where($ids);
+        Route::get('/scale', [GradingApiController::class, 'scaleShow'])->middleware(['uip.staff:exams.control.view,exams.control.manage', 'uip.acting']);
+        Route::put('/scale', [GradingApiController::class, 'scaleSave'])->middleware('throttle:30,1')->middleware(['uip.staff:exams.control.manage', 'uip.acting']);
+        Route::delete('/scale', [GradingApiController::class, 'scaleReset'])->middleware('throttle:10,1')->middleware(['uip.staff:exams.control.manage', 'uip.acting']);
+        Route::get('/transcript', [GradingApiController::class, 'transcript'])->middleware(['uip.staff:exams.control.view,exams.control.manage', 'uip.acting']);
+        Route::get('/transcript/pdf', [GradingApiController::class, 'transcriptPdf'])->middleware('throttle:20,1')->middleware(['uip.staff:exams.control.view,exams.control.manage', 'uip.acting']);
+        Route::get('/courses/{id}', [GradingApiController::class, 'setup'])->where($ids)->middleware(['uip.staff:exams.control.view,exams.control.manage', 'uip.acting']);
+        Route::put('/courses/{id}/components', [GradingApiController::class, 'saveComponents'])->where($ids)->middleware('throttle:30,1')->middleware(['uip.staff:exams.control.manage', 'uip.acting']);
+        Route::put('/courses/{id}/structure', [GradingApiController::class, 'saveStructure'])->where($ids)->middleware('throttle:30,1')->middleware(['uip.staff:exams.control.manage', 'uip.acting']);
+        Route::get('/courses/{id}/matrix', [GradingApiController::class, 'matrix'])->where($ids)->middleware(['uip.staff:exams.control.view,exams.control.manage', 'uip.acting']);
+        Route::put('/courses/{id}/scores', [GradingApiController::class, 'saveMatrixScores'])->where($ids)->middleware('throttle:60,1')->middleware(['uip.staff:exams.control.manage', 'uip.acting']);
+        Route::get('/courses/{id}/components/{cid}/scores', [GradingApiController::class, 'manualScores'])->where($ids)->middleware(['uip.staff:exams.control.view,exams.control.manage', 'uip.acting']);
+        Route::put('/courses/{id}/components/{cid}/scores', [GradingApiController::class, 'saveManualScores'])->where($ids)->middleware('throttle:60,1')->middleware(['uip.staff:exams.control.manage', 'uip.acting']);
+        Route::get('/courses/{id}/sheet', [GradingApiController::class, 'sheet'])->where($ids)->middleware(['uip.staff:exams.control.view,exams.control.manage', 'uip.acting']);
+        Route::post('/courses/{id}/calculate', [GradingApiController::class, 'calculate'])->where($ids)->middleware('throttle:20,1')->middleware(['uip.staff:exams.control.manage', 'uip.acting']);
+        Route::put('/courses/{id}/students/{sid}', [GradingApiController::class, 'override'])->where($ids)->middleware('throttle:120,1')->middleware(['uip.staff:exams.control.manage', 'uip.acting']);
+        Route::post('/courses/{id}/publish', [GradingApiController::class, 'publish'])->where($ids)->middleware('throttle:20,1')->middleware(['uip.staff:exams.control.manage', 'uip.acting']);
+        Route::post('/courses/{id}/unpublish', [GradingApiController::class, 'unpublish'])->where($ids)->middleware('throttle:20,1')->middleware(['uip.staff:exams.control.manage', 'uip.acting']);
+        Route::get('/courses/{id}/export', [GradingApiController::class, 'export'])->where($ids)->middleware(['uip.staff:exams.control.view,exams.control.manage', 'uip.acting']);
     });
 
     // كروت الهوية الجامعية: إعدادات/رسوم + قائمة الطلاب بحالة الكارت + إصدار فردي وجماعي + بدل فاقد/تالف (مطالبة في المصاريف) + طباعة + إلغاء.
     // الدور بيتحدد جوه IdCardApiController::scope() (جامعة/كلية = إدارة، طالب = كارته هو بس).
     Route::prefix('id-cards')->middleware(['uip.auth', 'uip.staff_alias'])->group(function () {
         Route::get('/', [IdCardApiController::class, 'index'])->middleware('throttle:120,1')->middleware(['uip.staff:idcards.view', 'uip.acting']);
+        Route::get('/fees', [IdCardApiController::class, 'fees'])->middleware('throttle:120,1')->middleware(['uip.staff:idcards.fees', 'uip.acting']);
         Route::get('/settings', [IdCardApiController::class, 'settings'])->middleware(['uip.staff:idcards.view', 'uip.acting']);
         Route::put('/settings', [IdCardApiController::class, 'saveSettings'])->middleware('throttle:30,1')->middleware(['uip.staff:idcards.settings']);
         Route::put('/rules', [IdCardApiController::class, 'saveRules'])->middleware('throttle:30,1')->middleware(['uip.staff:idcards.settings']);
@@ -2459,10 +2460,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/approvals/{id}/publish', [UniversityApprovalsApiController::class, 'publish']);
         Route::post('/approvals/{id}/unpublish', [UniversityApprovalsApiController::class, 'unpublish']);
 
-        Route::get('/join-requests', [UniversityJoinRequestsApiController::class, 'index']);
-        Route::get('/join-requests/{id}', [UniversityJoinRequestsApiController::class, 'show'])->where('id', '[0-9]+');
-        Route::post('/join-requests/{id}/approve', [UniversityJoinRequestsApiController::class, 'approve']);
-        Route::post('/join-requests/{id}/reject', [UniversityJoinRequestsApiController::class, 'reject']);
+        Route::get('/join-requests', [UniversityJoinRequestsApiController::class, 'index'])->middleware(['uip.staff:admission.manage', 'uip.acting']);
+        Route::get('/join-requests/{id}', [UniversityJoinRequestsApiController::class, 'show'])->where('id', '[0-9]+')->middleware(['uip.staff:admission.manage', 'uip.acting']);
+        Route::post('/join-requests/{id}/approve', [UniversityJoinRequestsApiController::class, 'approve'])->middleware(['uip.staff:admission.manage', 'uip.acting']);
+        Route::post('/join-requests/{id}/reject', [UniversityJoinRequestsApiController::class, 'reject'])->middleware(['uip.staff:admission.manage', 'uip.acting']);
 
         Route::get('/verification', [UniversityVerificationApiController::class, 'index']);
         Route::post('/verification/documents', [UniversityVerificationApiController::class, 'submitDocument']);
@@ -2828,18 +2829,18 @@ Route::prefix('v1')->group(function () {
     // القديمة. delete-selected/delete-all قبل schedules عشان
     // مفيش تعارض روتات.
     Route::prefix('reports')->middleware('uip.auth')->group(function () {
-        Route::get('/', [ReportsApiController::class, 'index']);
-        Route::post('/generate', [ReportsApiController::class, 'generate']);
-        Route::get('/preview', [ReportsApiController::class, 'preview']);
-        Route::post('/delete-selected', [ReportsApiController::class, 'destroySelected']);
-        Route::post('/delete-all', [ReportsApiController::class, 'destroyAll']);
-        Route::delete('/{id}', [ReportsApiController::class, 'delete'])->where('id', '[0-9]+');
+        Route::get('/', [ReportsApiController::class, 'index'])->middleware(['uip.staff:reports.view', 'uip.acting']);
+        Route::post('/generate', [ReportsApiController::class, 'generate'])->middleware(['uip.staff:reports.view', 'uip.acting']);
+        Route::get('/preview', [ReportsApiController::class, 'preview'])->middleware(['uip.staff:reports.view', 'uip.acting']);
+        Route::post('/delete-selected', [ReportsApiController::class, 'destroySelected'])->middleware(['uip.staff:reports.view', 'uip.acting']);
+        Route::post('/delete-all', [ReportsApiController::class, 'destroyAll'])->middleware(['uip.staff:reports.view', 'uip.acting']);
+        Route::delete('/{id}', [ReportsApiController::class, 'delete'])->where('id', '[0-9]+')->middleware(['uip.staff:reports.view', 'uip.acting']);
 
-        Route::post('/schedules', [ReportsApiController::class, 'scheduleCreate']);
-        Route::patch('/schedules/{id}', [ReportsApiController::class, 'scheduleUpdate'])->where('id', '[0-9]+');
-        Route::post('/schedules/{id}/toggle', [ReportsApiController::class, 'scheduleToggle'])->where('id', '[0-9]+');
-        Route::post('/schedules/{id}/run-now', [ReportsApiController::class, 'scheduleRunNow'])->where('id', '[0-9]+');
-        Route::delete('/schedules/{id}', [ReportsApiController::class, 'scheduleDelete'])->where('id', '[0-9]+');
+        Route::post('/schedules', [ReportsApiController::class, 'scheduleCreate'])->middleware(['uip.staff:reports.view', 'uip.acting']);
+        Route::patch('/schedules/{id}', [ReportsApiController::class, 'scheduleUpdate'])->where('id', '[0-9]+')->middleware(['uip.staff:reports.view', 'uip.acting']);
+        Route::post('/schedules/{id}/toggle', [ReportsApiController::class, 'scheduleToggle'])->where('id', '[0-9]+')->middleware(['uip.staff:reports.view', 'uip.acting']);
+        Route::post('/schedules/{id}/run-now', [ReportsApiController::class, 'scheduleRunNow'])->where('id', '[0-9]+')->middleware(['uip.staff:reports.view', 'uip.acting']);
+        Route::delete('/schedules/{id}', [ReportsApiController::class, 'scheduleDelete'])->where('id', '[0-9]+')->middleware(['uip.staff:reports.view', 'uip.acting']);
     });
 
     // سطح admin منفصل (AdminReports.jsx بينادي /api/v1/admin/reports/* —

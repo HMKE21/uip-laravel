@@ -10,6 +10,7 @@ use App\Repositories\StudentRepository;
 use App\Repositories\UniversityRepository;
 use App\Services\AuditLogService;
 use App\Services\FileUploadService;
+use App\Services\IdCardFeeFollowService;
 use App\Services\IdCardService;
 use App\Services\StaffIdCardService;
 use App\Support\StudentFilters;
@@ -29,6 +30,7 @@ class IdCardApiController extends Controller
 {
     public function __construct(
         private IdCardService $cards,
+        private IdCardFeeFollowService $cardFees,
         private StaffIdCardService $staffCards,
         private AcademicStaffRepository $staff,
         private UniversityRepository $universities,
@@ -119,6 +121,28 @@ class IdCardApiController extends Controller
         $params['filters'] = StudentFilters::fromRequest($request);
 
         return $this->with($request, fn ($s, $l) => $this->cards->roster($s, $params, $l));
+    }
+
+    /**
+     * GET /id-cards/fees — متابعة رسوم الكروت (idcards.fees): مين دفع ومين لسه ومين متأخر. قراءة فقط؛ تأكيد الدفع للمالية.
+     * فلاتر: q (اسم/رقم جامعي/رقم كارت) · status (unpaid|partial|paid|waived) · reason · overdue=1 · faculty_id (للجامعة) · page · per_page.
+     */
+    public function fees(Request $request)
+    {
+        if ($e = $this->check($request, [
+            'status' => 'nullable|in:unpaid,partial,paid,waived', 'reason' => 'nullable|in:' . implode(',', IdCardService::REASONS),
+            'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:5|max:100', 'faculty_id' => 'nullable|integer', 'overdue' => 'nullable|boolean',
+        ])) {
+            return $e;
+        }
+        $params = $request->only(['q', 'status', 'reason', 'faculty_id', 'page', 'per_page']);
+        $params['overdue'] = $request->boolean('overdue');
+        $scope = $this->scope($request);
+        if (!$scope || !in_array($scope['role'], ['university', 'faculty'], true)) {
+            return $this->denied();
+        }
+
+        return $this->respond($this->cardFees->list($scope, $params, $this->locale($request)));
     }
 
     public function settings(Request $request)
