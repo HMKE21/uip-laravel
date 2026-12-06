@@ -23,11 +23,15 @@ class ProjectFile extends Model
         'version', 'is_latest', 'root_file_id',
         'external_url', 'caption', 'sort_order', 'is_featured',
         'thumbnail_path', 'duration_seconds',
+        'access_level', 'password_hash', 'password_hint', 'is_private',
     ];
+
+    protected $hidden = ['password_hash'];
 
     protected $casts = [
         'is_latest'   => 'boolean',
         'is_featured' => 'boolean',
+        'is_private'  => 'boolean',
     ];
 
     /** file_type القيم اللي المعرض بيعتبرها وسائط مرئية/قابلة للتشغيل، مقابل مستندات عادية. */
@@ -115,7 +119,12 @@ class ProjectFile extends Model
             'mime_type'     => $this->mime_type,
             'size_human'    => self::humanSize((int) $this->size_bytes),
             'size_bytes'    => (int) $this->size_bytes,
-            'url'           => $this->file_path ? '/' . ltrim((string) $this->file_path, '/') : null,
+            // الملف المقيّد (خاص/باسورد) مالوش رابط مباشر: بيتحمّل من /projects/{id}/files/{fileId}/download بعد فحص الصلاحية.
+            'url'           => ($this->file_path && !$this->is_private) ? '/' . ltrim((string) $this->file_path, '/') : null,
+            'access_level'  => (string) ($this->access_level ?: 'everyone'),
+            'has_password'  => !empty($this->password_hash),
+            'password_hint' => $this->password_hint,
+            'is_restricted' => (bool) $this->is_private,
             'version'       => (int) ($this->version ?: 1),
             'uploaded_by'   => $this->uploaded_by !== null ? (int) $this->uploaded_by : null,
             'uploader_name' => $this->uploader?->full_name,

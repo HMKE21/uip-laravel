@@ -39,7 +39,8 @@ class ProjectPublishingService
         private DepartmentRepository $departments,
         private CategoryRepository $categories,
         private MediaProbeService $mediaProbe,
-        private ProjectNotifier $notifier
+        private ProjectNotifier $notifier,
+        private ProjectPermissionService $perm
     ) {
     }
 
@@ -186,10 +187,16 @@ class ProjectPublishingService
      */
     public function update(string $uuid, $ownerId, array $data): bool
     {
-        $project = $this->projects->findOwnedByUuid($uuid, $ownerId);
+        // $ownerId هنا = المستخدم اللي بيعدّل: المالك، أو عضو فريق معاه صلاحية edit_details.
+        $actorId = $ownerId;
+        $project = $this->projects->findByUuid($uuid);
         if (!$project || !$this->canEdit($project)) {
             return false;
         }
+        if ((string) $project->owner_id !== (string) $actorId && !$this->perm->can($project, (int) $actorId, 'edit_details')) {
+            return false;
+        }
+        $ownerId = $project->owner_id;
 
         $categoryFields = $this->resolveCategory($data);
 

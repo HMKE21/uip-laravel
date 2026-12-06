@@ -44,7 +44,9 @@ class ResearchProjectService
         private ProjectDiscussionRepository $discussion,
         private ProjectNotifier $notifier,
         private ProjectDeadlineService $deadlines,
-        private ProjectApprovalService $approvals
+        private ProjectApprovalService $approvals,
+        private ProjectPermissionService $perm,
+        private ProjectFileAccessService $fileAccess
     ) {
     }
 
@@ -321,11 +323,14 @@ class ResearchProjectService
         if ((string) $project->owner_id === (string) $userId) {
             return $project;
         }
-        $m = $this->team->findAcceptedMember($project->id, $userId);
-        return ($m && in_array($m->role, ['student_member', 'collaborator'], true)) ? $project : null;
+        return $this->perm->can($project, (int) $userId, 'upload') ? $project : null;
     }
 
-    public function addFile(string $uuid, $ownerId, $uploadedFile): ProjectFile
+    /**
+     * رفع ملف. $opts: access_level (everyone|team|staff)، password، password_hint.
+     * أي مستوى غير everyone أو باسورد => الملف بيتخزّن خاص ومحدش بيوصله بغير endpoint التحميل.
+     */
+    public function addFile(string $uuid, $ownerId, $uploadedFile, array $opts = []): ProjectFile
     {
         $project = $this->findContributable($uuid, $ownerId);
         if (!$project) {
@@ -335,7 +340,8 @@ class ResearchProjectService
             throw new \RuntimeException('This project can no longer accept new files.');
         }
 
-        $stored = $this->uploads->store($uploadedFile, 'research-projects', $project->uuid);
+        $access = $this->fileAccess->normalize($opts);
+        $stored = $this->uploads->store($uploadedFile, $this->fileAccess->categoryFor($access['is_private']), $project->uuid);
 
         $file = $this->files->create([
             'project_id'    => $project->id,
@@ -348,7 +354,7 @@ class ResearchProjectService
             'version'       => 1,
             'is_latest'     => 1,
             'root_file_id'  => null,
-        ]);
+        ] + $access);
 
         Log::info('Project file uploaded', ['project_id' => $project->id, 'file_id' => $file->id]);
         $this->auditLog->record($ownerId, 'project.file_upload', 'Project', $project->id, null, ['file' => $stored['original_name']]);
@@ -395,7 +401,8 @@ class ResearchProjectService
             }
         }
 
-        $stored = $this->uploads->store($uploadedFile, 'research-projects', $project->uuid);
+        // النسخة الجديدة بترث مستوى الوصول والباسورد من النسخة اللي قبلها (ومكان التخزين الخاص/العام).
+        $stored = $this->uploads->store($uploadedFile, $this->fileAccess->categoryFor((bool) $previous->is_private), $project->uuid);
         $rootId = $previous->root_file_id ?: $previous->id;
 
         $file = DB::transaction(function () use ($project, $ownerId, $stored, $previous, $rootId) {
@@ -417,6 +424,10 @@ class ResearchProjectService
                 'version'       => (int) $locked->version + 1,
                 'is_latest'     => 1,
                 'root_file_id'  => $rootId,
+                'access_level'  => (string) ($locked->access_level ?: 'everyone'),
+                'password_hash' => $locked->password_hash,
+                'password_hint' => $locked->password_hint,
+                'is_private'    => (bool) $locked->is_private,
             ]);
 
             $locked->fill(['is_latest' => 0]);
@@ -438,7 +449,12 @@ class ResearchProjectService
         if (!$project) {
             return [];
         }
-        return $this->files->versionsOf($fileId, $project->id);
+        $role = (string) (request()->attributes->get('uip_role') ?? '');
+        // سجل الإصدارات بيحترم مستوى الوصول: الملف اللي المستخدم مش مسموحله بيه مبيظهرش.
+        return array_values(array_filter(
+            $this->files->versionsOf($fileId, $project->id),
+            fn ($f) => $this->perm->canAccessFile($project, $f, (int) $ownerId, $role)
+        ));
     }
 
     public function deleteFile(string $uuid, $ownerId, $fileId): bool
@@ -452,8 +468,10 @@ class ResearchProjectService
         if (!$file) {
             return false;
         }
-        // العضو بيمسح الملفات اللي هو رفعها بس؛ المالك بيمسح أي ملف.
-        if ((string) $project->owner_id !== (string) $ownerId && (string) $file->uploaded_by !== (string) $ownerId) {
+        // العضو بيمسح الملفات اللي هو رفعها بس؛ المالك (أو عضو معاه delete_any_file) بيمسح أي ملف.
+        if ((string) $project->owner_id !== (string) $ownerId
+            && (string) $file->uploaded_by !== (string) $ownerId
+            && !$this->perm->can($project, (int) $ownerId, 'delete_any_file')) {
             return false;
         }
 

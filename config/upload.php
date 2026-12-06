@@ -68,6 +68,12 @@ return [
             'png', 'jpg', 'jpeg', 'gif', 'webp',
             ...$videoExt,
         ],
+        // نفس قايمة research-projects بالظبط، بس بتتخزن خارج public/ — لملفات المشروع المقيّدة (فريق/هيئة تدريس/باسورد).
+        'research-projects-private' => [
+            'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'zip', 'rar',
+            'png', 'jpg', 'jpeg', 'gif', 'webp',
+            ...$videoExt,
+        ],
         // Cybersecurity Portal (Phase 28) — Incident Management "Upload
         // Evidence / Attach Files" (spec section 5). Investigation evidence
         // is a mix of screenshots, packet captures exported as text/CSV,
@@ -206,6 +212,7 @@ return [
         'assignment_submissions' => 'uploads/assignment-submissions',
         'documents' => 'uploads/documents',
         'projects'  => 'uploads/projects',
+        'research-projects-private' => 'uploads/research-projects-private', // ملفات مشروع مقيّدة — خاصة (storage/app/private)
         'reports'   => 'uploads/reports',
         'logos'     => 'uploads/logos',
         'branding'  => 'uploads/branding',
@@ -244,7 +251,7 @@ return [
     // (الشات والبوستات والاستوري ومكتبة فيديوهات المادة بتحوّل بنفسها في الـ service بتاعها.)
     'video_normalize_categories' => ['feed', 'announcements', 'group_files', 'research-projects', 'course_materials', 'ai_assistant', 'meetings', 'general'],
 
-    'private_categories' => ['messages', 'posts', 'avatar_originals', 'forms', 'course_videos', 'reports', 'fee_proofs'],
+    'private_categories' => ['messages', 'posts', 'avatar_originals', 'forms', 'course_videos', 'reports', 'fee_proofs', 'research-projects-private'],
 
     /*
     |--------------------------------------------------------------------------

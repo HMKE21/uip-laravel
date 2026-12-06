@@ -173,10 +173,18 @@ class PublicApiController extends Controller
 
         return $this->apiSuccess([
             'project'      => $row,
-            'files'        => array_map(fn ($f) => $f->toRowArray(), $this->files->forProjectLatest($row['id'])),
+            // الصفحة العامة: الملفات المفتوحة للكل بس، من غير باسورد (مفيش ملف مقيّد أو محمي يظهر للزوار).
+            'files'        => array_values(array_map(
+                fn ($f) => $f->toRowArray(),
+                array_filter($this->files->forProjectLatest($row['id']), fn ($f) => !$f->is_private && empty($f->password_hash) && ($f->access_level ?: 'everyone') === 'everyone')
+            )),
             'media'        => array_map(fn ($f) => $f->toGalleryArray(), $this->files->mediaForProject($row['id'])),
             'links'        => array_map(fn ($l) => $l->toRowArray(), $this->links->forProject($row['id'])),
-            'team_members' => array_map(fn ($m) => $m->toRowArray(), $this->team->forProject($row['id'])),
+            'team_members' => array_map(function ($m) {
+                $r = $m->toRowArray();
+                unset($r['permissions']); // صلاحيات الأعضاء داخلية، مش للزوار.
+                return $r;
+            }, $this->team->forProject($row['id'])),
             // إيميلات وحسابات الفريق ظاهرة للكل (زائر أو مسجّل) — قرار صاحب المنصة.
             'people'           => $this->buildPeople($row),
             'contacts_visible' => true,

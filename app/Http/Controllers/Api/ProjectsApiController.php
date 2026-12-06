@@ -76,7 +76,10 @@ class ProjectsApiController extends Controller
         private AIAnalysisService $aiAnalysis,
         private AISemanticSearchService $semanticSearch,
         private AIDuplicateDetectionService $duplicateDetection,
-        private GithubCodeReviewService $codeReview
+        private GithubCodeReviewService $codeReview,
+        private \App\Services\ProjectPermissionService $permissions,
+        private \App\Services\ProjectFileAccessService $fileAccess,
+        private \App\Services\ProjectTeamLinkService $teamLink
     ) {
     }
 
@@ -214,7 +217,12 @@ class ProjectsApiController extends Controller
 
         $project = $this->studentProjects->create((int) $request->attributes->get('uip_user_id'), $data);
 
-        return $this->apiSuccess($project->toResearchCardArray(), 'Project created successfully.', 201);
+        // الأشخاص المختارين من البحث (مشرف/معيد/أعضاء) بيتحولوا لأعضاء فريق رسميين بحساباتهم.
+        $link = $this->applyTeamPicks($request, $project);
+        $card = $project->toResearchCardArray();
+        $card['team_errors'] = $link['errors'];
+
+        return $this->apiSuccess($card, 'Project created successfully.', 201);
     }
 
     /**
@@ -248,8 +256,31 @@ class ProjectsApiController extends Controller
             return $this->apiError('Project not found, or no longer editable.', null, 404);
         }
 
-        $project = $this->projects->findOwned((string) $id, $userId);
-        return $this->apiSuccess($project?->toResearchCardArray(), 'Project updated successfully.');
+        $project = $this->projects->findAccessible((string) $id, $userId);
+        $link = $project ? $this->applyTeamPicks($request, $project) : ['errors' => []];
+        $card = $project?->toResearchCardArray();
+        if (is_array($card)) {
+            $card['team_errors'] = $link['errors'];
+        }
+        return $this->apiSuccess($card, 'Project updated successfully.');
+    }
+
+    /** supervisor_user_id / ta_user_id / members[] من الفورم → أعضاء فريق رسميين. المفتاح الغايب مبيتلمسش. */
+    private function applyTeamPicks(Request $request, Project $project): array
+    {
+        $picks = [];
+        foreach (['supervisor_user_id', 'ta_user_id'] as $k) {
+            if ($request->exists($k)) {
+                $picks[$k] = (int) $request->input($k);
+            }
+        }
+        if ($request->exists('members')) {
+            $picks['members'] = (array) $request->input('members');
+        }
+        if (!$picks) {
+            return ['applied' => [], 'errors' => []];
+        }
+        return $this->teamLink->apply($project, (int) $request->attributes->get('uip_user_id'), $picks, (string) ($request->input('locale') ?: 'ar'));
     }
 
     /** DELETE /api/v1/projects/{id} — المالك بس. */
@@ -329,7 +360,15 @@ class ProjectsApiController extends Controller
             return $project;
         }
 
-        $rows = array_map(fn ($f) => $f->toRowArray(), $this->projects->listFilesFor($project));
+        $uid = (int) $request->attributes->get('uip_user_id');
+        $role = (string) $request->attributes->get('uip_role');
+        $visible = array_filter($this->projects->listFilesFor($project), fn ($f) => $this->permissions->canAccessFile($project, $f, $uid, $role));
+        $rows = array_values(array_map(function ($f) use ($project, $uid) {
+            $row = $f->toRowArray();
+            $row['can_manage_access'] = $this->permissions->canManageFile($project, $f, $uid);
+            $row['download_url'] = '/api/v1/projects/' . $project->uuid . '/files/' . $f->id . '/download';
+            return $row;
+        }, $visible));
         return $this->apiSuccess($rows, 'Project files retrieved successfully.');
     }
 
@@ -349,7 +388,11 @@ class ProjectsApiController extends Controller
     public function storeFile(Request $request, $id)
     {
         try {
-            $file = $this->projects->addFile((string) $id, (int) $request->attributes->get('uip_user_id'), $request->file('file'));
+            $file = $this->projects->addFile((string) $id, (int) $request->attributes->get('uip_user_id'), $request->file('file'), [
+                'access_level'  => $request->input('access_level', 'everyone'),
+                'password'      => $request->input('password'),
+                'password_hint' => $request->input('password_hint'),
+            ]);
         } catch (\RuntimeException $e) {
             return $this->apiError($e->getMessage(), null, 422);
         }
@@ -381,6 +424,51 @@ class ProjectsApiController extends Controller
     {
         $rows = $this->projects->fileVersionHistory((string) $id, (int) $request->attributes->get('uip_user_id'), $fileId);
         return $this->apiSuccess(array_map(fn ($f) => $f->toRowArray(), $rows), 'File version history retrieved successfully.');
+    }
+
+    /**
+     * GET|POST /api/v1/projects/{id}/files/{fileId}/download — تحميل ملف مقيّد/محمي بباسورد.
+     * الباسورد بيتبعت في header X-File-Password أو في body (POST) — مش في الـ query عشان مايتسجلش.
+     */
+    public function downloadFile(Request $request, $id, $fileId)
+    {
+        $password = $request->header('X-File-Password') ?: $request->input('password');
+        try {
+            [$file, $abs] = $this->fileAccess->authorizeDownload(
+                (string) $id, $fileId,
+                (int) $request->attributes->get('uip_user_id'),
+                (string) $request->attributes->get('uip_role'),
+                $password !== null ? (string) $password : null
+            );
+        } catch (\RuntimeException $e) {
+            $code = in_array($e->getCode(), [401, 403, 404], true) ? $e->getCode() : 404;
+            $payload = $code === 401 ? ['password_required' => true] : null;
+            return $this->apiError($e->getMessage(), $payload, $code);
+        }
+        $path = \App\Support\SafeFile::resolve($abs);
+        if ($path === null) {
+            return $this->apiError('File not found on server.', null, 404);
+        }
+        return \App\Support\SafeFile::download($path, (string) $file->original_name, ['X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
+    }
+
+    /** PATCH /api/v1/projects/{id}/files/{fileId}/access {access_level, password?, password_hint?, clear_password?} */
+    public function updateFileAccess(Request $request, $id, $fileId)
+    {
+        try {
+            $file = $this->fileAccess->updateAccess(
+                (string) $id,
+                (int) $request->attributes->get('uip_user_id'),
+                $fileId,
+                (string) $request->input('access_level', 'everyone'),
+                $request->has('password') ? (string) $request->input('password') : null,
+                $request->has('password_hint') ? (string) $request->input('password_hint') : null,
+                $request->boolean('clear_password')
+            );
+        } catch (\RuntimeException $e) {
+            return $this->apiError($e->getMessage(), null, 422);
+        }
+        return $this->apiSuccess($file->toRowArray(), 'File access updated successfully.');
     }
 
     /** DELETE /api/v1/projects/{id}/files/{fileId} — المالك بس. */

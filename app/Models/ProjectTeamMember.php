@@ -18,11 +18,13 @@ class ProjectTeamMember extends Model
     protected $fillable = [
         'project_id', 'user_id', 'invited_email', 'member_name', 'academic_year',
         'student_number', 'role', 'status', 'invited_by', 'invited_at', 'responded_at',
+        'duties', 'permissions',
     ];
 
     protected $casts = [
         'invited_at'   => 'datetime',
         'responded_at' => 'datetime',
+        'permissions'  => 'array',
     ];
 
     public function isPending(): bool
@@ -50,6 +52,8 @@ class ProjectTeamMember extends Model
             'role'           => $this->role,
             'status'         => $this->status,
             'invited_by'     => $this->invited_by !== null ? (int) $this->invited_by : null,
+            'duties'         => $this->duties,
+            'permissions'    => (array) ($this->permissions ?? []),
         ];
     }
 }

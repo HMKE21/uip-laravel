@@ -1022,6 +1022,10 @@ Route::prefix('v1')->group(function () {
         // create-meta فوق).
         Route::get('/github', [ProjectsApiController::class, 'githubOverview']);
 
+        // سايكل المشروع — بحث الأشخاص (لازم قبل /{id}).
+        Route::get('/people/search', [\App\Http\Controllers\Api\ProjectCollaborationApiController::class, 'searchPeople'])->middleware('throttle:120,1');
+        Route::get('/people/filters', [\App\Http\Controllers\Api\ProjectCollaborationApiController::class, 'peopleFilters']);
+
         Route::get('/{id}', [ProjectsApiController::class, 'show']);
         Route::patch('/{id}', [ProjectsApiController::class, 'update'])->middleware('uip.can:project.edit_own');
         Route::delete('/{id}', [ProjectsApiController::class, 'destroy']);
@@ -1041,6 +1045,8 @@ Route::prefix('v1')->group(function () {
         // فمحرر الـ ZIP في الفرونت (زرار Save) بيستخدم الـ POST ده.
         Route::post('/{id}/files/{fileId}/replace', [ProjectsApiController::class, 'replaceFile']);
         Route::get('/{id}/files/{fileId}/versions', [ProjectsApiController::class, 'fileVersions']);
+        Route::match(['get', 'post'], '/{id}/files/{fileId}/download', [ProjectsApiController::class, 'downloadFile'])->middleware('throttle:60,1');
+        Route::patch('/{id}/files/{fileId}/access', [ProjectsApiController::class, 'updateFileAccess']);
         Route::delete('/{id}/files/{fileId}', [ProjectsApiController::class, 'deleteFile']);
 
         Route::get('/{id}/links', [ProjectsApiController::class, 'links']);
@@ -1055,6 +1061,16 @@ Route::prefix('v1')->group(function () {
         Route::get('/{id}/submission-check', [ProjectsApiController::class, 'submissionCheck']);
         Route::post('/{id}/team/add-user', [ProjectsApiController::class, 'addTeamUser']);
         Route::delete('/{id}/team/{memberId}', [ProjectsApiController::class, 'removeTeamMember']);
+
+        // سايكل المشروع — صلاحياتي + مسؤوليات/صلاحيات الأعضاء + المهام.
+        Route::get('/{id}/my-access', [\App\Http\Controllers\Api\ProjectCollaborationApiController::class, 'myAccess']);
+        Route::patch('/{id}/team/{memberId}/access', [\App\Http\Controllers\Api\ProjectCollaborationApiController::class, 'updateMemberAccess']);
+        Route::get('/{id}/tasks', [\App\Http\Controllers\Api\ProjectCollaborationApiController::class, 'tasks']);
+        Route::post('/{id}/tasks', [\App\Http\Controllers\Api\ProjectCollaborationApiController::class, 'storeTask']);
+        Route::patch('/{id}/tasks/{taskId}', [\App\Http\Controllers\Api\ProjectCollaborationApiController::class, 'updateTask']);
+        Route::delete('/{id}/tasks/{taskId}', [\App\Http\Controllers\Api\ProjectCollaborationApiController::class, 'destroyTask']);
+        Route::get('/{id}/tasks/{taskId}/comments', [\App\Http\Controllers\Api\ProjectCollaborationApiController::class, 'taskComments']);
+        Route::post('/{id}/tasks/{taskId}/comments', [\App\Http\Controllers\Api\ProjectCollaborationApiController::class, 'addTaskComment']);
 
         // بند 11 مرحلة 2 — بانر تغذية راجعة المراجع، مالك المشروع بس.
         Route::get('/{id}/approval', [ProjectsApiController::class, 'approvalStatus']);

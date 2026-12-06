@@ -33,6 +33,7 @@ class ProjectFileRepository
     {
         return ProjectFile::where('project_id', $projectId)
             ->where('is_latest', 1)
+            ->where('is_private', 0) // الملف المقيّد مبيظهرش في المعرض (مفيش له رابط مباشر أصلًا)
             ->whereIn('file_type', ['image', 'video', 'video_link'])
             ->orderByDesc('is_featured')
             ->orderBy('sort_order')
