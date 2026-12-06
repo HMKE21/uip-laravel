@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\StaffAccountApiController;
+use App\Http\Controllers\Api\StaffServicesApiController;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -30,4 +31,18 @@ Route::prefix('v1/staff-accounts')->middleware(['uip.auth'])->group(function () 
 Route::prefix('v1/staff')->middleware(['uip.auth', 'uip.staff:@pending_ok'])->group(function () {
     Route::get('/me', [StaffAccountApiController::class, 'me'])->middleware('throttle:120,1');
     Route::post('/me/password', [StaffAccountApiController::class, 'changePassword'])->middleware('throttle:10,1');
+    Route::get('/me/services', [StaffServicesApiController::class, 'myServices'])->middleware('throttle:120,1');
+});
+
+// داشبورد الموظف نفسه (المرحلة C): لازم يكون غيّر الباسورد المؤقت.
+Route::get('v1/staff/me/dashboard', [StaffServicesApiController::class, 'myDashboard'])->middleware(['uip.auth', 'uip.staff', 'throttle:60,1']);
+
+// سياسات الخدمات + داشبورد الفريق (المرحلة C). الجامعة/الكلية/الأدمن/الأمن بيعدّوا من uip.staff، والموظف المفوَّض محتاج staff.view / staff.manage.
+Route::prefix('v1/staff-services')->middleware(['uip.auth'])->group(function () {
+    Route::get('/{type}/{id}', [StaffServicesApiController::class, 'show'])->middleware(['uip.staff:staff.view', 'throttle:90,1'])->where(['type' => 'university|faculty|job|account', 'id' => '[0-9]+']);
+    Route::put('/{type}/{id}', [StaffServicesApiController::class, 'set'])->middleware(['uip.staff:staff.manage', 'throttle:30,1'])->where(['type' => 'university|faculty|job|account', 'id' => '[0-9]+']);
+});
+Route::prefix('v1/staff-dashboard')->middleware(['uip.auth'])->group(function () {
+    Route::get('/team', [StaffServicesApiController::class, 'team'])->middleware(['uip.staff:staff.view', 'throttle:60,1']);
+    Route::get('/accounts/{id}', [StaffServicesApiController::class, 'account'])->middleware(['uip.staff:staff.view', 'throttle:60,1'])->where('id', '[0-9]+');
 });
