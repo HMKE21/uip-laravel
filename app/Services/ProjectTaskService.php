@@ -23,9 +23,12 @@ class ProjectTaskService
     ) {
     }
 
-    public function list(Project $project, int $userId): array
+    /** $reviewer: مراجع (دكتور مربوط/كلية/جامعة/أدمن) بيقرا بس — الكنترولر هو اللي تحقق من دوره قبل ما يمرّرها. */
+    public function list(Project $project, int $userId, bool $reviewer = false): array
     {
-        $this->assertCan($project, $userId, 'view');
+        if (!$reviewer) {
+            $this->assertCan($project, $userId, 'view');
+        }
         $manage = $this->perm->can($project, $userId, 'manage_tasks');
 
         $rows = DB::table('project_tasks as t')
@@ -106,9 +109,11 @@ class ProjectTaskService
         $this->auditLog->record($userId, 'project.task_delete', 'Project', $project->id, null, ['task_id' => $taskId]);
     }
 
-    public function comments(Project $project, int $userId, int $taskId): array
+    public function comments(Project $project, int $userId, int $taskId, bool $reviewer = false): array
     {
-        $this->assertCan($project, $userId, 'view');
+        if (!$reviewer) {
+            $this->assertCan($project, $userId, 'view');
+        }
         $this->taskOrFail($project, $taskId);
         return DB::table('project_task_comments as c')->join('users as u', 'u.id', '=', 'c.user_id')
             ->where('c.task_id', $taskId)->orderBy('c.id')

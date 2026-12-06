@@ -427,13 +427,34 @@ class ProjectApprovalService
             ->where('gm.project_grade_id', $grade->grade_id)->orderBy('gm.id')
             ->get(['gm.user_id', 'mu.full_name', 'gm.adjustment', 'gm.final_percentage', 'gm.letter_grade', 'gm.comments'])->map(fn ($m) => (array) $m)->all() : [];
 
+        // بنود الدرجة الرسمية + آخر من عدّلها بدوره (دكتور/كلية/جامعة) — عشان الكلية والجامعة تشوف مين قيّم إيه.
+        $gradeCriteria = $grade ? $db::table('project_grade_criteria')->where('project_grade_id', $grade->grade_id)
+            ->orderBy('sort_order')->orderBy('id')->get(['criterion', 'max_score', 'score', 'comments'])->map(fn ($c) => (array) $c)->all() : [];
+        $lastActor = $grade ? $db::table('project_grade_revisions as r')->leftJoin('users as ru', 'ru.id', '=', 'r.actor_id')
+            ->where('r.project_grade_id', $grade->grade_id)->orderByDesc('r.id')->first(['r.actor_role', 'ru.full_name as actor_name']) : null;
+
+        // تقييمات المعيدين الاستشارية (مسودة ونهائي) باسم كل معيد وحالتها.
+        $advisory = $db::table('project_advisory_grades as a')
+            ->join('users as au', 'au.id', '=', 'a.graded_by')
+            ->where('a.project_id', $project->id)
+            ->orderBy('a.id')
+            ->get(['au.full_name as grader_name', 'a.status', 'a.total_score', 'a.max_score', 'a.letter_grade', 'a.overall_comments', 'a.criteria', 'a.graded_at'])
+            ->map(function ($a) {
+                $row = (array) $a;
+                $row['criteria'] = json_decode((string) $a->criteria, true) ?: [];
+                return $row;
+            })->all();
+
         return [
             'supervisor_name' => $project->supervisor_name,
             'team'            => $team,
             'links'           => $links,
             'history'         => $history,
             'grade'           => $grade ? (array) $grade : null,
+            'grade_criteria'  => $gradeCriteria,
+            'grade_last_actor' => $lastActor ? ['role' => $lastActor->actor_role, 'name' => $lastActor->actor_name] : null,
             'grade_members'   => $gradeMembers,
+            'advisory_grades' => $advisory,
             'flow'            => $this->flowFor($project),
         ];
     }

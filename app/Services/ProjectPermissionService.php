@@ -121,6 +121,20 @@ class ProjectPermissionService
             $ownerFaculty = DB::table('students')->where('user_id', $project->owner_id)->value('faculty_id');
             return $facultyId && $ownerFaculty && (int) $facultyId === (int) $ownerFaculty;
         }
+        // الدكتور/المعيد المربوط بالمشروع من شاشة هيئة التدريس (نفس شروط AcademicStaffProjectService::linkMap):
+        // اسمه مكتوب كمشرف على المشروع بنفس الجامعة. عضويته في الفريق بتتغطى في forUser().
+        if ($role === 'academic_staff') {
+            $staff = DB::table('academic_staff')->where('user_id', $userId)->where('status', 'active')->first(['university_id']);
+            if (!$staff || !$project->supervisor_name) {
+                return false;
+            }
+            $projectUni = $project->university_id ?: DB::table('students')->where('user_id', $project->owner_id)->value('university_id');
+            if (!$projectUni || (int) $projectUni !== (int) $staff->university_id) {
+                return false;
+            }
+            $fullName = (string) DB::table('users')->where('id', $userId)->value('full_name');
+            return \App\Support\PersonName::matches((string) $project->supervisor_name, $fullName);
+        }
         return false;
     }
 

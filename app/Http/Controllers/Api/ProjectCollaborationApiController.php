@@ -87,7 +87,7 @@ class ProjectCollaborationApiController extends Controller
 
     public function tasks(Request $request, $id)
     {
-        return $this->run($request, $id, fn (Project $p, int $u) => $this->tasks->list($p, $u), 'Tasks retrieved successfully.');
+        return $this->runReadable($request, $id, fn (Project $p, int $u, bool $rev) => $this->tasks->list($p, $u, $rev), 'Tasks retrieved successfully.');
     }
 
     public function storeTask(Request $request, $id)
@@ -110,7 +110,7 @@ class ProjectCollaborationApiController extends Controller
 
     public function taskComments(Request $request, $id, $taskId)
     {
-        return $this->run($request, $id, fn (Project $p, int $u) => $this->tasks->comments($p, $u, (int) $taskId), 'Comments retrieved successfully.');
+        return $this->runReadable($request, $id, fn (Project $p, int $u, bool $rev) => $this->tasks->comments($p, $u, (int) $taskId, $rev), 'Comments retrieved successfully.');
     }
 
     public function addTaskComment(Request $request, $id, $taskId)
@@ -144,6 +144,33 @@ class ProjectCollaborationApiController extends Controller
             return $this->fail($e);
         }
         return $this->apiSuccess($data, $message, $status);
+    }
+
+    /**
+     * قراءة بس: عضو الفريق/المالك زي الأول، أو مراجع (دكتور مربوط، كلية، جامعة، أدمن) بنفس نطاقه على المشروع.
+     * المراجع مبيكتبش هنا — الكتابة (إنشاء/تعديل/تعليق) لسه عن طريق run() للأعضاء بس.
+     */
+    private function runReadable(Request $request, $id, callable $fn, string $message)
+    {
+        $uid = $this->uid($request);
+        $project = $this->projects->findAccessible((string) $id, $uid);
+        $reviewer = false;
+        if (!$project) {
+            $candidate = Project::where('uuid', (string) $id)->first();
+            if ($candidate && $this->permissions->isReviewer($candidate, $uid, (string) $request->attributes->get('uip_role'))) {
+                $project = $candidate;
+                $reviewer = true;
+            }
+        }
+        if (!$project) {
+            return $this->apiError('Project not found.', null, 404);
+        }
+        try {
+            $data = $fn($project, $uid, $reviewer);
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        }
+        return $this->apiSuccess($data, $message);
     }
 
     private function fail(\RuntimeException $e)

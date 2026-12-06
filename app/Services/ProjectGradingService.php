@@ -98,6 +98,19 @@ class ProjectGradingService
         // بعد إعادة الفتح (reopen) الدرجة بتبقى draft ويتعدّل عليها عادي، والاعتماد النهائي بيقفلها تاني
         // ويسجّل revision جديد.
 
+        // الدرجة الرسمية بيبدأها الدكتور المشرف: الكلية/الجامعة ماتكتبش فوق مسودته. يقدروا يقيّموا لما
+        // مفيش مسودة لحد تاني، أو المسودة بتاعتهم، أو بعد ما الدكتور يعتمد (وبعدها reopen بسبب مكتوب).
+        if ($existing && $existing->status === 'draft' && in_array($actorRole, ['faculty', 'university'], true)
+            && $existing->graded_by !== null && (int) $existing->graded_by !== (int) $graderUserId) {
+            $draftOwnerIsReviewer = DB::table('faculties')->where('user_id', $existing->graded_by)->exists()
+                || DB::table('universities')->where('user_id', $existing->graded_by)->exists();
+            if (!$draftOwnerIsReviewer) {
+                return ['success' => false, 'code' => 'draft_owned_by_supervisor', 'message' => $locale === 'ar'
+                    ? 'الدكتور المشرف لسه شغال على مسودة الدرجة. انتظر اعتماده قبل التقييم.'
+                    : 'The supervisor is still working on the draft grade. Wait for them to finalize it before grading.'];
+            }
+        }
+
         $clean = [];
         $totalScore = 0.0;
         $totalMax = 0.0;
