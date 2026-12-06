@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\StaffAccountApiController;
+use App\Http\Controllers\Api\StaffGovernanceApiController;
 use App\Http\Controllers\Api\StaffServicesApiController;
 use Illuminate\Support\Facades\Route;
 
@@ -45,4 +46,33 @@ Route::prefix('v1/staff-services')->middleware(['uip.auth'])->group(function () 
 Route::prefix('v1/staff-dashboard')->middleware(['uip.auth'])->group(function () {
     Route::get('/team', [StaffServicesApiController::class, 'team'])->middleware(['uip.staff:staff.view', 'throttle:60,1']);
     Route::get('/accounts/{id}', [StaffServicesApiController::class, 'account'])->middleware(['uip.staff:staff.view', 'throttle:60,1'])->where('id', '[0-9]+');
+});
+
+// الرقابة والحوكمة (المرحلة D). الجامعة/الكلية/الأدمن/الأمن بيعدّوا من uip.staff، والموظف المفوَّض محتاج الصلاحية المكتوبة؛ النطاق جوه الخدمات.
+Route::prefix('v1/staff-audit')->middleware(['uip.auth'])->group(function () {
+    Route::get('/log', [StaffGovernanceApiController::class, 'log'])->middleware(['uip.staff:staff.audit', 'throttle:60,1']);
+    Route::get('/export', [StaffGovernanceApiController::class, 'export'])->middleware(['uip.staff:staff.audit', 'throttle:10,1']);
+    Route::get('/sessions', [StaffGovernanceApiController::class, 'sessions'])->middleware(['uip.staff:staff.audit', 'throttle:60,1']);
+    Route::get('/integrity', [StaffGovernanceApiController::class, 'integrity'])->middleware(['uip.staff:staff.audit', 'throttle:30,1']);
+    Route::post('/sessions/{id}/revoke', [StaffGovernanceApiController::class, 'revokeSession'])->middleware(['uip.staff:staff.manage', 'throttle:30,1'])->where('id', '[0-9]+');
+    Route::post('/accounts/{id}/revoke-sessions', [StaffGovernanceApiController::class, 'revokeAllSessions'])->middleware(['uip.staff:staff.manage', 'throttle:20,1'])->where('id', '[0-9]+');
+});
+
+Route::prefix('v1/staff-oversight')->middleware(['uip.auth'])->group(function () {
+    Route::get('/', [StaffGovernanceApiController::class, 'oversightGrants'])->middleware(['uip.staff:staff.oversight', 'throttle:60,1']);
+    Route::post('/', [StaffGovernanceApiController::class, 'oversightOpen'])->middleware(['uip.staff:staff.oversight', 'throttle:10,1']);
+    Route::post('/{id}/close', [StaffGovernanceApiController::class, 'oversightClose'])->middleware(['uip.staff:staff.oversight', 'throttle:30,1'])->where('id', '[0-9]+');
+    Route::get('/{id}/conversations', [StaffGovernanceApiController::class, 'oversightConversations'])->middleware(['uip.staff:staff.oversight', 'throttle:60,1'])->where('id', '[0-9]+');
+    Route::get('/{id}/conversations/{cid}', [StaffGovernanceApiController::class, 'oversightThread'])->middleware(['uip.staff:staff.oversight', 'throttle:120,1'])->where(['id' => '[0-9]+', 'cid' => '[0-9]+']);
+});
+
+Route::prefix('v1/staff-governance')->middleware(['uip.auth'])->group(function () {
+    Route::get('/settings', [StaffGovernanceApiController::class, 'settings'])->middleware(['uip.staff:staff.view', 'throttle:60,1']);
+    Route::put('/settings', [StaffGovernanceApiController::class, 'saveSettings'])->middleware(['uip.staff:staff.manage', 'throttle:20,1']);
+});
+
+Route::prefix('v1/staff-delegations')->middleware(['uip.auth'])->group(function () {
+    Route::get('/{accountId}', [StaffGovernanceApiController::class, 'delegations'])->middleware(['uip.staff:staff.view', 'throttle:60,1'])->where('accountId', '[0-9]+');
+    Route::post('/{accountId}', [StaffGovernanceApiController::class, 'delegate'])->middleware(['uip.staff:staff.manage', 'throttle:20,1'])->where('accountId', '[0-9]+');
+    Route::delete('/{accountId}', [StaffGovernanceApiController::class, 'undelegate'])->middleware(['uip.staff:staff.manage', 'throttle:20,1'])->where('accountId', '[0-9]+');
 });

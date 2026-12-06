@@ -79,7 +79,9 @@ class MfaPolicyService
             'days_left'     => null,
         ];
 
-        if (!in_array($role, $policy['enforced_roles'], true)) {
+        // الموظف (role=employee) بيتلزم بـ 2FA حسب وظيفته/نطاقه (مالية، أمن) من سياسات الحوكمة، حتى لو دور employee مش في القايمة العامة.
+        if (!in_array($role, $policy['enforced_roles'], true)
+            && !($role === 'employee' && StaffGovernanceService::mfaRequired($userId))) {
             return $result;
         }
 

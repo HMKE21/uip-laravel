@@ -625,6 +625,10 @@ class IdCardService
             return ['id' => $id, 'serial' => $serial, 'fee_id' => $feeId, 'fee' => $fee, 'needs_payment' => $needsPay, 'due_at' => $feeId ? ($dueAt ?? null) : null];
         });
 
+        if ($out['fee_id']) {
+            // فصل المهام (حوكمة الموظفين): اللي أنشأ الكارت مايقدرش يأكد دفع رسومه.
+            app(StaffGovernanceService::class)->recordDuty($scope, 'card_issue', 'student_fee', (int) $out['fee_id']);
+        }
         if ($out['fee_id'] && $needsPay) {
             $this->notify(
                 (int) $student->user_id,

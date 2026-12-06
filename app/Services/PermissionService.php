@@ -42,6 +42,8 @@ class PermissionService
         $overrides = DB::table('user_permission_overrides as upo')
             ->join('permissions as p', 'p.id', '=', 'upo.permission_id')
             ->where('upo.user_id', $userId)
+            // تفويض مؤقت (Staff Governance): بعد expires_at بيتجاهل لوحده من غير أي مهمة تنضيف.
+            ->when(self::hasExpiry(), fn ($q) => $q->where(fn ($w) => $w->whereNull('upo.expires_at')->orWhere('upo.expires_at', '>', now())))
             ->get(['p.slug', 'upo.effect']);
 
         $set = array_fill_keys($fromRoles, true);
@@ -66,6 +68,12 @@ class PermissionService
         }
 
         return array_keys($set);
+    }
+
+    private static function hasExpiry(): bool
+    {
+        static $has = null;
+        return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('user_permission_overrides', 'expires_at');
     }
 
     /** كل slugs الكتالوج — بيستخدمها endpoint "صلاحياتي" للأدمن (عنده كلها دايمًا). */

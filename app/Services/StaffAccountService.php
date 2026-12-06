@@ -36,7 +36,7 @@ class StaffAccountService
     /** موديولات الصلاحيات الخاصة بالمنصة/الأمن: مش بتتمنح لموظف جامعة/كلية. */
     private const PLATFORM_MODULES = ['security', 'admin', 'system', 'roles', 'platform', 'tenants', 'tenancy'];
     /** صلاحيات على مستوى الجامعة بس (الكلية مش بتمنحها). */
-    private const UNIVERSITY_ONLY = ['admission.manage'];
+    private const UNIVERSITY_ONLY = ['admission.manage', 'staff.oversight']; // الاطلاع الرقابي على الشات: الجامعة والأدمن بس (الكلية مش بتمنحه)
 
     public const MAX_IMPORT_ROWS = 200;
 
@@ -853,7 +853,8 @@ class StaffAccountService
     /** استثناءات الموظف الفردية (grant/revoke) فوق صلاحيات وظيفته. */
     private function syncOverrides(int $userId, array $grant, array $revoke, int $by): void
     {
-        DB::table('user_permission_overrides')->where('user_id', $userId)->delete();
+        // الاستثناءات الدائمة بس: التفويضات المؤقتة (expires_at) بتتدار من شاشة التفويض ومبتتمسحش بتعديل الحساب.
+        DB::table('user_permission_overrides')->where('user_id', $userId)->when(StaffDelegationService::ready(), fn ($q) => $q->whereNull('expires_at'))->delete();
         $ids = DB::table('permissions')->whereIn('slug', array_merge($grant, $revoke))->pluck('id', 'slug');
         $rows = [];
         foreach ($grant as $s) {
@@ -867,6 +868,8 @@ class StaffAccountService
             }
         }
         if ($rows) {
+            // استثناء دائم جديد بيحل محل أي تفويض مؤقت على نفس الصلاحية (الجدول فيه unique على user+permission).
+            DB::table('user_permission_overrides')->where('user_id', $userId)->whereIn('permission_id', array_column($rows, 'permission_id'))->delete();
             DB::table('user_permission_overrides')->insert($rows);
         }
     }
@@ -874,7 +877,7 @@ class StaffAccountService
     /** @return array{grant:string[],revoke:string[]} */
     private function overrides(int $userId): array
     {
-        $rows = DB::table('user_permission_overrides as o')->join('permissions as p', 'p.id', '=', 'o.permission_id')->where('o.user_id', $userId)->get(['p.slug', 'o.effect']);
+        $rows = DB::table('user_permission_overrides as o')->join('permissions as p', 'p.id', '=', 'o.permission_id')->where('o.user_id', $userId)->when(StaffDelegationService::ready(), fn ($q) => $q->whereNull('o.expires_at'))->get(['p.slug', 'o.effect']);
         return ['grant' => $rows->where('effect', 'grant')->pluck('slug')->values()->all(), 'revoke' => $rows->where('effect', 'revoke')->pluck('slug')->values()->all()];
     }
 

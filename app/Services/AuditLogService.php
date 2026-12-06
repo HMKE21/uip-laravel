@@ -32,6 +32,13 @@ class AuditLogService
                 $newValues = ($newValues ?? []) + ['acting_for_user_id' => (int) $userId, 'acting_role' => (string) $req->attributes->get('uip_role')];
                 $userId = $actor;
             }
+            // سجل الموظفين: جهاز/متصفح الموظف بيتختم جوه new_values (يعني داخل هاش السلسلة ومايتعدلش) لإجراءاته هو بس.
+            if ($req && ($actor > 0 || (string) $req->attributes->get('uip_role') === 'employee')) {
+                $ua = mb_substr((string) $req->userAgent(), 0, 160);
+                if ($ua !== '') {
+                    $newValues = ($newValues ?? []) + ['_client' => ['ua' => $ua]];
+                }
+            }
         } catch (\Throwable $e) {
             // التسجيل ما يقعش بسبب كده
         }

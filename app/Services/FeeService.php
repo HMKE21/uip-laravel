@@ -898,6 +898,9 @@ class FeeService
         if (!$this->ledgerQuery($scope)->where('f.id', (int) $feeId)->exists()) {
             return $this->fail($l, 'المستحق غير موجود.', 'Fee not found.', 404);
         }
+        if (app(StaffGovernanceService::class)->conflicts($scope, 'payment_confirm', 'student_fee', (int) $feeId)) {
+            return $this->fail($l, 'فصل المهام: أنت اللي أنشأت كارت الهوية لهذا المستحق، فمينفعش تسجّل دفعته. خلّي موظف تاني يعملها.', 'Separation of duties: you issued the ID card for this fee, so you cannot record its payment. Ask another employee.', 403);
+        }
         return DB::transaction(function () use ($scope, $feeId, $d, $l, $proof) {
             $f = DB::table('student_fees')->where('id', (int) $feeId)->lockForUpdate()->first();
             if ($f->status === 'waived') {
@@ -925,6 +928,7 @@ class FeeService
             ] + $pf);
             $this->stampReceipt($id);
             $this->recompute((int) $f->id);
+            app(StaffGovernanceService::class)->recordDuty($scope, 'payment_confirm', 'student_fee', (int) $f->id);
             $this->notifyStudent((int) $f->student_id, 'تم تسجيل دفعة', $this->money($amount) . '', '/student/fees');
             $this->mailer->confirmed((int) $f->id, $this->money($amount));
             return ['success' => true, 'message' => $this->ar($l) ? 'تم تسجيل الدفعة.' : 'Payment recorded.', 'data' => ['payment_id' => $id]];
@@ -959,6 +963,9 @@ class FeeService
         if (!$p0 || !$this->ledgerQuery($scope)->where('f.id', $p0->student_fee_id)->exists()) {
             return $this->fail($l, 'الدفعة غير موجودة.', 'Payment not found.', 404);
         }
+        if ($ok && app(StaffGovernanceService::class)->conflicts($scope, 'payment_confirm', 'student_fee', (int) $p0->student_fee_id)) {
+            return $this->fail($l, 'فصل المهام: أنت اللي أنشأت كارت الهوية لهذا المستحق، فمينفعش تأكّد دفعته. خلّي موظف تاني يأكدها.', 'Separation of duties: you issued the ID card for this fee, so you cannot confirm its payment. Ask another employee.', 403);
+        }
         return DB::transaction(function () use ($scope, $paymentId, $ok, $note, $l) {
             $p = DB::table('fee_payments')->where('id', (int) $paymentId)->lockForUpdate()->first();
             if ($p->status !== 'pending') {
@@ -977,6 +984,7 @@ class FeeService
             if ($ok) {
                 $this->stampReceipt((int) $p->id);
                 $this->recompute((int) $f->id);
+                app(StaffGovernanceService::class)->recordDuty($scope, 'payment_confirm', 'student_fee', (int) $f->id);
             }
             $this->notifyStudent((int) $p->student_id, $ok ? 'تم تأكيد دفعتك' : 'تم رفض إخطار الدفع', ($note ?: (string) $p->amount), '/student/fees');
             if ($ok) {

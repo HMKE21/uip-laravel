@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Services\PermissionService;
 use App\Services\StaffAccountService;
+use App\Services\StaffGovernanceService;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
@@ -58,6 +59,11 @@ class UipStaffMiddleware
 
         if (!$pendingOk && (int) DB::table('users')->where('id', $userId)->value('must_change_password') === 1) {
             return $this->deny('You must change your temporary password before continuing.', 403, 'password_change_required');
+        }
+
+        // سياسة عمر الباسورد (الحوكمة): باسورد عدّى الحد = نفس شاشة تغيير الباسورد.
+        if (!$pendingOk && StaffGovernanceService::tablesReady() && ($age = StaffGovernanceService::passwordExpiredDays($userId, $scope['universityId'])) !== null) {
+            return $this->deny('Your password is ' . $age . ' days old and has expired. Please set a new one.', 403, 'password_change_required');
         }
 
         if ($required) {
