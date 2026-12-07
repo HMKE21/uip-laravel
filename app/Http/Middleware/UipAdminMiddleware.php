@@ -15,13 +15,8 @@ class UipAdminMiddleware
     public function handle(Request $request, Closure $next)
     {
         if ($request->attributes->get('uip_role') !== 'admin') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Admins only.',
-                'data'    => null,
-                'errors'  => null,
-                'meta'    => (object) [],
-            ], 403);
+            // Not an admin: the endpoint must look like it does not exist (404), not like a protected one (403).
+            return UipHideForbiddenMiddleware::notFound();
         }
 
         return $next($request);

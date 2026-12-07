@@ -148,6 +148,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Per-user activity timeline (server half): every write + every failed request of a signed-in user. Appended so it sits
         // INSIDE the response-encryption middleware (the JSON answer is still readable) and writes after the response is sent.
         $middleware->api(append: [
+            // "ممنوع" لازم يبان "مش موجود": أي 403 دور/صلاحية-دور (من غير errors.code) من مستخدم مسجّل بيتحول لـ 404. شوف docblock الميدلوير.
+            \App\Http\Middleware\UipHideForbiddenMiddleware::class,
             \App\Http\Middleware\UipActivityLogMiddleware::class,
             // Threat Detection: يغذّي قاعدة mass_download بأحداث التحميل (مراقبة بس، بعد الرد).
             \App\Http\Middleware\UipDetectionTapMiddleware::class,
