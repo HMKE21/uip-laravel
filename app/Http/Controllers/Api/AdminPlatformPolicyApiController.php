@@ -468,7 +468,7 @@ class AdminPlatformPolicyApiController extends Controller
 
     private function gatePayload(): array
     {
-        return ['enabled' => StaffGate::enabled(), 'groups' => StaffGate::overview(), 'code_min' => StaffGate::CODE_MIN, 'code_max' => StaffGate::CODE_MAX];
+        return ['enabled' => StaffGate::enabled(), 'groups' => StaffGate::overview(), 'code_min' => StaffGate::minLength(), 'code_max' => StaffGate::CODE_MAX];
     }
 
     /** The acting admin must type their own password again before a staff code changes. */
@@ -505,7 +505,10 @@ class AdminPlatformPolicyApiController extends Controller
             return $this->apiError('Unknown group.', null, 404);
         }
         if ($error === 'invalid_code') {
-            return $this->apiError('The code must be ' . StaffGate::CODE_MIN . '–' . StaffGate::CODE_MAX . ' letters or digits.', ['code' => 'invalid'], 422);
+            return $this->apiError('The code must be ' . StaffGate::minLength() . '–' . StaffGate::CODE_MAX . ' letters or digits.', ['code' => 'invalid'], 422);
+        }
+        if ($error === 'weak_code') {
+            return $this->apiError('The code must mix letters and digits and not repeat the same few characters (for example aaaa1111).', ['code' => 'weak'], 422);
         }
         if ($error === 'code_in_use') {
             return $this->apiError('That code is already used by another group. Pick a different one.', ['code' => 'in_use'], 422);
