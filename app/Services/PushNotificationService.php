@@ -56,6 +56,7 @@ class PushNotificationService
     /** بيبعت الإشعار الداخلي رقم $notificationId لكل أجهزة صاحبه. مبيرميش استثناء. */
     public function sendForNotification(int $notificationId): int
     {
+        \App\Services\Atlas\Atlas::svc(self::class, __FUNCTION__); // Atlas trace: اسم الكلاس والميثود بس
         try {
             if (!$this->fcm->isConfigured()) {
                 return 0;

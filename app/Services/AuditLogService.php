@@ -24,6 +24,7 @@ class AuditLogService
 
     public function record($userId, string $action, ?string $subjectType = null, $subjectId = null, ?array $oldValues = null, ?array $newValues = null, ?string $ip = null): void
     {
+        \App\Services\Atlas\Atlas::svc(self::class, __FUNCTION__); // Atlas trace: اسم الكلاس والميثود بس
         // موظف بيشتغل بالنيابة عن الجامعة/الكلية (uip.acting): الإجراء بيتسجّل باسم الموظف نفسه، ومكتوب جواه بيشتغل لحساب مين.
         try {
             $req = app()->bound('request') ? request() : null;

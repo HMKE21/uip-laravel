@@ -21,6 +21,7 @@ class Realtime
     /** @param array<int,int|string> $userIds */
     public static function toUsers(array $userIds, string $topic, array $data = []): void
     {
+        \App\Services\Atlas\Atlas::svc(self::class, __FUNCTION__); // Atlas trace: اسم الكلاس والميثود بس
         $ids = array_values(array_unique(array_filter(array_map('intval', $userIds))));
         // كاش ملخص التطبيق (عدّاد الرسائل غير المقروءة) بيتمسح مع أي تغيير بيوصل للمستخدم، فالـ badge يفضل لحظي.
         if ($ids && in_array($topic, ['messaging', 'notification'], true)) {

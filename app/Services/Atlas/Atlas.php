@@ -11,6 +11,12 @@ final class Atlas
         self::span('notify', array_filter(['door' => $door, 'type' => $type, 'via' => $via], fn ($v) => $v !== null));
     }
 
+    /** A service method that ran. One line at the top of a method; repeats inside one request show up in Atlas as "ran N times". Class and method name only. */
+    public static function svc(string $cls, string $method): void
+    {
+        self::span('svc', ['cls' => class_basename($cls), 'method' => $method]);
+    }
+
     public static function span(string $kind, array $attrs, float $ms = 0.0): void
     {
         try {

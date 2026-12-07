@@ -37,7 +37,7 @@ ATLAS_USER_SALT=<قيمة عشوائية طويلة، تفضل ثابتة>
 
 ## ملفات الخطوة
 جديد: `config/atlas.php` · `app/Services/Atlas/AtlasTracer.php` · `app/Services/Atlas/Atlas.php` · `app/Http/Middleware/AtlasTraceMiddleware.php` · `app/Providers/AtlasServiceProvider.php` · `app/Http/Controllers/Api/AtlasBeaconApiController.php`.
-معدّل: `bootstrap/app.php` (الميدلوير + تقرير الاستثناءات) · `bootstrap/providers.php` · `app/Http/Middleware/UipCorsMiddleware.php` (X-Trace-Id و X-Span-Id) · `routes/api.php` (route الـ beacon) · `app/Services/NotificationService.php` (سطر واحد).
+معدّل (الخطوة 8: `Atlas.php` سطر `svc` + سطر واحد في `AuditLogService` و`PushNotificationService` و`Realtime`): `bootstrap/app.php` (الميدلوير + تقرير الاستثناءات) · `bootstrap/providers.php` · `app/Http/Middleware/UipCorsMiddleware.php` (X-Trace-Id و X-Span-Id) · `routes/api.php` (route الـ beacon) · `app/Services/NotificationService.php` (سطر واحد).
 الواجهة: `src/lib/atlasTrace.js` (جديد) · `src/api/client.js` (4 تعديلات صغيرة).
 
 ## للإيقاف
@@ -45,5 +45,5 @@ ATLAS_USER_SALT=<قيمة عشوائية طويلة، تفضل ثابتة>
 
 ## لسه مش مغطّى (الخطوات الجاية)
 - بوابات الإشعار التانية (push وemail وtelegram) ظاهرة كـ `job` مش كـ `notify`.
-- Spans للـ Services (`svc`) مش مولّدة تلقائيًا. تتضاف بسطر `Atlas::span('svc', ['cls'=>..,'method'=>..])` في الأماكن اللي نحتاجها (الخطوة 8).
+- Spans للـ Services (`svc`) مش مولّدة تلقائيًا. تتضاف بسطر واحد في أول الميثود: `\App\Services\Atlas\Atlas::svc(self::class, __FUNCTION__);` (الاسم بس، من غير أي بيانات). اتركّبت في 3 أماكن في الخطوة 8: `AuditLogService::record` و`PushNotificationService::sendForNotification` و`Realtime::toUsers`. زوّد أي مكان تحب تراقبه لو احتجت صفحة "تنفيذ مكرر" في Atlas تشوف Service تاني. الـ Collector بيحسب كام مرة اتنفذ في نفس الطلب.
 - رفع الملفات (XHR) مش متتبّع.
