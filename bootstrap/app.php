@@ -125,6 +125,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // UipTrustedClientIpMiddleware لازم يبقى الأول: بيصلّح $request->ip() (الـ IP الحقيقي
         // خلف Vercel، بتوقيع HMAC) قبل ما الـ rate limit وغيره يقراه.
         $middleware->api(prepend: [
+            // Atlas trace (الخطوة 6): أول واحد عشان يقيس الطلب كله. مطفي لحد ATLAS_COLLECTOR_ENABLED=true (Metadata فقط).
+            \App\Http\Middleware\AtlasTraceMiddleware::class,
             \App\Http\Middleware\UipTrustedClientIpMiddleware::class,
             \App\Http\Middleware\UipResponseEncryptionMiddleware::class,
             \App\Http\Middleware\UipSecurityHeadersMiddleware::class,
@@ -160,5 +162,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Atlas trace: اسم الاستثناء وملفه وسطره بس (من غير الرسالة). مبيوقفش التسجيل العادي ومبيعملش حاجة لو الـ trace مش شغال.
+        $exceptions->reportable(function (\Throwable $e) {
+            \App\Services\Atlas\Atlas::error($e);
+        });
     })->create();

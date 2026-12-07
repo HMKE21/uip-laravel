@@ -101,6 +101,8 @@ class NotificationService
             'portal'   => \App\Repositories\NotificationRepository::portalFor($type, $linkUrl),
         ]);
 
+        \App\Services\Atlas\Atlas::notify('inapp', $type); // Atlas trace: نوع الإشعار بس، مفيش عنوان ولا نص ولا مستخدم
+
         // لحظي (Reverb): الإشعار يظهر في الجرس/مركز الإشعارات في نفس الثانية بدون انتظار الـ polling.
         \App\Support\Realtime::toUsers([(int) $userId], 'notification', [
             'id'       => (int) $notification->id,

@@ -303,6 +303,8 @@ Route::prefix('v1')->group(function () {
     Route::get('/stored-files/reports/{name}', [\App\Http\Controllers\Api\StoredReportFileApiController::class, 'show'])->middleware(['uip.auth', 'throttle:120,1']);
     // Per-user activity timeline: the browser tracker's batches (page views, clicks, errors). User = the token's own user.
     Route::post('/activity/track', [\App\Http\Controllers\Api\ActivityTrackApiController::class, 'track'])->middleware(['uip.auth', 'throttle:90,1']);
+    // Atlas trace (الخطوة 6): الجزء بتاع المتصفح (بداية الطلب ومدته). مسجّلين دخول بس، ومبيعملش حاجة لو ATLAS_COLLECTOR_ENABLED مطفي.
+    Route::post('/atlas/beacon', [\App\Http\Controllers\Api\AtlasBeaconApiController::class, 'beacon'])->middleware(['uip.auth', 'throttle:60,1']);
 
     Route::middleware('uip.auth')->prefix('session')->group(function () {
         Route::get('/heartbeat', [SessionsController::class, 'heartbeat']);
