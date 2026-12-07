@@ -800,6 +800,18 @@ class MessagingService
         $kind = $this->classifyKind($stored['extension'], $file->getClientOriginalName(), $file->getClientMimeType());
         $absolutePath = FileUploadService::absolutePath($stored['stored_path']);
 
+        // حاويات الفيديو (mp4 / mov / 3gp / webm / mkv …) ساعات بتشيل صوت بس (تسجيلات واتساب الصوتية مثلًا): نصنّفها "صوت"
+        // عشان تتشغّل في مشغّل الصوت (بالسرعات 1x / 1.5x / 2x) بدل ما تظهر كفيديو أسود.
+        if ($kind === 'video') {
+            try {
+                if (app(\App\Services\MediaProbeService::class)->isAudioOnly($absolutePath)) {
+                    $kind = 'audio';
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('Audio-only probe failed for chat attachment', ['error' => $e->getMessage()]);
+            }
+        }
+
         [$width, $height] = $kind === 'image' ? $this->imageDimensions($absolutePath) : [null, null];
 
         // فيديو: صورة مصغّرة (فريم) + المدة — من غيرها الشات بيعرض أيقونة الـ WebView الرمادية بدل صورة الفيديو. ffmpeg اختياري (fail-open).

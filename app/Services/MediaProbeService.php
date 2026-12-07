@@ -349,6 +349,20 @@ class MediaProbeService
     }
 
     /**
+     * true لو الملف فيه صوت ومفيهوش ستريم فيديو حقيقي (مثلًا تسجيلات واتساب الصوتية امتدادها .mp4 / .m4a / .3gp).
+     * بنستخدمه عشان الملف يتصنّف "صوت" فيتشغّل في مشغّل الصوت (بالسرعات) بدل مشغّل الفيديو. Fail-safe: أي شك → false.
+     */
+    public function isAudioOnly(string $absolutePath): bool
+    {
+        if (!is_file($absolutePath) || !$this->commandExists($this->ffprobeBinary())) {
+            return false;
+        }
+        $info = $this->probeStreams($absolutePath);
+
+        return $info !== null && $info['video'] === null && $info['audio'] !== null;
+    }
+
+    /**
      * @return array{video:?array{codec:string,profile:string,pix_fmt:string,level:int,width:int,height:int,field_order:string,color_transfer:string},audio:?array{codec:string,profile:string,channels:int}}|null
      */
     private function probeStreams(string $abs): ?array

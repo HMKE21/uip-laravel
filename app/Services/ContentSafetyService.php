@@ -246,17 +246,59 @@ class ContentSafetyService
         if (str_starts_with($mime, 'image/') && $mime !== 'image/svg+xml') {
             return 'image';
         }
-        if (str_starts_with($mime, 'video/')) {
+        // صوت صريح (mp3 / m4a / ogg / wav …) — مفيش صورة تتفحص. اسم الملف لسه بيتفحص في assertFileSafe.
+        if (str_starts_with($mime, 'audio/')) {
+            return null;
+        }
+        $looksVideo = str_starts_with($mime, 'video/') || in_array($ext, self::VIDEO_EXT, true);
+        if ($looksVideo) {
+            // حاويات mp4 / mov / webm / 3gp بتتشارك بين الفيديو والصوت: تسجيلات واتساب الصوتية مثلًا امتدادها .mp4
+            // والـ MIME بتاعها video/mp4 رغم إنها صوت بس. لو مفيش ستريم فيديو حقيقي فمفيش إطارات تتفحص،
+            // ومحاولة استخراج إطارات منها كانت بتفشل وبتتحجب الرسالة بـ "تعذّر فحص الملف".
+            if ($this->hasVideoStream($path) === false) {
+                return null;
+            }
+
             return 'video';
         }
         if (in_array($ext, self::IMAGE_EXT, true)) {
             return 'image';
         }
-        if (in_array($ext, self::VIDEO_EXT, true)) {
-            return 'video';
-        }
 
         return null;
+    }
+
+    /**
+     * هل الملف فيه ستريم فيديو حقيقي؟ (غلاف الألبوم attached_pic في m4a/mp3 مش بيتحسب فيديو.)
+     * true = فيه فيديو، false = صوت بس، null = مقدرناش نحدد (ffprobe مش متاح/فشل) → نتصرف كأنه فيديو (الأحوط).
+     */
+    private function hasVideoStream(string $path): ?bool
+    {
+        if (!is_file($path)) {
+            return null;
+        }
+        $probe = $this->ffprobe();
+        if ($probe === null) {
+            return null;
+        }
+        $res = \App\Support\Cmd::run([
+            $probe, '-v', 'error', '-select_streams', 'v',
+            '-show_entries', 'stream=index:stream_disposition=attached_pic', '-of', 'csv=p=0', $path,
+        ], 20);
+        if (($res['code'] ?? -1) !== 0) {
+            return null; // ffprobe نفسه فشل (ملف تالف/غير مقروء) — مش دليل إنه صوت
+        }
+        foreach ($res['lines'] as $line) {
+            $parts = explode(',', trim((string) $line));
+            if ($parts[0] === '' || !ctype_digit($parts[0])) {
+                continue;
+            }
+            if (($parts[1] ?? '0') !== '1') { // attached_pic=1 → غلاف مش فيديو
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
