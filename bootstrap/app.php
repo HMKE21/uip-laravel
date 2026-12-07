@@ -160,5 +160,12 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // مسار مش موجود أو method غلط على مسار موجود (405) لازم يطلعوا نفس الرد بالظبط، وإلا الـ 405 بيكشف إن الـ endpoint موجود.
+        // على /api/* بس، وبنفس شكل الـ envelope العادي (UipHideForbiddenMiddleware::notFound).
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, \Illuminate\Http\Request $request) {
+            return $request->is('api/*') ? \App\Http\Middleware\UipHideForbiddenMiddleware::notFound() : null;
+        });
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException $e, \Illuminate\Http\Request $request) {
+            return $request->is('api/*') ? \App\Http\Middleware\UipHideForbiddenMiddleware::notFound() : null;
+        });
     })->create();
