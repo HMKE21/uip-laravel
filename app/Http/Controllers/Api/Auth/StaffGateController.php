@@ -64,7 +64,7 @@ class StaffGateController extends Controller
             SecurityLog::write('Staff gate - wrong code', ['ip' => $ip, 'attempts_left' => $outcome[1]]);
             StaffGate::failureDelay();
 
-            return $this->gateError($ar ? 'الكود غير صحيح.' : 'Incorrect code.', 'staff_gate_invalid', ['attempts_left' => $outcome[1], 'retry_after' => $outcome[1] === 0 ? $outcome[2] : 0], 422);
+            return $this->gateError($ar ? 'الكود غير صحيح.' : 'Incorrect code.', 'staff_gate_invalid', ['attempts_left' => $outcome[1], 'max_attempts' => max(1, (int) config('staff_gate.max_attempts', 5)), 'retry_after' => $outcome[1] === 0 ? $outcome[2] : 0], 422);
         }
 
         SecurityLog::write('Staff gate - passed', ['ip' => $ip, 'group' => $outcome[1]]);
