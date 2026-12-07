@@ -94,7 +94,7 @@ class LoginController extends Controller
         // The ticket also fixes which staff roles may sign in with it (checked again below, once the role is known).
         $gateRoles = null;
         if ($request->input('portal') === 'staff' && \App\Support\StaffGate::enabled()) {
-            $gateRoles = \App\Support\StaffGate::rolesFromTicket($request->input('gate_token'));
+            $gateRoles = \App\Support\StaffGate::rolesFromTicket($request->input('gate_token'), (string) $request->ip(), (string) $request->userAgent());
             if ($gateRoles === null) {
                 SecurityLog::write('Staff login refused - no valid gate ticket', ['ip' => $request->ip()]);
                 return response()->json([

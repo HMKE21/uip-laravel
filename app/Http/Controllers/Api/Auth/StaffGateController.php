@@ -25,43 +25,60 @@ class StaffGateController extends Controller
     {
         $ar = $request->header('X-Locale', 'en') === 'ar';
         $ip = (string) $request->ip();
+        $ua = (string) $request->userAgent();
 
         if (!StaffGate::enabled()) {
             return $this->apiSuccess(['gate_token' => null, 'expires_in' => 0], 'Gate disabled.');
         }
 
-        if ($wait = StaffGate::retryAfter($ip)) {
-            return response()->json([
-                'success' => false,
-                'message' => $ar ? 'محاولات كتيرة. حاول تاني بعد شوية.' : 'Too many attempts. Try again later.',
-                'data'    => ['retry_after' => $wait],
-                'errors'  => ['code' => 'staff_gate_locked'],
-                'meta'    => (object) [],
-            ], 429)->header('Retry-After', (string) $wait);
+        // Lock check + code check + failure count happen as ONE step per request (see StaffGate::exclusive):
+        // parallel guessing cannot slip extra attempts past the limit.
+        $outcome = StaffGate::exclusive(function () use ($request, $ip) {
+            if ($wait = StaffGate::retryAfter($ip)) {
+                return ['locked', $wait];
+            }
+            $raw = $request->input('code', '');
+            $code = is_string($raw) ? trim($raw) : '';
+            $group = ($code !== '' && strlen($code) <= 64) ? StaffGate::groupFor($code) : null;
+            if ($group === null) {
+                $left = StaffGate::registerFailure($ip);
+
+                return ['wrong', $left, StaffGate::retryAfter($ip)];
+            }
+            StaffGate::clearFailures($ip);
+
+            return ['ok', $group];
+        });
+
+        if ($outcome === null) {
+            return $this->gateError($ar ? 'الخدمة مشغولة. حاول تاني بعد ثواني.' : 'Busy. Try again in a few seconds.', 'staff_gate_busy', ['retry_after' => 5], 429)->header('Retry-After', '5');
         }
 
-        $code = trim((string) $request->input('code', ''));
-        $group = ($code !== '' && strlen($code) <= 64) ? StaffGate::groupFor($code) : null;
+        if ($outcome[0] === 'locked') {
+            SecurityLog::write('Staff gate - attempt while locked', ['ip' => $ip]);
 
-        if ($group === null) {
-            $left = StaffGate::registerFailure($ip);
-            SecurityLog::write('Staff gate - wrong code', ['ip' => $ip, 'attempts_left' => $left]);
-
-            return response()->json([
-                'success' => false,
-                'message' => $ar ? 'الكود غير صحيح.' : 'Incorrect code.',
-                'data'    => ['attempts_left' => $left, 'retry_after' => $left === 0 ? StaffGate::retryAfter($ip) : 0],
-                'errors'  => ['code' => 'staff_gate_invalid'],
-                'meta'    => (object) [],
-            ], 422);
+            return $this->gateError($ar ? 'محاولات كتيرة. حاول تاني بعد شوية.' : 'Too many attempts. Try again later.', 'staff_gate_locked', ['retry_after' => $outcome[1]], 429)->header('Retry-After', (string) $outcome[1]);
         }
 
-        StaffGate::clearFailures($ip);
-        SecurityLog::write('Staff gate - passed', ['ip' => $ip, 'group' => $group]);
+        if ($outcome[0] === 'wrong') {
+            SecurityLog::write('Staff gate - wrong code', ['ip' => $ip, 'attempts_left' => $outcome[1]]);
+            StaffGate::failureDelay();
+
+            return $this->gateError($ar ? 'الكود غير صحيح.' : 'Incorrect code.', 'staff_gate_invalid', ['attempts_left' => $outcome[1], 'retry_after' => $outcome[1] === 0 ? $outcome[2] : 0], 422);
+        }
+
+        SecurityLog::write('Staff gate - passed', ['ip' => $ip, 'group' => $outcome[1]]);
 
         return $this->apiSuccess([
-            'gate_token' => StaffGate::issue($group),
-            'expires_in' => (int) config('staff_gate.ttl', 1800),
+            'gate_token' => StaffGate::issue($outcome[1], $ip, $ua),
+            'expires_in' => (int) config('staff_gate.ttl', 600),
         ], 'OK')->header('Cache-Control', 'no-store');
+    }
+
+    private function gateError(string $message, string $code, array $data, int $status)
+    {
+        return response()->json([
+            'success' => false, 'message' => $message, 'data' => $data, 'errors' => ['code' => $code], 'meta' => (object) [],
+        ], $status)->header('Cache-Control', 'no-store');
     }
 }

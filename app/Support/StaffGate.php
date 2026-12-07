@@ -39,6 +39,7 @@ final class StaffGate
 
     private const KEY = 'policy_staff_gate_';
     public const CODE_MIN = 4;
+    public const STRONG_LEN = 8;
     public const CODE_MAX = 32;
 
     /**
@@ -91,6 +92,18 @@ final class StaffGate
         return $found;
     }
 
+    private static function shortestEnvCode(string $group): int
+    {
+        $min = PHP_INT_MAX;
+        foreach (self::codes() as $code => $g) {
+            if ($g === $group) {
+                $min = min($min, strlen((string) $code));
+            }
+        }
+
+        return $min === PHP_INT_MAX ? 0 : $min;
+    }
+
     /** @return array<int,array{group:string,roles:array,source:string,changed_at:?string,changed_by:?int}> */
     public static function overview(): array
     {
@@ -104,6 +117,8 @@ final class StaffGate
                 'source'     => !empty($stored[$group]['hash']) ? 'dashboard' : (isset($envGroups[$group]) ? 'server' : 'none'),
                 'changed_at' => !empty($stored[$group]['hash']) ? ($stored[$group]['at'] ?? null) : null,
                 'changed_by' => !empty($stored[$group]['hash']) ? ($stored[$group]['by'] ?? null) : null,
+                // a server (.env) code shorter than 8 characters can be guessed by brute force: set a longer one from the dashboard
+                'weak'       => empty($stored[$group]['hash']) && isset($envGroups[$group]) && self::shortestEnvCode($group) < self::STRONG_LEN,
             ];
         }
 
@@ -148,6 +163,44 @@ final class StaffGate
 
     // ───────── brute-force protection ─────────
 
+    /**
+     * Runs the "is this caller locked? / is the code right? / count the failure" sequence one request at a time.
+     * Without it, a tool firing hundreds of parallel requests (Burp Intruder, ffuf, Hydra…) all read the same
+     * "attempts so far" before any of them writes it back, and gets far more guesses than the limit allows.
+     * @return mixed the callback's result, or null when the gate is too busy (caller answers 429)
+     */
+    public static function exclusive(callable $fn)
+    {
+        try {
+            return Cache::lock('staff_gate:mutex', 10)->block(4, $fn);
+        } catch (\Illuminate\Contracts\Cache\LockTimeoutException $e) {
+            return null;
+        }
+    }
+
+    /** Fixed pause after a wrong code (outside the lock): slows every guessing tool down, legitimate staff never see it on success. */
+    public static function failureDelay(): void
+    {
+        $ms = max(0, (int) config('staff_gate.failure_delay_ms', 700));
+        if ($ms > 0) {
+            usleep(($ms + random_int(0, 300)) * 1000);
+        }
+    }
+
+    /** Short fingerprint that ties a ticket to the browser that earned it (IP + User-Agent), so a copied ticket is useless elsewhere. */
+    private static function fingerprint(?string $ip, ?string $ua): string
+    {
+        $parts = [];
+        if (config('staff_gate.bind_ip', true)) {
+            $parts[] = (string) $ip;
+        }
+        if (config('staff_gate.bind_ua', true)) {
+            $parts[] = substr((string) $ua, 0, 300);
+        }
+
+        return substr(hash_hmac('sha256', implode('|', $parts), (string) config('app.key', 'uip')), 0, 24);
+    }
+
     /** Seconds the caller must still wait (0 = free to try). */
     public static function retryAfter(string $ip): int
     {
@@ -182,9 +235,15 @@ final class StaffGate
         $gKey = 'staff_gate:global_fail';
         $g = (int) Cache::get($gKey, 0) + 1;
         Cache::put($gKey, $g, 600);
-        if ($g >= max(10, (int) config('staff_gate.global_limit', 100))) {
-            Cache::put('staff_gate:global_lock', time() + 600, 600);
+        if ($g >= max(10, (int) config('staff_gate.global_limit', 30))) {
+            // Every repeat doubles the pause (10 min, 20, 40 … max 24 h), so spreading guesses over many IPs
+            // (proxy lists, Burp / Hydra with rotating addresses) still cannot cover even a 4-digit code.
+            $gs = (int) Cache::get('staff_gate:global_strikes', 0) + 1;
+            Cache::put('staff_gate:global_strikes', $gs, 86400);
+            $gm = min(1440, max(1, (int) config('staff_gate.global_lock_minutes', 10)) * (2 ** min(8, $gs - 1)));
+            Cache::put('staff_gate:global_lock', time() + $gm * 60, $gm * 60);
             Cache::forget($gKey);
+            \App\Support\SecurityLog::write('Staff gate - distributed guessing, gate paused for everyone', ['minutes' => $gm, 'strikes' => $gs]);
         }
 
         return max(0, $max - $n);
@@ -197,19 +256,25 @@ final class StaffGate
 
     // ───────── ticket ─────────
 
-    public static function issue(string $group): string
+    public static function issue(string $group, ?string $ip = null, ?string $ua = null): string
     {
-        return UipJwtService::encode(['typ' => self::TYP, 'grp' => $group, 'v' => self::version($group, self::stored())], (int) config('staff_gate.ttl', 1800));
+        return UipJwtService::encode([
+            'typ' => self::TYP, 'grp' => $group, 'v' => self::version($group, self::stored()), 'fp' => self::fingerprint($ip, $ua),
+        ], (int) config('staff_gate.ttl', 600));
     }
 
     /** @return string[]|null staff roles the ticket opens, null when the ticket is missing / forged / expired */
-    public static function rolesFromTicket($ticket): ?array
+    public static function rolesFromTicket($ticket, ?string $ip = null, ?string $ua = null): ?array
     {
         if (!is_string($ticket) || $ticket === '' || strlen($ticket) > 4096) {
             return null;
         }
         $claims = UipJwtService::decode($ticket);
         if (!$claims || ($claims['typ'] ?? null) !== self::TYP || !isset($claims['grp'])) {
+            return null;
+        }
+        // A ticket only works from the browser (IP + User-Agent) that passed the gate.
+        if (!isset($claims['fp']) || !hash_equals((string) $claims['fp'], self::fingerprint($ip, $ua))) {
             return null;
         }
         // The code of that group was changed or reset after this ticket was issued: it no longer counts.
