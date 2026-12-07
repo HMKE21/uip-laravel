@@ -43,6 +43,13 @@ class UipAuthMiddleware
             ], 401);
         }
 
+        // وضع الصيانة — بيتطبق على كل ريكوست محمي، فأي مستخدم غير أدمن (حتى لو كان مسجّل دخول من قبل التفعيل)
+        // بياخد 503 + errors.code=maintenance_mode والفرونت بيخرّجه. الأدمن بس مستثنى، وlogout متاح عشان الخروج يشتغل.
+        $maintenance = app(\App\Services\MaintenanceModeService::class);
+        if (!$request->is('api/v1/auth/logout') && $maintenance->blocksRole((string) ($claims['role'] ?? ''))) {
+            return $maintenance->response($request->header('X-Locale', 'en') === 'ar' ? 'ar' : 'en');
+        }
+
         // Device Restrictions Policy — بتتطبق على كل ريكوست محمي، فالجلسات اللي كانت
         // شغالة على نوع جهاز اتحظر بعد كده بتتقطع فورًا (مش بس اللوجين الجديد).
         $devicePolicy = app(\App\Services\DeviceRestrictionPolicyService::class);

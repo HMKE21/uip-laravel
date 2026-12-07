@@ -371,16 +371,10 @@ class LoginController extends Controller
 
         $this->lockout->registerSuccessfulLogin($user);
 
-        if ($role !== 'admin' && $this->settings->get('maintenance_mode', 'global', null, '0') === '1') {
+        if (app(\App\Services\MaintenanceModeService::class)->blocksRole($role)) {
             SecurityLog::write('Login blocked - maintenance mode', ['user_id' => $user->id, 'ip' => $request->ip()]);
             $this->logLogin($request, $user, false, 'maintenance');
-            return response()->json([
-                'success' => false,
-                'message' => $locale === 'ar' ? 'المنصة تحت الصيانة حالياً' : 'The platform is under maintenance',
-                'data'    => ['maintenance_mode' => true],
-                'errors'  => null,
-                'meta'    => (object) [],
-            ], 503);
+            return app(\App\Services\MaintenanceModeService::class)->response($locale === 'ar' ? 'ar' : 'en');
         }
 
         // جلسة واحدة نشطة لكل حساب: لو الحساب مفتوح على جهاز/متصفح تاني الدخول بيترفض.

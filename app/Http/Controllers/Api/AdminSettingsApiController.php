@@ -358,16 +358,29 @@ class AdminSettingsApiController extends Controller
         $next = !$current;
         $this->settings->set('maintenance_mode', $next ? '1' : '0', 'global', null);
 
+        $maintenance = app(\App\Services\MaintenanceModeService::class);
+        $maintenance->forgetCache();
+
+        // التفعيل = كل غير الأدمن بيتسجّل خروجهم فورًا (جلسات + refresh + access tokens)، مش بس منع اللوجين الجديد.
+        $ended = null;
+        if ($next) {
+            $ended = $maintenance->endNonAdminSessions($userId);
+            $maintenance->forgetCache();
+        }
+
         $this->auditLog->record(
             $userId,
             'platform.maintenance_mode_toggle',
             'Setting',
             null,
             ['maintenance_mode' => $current],
-            ['maintenance_mode' => $next]
+            ['maintenance_mode' => $next] + ($ended ? ['sessions_ended' => $ended['sessions'], 'users_signed_out' => $ended['users']] : [])
         );
 
-        return $this->apiSuccess(['maintenance_mode' => $next], $next ? 'Maintenance mode enabled.' : 'Maintenance mode disabled.');
+        return $this->apiSuccess(
+            ['maintenance_mode' => $next, 'sessions_ended' => $ended['sessions'] ?? 0],
+            $next ? 'Maintenance mode enabled.' : 'Maintenance mode disabled.'
+        );
     }
 
     /**

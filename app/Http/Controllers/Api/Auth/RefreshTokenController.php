@@ -118,6 +118,17 @@ class RefreshTokenController extends Controller
 
         $role = $this->roles->effectiveRoleFor((int) $row->user_id, $session ? (int) $session->id : null);
 
+        // وضع الصيانة — غير الأدمن مفيش تجديد توكن (الجلسات اتقفلت أصلًا لحظة التفعيل، ده حزام أمان للجلسات الجديدة/المتأخرة).
+        $maintenance = app(\App\Services\MaintenanceModeService::class);
+        if ($maintenance->blocksRole($role)) {
+            $row->revoked_at = now();
+            $row->save();
+            if ($session) {
+                $this->sessions->end((int) $session->id, 'maintenance');
+            }
+            return AuthCookies::clear($maintenance->response($request->header('X-Locale', 'en') === 'ar' ? 'ar' : 'en'), $request);
+        }
+
         // Device Restrictions Policy (وضع by_role) — جلسة حساب دوره ممنوع على نوع الجهاز ده ماتتجددش.
         if (!$this->deviceRestriction->isAllowed($request->userAgent(), $role)) {
             SecurityLog::write('Refresh blocked - device type restricted for role', [

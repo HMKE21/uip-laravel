@@ -33,6 +33,15 @@ class UipAuthOptionalMiddleware
                     $valid = false;
                 }
 
+                // وضع الصيانة: غير الأدمن بيتعامل كضيف على المسارات الاختيارية بدل ما يعدّي منها.
+                if ($valid) {
+                    try {
+                        $valid = !app(\App\Services\MaintenanceModeService::class)->blocksRole((string) ($claims['role'] ?? ''));
+                    } catch (\Throwable $e) {
+                        // نكمل زي الأول لو القراءة فشلت
+                    }
+                }
+
                 // MFA policy: حساب مقيّد (لازم يفعّل 2FA) بيتعامل كضيف هنا بدل ما يتخطى القيد عن طريق مسارات الاجتماعات.
                 if ($valid) {
                     try {
