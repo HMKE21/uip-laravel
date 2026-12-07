@@ -57,6 +57,24 @@ class AnonymizerDecisionTest extends TestCase
         $this->assertSame([A::REASON_UNVERIFIED], $closed['reasons']);
     }
 
+    public function test_unknown_geo_status_is_blocked_in_strict_mode_and_allowed_when_fail_open(): void
+    {
+        // المزوّدين ردّوا من غير أي بيانات عن العنوان (نطاق جديد غالبًا): الوضع الصارم = غير متحقَّق منه = محظور.
+        $strict = A::decide(false, ['status' => 'unknown'], ['fail_open' => false]);
+        $this->assertTrue($strict['blocked']);
+        $this->assertSame([A::REASON_UNVERIFIED], $strict['reasons']);
+
+        $open = A::decide(false, ['status' => 'unknown'], ['fail_open' => true]);
+        $this->assertFalse($open['blocked']);
+    }
+
+    public function test_strict_mode_still_allows_a_verified_clean_ip(): void
+    {
+        $r = A::decide(false, $this->geo(['asn' => 'AS8452', 'isp' => 'TE Data']), ['fail_open' => false]);
+        $this->assertFalse($r['blocked']);
+        $this->assertTrue($r['checked']);
+    }
+
     public function test_known_datacenter_asn_is_blocked_even_without_provider_flags(): void
     {
         // Microsoft Azure: المزوّدين ماحطّوش علم hosting، بس الـ ASN معروف.

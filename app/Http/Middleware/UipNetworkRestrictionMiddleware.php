@@ -2,89 +2,49 @@
 
 namespace App\Http\Middleware;
 
-use App\Repositories\BlockedIpRepository;
-use App\Services\CountryRestrictionPolicyService;
-use App\Services\IpRestrictionPolicyService;
-use App\Services\NetworkControlService;
+use App\Services\NetworkAccessService;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * IP Restrictions + Country Restrictions (Security > Policies > Network access).
+ * IP Restrictions + Country Restrictions + blocked_ips (Security > Policies > Network access).
  *
- * قبل كده الاتنين كانوا بيتخزّنوا بس ومفيش أي كود بينادي isAllowed()/evaluate()،
- * فالسياسة كانت شكلية. دلوقتي بتتطبق على كل ريكوست /api/* (مش اللوجين بس)
- * بنفس فلسفة UipDeviceRestrictionMiddleware، فأي IP أو دولة ممنوعة بتتردّ 403
- * قبل ما توصل لأي controller.
+ * بتتطبق على كل ريكوست /api/* (مش اللوجين بس) بنفس فلسفة UipDeviceRestrictionMiddleware، فأي IP أو دولة ممنوعة
+ * بتتردّ 403 قبل ما توصل لأي controller. القرار نفسه في NetworkAccessService (مشترك مع UipGlobalNetworkGuardMiddleware
+ * اللي بيغطّي المسارات اللي برّه /api/*).
  *
- * مستثنى: OPTIONS (CORS preflight) و GET /api/v1/device-status.
- * الترتيب: بعد UipTrustedClientIpMiddleware (عشان $request->ip() يبقى الحقيقي) وبعد Cors.
+ * مستثنى بس: OPTIONS (CORS preflight)، GET /api/v1/device-status (الفرونت بيسأل بيه "أنا محظور؟")، وwebhooks سيرفر-لسيرفر
+ * المحمية بتوكن (Brevo / Telegram). مفيش أي استثناء تاني.
+ *
+ * الدولة المجهولة: في "سماح فقط" بتتحظر دايمًا (شوف CountryRestrictionPolicyService). IP فاضي/مش مفهوم تحت سياسة شغّالة بيتحظر.
+ * الترتيب: بعد UipTrustedClientIpMiddleware (عشان $request->ip() والدولة الموقّعة يبقوا الحقيقيين) وبعد Cors.
  */
 class UipNetworkRestrictionMiddleware
 {
-    public function __construct(
-        private IpRestrictionPolicyService $ipPolicy,
-        private CountryRestrictionPolicyService $countryPolicy,
-        private BlockedIpRepository $blockedIps,
-        private NetworkControlService $network
-    ) {
+    public function __construct(private NetworkAccessService $access)
+    {
     }
 
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->isMethod('OPTIONS') || $request->is('api/v1/device-status', 'api/v1/mail/webhooks/*', 'api/v1/bot/telegram/webhook', 'api/v1/bot/telegram/chat-webhook')) { // webhooks (Brevo): سيرفر مش متصفح، ومحمي بتوكن
+        if ($request->isMethod('OPTIONS') || $request->is('api/v1/device-status', 'api/v1/mail/webhooks/*', 'api/v1/bot/telegram/webhook', 'api/v1/bot/telegram/chat-webhook')) { // webhooks: سيرفر مش متصفح، ومحمي بتوكن
             return $next($request);
         }
 
-        $ip = (string) $request->ip();
+        $edge = $request->attributes->get('uip_edge_country');
+        $denial = $this->access->denial((string) $request->ip(), is_string($edge) ? $edge : null);
+        if ($denial === null) {
+            return $next($request);
+        }
+
         $ar = $request->header('X-Locale', 'en') === 'ar';
 
-        // قائمة الموثوقين (Security > Network control): بتتخطّى سياسة IP والحظر وحظر الدولة بالكامل.
-        if ($this->network->isTrusted($ip)) {
-            return $next($request);
-        }
-
-        if (!$this->ipPolicy->isAllowed($ip)) {
-            return $this->deny(
-                $ar ? 'الدخول للمنصة من عنوان الـ IP ده غير مسموح.' : 'Access to the platform from this IP address is not allowed.',
-                'ip_blocked',
-                ['ip_blocked' => true]
-            );
-        }
-
-        // blocked_ips (حظر يدوي من الأدمن + الحظر التلقائي من قواعد الكشف، بانتهاء) — قبل كده الجدول مكانش بيتطبّق.
-        try {
-            if ($this->blockedIps->isBlockedCached($ip)) {
-                return $this->deny(
-                    $ar ? 'تم حظر عنوان الـ IP ده مؤقتًا بسبب نشاط مشبوه.' : 'This IP address is blocked because of suspicious activity.',
-                    'ip_blocked',
-                    ['ip_blocked' => true]
-                );
-            }
-        } catch (\Throwable $e) {
-            // جدول مش موجود/DB واقعة: مبنوقفش الطلب.
-        }
-
-        $country = $this->countryPolicy->evaluate($ip);
-        if (!$country['allowed']) {
-            return $this->deny(
-                $ar ? 'الدخول للمنصة من بلدك غير مسموح حاليًا.' : 'Access to the platform from your country is not allowed.',
-                'country_blocked',
-                ['country_blocked' => true, 'country_code' => $country['country_code'], 'reason' => $country['reason']]
-            );
-        }
-
-        return $next($request);
-    }
-
-    private function deny(string $message, string $code, array $data): Response
-    {
         return response()->json([
             'success' => false,
-            'message' => $message,
-            'data'    => $data,
-            'errors'  => ['code' => $code],
+            'message' => $ar ? $denial['message_ar'] : $denial['message_en'],
+            'data'    => $denial['data'],
+            'errors'  => ['code' => $denial['code']],
             'meta'    => (object) [],
         ], 403)->header('Cache-Control', 'no-store');
     }

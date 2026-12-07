@@ -5,11 +5,18 @@ namespace App\Services;
 use App\Repositories\SecurityPolicyRepository;
 
 /**
- * منقولة من app/Services/CountryRestrictionPolicyService.php القديمة
- * بالكامل — بند 25 batch 3. بتستخدم GeoIpService (جديدة في نفس الـ
- * batch) لتحويل IP لكود دولة. evaluate() منقولة كاملة، بس نفس فجوة
- * enforcement الموثّقة في IpRestrictionPolicyService/MfaPolicyService —
- * مفيش نقطة في AuthService الحالي بتنادي عليها لسه.
+ * سياسة الدول (Security > Policies > Network access > Country restrictions) — بتتطبّق على كل ريكوست من
+ * UipNetworkRestrictionMiddleware (مسارات /api/*) و UipGlobalNetworkGuardMiddleware (باقي المسارات).
+ *
+ * مصدر الدولة (بالترتيب):
+ *   1) دولة Vercel edge الموقّعة (UipTrustedClientIpMiddleware => request attribute `uip_edge_country`): من غير أي API خارجي،
+ *      فمابتقعش ومابتتأخرش. بتتستخدم بس لو COUNTRY_TRUST_EDGE=true وجاية بتوقيع HMAC صحيح.
+ *   2) GeoIpService (مزوّدين خارجيين + كاش). ممكن يفشل (rate limit / timeout) => "دولة غير معروفة".
+ *
+ * دولة غير معروفة (الإصلاح الأمني):
+ *   - وضع "سماح فقط" (allowlist): ارفض دايمًا (security.country.allowlist_fail_closed = true افتراضيًا) حتى لو "فتح آمن" شغّال.
+ *     قبل كده "فتح آمن" كان بيخلّي أي حد برّه البلد المسموحة يعدّي لما الـ GeoIP يفشل — وده بالظبط ثغرة "أي IP برّه مصر بيدخل".
+ *   - وضع "حظر" (denylist): بيتبع زرار "فتح آمن" بالظبط (الافتراضي دلوقتي: مقفول = ارفض).
  */
 class CountryRestrictionPolicyService
 {
@@ -19,8 +26,11 @@ class CountryRestrictionPolicyService
         'mode'              => 'disabled',
         'allowed_countries' => [],
         'blocked_countries' => [],
-        'fail_open'         => true,
+        'fail_open'         => false,
     ];
+
+    /** أكواد مش دول حقيقية بترجّعها بعض الـ CDNs (غير معروف / Tor). */
+    private const NON_COUNTRY_CODES = ['XX', 'T1', 'ZZ', 'A1', 'A2', 'O1'];
 
     public function __construct(
         private SecurityPolicyRepository $policies,
@@ -41,9 +51,14 @@ class CountryRestrictionPolicyService
             }
         }
         $policy = array_merge(self::DEFAULTS, $stored);
-        $policy['allowed_countries'] = array_values(array_filter((array) $policy['allowed_countries']));
-        $policy['blocked_countries'] = array_values(array_filter((array) $policy['blocked_countries']));
+        if (!in_array($policy['mode'], ['disabled', 'allowlist', 'denylist'], true)) {
+            // قيمة مخزّنة تالفة: مانفتحش المنصة بالغلط ولا نقفلها على الكل — نرجع لـ disabled زي ما اتعرّف.
+            $policy['mode'] = 'disabled';
+        }
+        $policy['allowed_countries'] = self::upperList((array) $policy['allowed_countries']);
+        $policy['blocked_countries'] = self::upperList((array) $policy['blocked_countries']);
         $policy['fail_open'] = (bool) $policy['fail_open'];
+
         return $policy;
     }
 
@@ -57,8 +72,8 @@ class CountryRestrictionPolicyService
             throw new \InvalidArgumentException('Invalid country restriction mode.');
         }
 
-        $allowed = $this->parseCodes((string) ($input['allowed_countries'] ?? ''));
-        $blocked = $this->parseCodes((string) ($input['blocked_countries'] ?? ''));
+        $allowed = $this->parseCodes((string) $this->listInput($input['allowed_countries'] ?? ''));
+        $blocked = $this->parseCodes((string) $this->listInput($input['blocked_countries'] ?? ''));
 
         if ($mode === 'allowlist' && !$allowed) {
             throw new \InvalidArgumentException('Add at least one country code before enabling allowlist mode.');
@@ -67,17 +82,23 @@ class CountryRestrictionPolicyService
             throw new \InvalidArgumentException('Add at least one country code before enabling denylist mode.');
         }
 
+        $failOpen = !empty($input['fail_open']);
+        if ($mode === 'allowlist' && self::allowlistFailClosed()) {
+            // في "سماح فقط" الدولة المجهولة مرفوضة دايمًا — منخزّنش قيمة بتقول عكس اللي بيتنفّذ فعلًا.
+            $failOpen = false;
+        }
+
         $policy = [
             'mode'              => $mode,
             'allowed_countries' => $allowed,
             'blocked_countries' => $blocked,
-            'fail_open'         => !empty($input['fail_open']),
+            'fail_open'         => $failOpen,
         ];
 
         // حماية الأدمن من قفل نفسه: بلده الحالية لازم تفضل مسموحة بالسياسة الجديدة.
-        if ($ip && !$this->evaluateWith($policy, $ip)['allowed']) {
+        if ($ip && !$this->evaluateWith($policy, $ip, $this->requestEdgeCountry($ip))['allowed']) {
             throw new \InvalidArgumentException(
-                'This policy would block the country you are connecting from right now (or it cannot be determined while "fail open" is off) and you would lose access.'
+                'This policy would block the country you are connecting from right now (or it cannot be determined and unresolved countries are rejected) and you would lose access.'
             );
         }
 
@@ -92,37 +113,106 @@ class CountryRestrictionPolicyService
     }
 
     /**
-     * @return array{allowed:bool,reason:string,country_code:?string} reason
-     *         واحدة من 'disabled', 'resolved', 'unresolved_fail_open',
-     *         'unresolved_fail_closed'.
+     * @param string|null $edgeCountry دولة Vercel الموقّعة (لو متاحة). لو null بنقراها من الريكوست الحالي لو الـ IP هو نفسه.
+     * @return array{allowed:bool,reason:string,country_code:?string,source:?string} reason
+     *         واحدة من 'disabled', 'resolved', 'unresolved_fail_open', 'unresolved_fail_closed'.
      */
-    public function evaluate(string $ip): array
+    public function evaluate(string $ip, ?string $edgeCountry = null): array
     {
-        return $this->evaluateWith($this->getPolicy(), $ip);
+        return $this->evaluateWith($this->getPolicy(), $ip, $edgeCountry ?? $this->requestEdgeCountry($ip));
     }
 
-    private function evaluateWith(array $policy, string $ip): array
+    private function evaluateWith(array $policy, string $ip, ?string $edgeCountry = null): array
     {
         if ($policy['mode'] === 'disabled') {
-            return ['allowed' => true, 'reason' => 'disabled', 'country_code' => null];
+            return ['allowed' => true, 'reason' => 'disabled', 'country_code' => null, 'source' => null];
         }
 
-        $lookup = $this->geoIp->resolve($ip);
+        [$code, $source] = $this->resolveCountry($ip, $edgeCountry);
 
-        if ($lookup['status'] !== 'ok' || !$lookup['code']) {
+        if ($code === null) {
+            $failOpen = (bool) $policy['fail_open'];
+            if ($policy['mode'] === 'allowlist' && self::allowlistFailClosed()) {
+                $failOpen = false;
+            }
+
             return [
-                'allowed'      => $policy['fail_open'],
-                'reason'       => $policy['fail_open'] ? 'unresolved_fail_open' : 'unresolved_fail_closed',
+                'allowed'      => $failOpen,
+                'reason'       => $failOpen ? 'unresolved_fail_open' : 'unresolved_fail_closed',
                 'country_code' => null,
+                'source'       => null,
             ];
         }
 
-        $code = $lookup['code'];
         $allowed = $policy['mode'] === 'allowlist'
             ? in_array($code, $policy['allowed_countries'], true)
             : !in_array($code, $policy['blocked_countries'], true);
 
-        return ['allowed' => $allowed, 'reason' => 'resolved', 'country_code' => $code];
+        return ['allowed' => $allowed, 'reason' => 'resolved', 'country_code' => $code, 'source' => $source];
+    }
+
+    /** @return array{0:?string,1:?string} [كود الدولة, المصدر edge|geoip] */
+    private function resolveCountry(string $ip, ?string $edgeCountry): array
+    {
+        if ($edgeCountry !== null && (bool) config('security.country.trust_edge_country', true)) {
+            $edge = strtoupper(trim($edgeCountry));
+            if (preg_match('/^[A-Z]{2}$/', $edge) === 1 && !in_array($edge, self::NON_COUNTRY_CODES, true)) {
+                return [$edge, 'edge'];
+            }
+        }
+
+        if ($ip === '') {
+            return [null, null];
+        }
+
+        try {
+            $lookup = $this->geoIp->resolve($ip);
+        } catch (\Throwable $e) {
+            return [null, null];
+        }
+
+        $code = strtoupper(trim((string) ($lookup['code'] ?? '')));
+        if (($lookup['status'] ?? '') !== 'ok' || preg_match('/^[A-Z]{2}$/', $code) !== 1 || in_array($code, self::NON_COUNTRY_CODES, true)) {
+            return [null, null];
+        }
+
+        return [$code, 'geoip'];
+    }
+
+    /** الدولة الموقّعة من Vercel للريكوست الحالي، بس لو الـ IP المسؤول عنه هو نفس IP الريكوست. */
+    private function requestEdgeCountry(string $ip): ?string
+    {
+        try {
+            $request = request();
+            if ($request === null || (string) $request->ip() !== $ip) {
+                return null;
+            }
+            $c = $request->attributes->get('uip_edge_country');
+
+            return is_string($c) && $c !== '' ? $c : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    private static function allowlistFailClosed(): bool
+    {
+        return (bool) config('security.country.allowlist_fail_closed', true);
+    }
+
+    /** @param array<int,mixed> $list @return string[] */
+    private static function upperList(array $list): array
+    {
+        return array_values(array_unique(array_filter(array_map(
+            static fn ($c) => strtoupper(trim((string) $c)),
+            $list
+        ), static fn ($c) => $c !== '')));
+    }
+
+    /** الفرونت بيبعت نص بفواصل، بس قبول مصفوفة كمان. */
+    private function listInput(mixed $v): string
+    {
+        return is_array($v) ? implode(',', array_map('strval', $v)) : (string) $v;
     }
 
     /** @return string[] */

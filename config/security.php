@@ -91,15 +91,25 @@ return [
 
     'geoip' => [
         'enabled'      => (bool) env('GEOIP_ENABLED', true),
-        // بيتسأل أكتر من مزوّد بالتوازي ويتدمجوا في موقع واحد (مدينة + إحداثيات + ثقة). الأسماء: ip-api, ipwho, ipapi, geojs, freeipapi, ipinfo, maxmind.
-        'providers'    => array_values(array_filter(array_map('trim', explode(',', (string) env('GEOIP_PROVIDERS', 'ip-api,ipwho,ipapi,geojs'))))),
+        // بيتسأل أكتر من مزوّد بالتوازي ويتدمجوا في موقع واحد (مدينة + إحداثيات + ثقة). الأسماء: ip-api, ipwho, ipapi, ipapi-is (أعلام VPN/Proxy/Tor/Datacenter صريحة), geojs, freeipapi, ipinfo, maxmind.
+        'providers'    => array_values(array_filter(array_map('trim', explode(',', (string) env('GEOIP_PROVIDERS', 'ip-api,ipwho,ipapi,ipapi-is,geojs'))))),
         'ipapi_key'    => env('GEOIP_IPAPI_KEY', ''),      // اختياري: مفتاح ip-api Pro (HTTPS + حدود أعلى)
         'ipinfo_token' => env('GEOIP_IPINFO_TOKEN', ''),   // اختياري: توكن ipinfo.io (أدق + أعلام VPN/hosting)
         'mmdb_city'    => env('GEOIP_MMDB_CITY', ''),      // اختياري: مسار GeoLite2-City.mmdb (محتاج composer require geoip2/geoip2)
         // fallback قديم: رابط بيرجّع كود دولة نصي بس — بيتستخدم لو كل المزوّدين فشلوا.
         'provider_url' => env('GEOIP_PROVIDER_URL', 'https://ipapi.co/{ip}/country/'),
         'timeout'      => (int) env('GEOIP_TIMEOUT', 3),
-        'cache_days'   => (int) env('GEOIP_CACHE_DAYS', 30),
+        // 7 أيام (كانت 30): IP كان نضيف ممكن يبقى VPN/Proxy أو يتنقل لدولة تانية، فمانثقش في نتيجة قديمة شهر.
+        'cache_days'   => (int) env('GEOIP_CACHE_DAYS', 7),
+    ],
+
+    // سياسة الدول: مصدر الدولة وتصرّف النظام لما الدولة ماتحدّدتش.
+    'country' => [
+        // الدولة اللي Vercel شافها على الـ edge (موقّعة بـ HMAC من middleware.js، لازم UIP_PROXY_SECRET). مفيش اعتماد على API خارجي، فمبتفشلش.
+        'trust_edge_country'    => (bool) env('COUNTRY_TRUST_EDGE', true),
+        // وضع (سماح فقط) + دولة غير معروفة: true (الافتراضي) = ارفض دايمًا حتى لو زرار (فتح آمن) شغال، وكمان بيتخزّن fail_open=false.
+        // ده اللي بيقفل ثغرة "أي حد برّه البلد المسموحة يعدّي لو الـ GeoIP وقع". في وضع "حظر" بيتبع زرار (فتح آمن) بالظبط.
+        'allowlist_fail_closed' => (bool) env('COUNTRY_ALLOWLIST_FAIL_CLOSED', true),
     ],
 
     // منع الدخول عبر VPN / Proxy / Tor / IP سيرفر (UipAnonymizerBlockMiddleware + GET /api/v1/network-status).
@@ -109,8 +119,9 @@ return [
         'block_tor'      => (bool) env('ANONYMIZER_BLOCK_TOR', true),       // عناوين Tor exit nodes
         'block_proxy'    => (bool) env('ANONYMIZER_BLOCK_PROXY', true),     // علم proxy/VPN من مزوّدي GeoIP
         'block_hosting'  => (bool) env('ANONYMIZER_BLOCK_HOSTING', true),   // IP تابع لداتا سنتر/كلاود (أغلب سيرفرات الـ VPN)
-        'fail_open'      => (bool) env('ANONYMIZER_FAIL_OPEN', true),       // مزوّدين GeoIP واقعين: true = اسمح، false = احظر
-        'cache_minutes'  => (int) env('ANONYMIZER_CACHE_MINUTES', 360),     // مدة حفظ قرار كل IP
+        'fail_open'      => (bool) env('ANONYMIZER_FAIL_OPEN', false),      // صارم افتراضيًا: مزوّدين GeoIP واقعين أو IP مجهول تمامًا = احظر. true = اسمح (أقل أمانًا)
+        'cache_minutes'  => (int) env('ANONYMIZER_CACHE_MINUTES', 360),     // مدة حفظ قرار "محظور" لكل IP
+        'allowed_cache_minutes' => (int) env('ANONYMIZER_ALLOWED_CACHE_MINUTES', 60), // مدة حفظ قرار "مسموح" (أقصر، عشان IP نضيف ممكن يتحط عليه VPN)
         'tor_refresh_hours' => (int) env('ANONYMIZER_TOR_REFRESH_HOURS', 6),
         // IP / CIDR مستثناة دايمًا (مفصولة بفاصلة). كمان قائمة الموثوقين بتاعة Security > Network control بتتحترم.
         'allow_ips'      => array_values(array_filter(array_map('trim', explode(',', (string) env('ANONYMIZER_ALLOW_IPS', ''))))),

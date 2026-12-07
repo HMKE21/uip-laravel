@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\Log;
  *      وده شكل معظم سيرفرات الـ VPN التجارية). النتيجة مخزّنة أصلًا في ip_geo_cache فمفيش lookup مكرر لنفس الـ IP.
  *
  * النتيجة ليها كاش قصير (anonymizer.cache_minutes) عشان كل ريكوست مايعملش lookup، و Cache::lock بيمنع تزاحم الـ lookups
- * لنفس الـ IP لما الصفحة تطلق كذا ريكوست مع بعض. لو كل المزوّدين وقعوا => fail-open (افتراضيًا) مش بنقفل المنصة على الكل.
+ * لنفس الـ IP لما الصفحة تطلق كذا ريكوست مع بعض. لو كل المزوّدين وقعوا => الافتراضي دلوقتي fail-closed (ANONYMIZER_FAIL_OPEN=false): ماقدرناش نتأكد = بنحظر، مش بنسمح.
+ * ممكن ترجّعه fail-open بـ ANONYMIZER_FAIL_OPEN=true لو عايز المنصة تفضل شغّالة وقت وقوع كل مزوّدين الـ GeoIP.
  *
  * مفيش طريقة بتكشف 100% من الـ VPN (سيرفرات VPN خاصة على IP سكني مثلًا مش بتتكشف). ده كشف "بأفضل جهد".
  * قابل للتعطيل بالكامل: ANONYMIZER_BLOCK_ENABLED=false.
@@ -140,7 +141,10 @@ class AnonymizerDetectionService
             $reasons[] = self::REASON_TOR;
         }
 
-        $geoOk = $geo !== null && in_array($geo['status'] ?? '', ['ok', 'unknown', 'local'], true);
+        // 'unknown' = المزوّدين ردّوا بس مفيش أي بيانات عن العنوان (غالبًا نطاق VPN/استضافة جديد). في الوضع الصارم (fail_open=false)
+        // ده مش "نضيف" — بنعتبره غير متحقَّق منه ونحظره، بدل ما يعدّي.
+        $geoStatuses = $failOpen ? ['ok', 'unknown', 'local'] : ['ok', 'local'];
+        $geoOk = $geo !== null && in_array($geo['status'] ?? '', $geoStatuses, true);
         if ($geoOk) {
             if (!empty($geo['proxy']) && $blockProxy) {
                 $reasons[] = self::REASON_VPN;
@@ -220,16 +224,18 @@ class AnonymizerDetectionService
             'block_tor'     => config('security.anonymizer.block_tor', true),
             'block_proxy'   => config('security.anonymizer.block_proxy', true),
             'block_hosting' => config('security.anonymizer.block_hosting', true),
-            'fail_open'     => config('security.anonymizer.fail_open', true),
+            'fail_open'     => config('security.anonymizer.fail_open', false),
             'asn_layer'     => config('security.anonymizer.asn_layer', true),
             'extra_asns'    => config('security.anonymizer.extra_asns', []),
             'allow_asns'    => config('security.anonymizer.allow_asns', []),
         ]);
 
         // نتيجة مش متأكدة (المزوّدين واقعين) متتخزّنش كتير — نعيد المحاولة بعد دقيقة.
-        $ttl = $verdict['checked']
-            ? max(1, (int) config('security.anonymizer.cache_minutes', 360)) * 60
-            : 60;
+        // المحظور بيتكاشّى cache_minutes (360 افتراضيًا). "المسموح" بيتكاشّى أقل (allowed_cache_minutes، 60 افتراضيًا): IP كان نضيف
+        // ممكن يتحط عليه VPN/Proxy بعد كده، فنعيد الفحص بدري بدل ما نثق في قرار قديم 6 ساعات.
+        $blockedTtl = max(1, (int) config('security.anonymizer.cache_minutes', 360)) * 60;
+        $allowedTtl = max(1, (int) config('security.anonymizer.allowed_cache_minutes', 60)) * 60;
+        $ttl = !$verdict['checked'] ? 60 : ($verdict['blocked'] ? $blockedTtl : min($blockedTtl, $allowedTtl));
         $this->safePut($key, $verdict, $ttl);
 
         return $verdict;

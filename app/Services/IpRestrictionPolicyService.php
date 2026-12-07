@@ -5,12 +5,12 @@ namespace App\Services;
 use App\Repositories\SecurityPolicyRepository;
 
 /**
- * منقولة من app/Services/IpRestrictionPolicyService.php القديمة بالكامل
- * — بند 25 batch 3. سياسة allow/deny-list بدعم CIDR (IPv4 بس — IPv6
- * بتتطابق كعنوان كامل من غير bitmask، موثّق زي القديمة بالظبط). isAllowed()
- * منقولة كاملة (منطق ذاتي الاكتفاء، بلا اعتماديات) — بس مفيش نقطة في
- * AuthService الحالي بتنادي عليها لسه (نفس فجوة enforcement الموثّقة في
- * SessionPolicyService/MfaPolicyService)، جاهزة لما توصيل اللوجين يتعمل.
+ * سياسة IP (Security > Policies > Network access > IP restrictions): disabled | allowlist | denylist، عناوين مفردة أو CIDR
+ * (IPv4 و IPv6 بمطابقة بايت ببايت عبر NetworkControlService، و ::ffff:1.2.3.4 بيتحوّل لـ IPv4).
+ *
+ * بتتطبّق على كل ريكوست من NetworkAccessService (اللي بينادي عليه UipNetworkRestrictionMiddleware لمسارات /api/* و
+ * UipGlobalNetworkGuardMiddleware لباقي المسارات) — مش بس اللوجين. IP فاضي أو مش مفهوم تحت سياسة شغّالة = مرفوض.
+ * قائمة الموثوقين (Security > Network control) بتتخطّى السياسة دي بالكامل (قرار صريح من الأدمن).
  */
 class IpRestrictionPolicyService
 {
@@ -68,7 +68,7 @@ class IpRestrictionPolicyService
         $policy = ['mode' => $mode, 'allowlist' => $allowlist, 'denylist' => $denylist];
 
         // حماية الأدمن من قفل نفسه: عنوانه الحالي لازم يفضل مسموح بالسياسة الجديدة.
-        if ($ip && !$this->allowsWith($policy, $ip)) {
+        if ($ip && !$this->allowsWith($policy, self::normalizeIp($ip) ?? $ip)) {
             throw new \InvalidArgumentException(
                 "This policy would block your current IP address ({$ip}) and you would lose access. Add your address to the allowlist (or remove it from the denylist) first."
             );
@@ -84,14 +84,40 @@ class IpRestrictionPolicyService
         return $policy;
     }
 
-    /** True = هذا العنوان مسموح له يكمل اللوجين، حسب السياسة الحالية. */
+    /**
+     * True = هذا العنوان مسموح له يكمل، حسب السياسة الحالية.
+     * عنوان فاضي أو مش مفهوم تحت سياسة شغّالة = مرفوض (قبل كده كان بيعدّي، وده ثغرة تخطّي).
+     */
     public function isAllowed(string $ip): bool
     {
-        if ($ip === '') {
+        $policy = $this->getPolicy();
+        if ($policy['mode'] === 'disabled') {
             return true;
         }
+        $norm = self::normalizeIp($ip);
+        if ($norm === null) {
+            return false;
+        }
 
-        return $this->allowsWith($this->getPolicy(), $ip);
+        return $this->allowsWith($policy, $norm);
+    }
+
+    /** IP موحّد الشكل: IPv6 مختصر وصغير، و ::ffff:1.2.3.4 بيتحوّل لـ IPv4. null لو مش IP. */
+    public static function normalizeIp(string $ip): ?string
+    {
+        $ip = trim($ip);
+        if ($ip === '') {
+            return null;
+        }
+        $bin = @inet_pton($ip);
+        if ($bin === false) {
+            return null;
+        }
+        if (strlen($bin) === 16 && strncmp($bin, str_repeat("\0", 10) . "\xff\xff", 12) === 0) {
+            $bin = substr($bin, 12);
+        }
+
+        return (string) inet_ntop($bin);
     }
 
     private function allowsWith(array $policy, string $ip): bool
@@ -117,36 +143,19 @@ class IpRestrictionPolicyService
         return false;
     }
 
+    /** IPv4 و IPv6، عنوان مفرد أو CIDR (نفس مطابقة قائمة الموثوقين: بايت ببايت، من غير مقارنة نصوص). */
     private function matches(string $ip, string $entry): bool
     {
         $entry = trim($entry);
-        if ($entry === '') {
+        if ($entry === '' || $ip === '') {
+            return false;
+        }
+        $entry = NetworkControlService::normalizeEntry($entry);
+        if (!NetworkControlService::validEntry($entry)) {
             return false;
         }
 
-        if (!str_contains($entry, '/')) {
-            return $entry === $ip;
-        }
-
-        [$subnet, $maskBits] = explode('/', $entry, 2);
-        if (!filter_var($subnet, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
-            || !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-            return false;
-        }
-
-        $maskBits = (int) $maskBits;
-        if ($maskBits < 0 || $maskBits > 32) {
-            return false;
-        }
-
-        $ipLong = ip2long($ip);
-        $subnetLong = ip2long($subnet);
-        if ($ipLong === false || $subnetLong === false) {
-            return false;
-        }
-
-        $mask = $maskBits === 0 ? 0 : (-1 << (32 - $maskBits));
-        return ($ipLong & $mask) === ($subnetLong & $mask);
+        return NetworkControlService::matches($ip, $entry);
     }
 
     /** @return string[] */
@@ -156,12 +165,11 @@ class IpRestrictionPolicyService
         $entries = array_values(array_unique(array_filter($entries, static fn ($e) => $e !== '')));
 
         foreach ($entries as $entry) {
-            $addr = str_contains($entry, '/') ? explode('/', $entry, 2)[0] : $entry;
-            if (!filter_var($addr, FILTER_VALIDATE_IP)) {
+            if (!NetworkControlService::validEntry($entry)) {
                 throw new \InvalidArgumentException("\"{$entry}\" is not a valid IP address or CIDR range.");
             }
         }
 
-        return $entries;
+        return array_values(array_unique(array_map([NetworkControlService::class, 'normalizeEntry'], $entries)));
     }
 }

@@ -2,8 +2,8 @@
 
 namespace App\Http\Middleware;
 
-use App\Repositories\BlockedIpRepository;
 use App\Services\AnonymizerDetectionService;
+use App\Services\NetworkAccessService;
 use App\Services\NetworkControlService;
 use App\Support\SecurityLog;
 use Closure;
@@ -20,7 +20,8 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * دلوقتي كل ريكوست مش بادئ بـ api/ بيتفحص هنا بنفس القواعد:
  *   1) قائمة الموثوقين (Security > Network control) = تعدّي.
- *   2) blocked_ips (الحظر اليدوي/التلقائي) => 403 ip_blocked.
+ *   2) سياسة IP (allowlist/denylist) + blocked_ips + سياسة الدول (نفس NetworkAccessService بتاع /api/*) => 403 ip_blocked / country_blocked.
+ *      (قبل كده المسارات دي ماكانتش بتتفحص بسياسة IP/الدول خالص، فكان ممكن حد يدخل عليها من أي بلد/IP.)
  *   3) VPN / Proxy / Tor / داتا سنتر (نفس AnonymizerDetectionService + طبقة ASN) => 403 anonymizer_blocked.
  *
  * مسارات /api/* بتفضل متغطّية بالـ middleware بتاعتها في مجموعة api (بتحتاج UipTrustedClientIpMiddleware الأول عشان الـ IP
@@ -35,7 +36,7 @@ class UipGlobalNetworkGuardMiddleware
 {
     public function __construct(
         private AnonymizerDetectionService $detector,
-        private BlockedIpRepository $blockedIps,
+        private NetworkAccessService $access,
         private NetworkControlService $network
     ) {
     }
@@ -62,14 +63,16 @@ class UipGlobalNetworkGuardMiddleware
             // نكمّل بالفحص
         }
 
+        // سياسة IP + blocked_ips + سياسة الدول (مفيش دولة موقّعة هنا: المسارات دي مابتعدّيش على Vercel، فالـ GeoIP هو المصدر).
         try {
-            if ($this->blockedIps->isBlockedCached($ip)) {
-                $this->logOnce('blocked', $ip, ['ip_blocked'], $request);
-
-                return $this->deny('ip_blocked', ['ip_blocked' => true], 'This IP address is blocked because of suspicious activity.');
-            }
+            $denial = $this->access->denial($ip, null);
         } catch (\Throwable $e) {
-            // جدول مش موجود/DB واقعة: مبنوقفش الطلب
+            $denial = null; // مشكلة غير متوقعة في الفحص: مانوقفش الصفحات العامة؛ مسارات /api/* بتتفحص في مجموعتها.
+        }
+        if ($denial !== null) {
+            $this->logOnce($denial['code'], $ip, [$denial['code']], $request);
+
+            return $this->deny($denial['code'], $denial['data'], $denial['message_en']);
         }
 
         if ($this->detector->enabled()) {

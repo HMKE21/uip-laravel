@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Log;
  *      (datacenter / proxy / mobile / broadband) من أعلام المزوّدين + اسم المزوّد (ISP).
  *   5. درجة ثقة 0–100 حسب اتفاق المزوّدين ووجود المدينة.
  *
- * المزوّدات (config('security.geoip.providers')): ip-api, ipwho, ipapi, geojs, freeipapi, ipinfo (بتوكن)، و
+ * المزوّدات (config('security.geoip.providers')): ip-api, ipwho, ipapi, ipapi-is (أعلام VPN/Proxy/Tor/Datacenter), geojs, freeipapi, ipinfo (بتوكن)، و
  * maxmind (قاعدة GeoLite2-City محلية لو مكتبة geoip2/geoip2 ومسار .mmdb موجودين — أدق وأسرع وبدون إنترنت).
  * الاعتماد على IP مهما كان بيدّي مدينة تقريبية بس، مش عنوان شارع — وأي IP ورا VPN/Proxy/شبكة موبايل
  * بيرجّع مكان الـ exit node مش مكان الشخص (is_proxy / connection بيوضّحوا ده).
@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Log;
 class GeoIpService
 {
     /** @var array<string,int> وزن كل مزوّد في التصويت. */
-    private const WEIGHTS = ['maxmind' => 4, 'ipinfo' => 3, 'ip-api' => 2, 'ipwho' => 2, 'ipapi' => 2, 'geojs' => 1, 'freeipapi' => 1];
+    private const WEIGHTS = ['maxmind' => 4, 'ipinfo' => 3, 'ip-api' => 2, 'ipwho' => 2, 'ipapi' => 2, 'ipapi-is' => 2, 'geojs' => 1, 'freeipapi' => 1];
 
     /** أقصى مسافة (كم) بين مزوّدين يُعتبروا متفقين على نفس المكان. */
     private const AGREE_KM = 75;
@@ -332,7 +332,7 @@ class GeoIpService
         }
         $list = array_values(array_filter(array_map('trim', (array) $list)));
 
-        return $list ?: ['ip-api', 'ipwho', 'ipapi', 'geojs'];
+        return $list ?: ['ip-api', 'ipwho', 'ipapi', 'geojs', 'ipapi-is'];
     }
 
     private function providerUrl(string $name, string $ip): ?string
@@ -350,6 +350,9 @@ class GeoIpService
                 return "https://ipapi.co/{$e}/json/";
             case 'geojs':
                 return "https://get.geojs.io/v1/ip/geo/{$e}.json";
+            case 'ipapi-is':
+                // ipapi.is: مجاني، وبيرجّع أعلام صريحة is_vpn / is_proxy / is_tor / is_datacenter (بيسند علم ip-api الوحيد في كشف VPN).
+                return "https://api.ipapi.is/?q={$e}";
             case 'freeipapi':
                 return "https://freeipapi.com/api/json/{$e}";
             case 'ipinfo':
@@ -405,6 +408,22 @@ class GeoIpService
                     'city' => $j['city'] ?? null, 'lat' => $num($j['latitude'] ?? null), 'lng' => $num($j['longitude'] ?? null),
                     'timezone' => $j['timezone'] ?? null, 'isp' => $j['organization_name'] ?? ($j['organization'] ?? null),
                     'asn' => isset($j['asn']) ? 'AS' . ltrim((string) $j['asn'], 'ASas') : null,
+                ];
+            case 'ipapi-is':
+                if (!empty($j['error']) || !isset($j['ip']) || !empty($j['is_bogon'])) {
+                    return null;
+                }
+                $loc = (array) ($j['location'] ?? []);
+                $co = (array) ($j['company'] ?? []);
+                $as = (array) ($j['asn'] ?? []);
+                return [
+                    'code' => $loc['country_code'] ?? null, 'country' => $loc['country'] ?? null, 'region' => $loc['state'] ?? null,
+                    'city' => $loc['city'] ?? null, 'postal' => $loc['zip'] ?? null, 'lat' => $num($loc['latitude'] ?? null), 'lng' => $num($loc['longitude'] ?? null),
+                    'timezone' => $loc['timezone'] ?? null, 'isp' => $co['name'] ?? ($as['org'] ?? null), 'org' => $as['org'] ?? ($co['name'] ?? null),
+                    'asn' => isset($as['asn']) ? 'AS' . $as['asn'] : null,
+                    'mobile' => (bool) ($j['is_mobile'] ?? false),
+                    'proxy' => (bool) ($j['is_vpn'] ?? false) || (bool) ($j['is_proxy'] ?? false) || (bool) ($j['is_tor'] ?? false),
+                    'hosting' => (bool) ($j['is_datacenter'] ?? false),
                 ];
             case 'freeipapi':
                 return [
