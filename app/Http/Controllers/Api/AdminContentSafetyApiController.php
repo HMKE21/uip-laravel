@@ -36,6 +36,28 @@ class AdminContentSafetyApiController extends Controller
         return $request->attributes->get('uip_role') === 'admin' ? null : $this->apiError('Only admin accounts can view content safety.', null, 403);
     }
 
+    /**
+     * GET /api/v1/admin/content-safety/lexicon/health[?fresh=1]
+     * فحص حيّ لربط Lexicon Hub (الـ URL + التوقيع + النسخة المحمّلة). متخزّن 60 ثانية؛ fresh=1 بيتخطى الكاش (زرار "افحص الآن").
+     */
+    public function lexiconHealth(Request $request)
+    {
+        if ($deny = $this->requireAdmin($request)) {
+            return $deny;
+        }
+        $key = 'csafe:lexicon:health:' . \App\Services\Tenancy\TenantContext::ns();
+        if ($request->boolean('fresh')) {
+            \Illuminate\Support\Facades\Cache::forget($key);
+        }
+        try {
+            $health = \Illuminate\Support\Facades\Cache::remember($key, 60, fn () => (new \App\Services\LexiconSyncService())->health());
+        } catch (\Throwable $e) {
+            $health = (new \App\Services\LexiconSyncService())->health();
+        }
+
+        return $this->apiSuccess($health, 'Lexicon hub health retrieved.');
+    }
+
     public function index(Request $request)
     {
         if ($deny = $this->requireAdmin($request)) {

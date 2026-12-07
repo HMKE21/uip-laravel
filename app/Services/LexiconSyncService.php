@@ -233,6 +233,122 @@ class LexiconSyncService
         }
     }
 
+    // ───────────── live health (Admin → Content Safety) ─────────────
+
+    /**
+     * فحص حيّ خفيف للـ Hub: بيجيب manifest.json بس (من غير تنزيل الـ 257 ملف) ويتأكد إن الرابط شغّال والتوقيع مطابق للمفتاح.
+     * timeout قصير وبدون retry عشان الصفحة متتعلقش لو الـ Hub واقع.
+     *
+     * @return array<int,array{host:string,role:string,reachable:bool,signature:?string,version:?string,files:?int,ms:?int,error:?string}>
+     */
+    public function probe(): array
+    {
+        $urls = array_values(array_filter((array) ($this->cfg['urls'] ?? []), fn ($u) => is_string($u) && trim($u) !== ''));
+        $key = (string) ($this->cfg['key'] ?? '');
+        $rows = [];
+        foreach ($urls as $i => $url) {
+            $url = rtrim(trim($url), '/');
+            $t0 = microtime(true);
+            $row = ['host' => $this->hostOf($url), 'role' => $i === 0 ? 'primary' : 'backup', 'reachable' => false,
+                'signature' => null, 'version' => null, 'files' => null, 'ms' => null, 'error' => null];
+            try {
+                if (!preg_match('#^https://#i', $url) && !(bool) ($this->cfg['allow_http'] ?? false)) {
+                    throw new \RuntimeException('source must be https');
+                }
+                $body = $this->getQuick($url . '/v1/manifest.json', 1_000_000);
+                $row['reachable'] = true;
+                $m = json_decode($body, true);
+                if (!is_array($m) || (int) ($m['schema'] ?? 0) !== 1 || !is_array($m['files'] ?? null) || !$m['files']) {
+                    throw new \RuntimeException('manifest is not valid (schema 1 expected)');
+                }
+                $row['version'] = (string) ($m['version'] ?? '');
+                $row['files'] = count($m['files']);
+                $sig = strtolower((string) ($m['sig'] ?? ''));
+                if ($sig === '') {
+                    $row['signature'] = 'missing';
+                    $row['error'] = 'manifest is not signed (set LEXICON_SIGN_KEY on the Hub and redeploy)';
+                } elseif ($key === '') {
+                    $row['signature'] = 'unchecked';
+                    $row['error'] = 'CONTENT_SAFETY_REMOTE_KEY is empty';
+                } else {
+                    $files = $m['files'];
+                    ksort($files, SORT_STRING);
+                    $canon = $row['version'] . "\n" . implode("\n", array_map(fn ($k, $v) => $k . ':' . $v, array_keys($files), $files));
+                    $ok = hash_equals(hash_hmac('sha256', $canon, $key), $sig);
+                    $row['signature'] = $ok ? 'ok' : 'mismatch';
+                    if (!$ok) {
+                        $row['error'] = 'signature does not match CONTENT_SAFETY_REMOTE_KEY (not the same LEXICON_SIGN_KEY as the Hub)';
+                    }
+                }
+            } catch (\Throwable $e) {
+                $row['error'] = mb_substr($e->getMessage(), 0, 200);
+            }
+            $row['ms'] = (int) round((microtime(true) - $t0) * 1000);
+            $rows[] = $row;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * حالة الربط الكاملة: الإعداد (.env) + فحص حيّ للـ Hub + النسخة المحمّلة محليًا.
+     * state: not_configured | no_key | connected | update_available | not_synced | stale | signature_failed | offline_cached | offline
+     *
+     * @return array<string,mixed>
+     */
+    public function health(): array
+    {
+        $urls = array_values(array_filter((array) ($this->cfg['urls'] ?? []), fn ($u) => is_string($u) && trim($u) !== ''));
+        $key = (string) ($this->cfg['key'] ?? '');
+        $inst = LexiconStore::status();
+        $out = ['state' => 'not_configured', 'configured' => (bool) $urls, 'key_set' => $key !== '', 'sources' => [], 'installed' => $inst,
+            'update_available' => false, 'checked_at' => gmdate('c')];
+        if (!$urls) {
+            return $out;
+        }
+        if ($key === '') {
+            $out['state'] = 'no_key';
+
+            return $out;
+        }
+
+        $out['sources'] = $this->probe();
+        $good = array_values(array_filter($out['sources'], fn ($r) => $r['reachable'] && $r['signature'] === 'ok'));
+        $reachable = array_filter($out['sources'], fn ($r) => $r['reachable']);
+        $loaded = (bool) ($inst['loaded'] ?? false);
+
+        if ($good) {
+            $live = (string) $good[0]['version'];
+            $out['update_available'] = $loaded && $live !== '' && strnatcmp($live, (string) $inst['version']) > 0;
+            $out['state'] = !$loaded ? 'not_synced' : (!empty($inst['stale']) ? 'stale' : ($out['update_available'] ? 'update_available' : 'connected'));
+        } elseif ($reachable) {
+            $out['state'] = 'signature_failed';
+        } else {
+            $out['state'] = $loaded ? 'offline_cached' : 'offline';
+        }
+
+        return $out;
+    }
+
+    /** نفس get() بس بـ timeout قصير ومن غير retry (للفحص الحيّ). */
+    private function getQuick(string $url, int $maxBytes): string
+    {
+        if ($this->fetcher) {
+            $b = ($this->fetcher)($url);
+        } else {
+            $r = Http::timeout(min(8, $this->timeout()))->withHeaders(['User-Agent' => 'uipe-lexicon-probe'])->get($url);
+            if (!$r->successful()) {
+                throw new \RuntimeException('HTTP ' . $r->status() . ' for ' . $this->shortUrl($url));
+            }
+            $b = $r->body();
+        }
+        if (strlen($b) > $maxBytes) {
+            throw new \RuntimeException('response too large for ' . $this->shortUrl($url));
+        }
+
+        return $b;
+    }
+
     // ───────────── http ─────────────
 
     private function timeout(): int
