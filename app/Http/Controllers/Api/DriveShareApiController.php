@@ -205,8 +205,9 @@ class DriveShareApiController extends Controller
             'ip'      => $r->ip(),
             'ua'      => (string) $r->userAgent(),
             'user_id' => $uid ? (int) $uid : null,
-            'session' => (string) $r->header('X-Share-Session', ''),
-            'client'  => (string) $r->header('X-Share-Client', ''),
+            // a <video>/<audio> element cannot send headers: the media URL carries the same values as ?xs= / ?xc= (header wins)
+            'session' => (string) ($r->header('X-Share-Session') ?: $r->query('xs', '')),
+            'client'  => (string) ($r->header('X-Share-Client') ?: $r->query('xc', '')),
             'confirm' => $r->header('X-Share-Confirm') === '1',
         ];
     }
@@ -266,12 +267,66 @@ class DriveShareApiController extends Controller
             'Content-Security-Policy' => "sandbox; default-src 'none'; img-src data:; media-src 'self'; style-src 'unsafe-inline'",
             'Cache-Control'           => 'private, no-store',
         ];
-        return response()->stream(function () use ($stream) {
-            fpassthru($stream);
+        $size = (int) $node->size_bytes;
+        $headers['Accept-Ranges'] = 'bytes';
+        // HTTP Range: lets <video> / <audio> start playing at once and seek without downloading the whole file first
+        $start = 0;
+        $end = $size - 1;
+        $status = 200;
+        $range = (string) $request->header('Range', '');
+        if (!$download && $size > 0 && preg_match('/^bytes=(\d*)-(\d*)$/', trim($range), $m) && ($m[1] !== '' || $m[2] !== '')) {
+            if ($m[1] === '') {                       // suffix: the last N bytes
+                $start = max(0, $size - (int) $m[2]);
+            } else {
+                $start = (int) $m[1];
+                $end = $m[2] !== '' ? min((int) $m[2], $size - 1) : $size - 1;
+            }
+            if ($start > $end || $start >= $size) {
+                if (is_resource($stream)) {
+                    fclose($stream);
+                }
+                return response('', 416, ['Content-Range' => 'bytes */' . $size]);
+            }
+            $status = 206;
+            $headers['Content-Range'] = "bytes {$start}-{$end}/{$size}";
+            $headers['Content-Length'] = (string) ($end - $start + 1);
+        }
+        return response()->stream(function () use ($stream, $start, $end, $status) {
+            if ($status === 206) {
+                $seekable = (bool) (stream_get_meta_data($stream)['seekable'] ?? false);
+                if ($start > 0) {
+                    if ($seekable) {
+                        fseek($stream, $start);
+                    } else {
+                        $skip = $start;                // non-seekable disk: read and drop up to the start
+                        while ($skip > 0 && !feof($stream)) {
+                            $chunk = fread($stream, min(1048576, $skip));
+                            if ($chunk === false || $chunk === '') {
+                                break;
+                            }
+                            $skip -= strlen($chunk);
+                        }
+                    }
+                }
+                $left = $end - $start + 1;
+                while ($left > 0 && !feof($stream) && !connection_aborted()) {
+                    $chunk = fread($stream, min(262144, $left));
+                    if ($chunk === false || $chunk === '') {
+                        break;
+                    }
+                    echo $chunk;
+                    $left -= strlen($chunk);
+                    if (function_exists('flush')) {
+                        flush();
+                    }
+                }
+            } else {
+                fpassthru($stream);
+            }
             if (is_resource($stream)) {
                 fclose($stream);
             }
-        }, 200, $headers);
+        }, $status, $headers);
     }
 
     public function zip(Request $request, string $token)
