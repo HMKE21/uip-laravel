@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\DriveShareService;
 use App\Support\DriveException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 
 /**
  * مشاركة ملفات "جهازي" برابط. راجع DriveShareService.
@@ -198,16 +199,16 @@ class DriveShareApiController extends Controller
     // -- public -----------------------------------------------------------------------------------------
 
     /** سياق الزائر: IP / User-Agent / حساب UIP (لو مسجّل دخول وuip.auth.optional اشتغلت) / session token البوابة. */
-    private function ctx(Request $r): array
+    private function ctx(Request $r, ?array $tk = null): array
     {
         $uid = $r->attributes->get('uip_user_id');
         return [
             'ip'      => $r->ip(),
             'ua'      => (string) $r->userAgent(),
             'user_id' => $uid ? (int) $uid : null,
-            // a <video>/<audio> element cannot send headers: the media URL carries the same values as ?xs= / ?xc= (header wins)
-            'session' => (string) ($r->header('X-Share-Session') ?: $r->query('xs', '')),
-            'client'  => (string) ($r->header('X-Share-Client') ?: $r->query('xc', '')),
+            // a media ticket (see ticket()) carries the visitor's session inside an encrypted blob — never in clear text in a URL
+            'session' => $tk ? (string) $tk['s'] : (string) $r->header('X-Share-Session', ''),
+            'client'  => $tk ? (string) $tk['c'] : (string) $r->header('X-Share-Client', ''),
             'confirm' => $r->header('X-Share-Confirm') === '1',
         ];
     }
@@ -248,11 +249,67 @@ class DriveShareApiController extends Controller
         }
     }
 
+    /** Coarse network + browser fingerprint a media ticket is bound to (IPv4 /24, IPv6 /48; a roaming phone stays valid, a stolen link on another network does not). */
+    private function bind(Request $r): string
+    {
+        $ip = (string) $r->ip();
+        $net = str_contains($ip, ':')
+            ? implode(':', array_slice(explode(':', $ip), 0, 3))
+            : implode('.', array_slice(explode('.', $ip), 0, 3));
+        return hash_hmac('sha256', $net . '|' . (string) $r->userAgent(), (string) config('app.key'));
+    }
+
+    /**
+     * POST /ticket {node} — trades the gate session (sent in headers, as everywhere else) for an opaque media ticket that a
+     * <video> / <audio> element can use in its URL (those cannot send headers). The ticket is AES-256 encrypted + authenticated
+     * (Laravel Crypt), bound to this link + file + network + browser, expires in 60 minutes and only works for inline playback
+     * (never for download). Every request that uses it still goes through the full gate / revocation / claim checks.
+     */
+    public function ticket(Request $request, string $token)
+    {
+        $node = $request->input('node');
+        $node = ($node === null || $node === '' || !ctype_digit((string) $node) || (int) $node === 0) ? null : (int) $node;
+        $ctx = $this->ctx($request);
+        $blob = Crypt::encryptString(json_encode([
+            't' => $token, 'n' => $node, 's' => $ctx['session'], 'c' => $ctx['client'],
+            'e' => time() + 3600, 'b' => $this->bind($request), 'k' => 'share-media-v1',
+        ]));
+        return $this->apiSuccess(['ticket' => $blob, 'expires_in' => 3600], 'OK')->header('Cache-Control', 'no-store')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    /** Decrypts and checks a media ticket for this link / network / browser; null = refuse. */
+    private function readTicket(Request $r, string $token, string $raw): ?array
+    {
+        try {
+            $d = json_decode(Crypt::decryptString($raw), true);
+        } catch (\Throwable) {
+            return null;
+        }
+        if (!is_array($d) || ($d['k'] ?? '') !== 'share-media-v1' || !hash_equals((string) ($d['t'] ?? ''), $token)) {
+            return null;
+        }
+        if ((int) ($d['e'] ?? 0) < time() || !hash_equals((string) ($d['b'] ?? ''), $this->bind($r))) {
+            return null;
+        }
+        $d['n'] = isset($d['n']) ? (int) $d['n'] : null;
+        return $d;
+    }
+
     public function file(Request $request, string $token)
     {
         $download = $request->boolean('download');
+        $tk = null;
+        $nodeId = $this->nodeParam($request);
+        $raw = (string) $request->query('t', '');
+        if ($raw !== '') {
+            $tk = $this->readTicket($request, $token, $raw);
+            if (!$tk || $download) {
+                return $this->apiError('This media link has expired.', [], 403)->header('Cache-Control', 'no-store');
+            }
+            $nodeId = $tk['n'] ?: null; // the file is the one the ticket was issued for, whatever ?node= says
+        }
         try {
-            [$node, $stream] = $this->shares->openFile($token, $this->nodeParam($request), $download, $this->ctx($request));
+            [$node, $stream] = $this->shares->openFile($token, $nodeId, $download, $this->ctx($request, $tk));
         } catch (DriveException $e) {
             return $this->publicError($e);
         }
@@ -266,6 +323,7 @@ class DriveShareApiController extends Controller
             'X-Content-Type-Options'  => 'nosniff',
             'Content-Security-Policy' => "sandbox; default-src 'none'; img-src data:; media-src 'self'; style-src 'unsafe-inline'",
             'Cache-Control'           => 'private, no-store',
+            'Referrer-Policy'         => 'no-referrer',
         ];
         $size = (int) $node->size_bytes;
         $headers['Accept-Ranges'] = 'bytes';

@@ -2886,6 +2886,7 @@ Route::prefix('v1')->group(function () {
             // البوابة (باسورد / بيانات الزائر). uip.auth.optional عشان نعرف لو الزائر مسجّل دخول في UIP (بيتسجّل مع بياناته).
             Route::post('/enter', [DriveShareApiController::class, 'enter'])->middleware(['uip.auth.optional', 'throttle:20,1']);
             Route::get('/', [DriveShareApiController::class, 'show']);
+            Route::post('/ticket', [DriveShareApiController::class, 'ticket'])->middleware('throttle:60,1');
             Route::get('/file', [DriveShareApiController::class, 'file']);
             Route::get('/zip', [DriveShareApiController::class, 'zip'])->middleware('throttle:20,1');
         });
