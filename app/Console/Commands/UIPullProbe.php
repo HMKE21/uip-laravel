@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\Http;
  *   php artisan uipull:probe --url="https://www.amazon.com/..." --url="https://www.tiktok.com/@x/video/1"
  *   php artisan uipull:probe --only-extra --url=...     يجرّب روابطك بس (من غير الافتراضية)
  *   php artisan uipull:probe --json                     مخرجات JSON (للسكريبتات)
+ *   php artisan uipull:probe --proxy=socks5://127.0.0.1:40000   جرّب proxy من غير ما تلمس .env (مثلًا WARP)
+ *   php artisan uipull:probe --cookies=/path/cookies.txt        جرّب ملف cookies من غير ما تحفظه
+ * تحت كل رابط فشل بيطلع سطر "raw": رسالة yt-dlp الأصلية، وده اللي بيفرّق بين حظر IP وأي سبب تاني.
  *
  * بيشغّل نفس التحليل اللي بيشتغل لما الطالب يلصق لينك (UIPullService::analyze) من غير الكاش، فالنتيجة هي اللي الطالب هيشوفها.
  * مفيش تحميل فعلي ولا أي كتابة في الداتابيز ولا في جهازي.
@@ -32,7 +35,7 @@ use Illuminate\Support\Facades\Http;
  */
 class UIPullProbe extends Command
 {
-    protected $signature = 'uipull:probe {--url=* : رابط إضافي للتجربة (ممكن يتكرر)} {--only-extra : جرّب الروابط اللي حطيتها بس} {--json : مخرجات JSON}';
+    protected $signature = 'uipull:probe {--url=* : رابط إضافي للتجربة (ممكن يتكرر)} {--only-extra : جرّب الروابط اللي حطيتها بس} {--json : مخرجات JSON} {--proxy= : proxy مؤقت للتجربة} {--cookies= : ملف cookies مؤقت للتجربة}';
     protected $description = 'Probe real links from this server to detect IP blocking by video sites before students hit it';
 
     /** روابط عامة ومستقرة (أول فيديو على يوتيوب، فيديو تجريبي على Vimeo، وصورة مباشرة). */
@@ -48,6 +51,17 @@ class UIPullProbe extends Command
     public function handle(UIPullService $svc, UIPullBinary $binary): int
     {
         $json = (bool) $this->option('json');
+        if (($px = trim((string) $this->option('proxy'))) !== '') {
+            config(['uipull.proxy' => $px, 'uipull.proxy_hosts' => []]);
+        }
+        if (($ck = trim((string) $this->option('cookies'))) !== '') {
+            if (!is_file($ck)) {
+                $this->error('ملف cookies مش موجود: ' . $ck);
+
+                return self::FAILURE;
+            }
+            config(['uipull.cookies_file' => $ck]);
+        }
         $say = function (string $line) use ($json) {
             if (!$json) {
                 $this->line($line);
@@ -56,7 +70,9 @@ class UIPullProbe extends Command
 
         $ready = $binary->available();
         $say('yt-dlp: ' . ($ready ? ($binary->version() ?? 'installed') : 'NOT installed (شغّل: php artisan uipull:update --force)'));
-        $say('proxy: ' . (trim((string) config('uipull.proxy', '')) !== '' ? 'set' : 'none') . ' · cookies: ' . (trim((string) config('uipull.cookies_file', '')) !== '' ? 'set' : 'none'));
+        $say('proxy: ' . (trim((string) config('uipull.proxy', '')) !== '' ? 'set' : 'none')
+            . ' · cookies: ' . ($svc->cookiesPath() !== null ? 'set' : 'none')
+            . ' · js runtime: ' . ($svc->jsRuntime() !== '' ? $svc->jsRuntime() : 'none (يوتيوب محتاج deno أو node)'));
         $ip = $this->egressIp();
         $say('server egress IP: ' . ($ip ?? 'unknown'));
         $say(str_repeat('-', 72));
@@ -82,7 +98,7 @@ class UIPullProbe extends Command
         foreach ($targets as $label => $url) {
             $isDefault = in_array($url, self::DEFAULTS, true);
             $t0 = microtime(true);
-            $res = ['label' => $label, 'url' => $url, 'verdict' => 'ERROR', 'code' => null, 'detail' => '', 'seconds' => 0.0];
+            $res = ['label' => $label, 'url' => $url, 'verdict' => 'ERROR', 'code' => null, 'detail' => '', 'raw' => '', 'seconds' => 0.0];
             try {
                 // من غير كاش: لازم نجرّب فعليًا.
                 $chk = UIPullUrl::check($url);
@@ -97,6 +113,7 @@ class UIPullProbe extends Command
                 $code = $e->errorCode();
                 $res['code'] = $code;
                 $res['detail'] = $e->getMessage();
+                $res['raw'] = $e->raw();
                 $res['verdict'] = in_array($code, self::BLOCK_CODES, true) ? 'BLOCKED'
                     : ($code === 'timeout' ? 'TIMEOUT'
                     : (in_array($code, self::CONTENT_CODES, true) ? 'CONTENT'
@@ -110,13 +127,17 @@ class UIPullProbe extends Command
             }
             $rows[] = $res;
             $say(sprintf('%-34s %-12s %5.1fs  %s', mb_substr($label, 0, 34), $res['verdict'], $res['seconds'], $res['code'] ? '(' . $res['code'] . ') ' . $res['detail'] : $res['detail']));
+            if ($res['raw'] !== '') {
+                $say('    raw: ' . $res['raw']);
+            }
         }
 
         $blocked = array_filter($rows, fn ($r) => $r['verdict'] === 'BLOCKED');
         $say(str_repeat('-', 72));
         if ($blocked) {
             $say('الخلاصة: ' . count($blocked) . ' رابط اتحظر. غالبًا IP السيرفر (' . ($ip ?? '?') . ') محظور من الموقع ده.');
-            $say('الحلول بالترتيب: 1) UIPULL_COOKIES_FILE (cookies من حساب مخصص للمنصة)  2) UIPULL_PROXY (residential/مستقر)  3) تحديث yt-dlp: php artisan uipull:update --force');
+            $say('الحلول بالترتيب: 1) cookies من حساب مخصص: php artisan uipull:cookies import <ملف>  2) proxy: UIPULL_PROXY (WARP مجاني: scripts/uipull-warp-setup.sh، أو residential مدفوع)  3) php artisan uipull:update --force');
+            $say('اتأكد من سطر raw فوق: لو فيه "not a bot" أو 403 يبقى حظر IP؛ لو حاجة تانية يبقى مشكلة مختلفة.');
         } elseif (!$badDefault) {
             $say('الخلاصة: كل الروابط اشتغلت من السيرفر ده.');
         }

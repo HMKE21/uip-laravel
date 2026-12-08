@@ -10,7 +10,10 @@
  *   UIPULL_BIN_DIR          مجلد تخزين الـ binary (افتراضي storage/app/uipull/bin — ويتحفظ لو storage/app مربوط بـ Volume).
  *   UIPULL_TMP_DIR          مجلد التحميل المؤقت قبل النقل لـ My PC (افتراضي storage/app/uipull/tmp).
  *   UIPULL_COOKIES_FILE     ملف cookies بصيغة Netscape (لو يوتيوب طلب تسجيل دخول من IP السيرفر). فاضي = بلا cookies.
- *   UIPULL_PROXY            proxy للتحميل (http://user:pass@host:port) — حل تاني لو IP السيرفر محظور.
+ *   UIPULL_PROXY            proxy للتحميل (http://user:pass@host:port أو socks5://127.0.0.1:40000). ممكن أكتر من واحد مفصولين بفاصلة
+ *                           (بيتوزّعوا عشوائيًا). حل لو IP السيرفر (داتا سنتر زي AWS) محظور من يوتيوب.
+ *   UIPULL_PROXY_HOSTS      لو مضبوطة (مثلًا youtube.com,youtu.be,vimeo.com) الـ proxy بيتستخدم للدومينات دي بس؛ فاضي = لكل المواقع.
+ *   UIPULL_COOKIES_FILE     (فوق) لو فاضي بنستخدم الملف اللي اتحفظ بـ php artisan uipull:cookies import (storage/app/uipull/cookies.txt).
  *   UIPULL_JS_RUNTIME       runtime جافاسكريبت لـ yt-dlp (مثلًا deno أو node) — يوتيوب بيحتاجه في النسخ الحديثة. فاضي = الافتراضي.
  *   UIPULL_DAILY_LIMIT      أقصى عدد تحميلات لكل مستخدم في اليوم (0 = بلا حد).
  *   UIPULL_MAX_ACTIVE       أقصى عدد تحميلات شغالة في نفس الوقت لكل مستخدم.
@@ -33,6 +36,12 @@ return [
     'tmp_dir'          => trim((string) env('UIPULL_TMP_DIR', '')) ?: storage_path('app/uipull/tmp'),
     'cookies_file'     => trim((string) env('UIPULL_COOKIES_FILE', '')),
     'proxy'            => trim((string) env('UIPULL_PROXY', '')),
+    'proxy_hosts'      => array_values(array_filter(array_map(
+        static fn ($h) => strtolower(trim($h)),
+        explode(',', (string) env('UIPULL_PROXY_HOSTS', ''))
+    ))),
+    // cookies اللي اتحفظت بالأمر uipull:cookies (مش في public، وبصلاحيات 600).
+    'cookies_stored'   => storage_path('app/uipull/cookies.txt'),
     'js_runtime'       => trim((string) env('UIPULL_JS_RUNTIME', '')),
     'daily_limit'      => max(0, (int) env('UIPULL_DAILY_LIMIT', 20)),
     'max_active'       => max(1, (int) env('UIPULL_MAX_ACTIVE', 2)),

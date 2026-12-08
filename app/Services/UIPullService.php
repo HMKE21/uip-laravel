@@ -9,6 +9,7 @@ use App\Support\UIPullException;
 use App\Support\UIPullUrl;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 /**
  * UIPull — تحليل الرابط (البند 2): الطالب يلصق أي لينك، والمنصة تقوله فيه إيه (فيديو؟ صوت؟ صورة؟) وبأي جودات.
@@ -73,8 +74,11 @@ class UIPullService
         return $result;
     }
 
-    /** الخيارات المشتركة لكل أوامر yt-dlp (التحليل والتحميل). */
-    public function commonArgs(): array
+    /**
+     * الخيارات المشتركة لكل أوامر yt-dlp (التحليل والتحميل).
+     * $url بيتبعت عشان نقرر هل الـ proxy ينطبق على الدومين ده (UIPULL_PROXY_HOSTS).
+     */
+    public function commonArgs(?string $url = null): array
     {
         $cache = rtrim((string) config('uipull.tmp_dir'), '/') . '/.cache';
         if (!is_dir($cache)) {
@@ -85,58 +89,169 @@ class UIPullService
             '--socket-timeout', '15', '--retries', '2',
             '--cache-dir', $cache,
         ];
-        $cookies = (string) config('uipull.cookies_file', '');
-        if ($cookies !== '' && is_file($cookies)) {
+        $cookies = $this->cookiesCopy();
+        if ($cookies !== null) {
             array_push($args, '--cookies', $cookies);
         }
-        $proxy = (string) config('uipull.proxy', '');
-        if ($proxy !== '') {
+        $proxy = $this->pickProxy($url);
+        if ($proxy !== null) {
             array_push($args, '--proxy', $proxy);
         }
-        $js = (string) config('uipull.js_runtime', '');
-        if ($js !== '' && preg_match('/\A[a-z0-9_:\/.\-]{1,120}\z/i', $js) === 1) {
+        $js = $this->jsRuntime();
+        if ($js !== '') {
             array_push($args, '--js-runtimes', $js);
         }
 
         return $args;
     }
 
-    /** رسالة + كود لخطأ yt-dlp (من stderr). */
-    public function mapError(string $stderr, bool $timeout = false): UIPullException
+    /** ملف الـ cookies الفعّال: UIPULL_COOKIES_FILE أولًا، وبعده اللي اتحفظ بالأمر uipull:cookies. */
+    public function cookiesPath(): ?string
     {
-        $e = strtolower($stderr);
-        if ($timeout) {
-            return new UIPullException('الموقع اتأخر في الرد. جرّب تاني بعد شوية.', 'timeout', 504);
-        }
-        if (str_contains($e, 'unsupported url')) {
-            return new UIPullException('الرابط ده مش مدعوم أو مفيهوش ميديا قابلة للتحميل.', 'unsupported', 422);
-        }
-        if (str_contains($e, 'sign in to confirm') || str_contains($e, 'confirm you') || str_contains($e, 'login required') || str_contains($e, 'cookies')) {
-            return new UIPullException('الموقع طلب تسجيل دخول أو اشتبه في السيرفر. المحتوى ده مش متاح للتحميل من المنصة حاليًا.', 'login_required', 422);
-        }
-        if (str_contains($e, 'private video') || str_contains($e, 'is private')) {
-            return new UIPullException('الفيديو ده خاص ومش متاح للتحميل.', 'private', 422);
-        }
-        if (str_contains($e, 'age') && (str_contains($e, 'restrict') || str_contains($e, 'verify'))) {
-            return new UIPullException('المحتوى ده مقيّد بالسن ومش متاح للتحميل.', 'age_restricted', 422);
-        }
-        if (str_contains($e, 'not available in your country') || str_contains($e, 'geo')) {
-            return new UIPullException('المحتوى ده محجوب في بلد السيرفر.', 'geo_blocked', 422);
-        }
-        if (str_contains($e, 'drm')) {
-            return new UIPullException('المحتوى ده محمي (DRM) ومش ممكن تحميله.', 'drm', 422);
-        }
-        if (str_contains($e, '429') || str_contains($e, 'too many requests')) {
-            return new UIPullException('الموقع بيحدّ من الطلبات دلوقتي. جرّب تاني بعد شوية.', 'rate_limited', 429);
-        }
-        if (str_contains($e, 'video unavailable') || str_contains($e, 'been removed') || str_contains($e, 'does not exist') || str_contains($e, '404')) {
-            return new UIPullException('المحتوى ده مش موجود أو اتحذف.', 'unavailable', 404);
-        }
-        if (str_contains($e, 'live event') || str_contains($e, 'is live')) {
-            return new UIPullException('البث المباشر مش ممكن تحميله.', 'live', 422);
+        foreach ([(string) config('uipull.cookies_file', ''), (string) config('uipull.cookies_stored', '')] as $f) {
+            if ($f !== '' && is_file($f) && is_readable($f) && filesize($f) > 0) {
+                return $f;
+            }
         }
 
-        return new UIPullException('معرفتش أحلّل الرابط ده. اتأكد منه أو جرّب رابط تاني.', 'analyze_failed', 422);
+        return null;
+    }
+
+    /**
+     * yt-dlp بيكتب على ملف الـ cookies وهو بيقفل (بيحدّث التوكنز)، وعمليتين مع بعض ممكن يبوّظوا الملف.
+     * فكل تشغيل بياخد نسخة خاصة بيه، والنسخ القديمة (أقدم من ساعة) بتتمسح.
+     */
+    private function cookiesCopy(): ?string
+    {
+        $src = $this->cookiesPath();
+        if ($src === null) {
+            return null;
+        }
+        $dir = rtrim((string) config('uipull.tmp_dir'), '/') . '/.cookies';
+        if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+            return $src;
+        }
+        foreach (glob($dir . '/c-*.txt') ?: [] as $old) {
+            if (@filemtime($old) < time() - 3600) {
+                @unlink($old);
+            }
+        }
+        $dst = $dir . '/c-' . bin2hex(random_bytes(6)) . '.txt';
+        if (!@copy($src, $dst)) {
+            return $src;
+        }
+        @chmod($dst, 0600);
+
+        return $dst;
+    }
+
+    /** proxy مناسب للرابط (أو null). UIPULL_PROXY ممكن يبقى أكتر من واحد مفصولين بفاصلة. */
+    private function pickProxy(?string $url): ?string
+    {
+        $list = array_values(array_filter(array_map('trim', explode(',', (string) config('uipull.proxy', '')))));
+        if ($list === []) {
+            return null;
+        }
+        $only = (array) config('uipull.proxy_hosts', []);
+        if ($only !== []) {
+            $host = strtolower((string) parse_url((string) $url, PHP_URL_HOST));
+            $hit = false;
+            foreach ($only as $d) {
+                if ($host === $d || str_ends_with($host, '.' . $d)) {
+                    $hit = true;
+                    break;
+                }
+            }
+            if (!$hit) {
+                return null;
+            }
+        }
+        $p = $list[array_rand($list)];
+
+        return preg_match('#\A(https?|socks5h?|socks4a?)://[^\s]+\z#i', $p) === 1 ? $p : null;
+    }
+
+    /**
+     * runtime جافاسكريبت لـ yt-dlp: يوتيوب في النسخ الحديثة محتاجه عشان يحلّ تحدّي التوقيع.
+     * UIPULL_JS_RUNTIME لو مضبوط، وإلا بنكتشف deno ثم node ثم bun لو موجودين على السيرفر.
+     */
+    public function jsRuntime(): string
+    {
+        $js = (string) config('uipull.js_runtime', '');
+        if ($js !== '') {
+            return preg_match('/\A[a-z0-9_:\/.\-]{1,120}\z/i', $js) === 1 ? $js : '';
+        }
+        foreach (['deno', 'node', 'bun'] as $rt) {
+            $p = Cmd::find($rt);
+            if ($p !== null) {
+                return $rt . ':' . $p;
+            }
+        }
+
+        return '';
+    }
+
+    /** رسالة + كود لخطأ yt-dlp (من stderr). الـ stderr الأصلي بيتحط في raw وبيتسجّل في اللوج. */
+    public function mapError(string $stderr, bool $timeout = false): UIPullException
+    {
+        $raw = $this->rawTail($stderr);
+        $e = strtolower($stderr);
+        if ($timeout) {
+            return new UIPullException('الموقع اتأخر في الرد. جرّب تاني بعد شوية.', 'timeout', 504, $raw);
+        }
+        $ex = $this->classify($e, $raw);
+        Log::info('uipull: yt-dlp failed', ['code' => $ex->errorCode(), 'raw' => $raw]);
+
+        return $ex;
+    }
+
+    private function classify(string $e, string $raw): UIPullException
+    {
+        $x = static fn (string $m, string $c, int $s) => new UIPullException($m, $c, $s, $raw);
+
+        if (str_contains($e, 'unsupported url')) {
+            return $x('الرابط ده مش مدعوم أو مفيهوش ميديا قابلة للتحميل.', 'unsupported', 422);
+        }
+        if (str_contains($e, 'private video') || str_contains($e, 'is private')) {
+            return $x('الفيديو ده خاص ومش متاح للتحميل.', 'private', 422);
+        }
+        if (str_contains($e, 'confirm your age') || str_contains($e, 'age-restricted') || str_contains($e, 'age restricted') || str_contains($e, 'inappropriate for some users')) {
+            return $x('المحتوى ده مقيّد بالسن ومش متاح للتحميل.', 'age_restricted', 422);
+        }
+        if (str_contains($e, 'not available in your country') || str_contains($e, 'geo restrict') || str_contains($e, 'geo-restrict') || str_contains($e, 'blocked it in your country')) {
+            return $x('المحتوى ده محجوب في بلد السيرفر.', 'geo_blocked', 422);
+        }
+        if (str_contains($e, 'drm')) {
+            return $x('المحتوى ده محمي (DRM) ومش ممكن تحميله.', 'drm', 422);
+        }
+        if (str_contains($e, 'live event') || str_contains($e, 'is live') || str_contains($e, 'this live')) {
+            return $x('البث المباشر مش ممكن تحميله.', 'live', 422);
+        }
+        // الموقع اشتبه في السيرفر (bot check / IP محظور / 403) — الحل في الإعدادات (cookies/proxy) مش عند الطالب.
+        if (str_contains($e, 'not a bot') || str_contains($e, 'sign in to confirm') || str_contains($e, 'confirm you')
+            || str_contains($e, 'login required') || str_contains($e, 'log in') || str_contains($e, 'sign in')
+            || str_contains($e, '--cookies') || str_contains($e, 'cookies-from-browser')
+            || str_contains($e, 'http error 403') || str_contains($e, 'forbidden') || str_contains($e, 'your ip')) {
+            return $x('الموقع طلب تسجيل دخول أو اشتبه في السيرفر. المحتوى ده مش متاح للتحميل من المنصة حاليًا.', 'login_required', 422);
+        }
+        if (str_contains($e, '429') || str_contains($e, 'too many requests')) {
+            return $x('الموقع بيحدّ من الطلبات دلوقتي. جرّب تاني بعد شوية.', 'rate_limited', 429);
+        }
+        if (str_contains($e, 'video unavailable') || str_contains($e, 'been removed') || str_contains($e, 'does not exist') || str_contains($e, 'http error 404') || str_contains($e, 'not found')) {
+            return $x('المحتوى ده مش موجود أو اتحذف.', 'unavailable', 404);
+        }
+
+        return $x('معرفتش أحلّل الرابط ده. اتأكد منه أو جرّب رابط تاني.', 'analyze_failed', 422);
+    }
+
+    /** آخر سطور ERROR من stderr (بدون مسارات/توكنز طويلة) — للتشخيص بس. */
+    private function rawTail(string $stderr): string
+    {
+        $lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $stderr) ?: [])));
+        $err = array_values(array_filter($lines, static fn ($l) => stripos($l, 'error') !== false));
+        $pick = $err !== [] ? array_slice($err, -2) : array_slice($lines, -2);
+
+        return mb_substr(implode(' | ', $pick), 0, 500);
     }
 
     /** عدد تحميلات المستخدم النهارده (للحصة). */
@@ -178,7 +293,7 @@ class UIPullService
         }
         $argv = array_merge(
             [$bin, '--dump-single-json', '--skip-download'],
-            $this->commonArgs(),
+            $this->commonArgs($url),
             ['--', $url]
         );
         $r = Cmd::run($argv, (int) config('uipull.analyze_timeout', 60));

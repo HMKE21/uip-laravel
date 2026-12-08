@@ -170,7 +170,7 @@ class UIPullDownloader
     /** @return list<string> */
     private function buildArgs(UIPullJob $job, string $bin, string $dir, int $max, string $url): array
     {
-        $args = array_merge([$bin], $this->svc->commonArgs(), [
+        $args = array_merge([$bin], $this->svc->commonArgs($url), [
             '--newline', '--no-colors',
             '--progress-template', 'download:UIPULL|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s',
             '--max-filesize', max(1, (int) ceil($max / 1048576)) . 'M',
