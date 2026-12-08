@@ -23,7 +23,8 @@ class ContentSafetyService
 
     public function enabled(): bool
     {
-        return (bool) config('content_safety.enabled', true);
+        // the admin can pause the whole system for a while (Admin → Content Safety); see App\Support\SafetyPauses
+        return (bool) config('content_safety.enabled', true) && !\App\Support\SafetyPauses::paused('all');
     }
 
     // ───────────────────────── النصوص ─────────────────────────
@@ -37,7 +38,7 @@ class ContentSafetyService
     /** @return array{tier:int,category:string,term:string}|null */
     public function checkText(string $text, bool $strict = false, array $extra = []): ?array
     {
-        if (!$this->enabled()) {
+        if (!$this->enabled() || \App\Support\SafetyPauses::paused('text')) {
             return null;
         }
         $extraWords = array_merge($this->csv((string) config('content_safety.extra_block', '')), $extra);
@@ -466,8 +467,8 @@ class ContentSafetyService
     public function provider(): string
     {
         $p = strtolower((string) config('content_safety.provider', 'auto'));
-        $hasOpenAi = trim((string) config('content_safety.openai.key', '')) !== '';
-        $hasSe = trim((string) config('content_safety.sightengine.user', '')) !== '' && trim((string) config('content_safety.sightengine.secret', '')) !== '';
+        $hasOpenAi = trim((string) config('content_safety.openai.key', '')) !== '' && !\App\Support\SafetyPauses::paused('openai');
+        $hasSe = trim((string) config('content_safety.sightengine.user', '')) !== '' && trim((string) config('content_safety.sightengine.secret', '')) !== '' && !\App\Support\SafetyPauses::paused('sightengine');
         if ($p === 'openai') {
             return $hasOpenAi ? 'openai' : 'none';
         }
@@ -486,6 +487,7 @@ class ContentSafetyService
     {
         return [
             'enabled' => $this->enabled(),
+            'pauses' => \App\Support\SafetyPauses::all(),
             'provider' => $this->provider(),
             'ffmpeg' => $this->ffmpeg() !== null,
             'ffmpeg_path' => $this->ffmpeg(),
@@ -505,8 +507,14 @@ class ContentSafetyService
      */
     private function moderateMedia(string $path, string $kind): ?array
     {
+        if (\App\Support\SafetyPauses::paused('media')) {
+            return null; // image / video / GIF scanning is paused by the admin
+        }
         $provider = $this->provider();
         if ($provider === 'none') {
+            if (\App\Support\SafetyPauses::anyProviderPaused()) {
+                return null; // the only configured scanner was paused on purpose: that is not "scanner unavailable"
+            }
             if (config('content_safety.require_image_scanner', false)) {
                 throw new ContentBlockedException($this->unavailableMessage(), 'scanner_unavailable');
             }
@@ -1040,7 +1048,7 @@ class ContentSafetyService
     /** هل فيه فاحص صور شغّال لنتايج الـ GIF؟ */
     public function canScanGifImages(): bool
     {
-        return $this->enabled() && $this->provider() !== 'none';
+        return $this->enabled() && !\App\Support\SafetyPauses::paused('media') && $this->provider() !== 'none';
     }
 
     /**

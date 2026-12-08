@@ -308,6 +308,45 @@ class AdminContentSafetyApiController extends Controller
         return $this->apiSuccess(['deleted' => $n], 'Events deleted.');
     }
 
+    /**
+     * POST /api/v1/admin/content-safety/pauses  { system: all|text|media|sightengine|openai, minutes?: 1..10080, forever?: bool, reason?: string }
+     * Pauses one layer (or all of them) for a while; without `minutes` + `forever` it is refused. DELETE /pauses/{system} resumes it now.
+     */
+    public function pause(Request $request)
+    {
+        if ($deny = $this->requireAdmin($request)) {
+            return $deny;
+        }
+        $system = (string) $request->input('system', '');
+        if (!in_array($system, \App\Support\SafetyPauses::SYSTEMS, true)) {
+            return $this->apiError('Unknown system.', ['system' => ['Unknown system.']], 422);
+        }
+        $forever = $request->boolean('forever');
+        $minutes = $request->input('minutes');
+        if (!$forever && (!is_numeric($minutes) || (int) $minutes < 1 || (int) $minutes > \App\Support\SafetyPauses::MAX_MINUTES)) {
+            return $this->apiError('Choose how long (1 minute to 7 days) or "until I resume it".', ['minutes' => ['Invalid duration.']], 422);
+        }
+        $reason = (string) $request->input('reason', '');
+        \App\Support\SafetyPauses::pause($system, $forever ? null : (int) $minutes, (int) $request->attributes->get('uip_user_id') ?: null, $reason);
+        $this->audit($request, 'content_safety.paused', ['system' => $system, 'minutes' => $forever ? null : (int) $minutes, 'reason' => mb_substr($reason, 0, 200)]);
+
+        return $this->apiSuccess(['pauses' => \App\Support\SafetyPauses::all()], 'Paused.');
+    }
+
+    public function resumePause(Request $request, string $system)
+    {
+        if ($deny = $this->requireAdmin($request)) {
+            return $deny;
+        }
+        if (!in_array($system, \App\Support\SafetyPauses::SYSTEMS, true)) {
+            return $this->apiError('Unknown system.', null, 422);
+        }
+        \App\Support\SafetyPauses::resume($system);
+        $this->audit($request, 'content_safety.resumed', ['system' => $system]);
+
+        return $this->apiSuccess(['pauses' => \App\Support\SafetyPauses::all()], 'Resumed.');
+    }
+
     /** حذف سجل أمني لازم يتسجّل في الـ audit (best effort). */
     private function audit(Request $request, string $action, array $meta): void
     {

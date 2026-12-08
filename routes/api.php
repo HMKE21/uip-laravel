@@ -1326,6 +1326,8 @@ Route::prefix('v1')->group(function () {
     Route::prefix('admin/content-safety')->middleware(['uip.auth', 'uip.admin'])->group(function () {
         Route::get('/', [\App\Http\Controllers\Api\AdminContentSafetyApiController::class, 'index']);
         Route::get('/lexicon/health', [\App\Http\Controllers\Api\AdminContentSafetyApiController::class, 'lexiconHealth'])->middleware('throttle:20,1');
+        Route::post('/pauses', [\App\Http\Controllers\Api\AdminContentSafetyApiController::class, 'pause'])->middleware('throttle:30,1');
+        Route::delete('/pauses/{system}', [\App\Http\Controllers\Api\AdminContentSafetyApiController::class, 'resumePause'])->where('system', '[a-z]+')->middleware('throttle:30,1');
         Route::post('/test-text', [\App\Http\Controllers\Api\AdminContentSafetyApiController::class, 'testText'])->middleware('throttle:60,1');
         Route::post('/test-file', [\App\Http\Controllers\Api\AdminContentSafetyApiController::class, 'testFile'])->middleware('throttle:30,1');
         Route::get('/events/{id}/file', [\App\Http\Controllers\Api\AdminContentSafetyApiController::class, 'file'])->where('id', '[0-9]+')->middleware('throttle:60,1');
