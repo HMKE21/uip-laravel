@@ -30,6 +30,7 @@ class UIPullJobService
         private UIPullDownloader $downloader,
         private DriveService $drive,
     ) {
+        UIPullAdminSettings::applyToConfig();
     }
 
     // ───────────────────────── إنشاء الطلب ─────────────────────────
@@ -75,12 +76,14 @@ class UIPullJobService
                 return $dup;
             }
 
-            $limit = (int) config('uipull.daily_limit', 20);
+            $limit = UIPullAdminSettings::dailyLimitFor($uid); // تخصيص المستخدم > حد الدور > الحد العام
             if ($limit > 0 && $this->svc->usedToday($uid) >= $limit) {
+                $this->auditEvent($uid, 'uipull.limit_hit', ['code' => 'daily_limit', 'limit' => $limit, 'host' => (string) ($info['host'] ?? '')]);
                 throw new UIPullException('خلصت حصتك اليومية (' . $limit . ' تحميل). جرّب بكرة.', 'daily_limit', 429);
             }
             $maxActive = (int) config('uipull.max_active', 2);
             if ($this->svc->activeCount($uid) >= $maxActive) {
+                $this->auditEvent($uid, 'uipull.limit_hit', ['code' => 'too_many_active', 'limit' => $maxActive, 'host' => (string) ($info['host'] ?? '')]);
                 throw new UIPullException('عندك ' . $maxActive . ' تحميلات شغّالة. استنى لما واحد يخلص أو الغي واحد.', 'too_many_active', 429);
             }
 
@@ -102,7 +105,7 @@ class UIPullJobService
             $lock->release();
         }
 
-        $this->audit($uid, 'uipull.queue', $job, ['kind' => $kind, 'host' => $job->host]);
+        $this->audit($uid, 'uipull.queue', $job, ['kind' => $kind, 'host' => $job->host, 'url' => mb_substr((string) $job->url, 0, 300)]);
 
         try {
             UIPullDownloadJob::dispatch($job->id);
@@ -178,6 +181,12 @@ class UIPullJobService
             return;
         }
         $uid = (int) $job->user_id;
+        // الأدمن قفل UIPull (كله أو على المستخدم ده) بعد ما الطلب دخل الطابور: منكمّلش.
+        if ($deny = UIPullAdminSettings::denial($uid)) {
+            $this->failJob($job, $deny[0], 'denied_' . $deny[2]);
+
+            return;
+        }
         $this->push($job);
 
         $dir = rtrim((string) config('uipull.tmp_dir'), '/') . '/job-' . $job->id . '-' . bin2hex(random_bytes(4));
@@ -492,6 +501,16 @@ class UIPullJobService
             app(AuditLogService::class)->record($uid, $action, 'uipull_job', $job->id, null, $new);
         } catch (\Throwable $e) {
             // التسجيل مش لازم يبوّظ التحميل
+        }
+    }
+
+    /** @param array<string,mixed> $new حدث مش مربوط بـ job (حصة خلصت...). */
+    private function auditEvent(int $uid, string $action, array $new = []): void
+    {
+        try {
+            app(AuditLogService::class)->record($uid, $action, 'uipull', null, null, $new);
+        } catch (\Throwable $e) {
+            // التسجيل مش لازم يبوّظ الطلب
         }
     }
 

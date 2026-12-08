@@ -31,6 +31,7 @@ class UIPullDownloader
 
     public function __construct(private UIPullBinary $binary, private UIPullService $svc)
     {
+        UIPullAdminSettings::applyToConfig();
     }
 
     /** أقصى حجم مسموح بالبايت: الأصغر بين حد UIPull وحد "جهازي" للمستخدم (0 في جهازي = بلا حد). */

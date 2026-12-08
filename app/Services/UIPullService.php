@@ -24,6 +24,7 @@ class UIPullService
 
     public function __construct(private UIPullBinary $binary)
     {
+        UIPullAdminSettings::applyToConfig(); // قيم الأدمن (Admin → UIPull Control) فوق .env
     }
 
     /**
@@ -152,7 +153,7 @@ class UIPullService
     /** @return array{daily_limit:int,used_today:int,remaining:?int,max_active:int,active:int,max_mb:int,max_minutes:int} */
     public function quota(int $uid): array
     {
-        $limit = (int) config('uipull.daily_limit', 20);
+        $limit = UIPullAdminSettings::dailyLimitFor($uid); // تخصيص المستخدم > حد الدور > الحد العام
         $used  = $this->usedToday($uid);
 
         return [

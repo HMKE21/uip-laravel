@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\DriveAdminSettings;
+use App\Services\UIPullAdminSettings;
 use App\Services\UIPullBinary;
 use App\Services\UIPullJobService;
 use App\Services\UIPullService;
@@ -35,27 +36,37 @@ class UIPullApiController extends Controller
     {
     }
 
-    /** نفس فحص My PC: null = مسموح. */
-    private function deny(Request $request, bool $write = false)
+    /**
+     * نفس فحص My PC، وبعده فحص UIPull نفسه (الأدمن قفله / الدور مش مسموح / المستخدم ممنوع): null = مسموح.
+     * `config` بتعدّي فحص UIPull عشان تقدر ترجّع للواجهة سبب القفل بدل خطأ عام.
+     */
+    private function deny(Request $request, bool $write = false, bool $uipull = true)
     {
-        $d = DriveAdminSettings::denial((int) $request->attributes->get('uip_user_id'), (string) $request->attributes->get('uip_role'), $write);
+        $uid = (int) $request->attributes->get('uip_user_id');
+        $role = (string) $request->attributes->get('uip_role');
+        $d = DriveAdminSettings::denial($uid, $role, $write);
+        if (!$d && $uipull) {
+            $d = UIPullAdminSettings::denial($uid, $role);
+        }
 
         return $d ? $this->apiError($d[0], ['code' => $d[2]], $d[1]) : null;
     }
 
     public function config(Request $request)
     {
-        if ($r = $this->deny($request)) {
+        if ($r = $this->deny($request, false, false)) {
             return $r;
         }
         $uid = (int) $request->attributes->get('uip_user_id');
+        $den = UIPullAdminSettings::denial($uid, (string) $request->attributes->get('uip_role'));
 
         $ready = $this->binary->available();
         // نسخة الأداة بتتخزّن 10 دقايق: تشغيل process في كل فتحة صفحة تكلفة ملهاش لازمة.
         $version = $ready ? Cache::remember('uipull:ytdlp_version', now()->addMinutes(10), fn () => $this->binary->version()) : null;
 
         return $this->apiSuccess([
-            'enabled'  => (bool) config('uipull.enabled'),
+            'enabled'  => $den === null && (bool) config('uipull.enabled'),
+            'denied'   => $den ? ['code' => $den[2], 'message' => $den[0]] : null,
             'tool'     => [
                 'ready'        => $ready,
                 'auto_install' => (bool) config('uipull.auto_install'),
