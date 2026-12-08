@@ -41,13 +41,13 @@ class ProfilePhotoService
         $path = is_object($file) && method_exists($file, 'getRealPath') ? $file->getRealPath() : (is_string($file) ? $file : null);
         $info = $path ? @getimagesize($path) : false;
         if (!$info || empty($info[0]) || empty($info[1])) {
-            throw new \RuntimeException('تعذّر قراءة الصورة. Could not read the image.');
+            throw new \App\Exceptions\InvalidIdPhotoException('تعذّر قراءة الصورة. Could not read the image.');
         }
         $w = (int) $info[0];
         $h = (int) $info[1];
         $ratio = $w / $h;
         if ($ratio < self::RATIO_MIN || $ratio > self::RATIO_MAX) {
-            throw new \RuntimeException(sprintf(
+            throw new \App\Exceptions\InvalidIdPhotoException(sprintf(
                 'الصورة الشخصية لازم تكون 4×6 (طولية بنسبة 2:3) — صورتك %d×%d. اقتصّها بالمقاس ده قبل الرفع. / The profile photo must be portrait 4×6 (2:3 ratio); yours is %d×%d px.',
                 $w,
                 $h,
@@ -56,7 +56,7 @@ class ProfilePhotoService
             ));
         }
         if ($w < self::MIN_W || $h < self::MIN_H) {
-            throw new \RuntimeException(sprintf(
+            throw new \App\Exceptions\InvalidIdPhotoException(sprintf(
                 'الصورة صغيرة (%d×%d) — الحد الأدنى %d×%d بكسل عشان تطلع واضحة على الكارت. / Photo too small; minimum %d×%d px.',
                 $w,
                 $h,

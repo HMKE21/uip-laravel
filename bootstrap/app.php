@@ -43,7 +43,8 @@ use Illuminate\Foundation\Configuration\Middleware;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        channels: __DIR__.'/../routes/channels.php',
+        // channels: مش متسجّل عمدًا — الـ auth بتاع الـ WebSocket عن طريق meetings/{uuid}/signaling/auth (JWT)، مش /broadcasting/auth.
+        // تسجيله كان بيفتح /broadcasting/auth بـ Auth::user()/session على طلبات من غير session → "Session store not set on request" (شوف config/broadcasting.php).
         web: __DIR__ . '/../routes/web.php',
         api: __DIR__ . '/../routes/api.php',
         commands: __DIR__ . '/../routes/console.php',
@@ -165,5 +166,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // Atlas trace: اسم الاستثناء وملفه وسطره بس (من غير الرسالة). مبيوقفش التسجيل العادي ومبيعملش حاجة لو الـ trace مش شغال.
         $exceptions->reportable(function (\Throwable $e) {
             \App\Services\Atlas\Atlas::error($e);
+        });
+        // الصورة الشخصية مش 4×6: غلطة مدخلات من المستخدم مش عطل — مايتسجّلش ERROR، ولو محدّش مسكها يتردّ 422 بشكل الـ API.
+        $exceptions->dontReport(\App\Exceptions\InvalidIdPhotoException::class);
+        $exceptions->render(function (\App\Exceptions\InvalidIdPhotoException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'data'    => null,
+                'errors'  => ['code' => 'invalid_id_photo'],
+                'meta'    => (object) [],
+            ], 422);
         });
     })->create();

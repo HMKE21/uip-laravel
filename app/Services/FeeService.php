@@ -784,6 +784,38 @@ class FeeService
             : "Applied: checked {$count} unpaid fees, {$changed} changed. (Partly paid fees or fees with a payment notice are left untouched.)");
     }
 
+    /**
+     * يطبّق الخصومات بالشرط (الكل / معدل / فرقة / قسم) أوتوماتيك على المستحقات غير المسدّدة، لكل الجامعات.
+     * بيتنادى من `fees:process` (مرة كل ساعة بالكتير). الخصم اليدوي (manual) بيتطبّق وقت المنح فمش داخل هنا.
+     * كل بند بيتعاد حسابه مرة واحدة حتى لو أكتر من خصم بيخصّه (repriceItem بيحسب كل الخصومات الفعّالة للبند).
+     * المدفوع جزئيًا مبيتحسبش لأقل من اللي اتدفع، وأي مستحق مبلغه ما اتغيّرش مبيتلمسش ومفيش إشعار ليه.
+     *
+     * @return int عدد المستحقات اللي مبلغها اتغيّر
+     */
+    public function autoApplyDiscounts(): int
+    {
+        $discounts = DB::table('fee_discounts')->where('active', true)->where('condition', '!=', 'manual')->get();
+        $seen = [];
+        $changed = 0;
+        foreach ($discounts as $d) {
+            $scope = ['role' => 'university', 'universityId' => (int) $d->university_id, 'facultyId' => null];
+            try {
+                foreach ($this->discountItems($scope, $d) as $item) {
+                    if (isset($seen[(int) $item->id])) {
+                        continue;
+                    }
+                    $seen[(int) $item->id] = true;
+                    [, $ch] = $this->repriceItem($item);
+                    $changed += $ch;
+                }
+            } catch (\Throwable $e) {
+                // خصم/بند واحد بايظ مايوقّفش باقي الخصومات؛ التفاصيل في اللوج.
+                report($e);
+            }
+        }
+        return $changed;
+    }
+
     public function deleteItem(array $scope, int $id, string $l): array
     {
         if (!$this->isManager($scope) || !$this->items($scope)->where('id', $id)->exists()) {
