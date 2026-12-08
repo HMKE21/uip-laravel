@@ -3439,3 +3439,6 @@ require __DIR__ . '/comms.php';
 
 // حسابات الموظفين (المرحلة A) — إنشاء/إدارة الموظفين والوظائف والصلاحيات + حساب الموظف
 require __DIR__ . '/staff_accounts.php';
+
+// UIPull — تحميل فيديو/صوت/صورة من لينك إلى "جهازي" (/api/uipull/*)
+require __DIR__ . '/uipull.php';
