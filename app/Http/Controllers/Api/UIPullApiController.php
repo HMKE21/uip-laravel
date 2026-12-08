@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\DriveAdminSettings;
 use App\Services\UIPullBinary;
+use App\Services\UIPullJobService;
 use App\Services\UIPullService;
+use App\Support\DriveException;
 use App\Support\UIPullException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -17,11 +19,19 @@ use Illuminate\Support\Facades\Cache;
  *   GET  /uipull/config    الميزة شغالة؟ الأداة جاهزة؟ الحصة المتبقية للطالب + الحدود (حجم/مدة)
  *   POST /uipull/analyze   {url}  => عنوان + صورة مصغّرة + مدة + الأنواع المتاحة (فيديو بجودات / صوت / صورة)
  *
- * (التحميل الفعلي ومتابعة التقدم والسجل = البند 3 و4.)
+ *   GET    /uipull/jobs             سجل تحميلات الطالب + الحصة
+ *   POST   /uipull/jobs             {url, kind: video|audio|image, quality?, format?}  => يبدأ تحميل في الخلفية (202)
+ *   GET    /uipull/jobs/{id}        حالة تحميل واحد (للـ polling لو الـ websocket مش شغّال)
+ *   POST   /uipull/jobs/{id}/cancel يلغي تحميل شغّال
+ *   POST   /uipull/jobs/{id}/retry  يعيد تحميل فاشل/ملغي (بيتحسب من الحصة)
+ *   DELETE /uipull/jobs/{id}        يمسح صف من السجل (مش الملف في جهازي)
+ *   DELETE /uipull/jobs             يمسح كل المنتهي من السجل
+ *
+ * التقدّم لحظي عن طريق الـ websocket (topic 'uipull').
  */
 class UIPullApiController extends Controller
 {
-    public function __construct(private UIPullService $svc, private UIPullBinary $binary)
+    public function __construct(private UIPullService $svc, private UIPullBinary $binary, private UIPullJobService $jobs)
     {
     }
 
@@ -73,5 +83,120 @@ class UIPullApiController extends Controller
         }
 
         return $this->apiSuccess($result + ['quota' => $this->svc->quota($uid)]);
+    }
+
+    // ───────────────────────── التحميل والسجل (بند 3 + 4) ─────────────────────────
+
+    public function jobs(Request $request)
+    {
+        if ($r = $this->deny($request)) {
+            return $r;
+        }
+        $uid = (int) $request->attributes->get('uip_user_id');
+
+        return $this->apiSuccess([
+            'jobs'  => $this->jobs->listFor($uid, (int) $request->query('limit', 50)),
+            'quota' => $this->svc->quota($uid),
+        ]);
+    }
+
+    public function show(Request $request, int $id)
+    {
+        if ($r = $this->deny($request)) {
+            return $r;
+        }
+        $uid = (int) $request->attributes->get('uip_user_id');
+        try {
+            return $this->apiSuccess($this->jobs->present($this->jobs->find($uid, $id)));
+        } catch (UIPullException $e) {
+            return $this->fail($e);
+        }
+    }
+
+    public function store(Request $request)
+    {
+        if ($r = $this->deny($request, true)) {
+            return $r;
+        }
+        $data = $request->validate([
+            'url'     => ['required', 'string', 'max:2000'],
+            'kind'    => ['required', 'string', 'in:video,audio,image'],
+            'quality' => ['nullable', 'integer', 'min:0', 'max:10000'],
+            'format'  => ['nullable', 'string', 'max:8'],
+        ]);
+        $uid = (int) $request->attributes->get('uip_user_id');
+
+        try {
+            $job = $this->jobs->create($uid, $data);
+        } catch (UIPullException $e) {
+            return $this->fail($e);
+        } catch (DriveException $e) {
+            return $this->apiError($e->getMessage(), ['code' => 'drive'], $e->getCode() ?: 422);
+        }
+
+        return $this->apiSuccess([
+            'job'   => $this->jobs->present($job),
+            'quota' => $this->svc->quota($uid),
+        ], 'اتحط في الطابور.', 202);
+    }
+
+    public function cancel(Request $request, int $id)
+    {
+        if ($r = $this->deny($request)) {
+            return $r;
+        }
+        $uid = (int) $request->attributes->get('uip_user_id');
+        try {
+            return $this->apiSuccess($this->jobs->present($this->jobs->cancel($uid, $id)), 'اتلغى التحميل.');
+        } catch (UIPullException $e) {
+            return $this->fail($e);
+        }
+    }
+
+    public function retry(Request $request, int $id)
+    {
+        if ($r = $this->deny($request, true)) {
+            return $r;
+        }
+        $uid = (int) $request->attributes->get('uip_user_id');
+        try {
+            $job = $this->jobs->retry($uid, $id);
+        } catch (UIPullException $e) {
+            return $this->fail($e);
+        } catch (DriveException $e) {
+            return $this->apiError($e->getMessage(), ['code' => 'drive'], $e->getCode() ?: 422);
+        }
+
+        return $this->apiSuccess(['job' => $this->jobs->present($job), 'quota' => $this->svc->quota($uid)], 'اتحط في الطابور.', 202);
+    }
+
+    public function destroy(Request $request, int $id)
+    {
+        if ($r = $this->deny($request)) {
+            return $r;
+        }
+        $uid = (int) $request->attributes->get('uip_user_id');
+        try {
+            $this->jobs->remove($uid, $id);
+        } catch (UIPullException $e) {
+            return $this->fail($e);
+        }
+
+        return $this->apiSuccess(null, 'اتمسح من السجل.');
+    }
+
+    public function clear(Request $request)
+    {
+        if ($r = $this->deny($request)) {
+            return $r;
+        }
+        $uid = (int) $request->attributes->get('uip_user_id');
+
+        return $this->apiSuccess(['removed' => $this->jobs->clearFinished($uid)], 'اتمسح السجل.');
+    }
+
+    private function fail(UIPullException $e)
+    {
+        return $this->apiError($e->getMessage(), ['code' => $e->errorCode()], $e->httpStatus());
     }
 }

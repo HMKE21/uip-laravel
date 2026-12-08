@@ -17,7 +17,9 @@
  *   UIPULL_MAX_MB           أكبر حجم لملف واحد.
  *   UIPULL_MAX_MINUTES      أطول مدة فيديو/صوت مسموحة.
  *   UIPULL_ANALYZE_TIMEOUT  ثواني الانتظار لتحليل الرابط.
- *   UIPULL_DOWNLOAD_TIMEOUT ثواني الانتظار للتحميل نفسه.
+ *   UIPULL_DOWNLOAD_TIMEOUT أقصى ثواني للتحميل الواحد (افتراضي 700). لازم يكون أقل من --timeout بتاع الـ queue worker
+ *                           ومن DB_QUEUE_RETRY_AFTER (780 عندكم)، وإلا الـ job بيتقتل أو بيتكرر.
+ *   UIPULL_IDLE_TIMEOUT     ثواني بدون أي تقدّم يتحسب بعدها التحميل معلّق ويتقفل (افتراضي 90).
  *   UIPULL_BLOCKED_HOSTS    دومينات ممنوعة (مفصولة بفاصلة) — الدومين واللواحق بتاعته.
  *   UIPULL_FOLDER           اسم المجلد في My PC اللي بتتحفظ فيه التحميلات.
  *   UIPULL_KEEP_JOBS_DAYS   مدة الاحتفاظ بسجل التحميلات المنتهية.
@@ -37,7 +39,8 @@ return [
     'max_mb'           => max(1, (int) env('UIPULL_MAX_MB', 500)),
     'max_minutes'      => max(1, (int) env('UIPULL_MAX_MINUTES', 180)),
     'analyze_timeout'  => max(10, (int) env('UIPULL_ANALYZE_TIMEOUT', 60)),
-    'download_timeout' => max(60, (int) env('UIPULL_DOWNLOAD_TIMEOUT', 1500)),
+    'download_timeout' => max(60, (int) env('UIPULL_DOWNLOAD_TIMEOUT', 700)),
+    'idle_timeout'     => max(20, (int) env('UIPULL_IDLE_TIMEOUT', 90)),
     'blocked_hosts'    => array_values(array_filter(array_map(
         static fn ($h) => strtolower(trim($h)),
         explode(',', (string) env('UIPULL_BLOCKED_HOSTS', ''))

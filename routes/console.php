@@ -193,3 +193,6 @@ Schedule::command('tenants:run', ['reports:run-due'])->everyFifteenMinutes()->wi
 
 // UIPull — تنزيل/تحديث yt-dlp يوميًا (المواقع بتغيّر نفسها فالنسخة القديمة بتبوظ) + تنضيف سجل التحميلات القديم.
 Schedule::command('uipull:update')->dailyAt('03:30')->withoutOverlapping();
+
+// UIPull (بند 3 + 4): تنضيف كل 10 دقايق — تحميلات عالقة (worker اتقتل)، سجل أقدم من UIPULL_KEEP_JOBS_DAYS، ومجلدات مؤقتة يتيمة.
+Schedule::call(fn () => app(\App\Services\UIPullJobService::class)->sweep())->name('uipull:sweep')->everyTenMinutes()->withoutOverlapping();
