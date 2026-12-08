@@ -25,7 +25,7 @@ class TextBeeSmsDriver extends BaseSmsDriver
         return [
             ['key' => 'api_key', 'label_ar' => 'API key', 'label_en' => 'API key', 'secret' => true, 'required' => true, 'type' => 'text',
                 'hint_ar' => 'من لوحة textbee.dev (Generate API Key).', 'hint_en' => 'From the textbee.dev dashboard (Generate API Key).'],
-            ['key' => 'device_id', 'label_ar' => 'Device ID', 'label_en' => 'Device ID', 'secret' => false, 'required' => true, 'type' => 'text',
+            ['key' => 'device_id', 'label_ar' => 'Device ID', 'label_en' => 'Device ID', 'secret' => true, 'required' => true, 'type' => 'text',
                 'hint_ar' => 'رقم التليفون المسجّل في لوحة TextBee.', 'hint_en' => 'The phone registered in the TextBee dashboard.'],
             ['key' => 'base_url', 'label_ar' => 'رابط الـ API (اختياري — للمستضاف عندك)', 'label_en' => 'API base URL (optional — self-hosted)', 'secret' => false, 'required' => false, 'type' => 'text',
                 'hint_en' => 'Default: ' . self::DEFAULT_BASE],

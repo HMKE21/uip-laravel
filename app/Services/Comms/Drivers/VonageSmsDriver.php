@@ -16,7 +16,7 @@ class VonageSmsDriver extends BaseSmsDriver
     public function fields(): array
     {
         return [
-            ['key' => 'api_key', 'label_ar' => 'API key', 'label_en' => 'API key', 'secret' => false, 'required' => true, 'type' => 'text'],
+            ['key' => 'api_key', 'label_ar' => 'API key', 'label_en' => 'API key', 'secret' => true, 'required' => true, 'type' => 'text'],
             ['key' => 'api_secret', 'label_ar' => 'API secret', 'label_en' => 'API secret', 'secret' => true, 'required' => true, 'type' => 'text'],
         ];
     }

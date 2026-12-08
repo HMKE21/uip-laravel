@@ -32,7 +32,7 @@ class SecurityThreatMonitorService
     ];
 
     /** الأنواع اللي بتتعدّ "تهديد" في الأرقام والخريطة والاتجاهات (login_success/file_download/role_granted سياق بس). */
-    public const HOSTILE = ['failed_login', 'detection_hit', 'alert', 'ip_blocked', 'log_threat', 'attack_probe', 'path_probe'];
+    public const HOSTILE = ['failed_login', 'detection_hit', 'alert', 'ip_blocked', 'vpn_blocked', 'log_threat', 'attack_probe', 'path_probe'];
 
     private const DETECTION_EVENT_TYPES = ['failed_login', 'login_success', 'file_download', 'role_granted', 'attack_probe', 'path_probe', 'data_export', 'data_delete', 'data_bulk_update', 'config_change'];
     private const SEV_RANK = ['info' => 0, 'low' => 1, 'medium' => 2, 'high' => 3, 'critical' => 4];
@@ -143,7 +143,7 @@ class SecurityThreatMonitorService
         $endB = intdiv($nowTs + $off, $b) * $b - $off;
         $trend = [];
         for ($t = $startB; $t <= $endB; $t += $b) {
-            $trend[$t] = ['t' => $t, 'failed_login' => 0, 'detection_hit' => 0, 'alert' => 0, 'ip_blocked' => 0, 'log_threat' => 0, 'attack_probe' => 0, 'path_probe' => 0];
+            $trend[$t] = ['t' => $t, 'failed_login' => 0, 'detection_hit' => 0, 'alert' => 0, 'ip_blocked' => 0, 'vpn_blocked' => 0, 'log_threat' => 0, 'attack_probe' => 0, 'path_probe' => 0];
         }
         foreach ($rows as $r) {
             $slot = intdiv($r['ts'] + $off, $b) * $b - $off;
@@ -153,7 +153,7 @@ class SecurityThreatMonitorService
         }
 
         // ---- counters
-        $kinds = array_fill_keys(['failed_login', 'login_success', 'file_download', 'role_granted', 'detection_hit', 'alert', 'ip_blocked', 'log_threat', 'attack_probe', 'path_probe', 'data_export', 'data_delete', 'data_bulk_update', 'config_change'], 0);
+        $kinds = array_fill_keys(['failed_login', 'login_success', 'file_download', 'role_granted', 'detection_hit', 'alert', 'ip_blocked', 'vpn_blocked', 'log_threat', 'attack_probe', 'path_probe', 'data_export', 'data_delete', 'data_bulk_update', 'config_change'], 0);
         $sev = ['info' => 0, 'low' => 0, 'medium' => 0, 'high' => 0, 'critical' => 0];
         foreach ($rows as $r) {
             $kinds[$r['kind']] = ($kinds[$r['kind']] ?? 0) + 1;
@@ -303,13 +303,14 @@ class SecurityThreatMonitorService
             'to_ts'          => $nowTs,
             'truncated'      => $this->truncated,
             'kpis'           => [
-                'threats'        => $kinds['failed_login'] + $kinds['detection_hit'] + $kinds['alert'] + $kinds['ip_blocked'] + $kinds['log_threat'] + $kinds['attack_probe'] + $kinds['path_probe'],
+                'threats'        => $kinds['failed_login'] + $kinds['detection_hit'] + $kinds['alert'] + $kinds['ip_blocked'] + $kinds['vpn_blocked'] + $kinds['log_threat'] + $kinds['attack_probe'] + $kinds['path_probe'],
                 'attack_probes'  => $kinds['attack_probe'],
                 'path_probes'    => $kinds['path_probe'],
                 'failed_logins'  => $kinds['failed_login'],
                 'detection_hits' => $kinds['detection_hit'],
                 'alerts'         => $kinds['alert'],
                 'new_blocks'     => $kinds['ip_blocked'],
+                'vpn_blocks'     => $kinds['vpn_blocked'],
                 'critical'       => ($sev['critical'] ?? 0) + ($sev['high'] ?? 0),
                 'unique_ips'     => count($ips),
                 'active_blocks'  => count($blocks),
@@ -438,6 +439,7 @@ class SecurityThreatMonitorService
             $want(['detection_hit']) ? $this->detectionHits($from, $cap, $full) : [],
             $want(['alert']) ? $this->alerts($from, $cap, $full) : [],
             $want(['ip_blocked']) ? $this->blockEvents($from, $cap, $full) : [],
+            $want(['vpn_blocked']) ? $this->vpnBlockEvents($from, $cap, $full) : [],
             $want(['log_threat']) ? $this->logThreats($from, $cap, $full) : []
         );
     }
@@ -585,6 +587,44 @@ class SecurityThreatMonitorService
                 return $this->row('bl:' . $r->id, 'ip_blocked', $auto ? 'high' : 'medium', $ip, null, $r->created_at, $full ? [
                     'detail' => $r->reason ? mb_substr((string) $r->reason, 0, 240) : null,
                     'meta'   => ['entry' => $r->ip_address, 'source' => $hasSource ? ($r->source ?? 'manual') : 'manual'],
+                ] : []);
+            })->all();
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * VPN / Proxy / Tor / داتا سنتر اتمنعوا من الدخول (UipAnonymizerBlockMiddleware و UipGlobalNetworkGuardMiddleware).
+     * بيتقرا من security_logs الحالية بس (سطر واحد لكل IP كل 10 دقايق) - من غير جدول جديد ومن غير ما نلمس الحماية نفسها.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    private function vpnBlockEvents(\DateTimeInterface $from, int $cap, bool $full): array
+    {
+        if (!$this->has('security_logs')) {
+            return [];
+        }
+        try {
+            $rows = DB::table('security_logs')->where('created_at', '>=', $from)->where(function ($w) {
+                $w->where('event_type', 'Anonymizer connection blocked')
+                    ->orWhere(function ($g) {
+                        $g->where('event_type', 'Non-API request blocked by network guard')
+                            ->where('meta', 'like', '%"kind":"anonymizer"%');
+                    });
+            })->orderByDesc('id')->limit($cap)->get(['id', 'ip_address', 'meta', 'created_at']);
+            $this->truncated = $this->truncated || $rows->count() >= $cap;
+            return $rows->map(function ($r) use ($full) {
+                $meta = $r->meta ? (json_decode((string) $r->meta, true) ?: []) : [];
+                $ip = $r->ip_address ?: ($meta['ip'] ?? null);
+                $reasons = array_values(array_filter(array_map('trim', explode(',', (string) ($meta['reasons'] ?? '')))));
+                // tor أخطر من vpn / داتا سنتر؛ السبب الأوضح بيتعرض في التفاصيل.
+                $sev = in_array('tor', $reasons, true) ? 'medium' : 'low';
+                $labels = ['vpn' => 'VPN / Proxy', 'datacenter' => 'Datacenter / Hosting', 'tor' => 'Tor', 'unverified' => 'Unverified'];
+                $text = implode(' + ', array_map(fn ($x) => $labels[$x] ?? $x, $reasons));
+                return $this->row('vb:' . $r->id, 'vpn_blocked', $sev, $ip, null, $r->created_at, $full ? [
+                    'detail' => $text !== '' ? $text : null,
+                    'meta'   => array_filter(['reasons' => $reasons ?: null, 'path' => $meta['path'] ?? null]),
                 ] : []);
             })->all();
         } catch (\Throwable) {

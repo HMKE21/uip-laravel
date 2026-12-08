@@ -15,7 +15,7 @@ class TwilioSmsDriver extends BaseSmsDriver
     public function fields(): array
     {
         return [
-            ['key' => 'account_sid', 'label_ar' => 'Account SID', 'label_en' => 'Account SID', 'secret' => false, 'required' => true, 'type' => 'text'],
+            ['key' => 'account_sid', 'label_ar' => 'Account SID', 'label_en' => 'Account SID', 'secret' => true, 'required' => true, 'type' => 'text'],
             ['key' => 'auth_token', 'label_ar' => 'Auth Token', 'label_en' => 'Auth Token', 'secret' => true, 'required' => true, 'type' => 'text'],
             ['key' => 'messaging_service_sid', 'label_ar' => 'Messaging Service SID (اختياري)', 'label_en' => 'Messaging Service SID (optional)', 'secret' => false, 'required' => false, 'type' => 'text',
                 'hint_ar' => 'لو اتحدد بيتستخدم بدل رقم/اسم المرسل.', 'hint_en' => 'When set it is used instead of the sender.'],
