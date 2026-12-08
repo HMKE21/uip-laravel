@@ -1461,6 +1461,9 @@ Route::prefix('v1')->group(function () {
     // بند 25 batch 11 — Audit Logs (آخر باتش في البند): سطح
     // /api/v1/admin/audit-logs/* قراءة-فقط، نفس AdminAuditLogsApiController
     // القديمة بالظبط (index بفلاتر + export CSV).
+    // Developer-tools lock: the owner's unlock shortcut, served to signed-in admins only (config/devlock.php).
+    Route::get('admin/dev-lock', [\App\Http\Controllers\Api\AdminDevLockApiController::class, 'show'])->middleware(['uip.auth', 'uip.admin', 'throttle:30,1']);
+
     Route::prefix('admin/audit-logs')->middleware(['uip.auth', 'uip.admin'])->group(function () {
         Route::get('/', [AdminAuditLogsApiController::class, 'index']);
         Route::get('/export', [AdminAuditLogsApiController::class, 'export']);
