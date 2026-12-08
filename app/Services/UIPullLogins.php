@@ -1,0 +1,305 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\UIPullSiteLogin;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * UIPull — تسجيل الدخول للمواقع اللي بتطلبه (البند: "Site logins" في Admin → UIPE Pull Control).
+ *
+ * الدخول الحقيقي بيتم بطريقتين، والمتاح بيعتمد على الموقع:
+ *   - cookies (Netscape): الطريقة الوحيدة ليوتيوب (yt-dlp شال الدخول بيوزر/باسورد منه)، وبتشتغل مع فيسبوك وإنستجرام وتيك توك وX وفيميو.
+ *   - username + password (عن طريق ملف netrc مؤقت، مش عن طريق arguments عشان الباسورد ميبانش في `ps`): للمواقع اللي yt-dlp بيدعم فيها الدخول بحساب، زي فيميو.
+ *
+ * الأسرار مشفّرة في الداتابيز (cast encrypted)، وبتتكتب في ملف مؤقت بصلاحيات 600 جوه مجلد 700 وقت التشغيل بس، وبتتمسح بعد ساعة كحد أقصى.
+ * مفيش دالة هنا بترجّع الأسرار للـ API: summary() بترجّع معلومات وصفية بس (عدد الـ cookies، تاريخ الانتهاء...).
+ */
+class UIPullLogins
+{
+    /** cookies بتدل إن الملف فيه جلسة مسجّل دخولها فعلًا (بتتستخدم في التحذير وتاريخ الانتهاء). */
+    private const AUTH_COOKIES = [
+        'SAPISID', '__Secure-3PSID', '__Secure-1PSID', 'LOGIN_INFO', 'sessionid', 'c_user', 'xs', 'auth_token', 'ct0', 'sid_tt', 'vimeo',
+    ];
+
+    /** @var list<UIPullSiteLogin>|null */
+    private static ?array $memo = null;
+    private static int $memoAt = 0;
+
+    // ───────────────────────── البحث ─────────────────────────
+
+    public static function flush(): void
+    {
+        self::$memo = null;
+        self::$memoAt = 0;
+    }
+
+    /** أول تسجيل دخول مفعّل ودومينه يطابق الـ host (وفيه cookies أو حساب). */
+    public static function forHost(string $host): ?UIPullSiteLogin
+    {
+        $host = strtolower(trim($host));
+        if ($host === '') {
+            return null;
+        }
+        if (self::$memo === null || (time() - self::$memoAt) > 5) {
+            try {
+                self::$memo = UIPullSiteLogin::query()->where('enabled', true)->orderBy('id')->get()->all();
+            } catch (\Throwable $e) {
+                self::$memo = []; // الجدول لسه مش موجود (migration مشتغلتش) -> من غير تسجيل دخول.
+            }
+            self::$memoAt = time();
+        }
+        foreach (self::$memo as $l) {
+            if ($l->matchesHost($host) && (trim((string) $l->cookies) !== '' || ((string) $l->username !== '' && (string) $l->password !== ''))) {
+                return $l;
+            }
+        }
+
+        return null;
+    }
+
+    // ───────────────────────── التشغيل ─────────────────────────
+
+    /**
+     * arguments yt-dlp الخاصة بتسجيل الدخول للـ host ده (مصفوفة فاضية لو مفيش).
+     *
+     * @return list<string>
+     */
+    public function authArgs(string $host): array
+    {
+        $l = self::forHost($host);
+        if ($l === null) {
+            return [];
+        }
+        $args = [];
+        $cookies = trim((string) $l->cookies);
+        if ($cookies !== '') {
+            $f = $this->tmpFile('c', $cookies . "\n");
+            if ($f !== null) {
+                array_push($args, '--cookies', $f);
+            }
+        }
+        $user = (string) $l->username;
+        $pass = (string) $l->password;
+        $machine = strtolower(trim((string) $l->extractor));
+        if ($user !== '' && $pass !== '' && preg_match('/\A[a-z0-9_]{2,40}\z/', $machine) === 1) {
+            $q = static fn (string $v) => '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], $v) . '"';
+            $f = $this->tmpFile('n', 'machine ' . $machine . ' login ' . $q($user) . ' password ' . $q($pass) . "\n");
+            if ($f !== null) {
+                array_push($args, '--netrc', '--netrc-location', $f);
+            }
+        }
+
+        return $args;
+    }
+
+    /**
+     * يمسح ملفات الأسرار المؤقتة اللي اتبنت لتشغيل واحد (بعد ما yt-dlp يخلّص).
+     * مبيلمسش أي ملف برّه مجلد الأسرار (فمستحيل يمسح ملف cookies الأصلي).
+     *
+     * @param list<string> $argv
+     */
+    public static function wipe(array $argv): void
+    {
+        $dir = rtrim((string) config('uipull.tmp_dir'), '/') . '/.cookies/';
+        foreach ($argv as $i => $a) {
+            $prev = $i > 0 ? ($argv[$i - 1] ?? '') : '';
+            if (is_string($a) && in_array($prev, ['--cookies', '--netrc-location'], true) && str_starts_with($a, $dir) && !str_contains($a, '..')) {
+                @unlink($a);
+            }
+        }
+    }
+
+    /** يكتب محتوى سري في ملف مؤقت (600) ويمسح القديم. بيرجّع المسار أو null. */
+    private function tmpFile(string $prefix, string $content): ?string
+    {
+        $dir = rtrim((string) config('uipull.tmp_dir'), '/') . '/.cookies';
+        if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+            Log::warning('uipull: cannot create secrets tmp dir');
+
+            return null;
+        }
+        @chmod($dir, 0700);
+        foreach (glob($dir . '/[cn]-*.txt') ?: [] as $old) {
+            if (@filemtime($old) < time() - 3600) {
+                @unlink($old);
+            }
+        }
+        $path = $dir . '/' . $prefix . '-' . bin2hex(random_bytes(8)) . '.txt';
+        $old = umask(0177);
+        $ok = @file_put_contents($path, $content, LOCK_EX);
+        umask($old);
+        if ($ok === false) {
+            return null;
+        }
+        @chmod($path, 0600);
+
+        return $path;
+    }
+
+    // ───────────────────────── فحص ملف cookies ─────────────────────────
+
+    /**
+     * Netscape cookies: بيشيل أي سطر غلط أو منتهي أو لدومين ملوش علاقة (خصوصية: مبنحفظش cookies مواقع تانية).
+     *
+     * @param  list<string> $loginDomains دومينات التسجيل (youtube.com,...)؛ فاضي = أي دومين.
+     * @return array{ok:bool,text:string,count:int,domains:list<string>,expires_at:?int,has_session:bool,expired:int,dropped:int,error:?string}
+     */
+    public static function parseCookies(string $raw, array $loginDomains = []): array
+    {
+        $out = ['ok' => false, 'text' => '', 'count' => 0, 'domains' => [], 'expires_at' => null, 'has_session' => false, 'expired' => 0, 'dropped' => 0, 'error' => null];
+        $raw = str_replace(["\r\n", "\r"], "\n", $raw);
+        if (trim($raw) === '' || str_contains($raw, "\0")) {
+            $out['error'] = 'empty';
+
+            return $out;
+        }
+        $allowed = self::allowedDomains($loginDomains);
+        $keep = ['# Netscape HTTP Cookie File'];
+        $domains = [];
+        $authExp = null;
+        $anyExp = null;
+        $now = time();
+        foreach (explode("\n", $raw) as $line) {
+            $line = rtrim($line);
+            if ($line === '') {
+                continue;
+            }
+            $probe = str_starts_with($line, '#HttpOnly_') ? substr($line, 1) : $line;
+            if (str_starts_with($probe, '#')) {
+                continue;
+            }
+            $f = explode("\t", $probe);
+            if (count($f) !== 7) {
+                continue;
+            }
+            $dom = ltrim(strtolower((string) preg_replace('/^HttpOnly_/', '', $f[0])), '.');
+            if ($dom === '' || !preg_match('/\A[a-z0-9.\-]+\z/', $dom)) {
+                continue;
+            }
+            if ($allowed !== [] && !self::domainAllowed($dom, $allowed)) {
+                $out['dropped']++;
+
+                continue;
+            }
+            $exp = (int) $f[4];
+            if ($exp > 0 && $exp < $now) {
+                $out['expired']++;
+
+                continue;
+            }
+            $keep[] = $line;
+            $domains[$dom] = true;
+            if ($exp > 0) {
+                $anyExp = $anyExp === null ? $exp : min($anyExp, $exp);
+            }
+            if (in_array($f[5], self::AUTH_COOKIES, true)) {
+                $out['has_session'] = true;
+                if ($exp > 0) {
+                    $authExp = $authExp === null ? $exp : min($authExp, $exp);
+                }
+            }
+        }
+        if (count($keep) <= 1) {
+            $out['error'] = 'no_valid';
+
+            return $out;
+        }
+        $out['ok'] = true;
+        $out['text'] = implode("\n", $keep);
+        $out['count'] = count($keep) - 1;
+        $out['domains'] = array_keys($domains);
+        $out['expires_at'] = $authExp ?? $anyExp;
+
+        return $out;
+    }
+
+    /** @param list<string> $loginDomains
+     *  @return list<string> */
+    private static function allowedDomains(array $loginDomains): array
+    {
+        $loginDomains = array_values(array_filter(array_map(static fn ($d) => strtolower(trim($d)), $loginDomains)));
+        if ($loginDomains === []) {
+            return [];
+        }
+        $extra = [];
+        foreach ($loginDomains as $d) {
+            if ($d === 'youtube.com' || $d === 'youtu.be' || str_ends_with($d, '.youtube.com')) {
+                // دخول يوتيوب بيعتمد على cookies جوجل كمان.
+                array_push($extra, 'google.com', 'youtube.com', 'googlevideo.com', 'ytimg.com');
+            }
+            if ($d === 'x.com' || $d === 'twitter.com') {
+                array_push($extra, 'x.com', 'twitter.com');
+            }
+        }
+
+        return array_values(array_unique(array_merge($loginDomains, $extra)));
+    }
+
+    /** @param list<string> $allowed */
+    private static function domainAllowed(string $dom, array $allowed): bool
+    {
+        foreach ($allowed as $a) {
+            if ($dom === $a || str_ends_with($dom, '.' . $a)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // ───────────────────────── وصف بدون أسرار ─────────────────────────
+
+    /** @return array<string,mixed> معلومات وصفية بس — مفيش cookies ولا باسورد. */
+    public function summary(UIPullSiteLogin $l): array
+    {
+        $c = trim((string) $l->cookies);
+        $p = $c !== '' ? self::parseCookies($c) : null;
+
+        return [
+            'id'            => (int) $l->id,
+            'name'          => (string) $l->name,
+            'domains'       => $l->domainList(),
+            'extractor'     => (string) ($l->extractor ?? ''),
+            'enabled'       => (bool) $l->enabled,
+            'has_cookies'   => $p !== null && $p['ok'],
+            'cookie_count'  => $p['count'] ?? 0,
+            'has_session'   => $p['has_session'] ?? false,
+            'expires_at'    => isset($p['expires_at']) && $p['expires_at'] ? date('c', (int) $p['expires_at']) : null,
+            'username'      => (string) ($l->username ?? ''),
+            'has_password'  => trim((string) $l->password) !== '',
+            'last_ok_at'    => $l->last_ok_at?->toIso8601String(),
+            'last_fail_at'  => $l->last_fail_at?->toIso8601String(),
+            'last_error'    => (string) ($l->last_error ?? ''),
+            'updated_at'    => $l->updated_at?->toIso8601String(),
+        ];
+    }
+
+    // ───────────────────────── نتيجة الاستخدام ─────────────────────────
+
+    public static function markOk(string $host): void
+    {
+        $l = self::forHost($host);
+        if ($l === null || ($l->last_ok_at && $l->last_ok_at->gt(now()->subMinutes(5)) && !$l->last_error)) {
+            return;
+        }
+        try {
+            $l->forceFill(['last_ok_at' => now(), 'last_error' => null])->saveQuietly();
+        } catch (\Throwable $e) {
+            // مش مهم.
+        }
+    }
+
+    public static function markFail(string $host, string $raw): void
+    {
+        $l = self::forHost($host);
+        if ($l === null) {
+            return;
+        }
+        try {
+            $l->forceFill(['last_fail_at' => now(), 'last_error' => mb_substr($raw, 0, 250)])->saveQuietly();
+        } catch (\Throwable $e) {
+            // مش مهم.
+        }
+    }
+}

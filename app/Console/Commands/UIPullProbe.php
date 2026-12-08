@@ -73,6 +73,12 @@ class UIPullProbe extends Command
         $say('proxy: ' . (trim((string) config('uipull.proxy', '')) !== '' ? 'set' : 'none')
             . ' · cookies: ' . ($svc->cookiesPath() !== null ? 'set' : 'none')
             . ' · js runtime: ' . ($svc->jsRuntime() !== '' ? $svc->jsRuntime() : 'none (يوتيوب محتاج deno أو node)'));
+        try {
+            $names = \App\Models\UIPullSiteLogin::query()->where('enabled', true)->orderBy('id')->pluck('name')->all();
+        } catch (\Throwable $e) {
+            $names = null; // الجدول لسه مش موجود (شغّل php artisan migrate)
+        }
+        $say('site logins: ' . ($names === null ? 'table missing (php artisan migrate)' : ($names ? implode(', ', $names) : 'none (Admin → UIPull Control → Site logins)')));
         $ip = $this->egressIp();
         $say('server egress IP: ' . ($ip ?? 'unknown'));
         $say(str_repeat('-', 72));

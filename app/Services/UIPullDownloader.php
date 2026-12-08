@@ -90,6 +90,7 @@ class UIPullDownloader
         $err = '';
         $outTail = '';
 
+        $host = strtolower((string) parse_url($chk['url'], PHP_URL_HOST));
         $process = new Process($argv, $dir, null, null, (float) config('uipull.download_timeout', 700));
         $process->setIdleTimeout((float) config('uipull.idle_timeout', 90));
 
@@ -146,8 +147,10 @@ class UIPullDownloader
                 }
             });
         } catch (ProcessTimedOutException $e) {
+            UIPullLogins::wipe($argv);
             throw new UIPullException('التحميل اتأخر أو وقف من غير تقدّم. جرّب تاني أو اختار جودة أقل.', 'timeout', 504);
         }
+        UIPullLogins::wipe($argv); // ملفات الأسرار المؤقتة (cookies / netrc) مبتفضلش بعد التشغيل
 
         if ($abort === 'canceled') {
             throw new UIPullException('اتلغى التحميل.', 'canceled', 409);
@@ -161,8 +164,13 @@ class UIPullDownloader
             if (stripos($err . $outTail, 'larger than max-filesize') !== false) {
                 throw new UIPullException('حجم الملف أكبر من الحد المسموح (' . (int) ceil($max / 1048576) . ' ميجا). اختار جودة أقل.', 'too_large', 422);
             }
-            throw $this->svc->mapError($err . $outTail);
+            $ex = $this->svc->mapError($err . $outTail);
+            if (in_array($ex->errorCode(), ['login_required', 'age_restricted'], true)) {
+                UIPullLogins::markFail($host, $ex->raw());
+            }
+            throw $ex;
         }
+        UIPullLogins::markOk($host);
 
         return $this->finish($file, $max);
     }

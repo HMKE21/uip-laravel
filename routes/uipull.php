@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AdminUIPullControlApiController;
+use App\Http\Controllers\Api\AdminUIPullLoginsApiController;
 use App\Http\Controllers\Api\UIPullApiController;
 use Illuminate\Support\Facades\Route;
 
@@ -38,4 +39,14 @@ Route::prefix('v1/admin/uipull/control')->middleware(['uip.auth', 'uip.admin'])-
     });
 
     Route::get('jobs', [$c, 'jobs'])->middleware('throttle:60,1');
+
+    // تسجيل دخول حقيقي للمواقع اللي بتطلبه (cookies / حساب). الأسرار مشفّرة ومبترجعش في أي response.
+    $l = AdminUIPullLoginsApiController::class;
+    Route::get('logins', [$l, 'index'])->middleware('throttle:60,1');
+    Route::post('logins', [$l, 'store'])->middleware('throttle:30,1');
+    Route::prefix('logins/{id}')->where(['id' => '[0-9]+'])->group(function () use ($l) {
+        Route::put('/', [$l, 'update'])->middleware('throttle:30,1');
+        Route::delete('/', [$l, 'destroy'])->middleware('throttle:30,1');
+        Route::post('test', [$l, 'test'])->middleware('throttle:10,1');
+    });
 });

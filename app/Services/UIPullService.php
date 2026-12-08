@@ -23,7 +23,7 @@ class UIPullService
 {
     private const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif'];
 
-    public function __construct(private UIPullBinary $binary)
+    public function __construct(private UIPullBinary $binary, private UIPullLogins $logins)
     {
         UIPullAdminSettings::applyToConfig(); // قيم الأدمن (Admin → UIPull Control) فوق .env
     }
@@ -89,9 +89,16 @@ class UIPullService
             '--socket-timeout', '15', '--retries', '2',
             '--cache-dir', $cache,
         ];
-        $cookies = $this->cookiesCopy();
-        if ($cookies !== null) {
-            array_push($args, '--cookies', $cookies);
+        // تسجيل دخول الموقع (Admin → UIPull Control → Site logins) ليه الأولوية؛ مفيش تسجيل = ملف cookies العام (لو موجود).
+        $host = $url !== null ? strtolower((string) parse_url($url, PHP_URL_HOST)) : '';
+        $auth = $host !== '' ? $this->logins->authArgs($host) : [];
+        if ($auth !== []) {
+            $args = array_merge($args, $auth);
+        } else {
+            $cookies = $this->cookiesCopy();
+            if ($cookies !== null) {
+                array_push($args, '--cookies', $cookies);
+            }
         }
         $proxy = $this->pickProxy($url);
         if ($proxy !== null) {
@@ -297,12 +304,18 @@ class UIPullService
             ['--', $url]
         );
         $r = Cmd::run($argv, (int) config('uipull.analyze_timeout', 60));
+        UIPullLogins::wipe($argv); // ملفات الأسرار المؤقتة مبتفضلش بعد التشغيل
         if ($r['timeout']) {
             throw $this->mapError('', true);
         }
         if ($r['code'] !== 0 || trim($r['out']) === '') {
-            throw $this->mapError($r['err']);
+            $ex = $this->mapError($r['err']);
+            if (in_array($ex->errorCode(), ['login_required', 'age_restricted'], true)) {
+                UIPullLogins::markFail($host, $ex->raw()); // لو للموقع ده تسجيل دخول: الأدمن يشوف إنه بطّل يشتغل
+            }
+            throw $ex;
         }
+        UIPullLogins::markOk($host);
         $info = json_decode($r['out'], true);
         if (!is_array($info)) {
             throw new UIPullException('معرفتش أقرا بيانات الرابط ده.', 'analyze_failed', 422);

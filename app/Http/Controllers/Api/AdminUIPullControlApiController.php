@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\DB;
  *   GET    users/{id}             تفاصيل مستخدم + آخر 20 تحميل
  *   PUT    users/{id}/limits      {daily_limit?, blocked?, reason?, note?}
  *   DELETE users/{id}/limits      يرجّع المستخدم للحدود العامة
+ *   (logins/*)             تسجيل دخول المواقع: AdminUIPullLoginsApiController
  *   GET    jobs                   سجل كل التحميلات (فلتر: user_id, status, host, error_code, page, per_page)
  *
  * كل تغيير بيتسجّل في audit logs بإجراء admin.uipull.* (مع القيمة القديمة والجديدة).
@@ -95,9 +96,20 @@ class AdminUIPullControlApiController extends Controller
                 'version' => $ready ? Cache::remember('uipull:ytdlp_version', now()->addMinutes(10), fn () => $this->binary->version()) : null,
                 'proxy'   => trim((string) config('uipull.proxy', '')) !== '',
                 'cookies' => trim((string) config('uipull.cookies_file', '')) !== '',
+                'logins'  => $this->enabledLogins(),
             ],
             'enabled'       => (bool) config('uipull.enabled'),
         ]);
+    }
+
+    /** عدد تسجيلات الدخول المفعّلة للمواقع (Site logins). 0 لو الجدول لسه مش موجود. */
+    private function enabledLogins(): int
+    {
+        try {
+            return (int) \App\Models\UIPullSiteLogin::query()->where('enabled', true)->count();
+        } catch (\Throwable $e) {
+            return 0;
+        }
     }
 
     // ───────────────────────── الإعدادات ─────────────────────────
