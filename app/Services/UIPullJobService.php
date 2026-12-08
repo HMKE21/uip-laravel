@@ -43,7 +43,7 @@ class UIPullJobService
     public function create(int $uid, array $in): UIPullJob
     {
         if (!config('uipull.enabled')) {
-            throw new UIPullException('UIPull مقفول حاليًا من الإدارة.', 'disabled', 503);
+            throw new UIPullException('UIPE Pull مقفول حاليًا من الإدارة.', 'disabled', 503);
         }
         DriveAdminSettings::assertUploadsAllowed($uid);
 
@@ -264,7 +264,7 @@ class UIPullJobService
     private function saveToDrive(UIPullJob $job, array $res): \App\Models\DriveNode
     {
         $uid = (int) $job->user_id;
-        $folder = $this->drive->ensurePath($uid, null, (string) config('uipull.folder', 'UIPull'));
+        $folder = $this->drive->ensurePath($uid, null, (string) config('uipull.folder', 'UIPE Pull'));
         $upload = new UploadedFile($res['path'], $this->fileName($job, $res['ext']), $res['mime'], null, true);
 
         return $this->drive->upload($uid, (int) $folder->id, $upload);
@@ -486,7 +486,7 @@ class UIPullJobService
                 (int) $job->user_id,
                 $ok ? 'uipull_done' : 'uipull_failed',
                 $ok ? 'تم التحميل: ' . $title : 'فشل التحميل: ' . $title,
-                $ok ? 'الملف اتحفظ في جهازي › ' . config('uipull.folder', 'UIPull') . '.' : (string) $job->error,
+                $ok ? 'الملف اتحفظ في جهازي › ' . config('uipull.folder', 'UIPE Pull') . '.' : (string) $job->error,
                 '/uipull'
             );
         } catch (\Throwable $e) {

@@ -36,7 +36,7 @@ class UIPullService
     public function analyze(string $rawUrl): array
     {
         if (!config('uipull.enabled')) {
-            throw new UIPullException('UIPull مقفول حاليًا من الإدارة.', 'disabled', 503);
+            throw new UIPullException('UIPE Pull مقفول حاليًا من الإدارة.', 'disabled', 503);
         }
         $chk = UIPullUrl::check($rawUrl);
         if (!$chk['ok']) {

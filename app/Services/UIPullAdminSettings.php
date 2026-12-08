@@ -263,17 +263,17 @@ class UIPullAdminSettings
         if (!(bool) self::get('feature_uipull')) {
             $m = trim((string) self::get('maintenance_message'));
 
-            return [$m !== '' ? $m : 'UIPull مقفول حاليًا من الإدارة.', 503, 'disabled'];
+            return [$m !== '' ? $m : 'UIPE Pull مقفول حاليًا من الإدارة.', 503, 'disabled'];
         }
         $roles = (array) self::get('allowed_roles');
         if ($role !== null && $roles && !in_array($role, $roles, true)) {
-            return ['UIPull مش متاح لنوع حسابك.', 403, 'role'];
+            return ['UIPE Pull مش متاح لنوع حسابك.', 403, 'role'];
         }
         $l = self::limitsFor($uid);
         if ($l['blocked']) {
             $r = trim((string) $l['reason']);
 
-            return [$r !== '' ? $r : 'الإدارة قفلت UIPull على حسابك.', 403, 'blocked'];
+            return [$r !== '' ? $r : 'الإدارة قفلت UIPE Pull على حسابك.', 403, 'blocked'];
         }
 
         return null;

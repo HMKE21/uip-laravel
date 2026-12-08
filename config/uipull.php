@@ -54,7 +54,7 @@ return [
         static fn ($h) => strtolower(trim($h)),
         explode(',', (string) env('UIPULL_BLOCKED_HOSTS', ''))
     ))),
-    'folder'           => trim((string) env('UIPULL_FOLDER', 'UIPull')) ?: 'UIPull',
+    'folder'           => trim((string) env('UIPULL_FOLDER', 'UIPE Pull')) ?: 'UIPE Pull',
     'keep_jobs_days'   => max(1, (int) env('UIPULL_KEEP_JOBS_DAYS', 30)),
 
     // صيغ الصوت والفيديو والجودات اللي بنعرضها للطالب (الجودة الفعلية بتتحدد من اللي الرابط بيوفّره).
