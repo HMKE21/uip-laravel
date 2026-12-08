@@ -325,6 +325,7 @@ Route::prefix('v1/deen')->middleware(['uip.auth', 'uip.can:deen.use'])->group(fu
         Route::post('/series', [DeenRecordedAdminController::class, 'store'])->middleware($w(30));
         Route::post('/series/import-playlist', [DeenRecordedAdminController::class, 'importNewSeries'])->middleware($w(6));
         Route::post('/preview', [DeenRecordedAdminController::class, 'preview'])->middleware($w(20));
+        Route::post('/quick-lesson', [DeenRecordedAdminController::class, 'quickAdd'])->middleware($w(20));   // حلقة واحدة من غير سلسلة جاهزة
 
         Route::get('/series/{id}', [DeenRecordedAdminController::class, 'show'])->whereNumber('id')->middleware('throttle:60,1');
         Route::patch('/series/{id}', [DeenRecordedAdminController::class, 'update'])->whereNumber('id')->middleware($w(60));

@@ -228,6 +228,10 @@ class DeenRecordedService
         return match ($state) {
             'not_found'      => 'The video was not found (deleted or private).',
             'not_embeddable' => 'The video owner disabled embedding, so it cannot be played inside the platform.',
+            'already_in_series' => 'This video is already in the series.',
+            'series_full'    => 'The series reached the maximum number of lessons.',
+            'title_required' => 'The title is required.',
+            'invalid_time_range' => 'The start/end time is not valid (end must be after start).',
             default          => 'The video could not be verified right now.',
         };
     }
@@ -754,6 +758,86 @@ class DeenRecordedService
         $res['playlist'] = ['id' => $pid, 'title' => $pl['title'], 'channel' => $pl['channel'], 'videos' => count($pl['ids'])];
 
         return $res;
+    }
+
+    /**
+     * إضافة حلقة (فيديو واحد) مباشرة — من غير ما الأدمن يعمل سلسلة الأول.
+     *
+     * - series_id موجود  → الحلقة بتتضاف كدرس في السلسلة دي (زي addLessons بس لرابط واحد).
+     * - series_id مفيش   → بتتعمل سلسلة جديدة من حلقة واحدة (عنوانها = عنوان الحلقة، واسم الشيخ من القناة لو مكتبش)، وبتتنشر فورًا
+     *   إلا لو publish=false. لو الفيديو مش صالح مبنسيبش سلسلة فاضية وراه.
+     *
+     * @param array<string,mixed> $in url (إجباري) + title/description/speaker_name/speaker_bio/category/level/language/cover_url/featured/
+     *                                start_seconds/end_seconds/series_id/publish
+     */
+    public function quickAddLesson(array $in, ?int $actorId, ?string $ip): array
+    {
+        $this->guardAdmin();
+        $url = trim((string) ($in['url'] ?? ''));
+        $vid = DeenRecorded::videoId($url);
+        if ($vid === null) {
+            throw new DeenReviewException('invalid_url', 'This is not a valid YouTube link.', 422);
+        }
+        $maxTitle = (int) DeenRecorded::limit('lesson_title_max', 200);
+        $title = $this->clean(isset($in['title']) ? (string) $in['title'] : null, $maxTitle);
+        $item = [
+            'url' => $url, 'title' => $title, 'description' => $in['description'] ?? null,
+            'start_seconds' => $in['start_seconds'] ?? null, 'end_seconds' => $in['end_seconds'] ?? null,
+        ];
+
+        // (أ) داخل سلسلة موجودة
+        $seriesId = !empty($in['series_id']) ? (int) $in['series_id'] : null;
+        if ($seriesId !== null) {
+            $this->seriesRow($seriesId);
+            $res = $this->addLessons($seriesId, [$item], $actorId, $ip);
+            if ($res['added'] < 1) {
+                $why = (string) ($res['skipped'][0]['reason'] ?? 'unverified');
+                throw new DeenReviewException($why, $this->stateMessage($why), 422);
+            }
+
+            return $res + ['created_series' => false];
+        }
+
+        // (ب) حلقة مستقلة: نتأكد من الفيديو الأول عشان منسيبش سلسلة فاضية
+        $m = $this->fetchMeta([$vid])[$vid] ?? ['state' => 'unverified', 'title' => null, 'author' => null, 'duration' => null];
+        if (in_array($m['state'], ['not_found', 'not_embeddable'], true)) {
+            throw new DeenReviewException($m['state'], $this->stateMessage($m['state']), 422);
+        }
+        $title = $title ?? $m['title'];
+        if ($title === null) {
+            throw new DeenReviewException('title_required', 'The title is required.', 422);
+        }
+        $item['title'] = $title;
+
+        $seriesData = ['title' => $title, 'category' => (string) ($in['category'] ?? 'general')];
+        foreach (['speaker_name', 'speaker_bio', 'description', 'level', 'language', 'cover_url', 'featured', 'sort_order'] as $k) {
+            if (array_key_exists($k, $in) && $in[$k] !== null && $in[$k] !== '') {
+                $seriesData[$k] = $in[$k];
+            }
+        }
+        if (!isset($seriesData['speaker_name']) && !empty($m['author'])) {
+            $seriesData['speaker_name'] = $m['author'];
+        }
+
+        $created = $this->createSeries($seriesData, $actorId, $ip);
+        $newId = (int) $created['id'];
+        try {
+            $res = $this->addLessons($newId, [$item], $actorId, $ip);
+        } catch (\Throwable $e) {
+            DB::table(self::S)->where('id', $newId)->delete();
+            throw $e;
+        }
+        if ($res['added'] < 1) {
+            DB::table(self::S)->where('id', $newId)->delete();
+            $why = (string) ($res['skipped'][0]['reason'] ?? 'unverified');
+            throw new DeenReviewException($why, $this->stateMessage($why), 422);
+        }
+        if (filter_var($in['publish'] ?? true, FILTER_VALIDATE_BOOLEAN)) {
+            $this->transitionSeries($newId, 'publish', $actorId, $ip);
+        }
+        $res['series'] = $this->showAdmin($newId);
+
+        return $res + ['created_series' => true];
     }
 
     public function updateLesson(int $seriesId, int $lessonId, array $in, ?int $actorId, ?string $ip): array

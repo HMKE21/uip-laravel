@@ -147,6 +147,36 @@ class DeenRecordedAdminController extends Controller
         return $this->run(fn () => $this->svc->addLessons($id, array_values($items), $this->actor($request), $request->ip()), 'OK', 201);
     }
 
+    /**
+     * إضافة حلقة واحدة مباشرة (من غير سلسلة جاهزة). body: { url, title?, description?, speaker_name?, category?, level?, language?,
+     * cover_url?, start_seconds?, end_seconds?, publish?: bool (الافتراضي true), series_id? (لو عايزها داخل سلسلة موجودة) }
+     */
+    public function quickAdd(Request $request): JsonResponse
+    {
+        $v = Validator::make($request->all(), [
+            'url'           => 'required|string|max:500',
+            'title'         => 'nullable|string|max:600',
+            'description'   => 'nullable|string|max:5000',
+            'speaker_name'  => 'nullable|string|max:400',
+            'speaker_bio'   => 'nullable|string|max:5000',
+            'category'      => 'nullable|string|max:24',
+            'level'         => 'nullable|string|max:16',
+            'language'      => 'nullable|string|max:8',
+            'cover_url'     => 'nullable|string|max:600',
+            'featured'      => 'nullable|boolean',
+            'start_seconds' => 'nullable|integer|min:0|max:172800',
+            'end_seconds'   => 'nullable|integer|min:1|max:172800',
+            'series_id'     => 'nullable|integer|min:1',
+            'publish'       => 'nullable|boolean',
+        ]);
+        if ($v->fails()) {
+            return $this->invalid($v);
+        }
+        $in = $request->only(['url', 'title', 'description', 'speaker_name', 'speaker_bio', 'category', 'level', 'language', 'cover_url', 'featured', 'start_seconds', 'end_seconds', 'series_id', 'publish']);
+
+        return $this->run(fn () => $this->svc->quickAddLesson($in, $this->actor($request), $request->ip()), 'Created', 201);
+    }
+
     /** استيراد قائمة تشغيل لسلسلة موجودة. body: { playlist_url } */
     public function importIntoSeries(Request $request, int $id): JsonResponse
     {
