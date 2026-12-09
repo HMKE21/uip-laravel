@@ -74,7 +74,7 @@ class UIPullLogins
         $args = [];
         $cookies = trim((string) $l->cookies);
         if ($cookies !== '') {
-            $f = $this->tmpFile('c', $cookies . "\n");
+            $f = $this->tmpFile('c', $cookies . "\n", (int) $l->id . '-' . time());
             if ($f !== null) {
                 array_push($args, '--cookies', $f);
             }
@@ -105,13 +105,54 @@ class UIPullLogins
         foreach ($argv as $i => $a) {
             $prev = $i > 0 ? ($argv[$i - 1] ?? '') : '';
             if (is_string($a) && in_array($prev, ['--cookies', '--netrc-location'], true) && str_starts_with($a, $dir) && !str_contains($a, '..')) {
+                if ($prev === '--cookies') {
+                    self::persistRefreshed($a);
+                }
                 @unlink($a);
             }
         }
     }
 
+    /**
+     * yt-dlp بيحدّث التوكنز في ملف الـ cookies وهو بيقفل (يوتيوب بيدوّرها: SIDCC / __Secure-*PSIDCC...). لو النسخة المحدّثة اتمسحت
+     * مع الملف المؤقت، النسخة المحفوظة بتبطل بعد أول استخدام ("Sign in to confirm you're not a bot"). فهنا بنرجّعها للـ DB (مشفّرة).
+     * أمان: لازم تكون فيها جلسة فعلية، ومبنكتبش فوق تعديل أحدث (الأدمن أو تشغيل خلّص قبلنا)، وأي خطأ مبيكسرش التحميل.
+     */
+    private static function persistRefreshed(string $path): void
+    {
+        try {
+            if (!preg_match('~/c-(\d+)-(\d+)-[0-9a-f]{16}\.txt\z~', $path, $m) || !is_file($path)) {
+                return;
+            }
+            $raw = (string) @file_get_contents($path);
+            if ($raw === '' || strlen($raw) > 2 * 1048576) {
+                return;
+            }
+            $l = UIPullSiteLogin::query()->find((int) $m[1]);
+            if (!$l) {
+                return;
+            }
+            if ($l->updated_at !== null && $l->updated_at->getTimestamp() > (int) $m[2]) {
+                return; // اتعدّل بعد ما التشغيل ده بدأ: النسخة دي أقدم
+            }
+            $p = self::parseCookies($raw, $l->domainList());
+            if (!$p['ok'] || !$p['has_session']) {
+                return; // مبنستبدلش بنسخة أسوأ
+            }
+            $cur = self::parseCookies((string) $l->cookies, $l->domainList());
+            if ($cur['ok'] && $cur['text'] === $p['text']) {
+                return;
+            }
+            $l->cookies = $p['text'];
+            $l->save();
+            self::flush();
+        } catch (\Throwable $e) {
+            Log::warning('uipull: cookie write-back failed', ['err' => substr($e->getMessage(), 0, 200)]);
+        }
+    }
+
     /** يكتب محتوى سري في ملف مؤقت (600) ويمسح القديم. بيرجّع المسار أو null. */
-    private function tmpFile(string $prefix, string $content): ?string
+    private function tmpFile(string $prefix, string $content, string $tag = ''): ?string
     {
         $dir = rtrim((string) config('uipull.tmp_dir'), '/') . '/.cookies';
         if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
@@ -125,7 +166,7 @@ class UIPullLogins
                 @unlink($old);
             }
         }
-        $path = $dir . '/' . $prefix . '-' . bin2hex(random_bytes(8)) . '.txt';
+        $path = $dir . '/' . $prefix . '-' . ($tag !== '' ? $tag . '-' : '') . bin2hex(random_bytes(8)) . '.txt';
         $old = umask(0177);
         $ok = @file_put_contents($path, $content, LOCK_EX);
         umask($old);
