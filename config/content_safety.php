@@ -64,7 +64,9 @@ return [
         'api/v1/attempts/*/answers/*', 'api/v1/attempts/*/snapshots', 'api/v1/attempts/*/security-events', 'api/v1/attempts/*/heartbeat',
         'api/v1/zipbench/*', 'api/v1/terminal/*', 'api/v1/sandbox/*', 'api/v1/code/run*',
         // الأدمن بيكتب كلمات ممنوعة هنا + المستخدم لازم يقدر يبلّغ عن محتوى مسيء بنص صريح => مستثنى.
-        'api/v1/admin/content-safety*', 'api/v1/admin/chat-media*', 'api/v1/content-appeals*', 'api/v1/admin/content-appeals*', 'api/v1/*report*', 'api/v1/*abuse*', 'api/v1/security/*',
+        'api/v1/admin/content-safety*', 'api/v1/admin/chat-media*',
+        // UIPull Site logins: الـ cookies.txt توكنات عشوائية بتطابق القاموس بالصدفة (422) — الأدمن بس بيكتب هنا والأسرار مشفّرة.
+        'api/v1/admin/uipull/control/logins*', 'api/v1/content-appeals*', 'api/v1/admin/content-appeals*', 'api/v1/*report*', 'api/v1/*abuse*', 'api/v1/security/*',
     ],
 
     // مسارات مفيهاش فحص صور (كاميرا مراقبة الامتحان: وش الطالب + خصوصية) — النصوص لسه بتتفحص.
