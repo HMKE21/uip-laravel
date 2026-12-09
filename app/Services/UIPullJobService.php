@@ -335,7 +335,17 @@ class UIPullJobService
             throw new UIPullException('تقدر تعيد المحاولة للتحميلات الفاشلة أو الملغية بس.', 'not_retryable', 409);
         }
 
-        return $this->create($uid, ['url' => $old->url, 'kind' => $old->kind, 'quality' => $old->quality, 'format' => $old->format === 'direct' ? null : $old->format]);
+        $new = $this->create($uid, ['url' => $old->url, 'kind' => $old->kind, 'quality' => $old->quality, 'format' => $old->format === 'direct' ? null : $old->format]);
+
+        // المحاولة الجديدة بتحل محل الصف الفاشل القديم، عشان مايفضلش "فشل" ظاهر جنب نسخة نجحت بنفس العنوان.
+        try {
+            $old->delete();
+            Realtime::toUsers([$uid], 'uipull', ['job_id' => $id, 'status' => 'removed']);
+        } catch (\Throwable) {
+            // مش مهم: الصف القديم يفضل في السجل ويتمسح يدوي.
+        }
+
+        return $new;
     }
 
     /** يمسح صف من السجل (مش الملف نفسه في جهازي). @throws UIPullException */
