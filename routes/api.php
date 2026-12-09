@@ -2234,6 +2234,14 @@ Route::prefix('v1')->group(function () {
         Route::delete('/{id}/repost', [ReelsApiController::class, 'unrepost'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         Route::post('/{id}/share', [ReelsApiController::class, 'share'])->where('id', '[0-9]+')->middleware('throttle:60,1');
         Route::post('/{id}/view', [ReelsApiController::class, 'view'])->where('id', '[0-9]+')->middleware('throttle:300,1');
+
+        // كومنتات الريلز (بند 4) — مستويين: كومنت + ردود. المسارات الثابتة /comments/... قبل /{id}/comments مفيش بينهم تعارض ($id رقم بس).
+        Route::get('/{id}/comments', [ReelsApiController::class, 'comments'])->where('id', '[0-9]+')->middleware('throttle:240,1');
+        Route::post('/{id}/comments', [ReelsApiController::class, 'addComment'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::get('/comments/{cid}/replies', [ReelsApiController::class, 'commentReplies'])->where('cid', '[0-9]+')->middleware('throttle:240,1');
+        Route::delete('/comments/{cid}', [ReelsApiController::class, 'deleteComment'])->where('cid', '[0-9]+')->middleware('throttle:60,1');
+        Route::post('/comments/{cid}/like', [ReelsApiController::class, 'likeCommentOn'])->where('cid', '[0-9]+')->middleware('throttle:120,1');
+        Route::delete('/comments/{cid}/like', [ReelsApiController::class, 'likeCommentOff'])->where('cid', '[0-9]+')->middleware('throttle:120,1');
     });
 
     // Social Posts — لوحة الأدمن (إعدادات + بلاغات + منشورات معلّقة).

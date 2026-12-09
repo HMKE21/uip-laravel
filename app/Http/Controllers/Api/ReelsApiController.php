@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\ChunkedUploadService;
 use App\Services\FileUploadService;
 use App\Services\PostVisibility;
+use App\Services\ReelCommentService;
 use App\Services\ReelInteractionService;
 use App\Services\ReelService;
 use Illuminate\Http\Request;
@@ -28,6 +29,11 @@ use Illuminate\Support\Facades\URL;
  *   POST|DELETE /reels/{id}/repost    ريبوست / شيل الريبوست (مش لريل بتاعك)
  *   POST   /reels/{id}/share          تسجيل مشاركة { channel: link|chat|embed|other }
  *   POST   /reels/{id}/view           مشاهدة { watched_ms, completed }
+ *   GET    /reels/{id}/comments?sort=top|new&page=&per_page=   كومنتات المستوى الأول (meta: has_more, can_comment, comments_mode, total)
+ *   POST   /reels/{id}/comments       كومنت جديد { body, parent_id? } (parent_id = رد) — بيبعت إشعار لصاحب الريل
+ *   GET    /reels/comments/{cid}/replies?page=&per_page=       ردود كومنت
+ *   DELETE /reels/comments/{cid}      حذف كومنت (صاحبه / صاحب الريل / مودريتور) — بيحذف ردوده معاه
+ *   POST|DELETE /reels/comments/{cid}/like   لايك / شيل اللايك على كومنت (idempotent)
  *   GET    /reels/{id}/link?variant=file|thumbnail   رابط موقّع جديد (لو الرابط اللي في الفيد انتهى)
  *   GET    /reels/media/signed/{id}/{variant}        تسليم الفيديو/الصورة المصغّرة (رابط موقّع، بره uip.auth — <video> مبيبعتش Authorization)
  *
@@ -38,6 +44,7 @@ class ReelsApiController extends Controller
     public function __construct(
         private ReelService $reels,
         private ReelInteractionService $actions,
+        private ReelCommentService $commentService,
         private PostVisibility $vis,
         private ChunkedUploadService $chunks
     ) {
@@ -57,7 +64,7 @@ class ReelsApiController extends Controller
     {
         $msg = $e->getMessage();
 
-        return $this->apiError($msg, null, $msg === 'Reel not found.' ? 404 : 400);
+        return $this->apiError($msg, null, in_array($msg, ['Reel not found.', 'Comment not found.'], true) ? 404 : 400);
     }
 
     public function config()
@@ -239,6 +246,103 @@ class ReelsApiController extends Controller
 
             return $this->apiError('Server Error', null, 500);
         }
+    }
+
+    // ───────────── كومنتات (بند 4) ─────────────
+
+    /** GET /reels/{id}/comments?sort=top|new&page=1&per_page=20 */
+    public function comments(Request $request, $id)
+    {
+        $uid = $this->uid($request);
+        try {
+            $data = $this->commentService->comments(
+                $uid,
+                (int) $id,
+                $request->query('sort') === 'new' ? 'new' : 'top',
+                (int) $request->query('page', 1),
+                (int) $request->query('per_page', 20),
+                $this->isModerator($uid)
+            );
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        }
+
+        return $this->apiSuccess($data['items'], 'Comments retrieved successfully.', 200, [
+            'has_more'      => $data['has_more'],
+            'can_comment'   => $data['can_comment'],
+            'comments_mode' => $data['comments_mode'],
+            'total'         => $data['total'],
+        ]);
+    }
+
+    /** POST /reels/{id}/comments { body, parent_id? } */
+    public function addComment(Request $request, $id)
+    {
+        $uid = $this->uid($request);
+        try {
+            $parent = $request->input('parent_id');
+            $c = $this->commentService->add($uid, (int) $id, (string) $request->input('body', ''), $parent ? (int) $parent : null, $this->isModerator($uid));
+
+            return $this->apiSuccess($c, 'Comment added successfully.', 201);
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel comment DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
+    }
+
+    /** GET /reels/comments/{cid}/replies?page=1&per_page=10 */
+    public function commentReplies(Request $request, $cid)
+    {
+        $uid = $this->uid($request);
+        try {
+            $data = $this->commentService->replies($uid, (int) $cid, (int) $request->query('page', 1), (int) $request->query('per_page', 10), $this->isModerator($uid));
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        }
+
+        return $this->apiSuccess($data['items'], 'Replies retrieved successfully.', 200, ['has_more' => $data['has_more']]);
+    }
+
+    /** DELETE /reels/comments/{cid} */
+    public function deleteComment(Request $request, $cid)
+    {
+        $uid = $this->uid($request);
+        try {
+            return $this->apiSuccess($this->commentService->delete($uid, (int) $cid, $this->isModerator($uid)), 'Comment deleted successfully.');
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel comment delete DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
+    }
+
+    private function likeComment(Request $request, $cid, bool $on, string $message)
+    {
+        $uid = $this->uid($request);
+        try {
+            return $this->apiSuccess($this->commentService->setLike($uid, (int) $cid, $on, $this->isModerator($uid)), $message);
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel comment like DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
+    }
+
+    public function likeCommentOn(Request $request, $cid)
+    {
+        return $this->likeComment($request, $cid, true, 'Comment liked.');
+    }
+
+    public function likeCommentOff(Request $request, $cid)
+    {
+        return $this->likeComment($request, $cid, false, 'Like removed.');
     }
 
     /** GET /reels/{id}/link?variant=file|thumbnail — رابط موقّع جديد. */
