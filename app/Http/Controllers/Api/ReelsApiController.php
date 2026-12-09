@@ -1,0 +1,221 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Services\ChunkedUploadService;
+use App\Services\FileUploadService;
+use App\Services\PostVisibility;
+use App\Services\ReelService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
+
+/**
+ * /api/v1/reels/* — الريلز (فيديوهات رأسية قصيرة).
+ *
+ *   GET    /reels/config                  حدود الرفع (مدة، حجم، كابشن...)
+ *   GET    /reels/feed?tab=&cursor=&limit=&user_id=&tag=   فيد بصفحات (cursor)
+ *   POST   /reels/media                   رفع فيديو الريل (file | upload_id للرفع بالأجزاء) => { media_id, ... }
+ *   POST   /reels                         نشر ريل: { media_id, caption?, visibility?, comments_mode?, audio_title?, allow_download?, allow_embed?, hide_counts?, hashtags? }
+ *   GET    /reels/{id}                    ريل واحد (لو تقدر تشوفه)
+ *   PATCH  /reels/{id}                    تعديل (صاحبه)
+ *   DELETE /reels/{id}                    حذف (صاحبه أو مودريتور)
+ *   GET    /reels/{id}/link?variant=file|thumbnail   رابط موقّع جديد (لو الرابط اللي في الفيد انتهى)
+ *   GET    /reels/media/signed/{id}/{variant}        تسليم الفيديو/الصورة المصغّرة (رابط موقّع، بره uip.auth — <video> مبيبعتش Authorization)
+ *
+ * الملفات بتتسلّم بعد فحص الرؤية (ReelService::find) — مفيش رابط مباشر للملف.
+ */
+class ReelsApiController extends Controller
+{
+    public function __construct(
+        private ReelService $reels,
+        private PostVisibility $vis,
+        private ChunkedUploadService $chunks
+    ) {
+    }
+
+    private function uid(Request $request): int
+    {
+        return (int) $request->attributes->get('uip_user_id');
+    }
+
+    private function isModerator(int $uid): bool
+    {
+        return (bool) ($this->vis->viewer($uid)['is_moderator'] ?? false);
+    }
+
+    private function fail(\RuntimeException $e)
+    {
+        $msg = $e->getMessage();
+
+        return $this->apiError($msg, null, $msg === 'Reel not found.' ? 404 : 400);
+    }
+
+    public function config()
+    {
+        return $this->apiSuccess($this->reels->config(), 'Reels config retrieved successfully.');
+    }
+
+    public function feed(Request $request)
+    {
+        $uid = $this->uid($request);
+        try {
+            $data = $this->reels->feed($uid, [
+                'tab'     => (string) $request->query('tab', 'for_you'),
+                'cursor'  => $request->query('cursor') !== null ? (string) $request->query('cursor') : null,
+                'limit'   => (int) $request->query('limit', config('reels.page_size')),
+                'user_id' => (int) $request->query('user_id', 0),
+                'tag'     => (string) $request->query('tag', ''),
+            ]);
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        }
+
+        return $this->apiSuccess($data['items'], 'Reels retrieved successfully.', 200, [
+            'next_cursor' => $data['next_cursor'],
+            'has_more'    => $data['has_more'],
+        ]);
+    }
+
+    /** POST /reels/media — multipart: file | أو upload_id (رفع بالأجزاء عبر /uploads/{id}/chunk). */
+    public function upload(Request $request)
+    {
+        $uid = $this->uid($request);
+        try {
+            $uploadId = $request->input('upload_id');
+            if (is_string($uploadId) && $uploadId !== '') {
+                $file = $this->chunks->open($uid, $uploadId);
+                $shape = $this->reels->uploadVideo($uid, $file);
+                $this->chunks->discard($uid, $uploadId);
+            } else {
+                $file = $request->file('file');
+                if (!$file) {
+                    throw new \RuntimeException('No file was uploaded.');
+                }
+                $shape = $this->reels->uploadVideo($uid, $file);
+            }
+
+            return $this->apiSuccess($shape, 'Video uploaded successfully.', 201);
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel upload DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
+    }
+
+    public function store(Request $request)
+    {
+        $uid = $this->uid($request);
+        try {
+            $reel = $this->reels->create($uid, $request->only([
+                'media_id', 'caption', 'visibility', 'comments_mode', 'audio_title', 'allow_download', 'allow_embed', 'hide_counts', 'hashtags',
+            ]));
+
+            return $this->apiSuccess($reel, 'Reel published successfully.', 201);
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel create DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
+    }
+
+    public function show(Request $request, $id)
+    {
+        $uid = $this->uid($request);
+        $reel = $this->reels->show($uid, (int) $id, $this->isModerator($uid));
+
+        return $reel ? $this->apiSuccess($reel, 'Reel retrieved successfully.') : $this->apiError('Reel not found.', null, 404);
+    }
+
+    public function update(Request $request, $id)
+    {
+        try {
+            $reel = $this->reels->update($this->uid($request), (int) $id, $request->only([
+                'caption', 'visibility', 'comments_mode', 'audio_title', 'allow_download', 'allow_embed', 'hide_counts', 'hashtags',
+            ]));
+
+            return $this->apiSuccess($reel, 'Reel updated successfully.');
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        }
+    }
+
+    public function destroy(Request $request, $id)
+    {
+        $uid = $this->uid($request);
+        try {
+            $this->reels->destroy($uid, (int) $id, $this->isModerator($uid), (string) $request->input('reason', '') ?: null);
+
+            return $this->apiSuccess(null, 'Reel deleted successfully.');
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        }
+    }
+
+    /** GET /reels/{id}/link?variant=file|thumbnail — رابط موقّع جديد. */
+    public function link(Request $request, $id)
+    {
+        $uid = $this->uid($request);
+        $variant = $request->query('variant') === 'thumbnail' ? 'thumbnail' : 'file';
+        $m = $this->mediaFor($uid, (int) $id);
+        if (!$m || ($variant === 'thumbnail' && empty($m->thumbnail_path))) {
+            return $this->apiError('File not found.', null, 404);
+        }
+        $ttl = (int) config('reels.signed_ttl');
+        $url = URL::temporarySignedRoute(
+            'reels.media.signed',
+            now()->addSeconds($ttl),
+            ['id' => (int) $id, 'variant' => $variant, 'u' => $uid] + \App\Services\Tenancy\TenantContext::signedParams(),
+            absolute: false
+        );
+
+        return $this->apiSuccess(['url' => $url, 'expires_in' => $ttl], 'Link created.');
+    }
+
+    /** GET /reels/media/signed/{id}/{variant}?u=..&expires=..&signature=.. — بعد middleware signed:relative. */
+    public function signed(Request $request, $id, $variant)
+    {
+        $uid = (int) $request->query('u');
+        if ($uid <= 0 || !in_array($variant, ['file', 'thumbnail'], true)) {
+            return $this->apiError('File not found.', null, 404);
+        }
+        $m = $this->mediaFor($uid, (int) $id);
+        $rel = $m ? (string) ($variant === 'thumbnail' ? ($m->thumbnail_path ?? '') : $m->stored_path) : '';
+        if ($rel === '') {
+            return $this->apiError('File not found.', null, 404);
+        }
+        $path = FileUploadService::absolutePath($rel);
+        if (!is_file($path)) {
+            return $this->apiError('File not found on server.', null, 404);
+        }
+
+        // الفيديو mp4 دايمًا (اتحوّل وقت الرفع) والصورة المصغّرة JPEG. BinaryFileResponse بيدعم Range (تقديم/تأخير الفيديو).
+        $isThumb = $variant === 'thumbnail';
+
+        return response()->file($path, [
+            'Content-Type'                 => $isThumb ? 'image/jpeg' : 'video/mp4',
+            'Content-Disposition'          => 'inline; filename="' . ($isThumb ? 'thumbnail.jpg' : 'reel.mp4') . '"',
+            'X-Content-Type-Options'       => 'nosniff',
+            'Content-Security-Policy'      => "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'",
+            'Cross-Origin-Resource-Policy' => 'cross-origin',
+            'Cache-Control'                => 'private, max-age=300',
+        ]);
+    }
+
+    /** صف الميديا بتاع ريل لو المستخدم يقدر يشوفه، وإلا null. */
+    private function mediaFor(int $uid, int $reelId): ?object
+    {
+        $r = $this->reels->find($uid, $reelId, $this->isModerator($uid));
+        if (!$r || !$r->media_id) {
+            return null;
+        }
+
+        return DB::table('post_media')->where('id', (int) $r->media_id)->first() ?: null;
+    }
+}

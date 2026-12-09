@@ -42,6 +42,7 @@ use App\Http\Controllers\Api\SavedDashboardsApiController;
 use App\Http\Controllers\Api\AnnouncementsApiController;
 use App\Http\Controllers\Api\FeedApiController;
 use App\Http\Controllers\Api\PostMediaApiController;
+use App\Http\Controllers\Api\ReelsApiController;
 use App\Http\Controllers\Api\ProfilePhotoApiController;
 use App\Http\Controllers\Api\PostPublicController;
 use App\Http\Controllers\Api\PostsAdminApiController;
@@ -2094,6 +2095,13 @@ Route::prefix('v1')->group(function () {
         ->middleware(['signed:relative', 'throttle:240,1'])
         ->name('posts.media.signed');
 
+    // Reels — رابط موقّع نسبي لفيديو الريل وصورته المصغّرة: بره uip.auth عمدًا (<video> مبيبعتش Authorization)؛
+    // التوقيع + فحص الرؤية (ReelService::find) بيتفحصوا جوه. راجع ReelsApiController.
+    Route::get('/reels/media/signed/{id}/{variant}', [ReelsApiController::class, 'signed'])
+        ->where(['id' => '[0-9]+', 'variant' => 'file|thumbnail'])
+        ->middleware(['signed:relative', 'throttle:600,1'])
+        ->name('reels.media.signed');
+
     // الصورة الشخصية بالحجم الكامل (محمية: صلاحية العرض/التنزيل + علامة مائية) — ProfilePhotoApiController
     Route::prefix('profile-photos')->middleware(['uip.auth', 'uip.can:posts.use', 'throttle:120,1'])->group(function () {
         Route::get('/{userId}', [ProfilePhotoApiController::class, 'show'])->where('userId', '[0-9]+');
@@ -2203,6 +2211,19 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/{id}/comments', [PostsApiController::class, 'comments'])->where('id', '[0-9]+');
         Route::post('/{id}/comments', [PostsApiController::class, 'addComment'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+    });
+
+    // Reels — فيديوهات رأسية قصيرة (/api/v1/reels/*). نفس صلاحية المنشورات (posts.use) ونفس قناة الـ realtime.
+    Route::prefix('reels')->middleware(['uip.auth', 'uip.can:posts.use', 'uip.realtime:posts'])->group(function () {
+        Route::get('/config', [ReelsApiController::class, 'config']);
+        Route::get('/feed', [ReelsApiController::class, 'feed'])->middleware('throttle:240,1');
+        Route::post('/media', [ReelsApiController::class, 'upload'])->middleware('throttle:20,1'); // قبل /{id}
+
+        Route::post('/', [ReelsApiController::class, 'store'])->middleware('throttle:20,1');
+        Route::get('/{id}', [ReelsApiController::class, 'show'])->where('id', '[0-9]+');
+        Route::patch('/{id}', [ReelsApiController::class, 'update'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::delete('/{id}', [ReelsApiController::class, 'destroy'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::get('/{id}/link', [ReelsApiController::class, 'link'])->where('id', '[0-9]+')->middleware('throttle:600,1');
     });
 
     // Social Posts — لوحة الأدمن (إعدادات + بلاغات + منشورات معلّقة).

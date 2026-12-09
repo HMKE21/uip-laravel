@@ -153,9 +153,11 @@ class PostMediaService
             throw new \RuntimeException("A post can have at most {$max} attachments.");
         }
         $rows = DB::table('post_media')->whereIn('id', $mediaIds)->get()->keyBy('id');
+        // فيديو مربوط بريل مينفعش يتربط بمنشور (الريل هو صاحبه).
+        $reelMedia = DB::table('reels')->whereIn('media_id', $mediaIds)->pluck('media_id')->map(fn ($v) => (int) $v)->all();
         foreach ($mediaIds as $order => $mid) {
             $row = $rows[$mid] ?? null;
-            if (!$row || (int) $row->user_id !== $uid || ($row->post_id !== null && (int) $row->post_id !== $postId)) {
+            if (!$row || (int) $row->user_id !== $uid || ($row->post_id !== null && (int) $row->post_id !== $postId) || in_array($mid, $reelMedia, true)) {
                 throw new \RuntimeException('One of the attachments is not available.');
             }
             $d = $details[$mid] ?? [];
@@ -210,7 +212,9 @@ class PostMediaService
     /** حذف مرفق يتيم (لسه مش مربوط) بتاع المستخدم — لما يلغي الرفع أو يشيله قبل النشر. */
     public function deleteOrphan(int $uid, int $mediaId): bool
     {
-        $row = DB::table('post_media')->where('id', $mediaId)->where('user_id', $uid)->whereNull('post_id')->first();
+        $row = DB::table('post_media')->where('id', $mediaId)->where('user_id', $uid)->whereNull('post_id')
+            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('reels')->whereColumn('reels.media_id', 'post_media.id')) // فيديو ريل: بيتشال بحذف الريل
+            ->first();
         if (!$row) {
             return false;
         }
