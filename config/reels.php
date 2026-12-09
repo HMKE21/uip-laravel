@@ -15,6 +15,8 @@
  *   REELS_CROP_MODE        pad = نحط خلفية مموّهة حوالين الفيديو الأفقي (افتراضي) | crop = نقص من الجوانب.
  *   REELS_ENCODE_TIMEOUT   أقصى ثواني لتحويل ريل واحد (افتراضي 240).
  *   REELS_SIGNED_TTL       عمر رابط الفيديو الموقّع بالثواني (افتراضي 600).
+ *   REELS_AUTO_HIDE_REPORTS  عدد البلاغات المختلفة (pending) اللي بتوقّف الريل لحد مراجعة الأدمن (0 = إيقاف الميزة، افتراضي 5).
+ *   REELS_FEEDBACK_DAILY   أقصى عدد بلاغات "شيء ما لا يعمل" للمستخدم في اليوم (افتراضي 10).
  */
 return [
     'enabled'        => filter_var(env('REELS_ENABLED', true), FILTER_VALIDATE_BOOL),
@@ -33,4 +35,12 @@ return [
 
     'visibilities'   => ['public', 'followers', 'private'],
     'comments_modes' => ['everyone', 'followers', 'none'],
+
+    // قايمة الثلاث نقاط (بند 6)
+    'report_reasons'      => ['spam', 'harassment', 'hate', 'violence', 'sexual', 'misinformation', 'copyright', 'other'],
+    'hide_reasons'        => ['not_interested', 'seen_too_much', 'irrelevant', 'other'],
+    'feedback_categories' => ['playback', 'audio', 'upload', 'comments', 'subtitles', 'other'],
+    'playback_speeds'     => [0.5, 0.75, 1, 1.25, 1.5, 2],
+    'auto_hide_reports'   => max(0, (int) env('REELS_AUTO_HIDE_REPORTS', 5)),
+    'feedback_daily'      => max(1, (int) env('REELS_FEEDBACK_DAILY', 10)),
 ];

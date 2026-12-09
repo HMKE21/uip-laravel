@@ -2102,6 +2102,11 @@ Route::prefix('v1')->group(function () {
         ->middleware(['signed:relative', 'throttle:600,1'])
         ->name('reels.media.signed');
 
+    // Reels — بيانات المشغّل المضمّن (iframe على مواقع تانية): عام من غير تسجيل دخول، للريلز العامة المنشورة المسموح تضمينها بس.
+    Route::get('/reels/embed/{id}', [ReelsApiController::class, 'embedPublic'])
+        ->where('id', '[0-9]+')
+        ->middleware('throttle:120,1');
+
     // الصورة الشخصية بالحجم الكامل (محمية: صلاحية العرض/التنزيل + علامة مائية) — ProfilePhotoApiController
     Route::prefix('profile-photos')->middleware(['uip.auth', 'uip.can:posts.use', 'throttle:120,1'])->group(function () {
         Route::get('/{userId}', [ProfilePhotoApiController::class, 'show'])->where('userId', '[0-9]+');
@@ -2218,6 +2223,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/config', [ReelsApiController::class, 'config']);
         Route::get('/feed', [ReelsApiController::class, 'feed'])->middleware('throttle:240,1');
         Route::post('/media', [ReelsApiController::class, 'upload'])->middleware('throttle:20,1'); // قبل /{id}
+        Route::post('/feedback', [ReelsApiController::class, 'feedback'])->middleware('throttle:10,1'); // "شيء ما لا يعمل" — قبل /{id}
 
         Route::post('/', [ReelsApiController::class, 'store'])->middleware('throttle:20,1');
         Route::get('/{id}', [ReelsApiController::class, 'show'])->where('id', '[0-9]+');
@@ -2233,6 +2239,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/{id}/repost', [ReelsApiController::class, 'repost'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         Route::delete('/{id}/repost', [ReelsApiController::class, 'unrepost'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         Route::post('/{id}/share', [ReelsApiController::class, 'share'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        // قايمة الثلاث نقاط (بند 6)
+        Route::post('/{id}/report', [ReelsApiController::class, 'report'])->where('id', '[0-9]+')->middleware('throttle:20,1');
+        Route::post('/{id}/hide', [ReelsApiController::class, 'hide'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::delete('/{id}/hide', [ReelsApiController::class, 'unhide'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::get('/{id}/embed-info', [ReelsApiController::class, 'embedInfo'])->where('id', '[0-9]+')->middleware('throttle:120,1');
         Route::post('/{id}/view', [ReelsApiController::class, 'view'])->where('id', '[0-9]+')->middleware('throttle:300,1');
 
         // كومنتات الريلز (بند 4) — مستويين: كومنت + ردود. المسارات الثابتة /comments/... قبل /{id}/comments مفيش بينهم تعارض ($id رقم بس).

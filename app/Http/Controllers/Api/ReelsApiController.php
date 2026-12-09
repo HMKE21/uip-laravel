@@ -8,6 +8,7 @@ use App\Services\FileUploadService;
 use App\Services\PostVisibility;
 use App\Services\ReelCommentService;
 use App\Services\ReelInteractionService;
+use App\Services\ReelMenuService;
 use App\Services\ReelService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,11 @@ use Illuminate\Support\Facades\URL;
  *   GET    /reels/comments/{cid}/replies?page=&per_page=       ردود كومنت
  *   DELETE /reels/comments/{cid}      حذف كومنت (صاحبه / صاحب الريل / مودريتور) — بيحذف ردوده معاه
  *   POST|DELETE /reels/comments/{cid}/like   لايك / شيل اللايك على كومنت (idempotent)
+ *   POST   /reels/{id}/report         إبلاغ { reason, details? } (مش على ريل بتاعك) — idempotent
+ *   POST|DELETE /reels/{id}/hide      "عرض أقل" { reason? } / تراجع
+ *   POST   /reels/feedback            "شيء ما لا يعمل" { category, message?, reel_id? }
+ *   GET    /reels/{id}/embed-info     بيانات التضمين (iframe + رابط) — للريلز العامة المسموح تضمينها بس
+ *   GET    /reels/embed/{id}          (عام، من غير تسجيل دخول) بيانات مشغّل التضمين: رابط موقّع + كابشن + الكاتب
  *   GET    /reels/{id}/link?variant=file|thumbnail   رابط موقّع جديد (لو الرابط اللي في الفيد انتهى)
  *   GET    /reels/media/signed/{id}/{variant}        تسليم الفيديو/الصورة المصغّرة (رابط موقّع، بره uip.auth — <video> مبيبعتش Authorization)
  *
@@ -46,7 +52,8 @@ class ReelsApiController extends Controller
         private ReelInteractionService $actions,
         private ReelCommentService $commentService,
         private PostVisibility $vis,
-        private ChunkedUploadService $chunks
+        private ChunkedUploadService $chunks,
+        private ReelMenuService $menu
     ) {
     }
 
@@ -343,6 +350,127 @@ class ReelsApiController extends Controller
     public function likeCommentOff(Request $request, $cid)
     {
         return $this->likeComment($request, $cid, false, 'Like removed.');
+    }
+
+    // ───────────────────────────── قايمة الثلاث نقاط ─────────────────────────────
+
+    /** POST /reels/{id}/report */
+    public function report(Request $request, $id)
+    {
+        try {
+            $r = $this->menu->report($this->uid($request), (int) $id, (string) $request->input('reason', ''), $request->input('details'));
+
+            return $this->apiSuccess($r, 'Report received. Thank you.');
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel report DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
+    }
+
+    private function setHidden(Request $request, $id, bool $on)
+    {
+        $uid = $this->uid($request);
+        try {
+            $on ? $this->menu->hide($uid, (int) $id, $request->input('reason')) : $this->menu->unhide($uid, (int) $id);
+
+            return $this->apiSuccess(['hidden' => $on], $on ? 'Reel hidden.' : 'Reel restored.');
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel hide DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
+    }
+
+    public function hide(Request $request, $id)
+    {
+        return $this->setHidden($request, $id, true);
+    }
+
+    public function unhide(Request $request, $id)
+    {
+        return $this->setHidden($request, $id, false);
+    }
+
+    /** POST /reels/feedback */
+    public function feedback(Request $request)
+    {
+        $rid = $request->input('reel_id');
+        try {
+            $this->menu->feedback(
+                $this->uid($request),
+                is_numeric($rid) ? (int) $rid : null,
+                (string) $request->input('category', 'other'),
+                $request->input('message'),
+                (string) $request->userAgent()
+            );
+
+            return $this->apiSuccess(['sent' => true], 'Thanks! We will look into it.');
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel feedback DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
+    }
+
+    /** الريل ينفع يتضمّن؟ عام + منشور + صاحبه سامح بالتضمين. */
+    private function embeddable(int $id): ?object
+    {
+        $r = DB::table('reels')->where('id', $id)->whereNull('deleted_at')->first();
+        if (!$r || $r->status !== 'published' || $r->visibility !== 'public' || !(int) $r->allow_embed || !$r->media_id || !ReelService::enabled()) {
+            return null;
+        }
+
+        return $r;
+    }
+
+    /** GET /reels/{id}/embed-info — رابط الصفحة المضمّنة + كود الـ iframe جاهز للنسخ. */
+    public function embedInfo(Request $request, $id)
+    {
+        $uid = $this->uid($request);
+        $reel = $this->reels->find($uid, (int) $id, $this->isModerator($uid));
+        if (!$reel) {
+            return $this->apiError('Reel not found.', null, 404);
+        }
+        if ($reel->visibility !== 'public' || !(int) $reel->allow_embed || $reel->status !== 'published') {
+            return $this->apiSuccess(['embeddable' => false], 'Embedding is not available for this reel.');
+        }
+        return $this->apiSuccess(['embeddable' => true, 'path' => '/embed/reel/' . (int) $id], 'Embed info retrieved successfully.');
+    }
+
+    /** GET /reels/embed/{id} — عام (من غير uip.auth): بيانات المشغّل المضمّن. */
+    public function embedPublic(Request $request, $id)
+    {
+        $r = $this->embeddable((int) $id);
+        if (!$r) {
+            return $this->apiError('Reel not found.', null, 404);
+        }
+        $ttl = (int) config('reels.signed_ttl');
+        $sign = fn (string $variant) => URL::temporarySignedRoute(
+            'reels.media.signed',
+            now()->addSeconds($ttl),
+            ['id' => (int) $r->id, 'variant' => $variant, 'u' => (int) $r->user_id] + \App\Services\Tenancy\TenantContext::signedParams(),
+            absolute: false
+        );
+        $thumb = DB::table('post_media')->where('id', (int) $r->media_id)->value('thumbnail_path');
+        $author = DB::table('users')->where('id', (int) $r->user_id)->value('full_name');
+
+        return $this->apiSuccess([
+            'id'        => (int) $r->id,
+            'caption'   => $r->caption !== null ? mb_substr(strip_tags((string) $r->caption), 0, 300) : null,
+            'author'    => $author,
+            'video_url' => $sign('file'),
+            'thumbnail_url' => $thumb ? $sign('thumbnail') : null,
+            'width'     => $r->width ? (int) $r->width : null,
+            'height'    => $r->height ? (int) $r->height : null,
+            'expires_in' => $ttl,
+        ], 'Embed retrieved successfully.');
     }
 
     /** GET /reels/{id}/link?variant=file|thumbnail — رابط موقّع جديد. */

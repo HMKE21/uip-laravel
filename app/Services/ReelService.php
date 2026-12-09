@@ -57,6 +57,11 @@ class ReelService
             'visibilities'   => (array) config('reels.visibilities'),
             'comments_modes' => (array) config('reels.comments_modes'),
             'chunked_max_bytes' => (int) config('messaging.chunked.max_bytes'),
+            // قايمة الثلاث نقاط
+            'report_reasons'      => (array) config('reels.report_reasons'),
+            'hide_reasons'        => (array) config('reels.hide_reasons'),
+            'feedback_categories' => (array) config('reels.feedback_categories'),
+            'playback_speeds'     => (array) config('reels.playback_speeds'),
         ];
     }
 
@@ -455,6 +460,10 @@ class ReelService
         } else {
             // الفيد العام: من غير اللي كتمهم المستخدم
             $q->whereRaw('NOT EXISTS (SELECT 1 FROM post_author_mutes m WHERE m.user_id = ? AND m.muted_user_id = r.user_id)', [$uid]);
+        }
+        // "عرض أقل": الريلز اللي المستخدم أخفاها مبتظهرش في الفيد العام ولا المتابَعين (لكن ظاهرة في ريلزاتي والمحفوظة وصفحة الكاتب).
+        if (in_array($tab, ['for_you', 'following'], true) && $userId <= 0) {
+            $q->whereRaw('NOT EXISTS (SELECT 1 FROM reel_hides hd WHERE hd.reel_id = r.id AND hd.user_id = ?)', [$uid]);
         }
         if ($userId > 0) {
             $q->where('r.user_id', $userId);
