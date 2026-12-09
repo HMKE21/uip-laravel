@@ -45,33 +45,81 @@ class UIPullService
         $url  = $chk['url'];
         $host = $chk['host'];
 
-        $key = 'uipull:analyze:' . sha1($url);
+        // مفتاح الكاش بيشيل باراميترات التتبع (si / utm_* / fbclid ...) عشان نفس الفيديو من لينكين مختلفين يتحلل مرة واحدة.
+        $key = 'uipull:analyze:' . sha1($this->cacheUrl($url));
         $hit = Cache::get($key);
         if (is_array($hit)) {
             return $hit;
         }
 
-        $result = null;
-        $ext = strtolower(pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
-        if (in_array($ext, self::IMAGE_EXT, true)) {
-            $result = $this->imageResult($url, $host);
+        // قفل: لو نفس الرابط بيتحلل دلوقتي (لصق مرتين، أو تبويبين)، التاني بيستنى النتيجة بدل ما يشغّل yt-dlp تاني.
+        $lock = null;
+        try {
+            $wait = max(10, (int) config('uipull.analyze_timeout', 60));
+            $lock = Cache::lock($key . ':lock', $wait + 10);
+            $lock->block($wait);
+        } catch (\Throwable) {
+            $lock = null; // الـ cache driver مبيدعمش locks أو الانتظار خلص: نكمّل من غير قفل.
         }
-        if ($result === null) {
-            try {
-                $result = $this->analyzeWithYtDlp($url, $host);
-            } catch (UIPullException $e) {
-                if ($e->errorCode() === 'unsupported') {
-                    $result = $this->imageResult($url, $host);
+
+        try {
+            $hit = Cache::get($key);
+            if (is_array($hit)) {
+                return $hit;
+            }
+
+            $t0 = microtime(true);
+            $result = null;
+            $ext = strtolower(pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
+            if (in_array($ext, self::IMAGE_EXT, true)) {
+                $result = $this->imageResult($url, $host);
+            }
+            if ($result === null) {
+                try {
+                    $result = $this->analyzeWithYtDlp($url, $host);
+                } catch (UIPullException $e) {
+                    if ($e->errorCode() === 'unsupported') {
+                        $result = $this->imageResult($url, $host);
+                    }
+                    if ($result === null) {
+                        throw $e;
+                    }
                 }
-                if ($result === null) {
-                    throw $e;
+            }
+
+            // وقت التحليل في اللوج: لو بقى بطيء نعرف هل المشكلة في yt-dlp نفسه ولا في الشبكة / الـ proxy.
+            Log::info('uipull analyze', ['host' => $host, 'ms' => (int) round((microtime(true) - $t0) * 1000)]);
+
+            Cache::put($key, $result, now()->addMinutes(30));
+
+            return $result;
+        } finally {
+            if ($lock !== null) {
+                try {
+                    $lock->release();
+                } catch (\Throwable) {
                 }
             }
         }
+    }
 
-        Cache::put($key, $result, now()->addMinutes(10));
+    /** الرابط من غير باراميترات التتبع (للكاش بس، مش للتحميل). */
+    private function cacheUrl(string $url): string
+    {
+        $p = parse_url($url);
+        if (!is_array($p) || empty($p['query'])) {
+            return $url;
+        }
+        parse_str((string) $p['query'], $q);
+        foreach (array_keys($q) as $k) {
+            $lk = strtolower((string) $k);
+            if (str_starts_with($lk, 'utm_') || in_array($lk, ['si', 'feature', 'fbclid', 'igshid', 'igsh', 'gclid', 'pp', 'ab_channel', 't', 'ref', 'ref_src', 'share'], true)) {
+                unset($q[$k]);
+            }
+        }
+        ksort($q);
 
-        return $result;
+        return ($p['scheme'] ?? 'https') . '://' . ($p['host'] ?? '') . (isset($p['port']) ? ':' . $p['port'] : '') . ($p['path'] ?? '') . ($q ? '?' . http_build_query($q) : '');
     }
 
     /**
