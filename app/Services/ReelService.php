@@ -521,6 +521,7 @@ class ReelService
         $media = DB::table('post_media')->whereIn('id', $mediaIds)->get(['id', 'thumbnail_path', 'size_bytes'])->keyBy('id');
         $liked = array_flip(DB::table('reel_likes')->where('user_id', $uid)->whereIn('reel_id', $ids)->pluck('reel_id')->all());
         $saved = array_flip(DB::table('reel_saves')->where('user_id', $uid)->whereIn('reel_id', $ids)->pluck('reel_id')->all());
+        $reposted = array_flip(DB::table('reel_reposts')->where('user_id', $uid)->whereIn('reel_id', $ids)->pluck('reel_id')->all());
         $following = array_flip(DB::table('post_follows')->where('follower_id', $uid)->whereIn('followee_id', $authorIds)->pluck('followee_id')->all());
         $tagsBy = [];
         foreach (DB::table('reel_hashtags')->whereIn('reel_id', $ids)->get() as $t) {
@@ -576,6 +577,7 @@ class ReelService
                 'hashtags'         => $tagsBy[$id] ?? [],
                 'liked_by_me'      => isset($liked[$id]),
                 'saved_by_me'      => isset($saved[$id]),
+                'reposted_by_me'   => isset($reposted[$id]),
                 'video_url'        => $m ? $sign($id, 'file') : null,
                 'thumbnail_url'    => $m && !empty($m->thumbnail_path) ? $sign($id, 'thumbnail') : null,
                 'urls'             => ['link' => '/api/v1/reels/' . $id . '/link'],

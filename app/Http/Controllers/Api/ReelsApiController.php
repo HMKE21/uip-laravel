@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\ChunkedUploadService;
 use App\Services\FileUploadService;
 use App\Services\PostVisibility;
+use App\Services\ReelInteractionService;
 use App\Services\ReelService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,11 @@ use Illuminate\Support\Facades\URL;
  *   GET    /reels/{id}                    ريل واحد (لو تقدر تشوفه)
  *   PATCH  /reels/{id}                    تعديل (صاحبه)
  *   DELETE /reels/{id}                    حذف (صاحبه أو مودريتور)
+ *   POST|DELETE /reels/{id}/like      لايك / شيل اللايك (idempotent: الضغط المزدوج على الفيديو مبيلغيش اللايك)
+ *   POST|DELETE /reels/{id}/save      حفظ / شيل الحفظ
+ *   POST|DELETE /reels/{id}/repost    ريبوست / شيل الريبوست (مش لريل بتاعك)
+ *   POST   /reels/{id}/share          تسجيل مشاركة { channel: link|chat|embed|other }
+ *   POST   /reels/{id}/view           مشاهدة { watched_ms, completed }
  *   GET    /reels/{id}/link?variant=file|thumbnail   رابط موقّع جديد (لو الرابط اللي في الفيد انتهى)
  *   GET    /reels/media/signed/{id}/{variant}        تسليم الفيديو/الصورة المصغّرة (رابط موقّع، بره uip.auth — <video> مبيبعتش Authorization)
  *
@@ -31,6 +37,7 @@ class ReelsApiController extends Controller
 {
     public function __construct(
         private ReelService $reels,
+        private ReelInteractionService $actions,
         private PostVisibility $vis,
         private ChunkedUploadService $chunks
     ) {
@@ -155,6 +162,82 @@ class ReelsApiController extends Controller
             return $this->apiSuccess(null, 'Reel deleted successfully.');
         } catch (\RuntimeException $e) {
             return $this->fail($e);
+        }
+    }
+
+    // ───────────── تفاعلات ─────────────
+
+    private function act(Request $request, $id, string $kind, bool $on, string $message)
+    {
+        try {
+            return $this->apiSuccess($this->actions->set($this->uid($request), (int) $id, $kind, $on), $message);
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel ' . $kind . ' DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
+    }
+
+    public function like(Request $request, $id)
+    {
+        return $this->act($request, $id, 'like', true, 'Reel liked.');
+    }
+
+    public function unlike(Request $request, $id)
+    {
+        return $this->act($request, $id, 'like', false, 'Like removed.');
+    }
+
+    public function save(Request $request, $id)
+    {
+        return $this->act($request, $id, 'save', true, 'Reel saved.');
+    }
+
+    public function unsave(Request $request, $id)
+    {
+        return $this->act($request, $id, 'save', false, 'Removed from saved.');
+    }
+
+    public function repost(Request $request, $id)
+    {
+        return $this->act($request, $id, 'repost', true, 'Reel reposted.');
+    }
+
+    public function unrepost(Request $request, $id)
+    {
+        return $this->act($request, $id, 'repost', false, 'Repost removed.');
+    }
+
+    public function share(Request $request, $id)
+    {
+        try {
+            return $this->apiSuccess($this->actions->share($this->uid($request), (int) $id, (string) $request->input('channel', 'link')), 'Share recorded.');
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel share DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
+    }
+
+    public function view(Request $request, $id)
+    {
+        try {
+            return $this->apiSuccess($this->actions->view(
+                $this->uid($request),
+                (int) $id,
+                (int) $request->input('watched_ms', 0),
+                filter_var($request->input('completed', false), FILTER_VALIDATE_BOOL)
+            ), 'View recorded.');
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel view DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
         }
     }
 

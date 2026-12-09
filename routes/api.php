@@ -2224,6 +2224,16 @@ Route::prefix('v1')->group(function () {
         Route::patch('/{id}', [ReelsApiController::class, 'update'])->where('id', '[0-9]+')->middleware('throttle:60,1');
         Route::delete('/{id}', [ReelsApiController::class, 'destroy'])->where('id', '[0-9]+')->middleware('throttle:60,1');
         Route::get('/{id}/link', [ReelsApiController::class, 'link'])->where('id', '[0-9]+')->middleware('throttle:600,1');
+
+        // تفاعلات (idempotent: POST = on، DELETE = off)
+        Route::post('/{id}/like', [ReelsApiController::class, 'like'])->where('id', '[0-9]+')->middleware('throttle:120,1');
+        Route::delete('/{id}/like', [ReelsApiController::class, 'unlike'])->where('id', '[0-9]+')->middleware('throttle:120,1');
+        Route::post('/{id}/save', [ReelsApiController::class, 'save'])->where('id', '[0-9]+')->middleware('throttle:120,1');
+        Route::delete('/{id}/save', [ReelsApiController::class, 'unsave'])->where('id', '[0-9]+')->middleware('throttle:120,1');
+        Route::post('/{id}/repost', [ReelsApiController::class, 'repost'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::delete('/{id}/repost', [ReelsApiController::class, 'unrepost'])->where('id', '[0-9]+')->middleware('throttle:30,1');
+        Route::post('/{id}/share', [ReelsApiController::class, 'share'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::post('/{id}/view', [ReelsApiController::class, 'view'])->where('id', '[0-9]+')->middleware('throttle:300,1');
     });
 
     // Social Posts — لوحة الأدمن (إعدادات + بلاغات + منشورات معلّقة).
