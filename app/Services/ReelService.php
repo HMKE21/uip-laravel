@@ -523,6 +523,8 @@ class ReelService
         $saved = array_flip(DB::table('reel_saves')->where('user_id', $uid)->whereIn('reel_id', $ids)->pluck('reel_id')->all());
         $reposted = array_flip(DB::table('reel_reposts')->where('user_id', $uid)->whereIn('reel_id', $ids)->pluck('reel_id')->all());
         $following = array_flip(DB::table('post_follows')->where('follower_id', $uid)->whereIn('followee_id', $authorIds)->pluck('followee_id')->all());
+        // طلبات متابعة معلّقة (حساب بموافقة يدوية / بروفايل مقفول) — عشان زرار Follow يعرض "تم الطلب" بعد الريفريش
+        $requested = array_flip(DB::table('post_follow_requests')->where('follower_id', $uid)->whereIn('followee_id', $authorIds)->pluck('followee_id')->all());
         $tagsBy = [];
         foreach (DB::table('reel_hashtags')->whereIn('reel_id', $ids)->get() as $t) {
             $tagsBy[(int) $t->reel_id][] = $t->tag;
@@ -573,6 +575,7 @@ class ReelService
                     'avatar_path'  => $a && !$this->messaging->isAvatarHidden($authorId, $uid) ? $a->avatar_path : null,
                     'is_me'        => $isMine,
                     'is_following' => isset($following[$authorId]),
+                    'follow_requested' => !isset($following[$authorId]) && isset($requested[$authorId]),
                 ],
                 'hashtags'         => $tagsBy[$id] ?? [],
                 'liked_by_me'      => isset($liked[$id]),
