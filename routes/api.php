@@ -2223,6 +2223,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/config', [ReelsApiController::class, 'config']);
         Route::get('/feed', [ReelsApiController::class, 'feed'])->middleware('throttle:240,1');
         Route::post('/media', [ReelsApiController::class, 'upload'])->middleware('throttle:20,1'); // قبل /{id}
+        Route::post('/media/{id}/trim', [ReelsApiController::class, 'trim'])->where('id', '[0-9]+')->middleware('throttle:30,1'); // قص قبل النشر (بند 7)
         Route::post('/feedback', [ReelsApiController::class, 'feedback'])->middleware('throttle:10,1'); // "شيء ما لا يعمل" — قبل /{id}
 
         Route::post('/', [ReelsApiController::class, 'store'])->middleware('throttle:20,1');

@@ -5,6 +5,7 @@
  *
  *   REELS_ENABLED          false = الميزة مقفولة بالكامل (افتراضي true).
  *   REELS_MAX_SECONDS      أطول مدة للريل بالثواني (افتراضي 90).
+ *   REELS_SOURCE_MAX_SECONDS أطول فيديو يتقبل كمصدر للقص قبل النشر (افتراضي 600 = 10 دقايق؛ الناتج بعد القص لازم يكون ≤ REELS_MAX_SECONDS).
  *   REELS_MIN_SECONDS      أقصر مدة (افتراضي 1).
  *   REELS_MAX_MB           أكبر حجم لملف الفيديو قبل التحويل (افتراضي 200).
  *   REELS_MAX_CAPTION      أقصى طول للكابشن (افتراضي 2200 حرف).
@@ -21,6 +22,7 @@
 return [
     'enabled'        => filter_var(env('REELS_ENABLED', true), FILTER_VALIDATE_BOOL),
     'max_seconds'    => max(5, (int) env('REELS_MAX_SECONDS', 90)),
+    'source_max_seconds' => max(5, (int) env('REELS_SOURCE_MAX_SECONDS', 600)),
     'min_seconds'    => max(1, (int) env('REELS_MIN_SECONDS', 1)),
     'max_mb'         => max(1, (int) env('REELS_MAX_MB', 200)),
     'max_caption'    => max(50, (int) env('REELS_MAX_CAPTION', 2200)),

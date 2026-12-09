@@ -48,6 +48,7 @@ class ReelService
         return [
             'enabled'        => self::enabled(),
             'max_seconds'    => (int) config('reels.max_seconds'),
+            'source_max_seconds' => max((int) config('reels.max_seconds'), (int) config('reels.source_max_seconds')),
             'min_seconds'    => (int) config('reels.min_seconds'),
             'max_mb'         => (int) config('reels.max_mb'),
             'max_caption'    => (int) config('reels.max_caption'),
@@ -92,13 +93,18 @@ class ReelService
             if ($dur <= 0) {
                 throw new \RuntimeException('Could not read the video duration. Try another file.');
             }
-            if ($dur > (int) config('reels.max_seconds')) {
-                throw new \RuntimeException('A reel can be up to ' . (int) config('reels.max_seconds') . ' seconds long.');
+            $maxS = (int) config('reels.max_seconds');
+            // فيديو أطول من الحد بيتقبل كمصدر للقص (لحد REELS_SOURCE_MAX_SECONDS)، والتحويل الرأسي بيحصل بعد القص في trimVideo()
+            $srcMax = max($maxS, (int) config('reels.source_max_seconds'));
+            if ($dur > $srcMax) {
+                throw new \RuntimeException('The video is too long (max ' . $srcMax . ' seconds). Pick a shorter file.');
             }
             if ($dur < (int) config('reels.min_seconds')) {
                 throw new \RuntimeException('The video is too short.');
             }
-            $this->makeVertical($mediaId);
+            if ($dur <= $maxS) {
+                $this->makeVertical($mediaId);
+            }
         } catch (\RuntimeException $e) {
             $this->media->deleteOrphan($uid, $mediaId);
             throw $e;
@@ -107,6 +113,90 @@ class ReelService
         $row = (array) DB::table('post_media')->where('id', $mediaId)->first();
 
         return $this->media->shape($row) + ['media_id' => $mediaId];
+    }
+
+    /**
+     * قص فيديو لسه مش منشور (بند 7): بيحتفظ بالجزء من $start لحد $end بالثواني، وبيعيد حساب المدة والصورة المصغّرة.
+     * بيستخدم نفس ملف post_media (نفس الـ media_id) فالواجهة تكمّل بيه على طول. بعد القص لازم الغلاف يتحدد من جديد (الواجهة بتعمل كده).
+     *
+     * @return array<string,mixed> شكل الميديا بعد القص + media_id
+     * @throws \RuntimeException رسالتها آمنة للعرض للمستخدم
+     */
+    public function trimVideo(int $uid, int $mediaId, float $start, float $end): array
+    {
+        $this->assertEnabled();
+        $row = DB::table('post_media')->where('id', $mediaId)->where('user_id', $uid)->whereNull('post_id')->where('kind', 'video')->first();
+        if (!$row || DB::table('reels')->where('media_id', $mediaId)->exists()) {
+            throw new \RuntimeException('Video not found.');
+        }
+        $abs = FileUploadService::absolutePath((string) $row->stored_path);
+        if (!is_file($abs)) {
+            throw new \RuntimeException('Video not found.');
+        }
+
+        $total = (float) ($this->probe->duration($abs) ?? (int) $row->duration_seconds);
+        $start = max(0.0, $start);
+        $end = $total > 0 ? min($end, $total) : $end;
+        $len = $end - $start;
+        $maxS = (int) config('reels.max_seconds');
+        $minS = (int) config('reels.min_seconds');
+        if ($len < $minS || $len <= 0) {
+            throw new \RuntimeException('The selected part is too short.');
+        }
+        if ($len > $maxS + 0.05) {
+            throw new \RuntimeException('A reel can be up to ' . $maxS . ' seconds long.');
+        }
+        // مفيش قص فعلي (الفيديو كله): نرجّع الشكل زي ما هو من غير إعادة ترميز
+        if ($start < 0.05 && $total - $end < 0.05) {
+            return $this->media->shape((array) $row) + ['media_id' => $mediaId];
+        }
+        if (!Cmd::exists($this->ffmpeg())) {
+            throw new \RuntimeException('Video trimming is not available on the server.');
+        }
+
+        $relDir = dirname((string) $row->stored_path);
+        $newRel = trim($relDir, '/') . '/reel_' . bin2hex(random_bytes(12)) . '.mp4';
+        $newAbs = FileUploadService::absolutePath($newRel);
+        if (!is_dir(dirname($newAbs))) {
+            @mkdir(dirname($newAbs), 0775, true);
+        }
+        $argv = [
+            $this->ffmpeg(), '-y', '-ss', sprintf('%.3F', $start), '-i', $abs, '-t', sprintf('%.3F', $len),
+            '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-avoid_negative_ts', 'make_zero', $newAbs,
+        ];
+        $res = Cmd::run($argv, (int) config('reels.encode_timeout'), true);
+        if ($res['code'] !== 0 || !is_file($newAbs) || filesize($newAbs) === 0) {
+            @unlink($newAbs);
+            Log::warning('Reel trim failed', ['media' => $mediaId, 'code' => $res['code']]);
+            throw new \RuntimeException('Could not trim the video. Try again.');
+        }
+        UploadMirror::push($newRel, $newAbs);
+
+        $thumb = $this->probe->videoThumbnail($newAbs, $relDir);
+        $dur = $this->probe->duration($newAbs);
+        $update = ['stored_path' => $newRel, 'extension' => 'mp4', 'mime_type' => 'video/mp4', 'size_bytes' => (int) filesize($newAbs)];
+        if ($thumb) {
+            $update['thumbnail_path'] = $thumb;
+        }
+        if ($dur) {
+            $update['duration_seconds'] = $dur;
+        }
+        DB::table('post_media')->where('id', $mediaId)->update($update);
+
+        foreach ([(string) $row->stored_path, $thumb ? (string) ($row->thumbnail_path ?? '') : ''] as $old) {
+            if ($old !== '') {
+                try {
+                    $this->uploads->delete($old);
+                } catch (\Throwable $e) {
+                    Log::warning('Reel trim old file delete failed', ['path' => $old, 'error' => $e->getMessage()]);
+                }
+            }
+        }
+        // المصدر الطويل ما اتحوّلش لرأسي وقت الرفع: نحوّله دلوقتي على الجزء المقصوص بس (fail-open زي الرفع)
+        $this->makeVertical($mediaId);
+
+        return $this->media->shape((array) DB::table('post_media')->where('id', $mediaId)->first()) + ['media_id' => $mediaId];
     }
 
     /**
@@ -235,6 +325,10 @@ class ReelService
         }
         if (DB::table('reels')->where('media_id', $mediaId)->exists()) {
             throw new \RuntimeException('This video is already used by a reel.');
+        }
+
+        if ((int) $m->duration_seconds > (int) config('reels.max_seconds')) {
+            throw new \RuntimeException('A reel can be up to ' . (int) config('reels.max_seconds') . ' seconds long. Trim the video first.');
         }
 
         $limit = (int) config('reels.daily_limit');

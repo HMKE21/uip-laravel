@@ -37,6 +37,7 @@ use Illuminate\Support\Facades\URL;
  *   POST|DELETE /reels/comments/{cid}/like   لايك / شيل اللايك على كومنت (idempotent)
  *   POST   /reels/{id}/report         إبلاغ { reason, details? } (مش على ريل بتاعك) — idempotent
  *   POST|DELETE /reels/{id}/hide      "عرض أقل" { reason? } / تراجع
+ *   POST   /reels/media/{id}/trim     { start, end } قص الفيديو اللي لسه مش منشور (بالثواني)
  *   POST   /reels/feedback            "شيء ما لا يعمل" { category, message?, reel_id? }
  *   GET    /reels/{id}/embed-info     بيانات التضمين (iframe + رابط) — للريلز العامة المسموح تضمينها بس
  *   GET    /reels/embed/{id}          (عام، من غير تسجيل دخول) بيانات مشغّل التضمين: رابط موقّع + كابشن + الكاتب
@@ -123,6 +124,26 @@ class ReelsApiController extends Controller
             return $this->fail($e);
         } catch (\Illuminate\Database\QueryException $e) {
             Log::error('Reel upload DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
+    }
+
+    /** POST /reels/media/{id}/trim — JSON: { start, end } بالثواني. بيقص الفيديو اللي لسه مش منشور (بند 7). */
+    public function trim(Request $request, $id)
+    {
+        $uid = $this->uid($request);
+        $start = $request->input('start');
+        $end = $request->input('end');
+        if (!is_numeric($start) || !is_numeric($end)) {
+            return $this->apiError('Choose the start and the end of the clip.', null, 422);
+        }
+        try {
+            return $this->apiSuccess($this->reels->trimVideo($uid, (int) $id, (float) $start, (float) $end), 'Video trimmed successfully.');
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel trim DB error: ' . $e->getMessage());
 
             return $this->apiError('Server Error', null, 500);
         }
