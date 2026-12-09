@@ -72,6 +72,9 @@ final class PlatformPolicy
         // Android app download (shown on the landing page / footer). Empty = the "Get the app" buttons are hidden.
         'app_download_url'     => ['type' => 'string', 'min' => 0, 'max' => 500],
         'app_download_version' => ['type' => 'string', 'min' => 0, 'max' => 30],
+        // UIPE Social (second Android app) download. Empty = every UIPE Social button is hidden. Inside the apps it becomes "Share".
+        'social_app_download_url'     => ['type' => 'string', 'min' => 0, 'max' => 500],
+        'social_app_download_version' => ['type' => 'string', 'min' => 0, 'max' => 30],
         // Mobile push (Firebase Cloud Messaging). The service-account JSON is stored ENCRYPTED and never echoed back (see maskedFor()).
         'fcm_credentials_json' => ['type' => 'string', 'min' => 0, 'max' => 8000, 'secret' => true], // FCM_CREDENTIALS_JSON / FCM_CREDENTIALS_PATH
         'fcm_project_id'       => ['type' => 'string', 'min' => 0, 'max' => 100],                    // FCM_PROJECT_ID
@@ -411,12 +414,12 @@ final class PlatformPolicy
         if (in_array($key, ['github_client_id', 'github_client_secret'], true) && $v !== '' && !preg_match('/^[A-Za-z0-9._-]+$/', $v)) {
             return [null, 'The GitHub value has characters that are not allowed (letters, digits, . _ - only).'];
         }
-        if ($key === 'app_download_url' && $v !== '') {
+        if (in_array($key, ['app_download_url', 'social_app_download_url'], true) && $v !== '') {
             if (!filter_var($v, FILTER_VALIDATE_URL) || !preg_match('#^https://#i', $v)) {
                 return [null, 'The download link must be a full https:// address.'];
             }
         }
-        if ($key === 'app_download_version' && $v !== '' && !preg_match('/^[A-Za-z0-9][A-Za-z0-9._ -]{0,29}$/', $v)) {
+        if (in_array($key, ['app_download_version', 'social_app_download_version'], true) && $v !== '' && !preg_match('/^[A-Za-z0-9][A-Za-z0-9._ -]{0,29}$/', $v)) {
             return [null, 'The version may only contain letters, digits, dots, dashes and spaces (for example 1.4.0).'];
         }
         if ($key === 'fcm_project_id' && $v !== '' && !preg_match('/^[a-z0-9][a-z0-9-]{3,98}[a-z0-9]$/', $v)) {
