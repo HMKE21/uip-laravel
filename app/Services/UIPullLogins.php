@@ -104,10 +104,19 @@ class UIPullLogins
      */
     public static function wipe(array $argv): void
     {
-        $dir = rtrim((string) config('uipull.tmp_dir'), '/') . '/.cookies/';
+        $dirs = array_map(static fn (string $d) => $d . '/', self::secretDirs());
         foreach ($argv as $i => $a) {
             $prev = $i > 0 ? ($argv[$i - 1] ?? '') : '';
-            if (is_string($a) && in_array($prev, ['--cookies', '--netrc-location'], true) && str_starts_with($a, $dir) && !str_contains($a, '..')) {
+            $inSecrets = false;
+            if (is_string($a)) {
+                foreach ($dirs as $dir) {
+                    if (str_starts_with($a, $dir)) {
+                        $inSecrets = true;
+                        break;
+                    }
+                }
+            }
+            if ($inSecrets && in_array($prev, ['--cookies', '--netrc-location'], true) && !str_contains($a, '..')) {
                 if ($prev === '--cookies') {
                     self::persistRefreshed($a);
                 }
@@ -157,28 +166,49 @@ class UIPullLogins
     /** يكتب محتوى سري في ملف مؤقت (600) ويمسح القديم. بيرجّع المسار أو null. */
     private function tmpFile(string $prefix, string $content, string $tag = ''): ?string
     {
-        $dir = rtrim((string) config('uipull.tmp_dir'), '/') . '/.cookies';
-        if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
-            Log::warning('uipull: cannot create secrets tmp dir');
-
-            return null;
-        }
-        @chmod($dir, 0700);
-        foreach (glob($dir . '/[cn]-*.txt') ?: [] as $old) {
-            if (@filemtime($old) < time() - 3600) {
-                @unlink($old);
+        // بنجرّب المجلد الأساسي الأول، ولو الـ worker مش قادر يكتب فيه (مجلد اتعمل بمستخدم تاني) بنكمّل بمجلد احتياطي بتاعه هو.
+        foreach (self::secretDirs() as $dir) {
+            if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+                continue;
             }
-        }
-        $path = $dir . '/' . $prefix . '-' . ($tag !== '' ? $tag . '-' : '') . bin2hex(random_bytes(8)) . '.txt';
-        $old = umask(0177);
-        $ok = @file_put_contents($path, $content, LOCK_EX);
-        umask($old);
-        if ($ok === false) {
-            return null;
-        }
-        @chmod($path, 0600);
+            if (!is_writable($dir)) {
+                continue;
+            }
+            @chmod($dir, 0700);
+            foreach (glob($dir . '/[cn]-*.txt') ?: [] as $old) {
+                if (@filemtime($old) < time() - 3600) {
+                    @unlink($old);
+                }
+            }
+            $path = $dir . '/' . $prefix . '-' . ($tag !== '' ? $tag . '-' : '') . bin2hex(random_bytes(8)) . '.txt';
+            $mask = umask(0177);
+            $ok = @file_put_contents($path, $content, LOCK_EX);
+            umask($mask);
+            if ($ok === false) {
+                continue;
+            }
+            @chmod($path, 0600);
 
-        return $path;
+            return $path;
+        }
+        Log::warning('uipull: cannot write secrets tmp file (no writable dir)', ['user' => function_exists('posix_geteuid') ? posix_geteuid() : get_current_user()]);
+
+        return null;
+    }
+
+    /**
+     * مجلدات الأسرار المؤقتة بالترتيب: الأساسي (UIPULL_TMP_DIR/.cookies) ثم احتياطي خاص بمستخدم العملية الحالية.
+     *
+     * @return list<string>
+     */
+    private static function secretDirs(): array
+    {
+        $uid = function_exists('posix_geteuid') ? (string) posix_geteuid() : substr(md5((string) get_current_user()), 0, 8);
+
+        return [
+            rtrim((string) config('uipull.tmp_dir'), '/') . '/.cookies',
+            rtrim(sys_get_temp_dir(), '/') . '/uipull-cookies-' . $uid,
+        ];
     }
 
     // ───────────────────────── فحص ملف cookies ─────────────────────────
