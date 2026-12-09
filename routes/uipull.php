@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AdminUIPullControlApiController;
 use App\Http\Controllers\Api\AdminUIPullLoginsApiController;
+use App\Http\Controllers\Api\UIPullAccountsApiController;
 use App\Http\Controllers\Api\UIPullApiController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,6 +22,11 @@ Route::prefix('uipull')->middleware(['uip.auth'])->group(function () {
     Route::post('/jobs/{id}/cancel', [UIPullApiController::class, 'cancel'])->whereNumber('id')->middleware('throttle:30,1');
     Route::post('/jobs/{id}/retry', [UIPullApiController::class, 'retry'])->whereNumber('id')->middleware('throttle:15,1');
     Route::delete('/jobs/{id}', [UIPullApiController::class, 'destroy'])->whereNumber('id')->middleware('throttle:60,1');
+
+    // الحسابات المربوطة: المستخدم بيسجّل دخول بحسابه على المنصة جوه تطبيق الأندرويد وتحميلاته هو بس بتشتغل بيه (cookies مشفّرة، مبترجعش أبدًا)
+    Route::get('/accounts', [UIPullAccountsApiController::class, 'index'])->middleware('throttle:60,1');
+    Route::post('/accounts/{platform}', [UIPullAccountsApiController::class, 'store'])->where('platform', '[a-z]+')->middleware('throttle:10,1');
+    Route::delete('/accounts/{platform}', [UIPullAccountsApiController::class, 'destroy'])->where('platform', '[a-z]+')->middleware('throttle:20,1');
 });
 
 // بند 7 — Admin → UIPull Control (إعدادات + حصص + منع + سجل). كل تغيير بيتسجّل في audit logs (admin.uipull.*).

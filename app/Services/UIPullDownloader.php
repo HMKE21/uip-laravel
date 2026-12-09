@@ -51,6 +51,17 @@ class UIPullDownloader
      */
     public function download(UIPullJob $job, string $dir, callable $progress): array
     {
+        UIPullLogins::as((int) $job->user_id); // حساب المنصة الشخصي بتاع صاحب التحميل (لو رابطه) بيتجرّب الأول
+        try {
+            return $this->downloadInner($job, $dir, $progress);
+        } finally {
+            UIPullLogins::as(null);
+        }
+    }
+
+    /** @return array{path:string,ext:string,mime:string,size:int} */
+    private function downloadInner(UIPullJob $job, string $dir, callable $progress): array
+    {
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
             throw new UIPullException('معرفتش أجهّز مكان التحميل المؤقت على السيرفر.', 'tmp_failed', 500);
         }

@@ -52,7 +52,12 @@ class UIPullJobService
             throw new UIPullException('نوع التحميل غير صحيح.', 'invalid_kind', 422);
         }
 
-        $info = $this->svc->analyze((string) ($in['url'] ?? ''));
+        UIPullLogins::as($uid); // حساب المنصة الشخصي بتاع المستخدم (لو رابطه) بيتجرّب الأول في التحليل
+        try {
+            $info = $this->svc->analyze((string) ($in['url'] ?? ''));
+        } finally {
+            UIPullLogins::as(null);
+        }
         if (empty($info['allowed'])) {
             throw new UIPullException((string) ($info['blocked_message'] ?: 'الرابط ده مش مسموح بتحميله.'), (string) ($info['blocked_reason'] ?: 'blocked'), 422);
         }

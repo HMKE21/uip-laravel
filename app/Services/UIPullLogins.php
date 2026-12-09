@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\UIPullSiteLogin;
+use App\Models\UIPullUserLogin;
 use App\Support\UIPullException;
 use Illuminate\Support\Facades\Log;
 
@@ -15,6 +16,10 @@ use Illuminate\Support\Facades\Log;
  *
  * الأسرار مشفّرة في الداتابيز (cast encrypted)، وبتتكتب في ملف مؤقت بصلاحيات 600 جوه مجلد 700 وقت التشغيل بس، وبتتمسح بعد ساعة كحد أقصى.
  * مفيش دالة هنا بترجّع الأسرار للـ API: summary() بترجّع معلومات وصفية بس (عدد الـ cookies، تاريخ الانتهاء...).
+ *
+ * حسابات المستخدمين: المستخدم يقدر يربط حسابه بنفسه من تطبيق الأندرويد (UIPullUserLogin). لما التحميل/التحليل يتشغّل لمستخدم معيّن
+ * (UIPullLogins::as($uid))، حسابه هو بيتجرّب الأول، ولو مفيش بنرجع لتسجيل الدخول العام اللي الأدمن ضايفه. حساب المستخدم مبيتستخدمش أبدًا
+ * لمستخدم تاني.
  */
 class UIPullLogins
 {
@@ -27,6 +32,44 @@ class UIPullLogins
     private static ?array $memo = null;
     private static int $memoAt = 0;
 
+    /** المستخدم اللي التشغيل الحالي بتاعه (null = بدون حساب شخصي). بيتظبط من الكنترولر / الـ job وبيتصفّر بعد كده. */
+    private static ?int $uid = null;
+
+    public static function as(?int $uid): void
+    {
+        self::$uid = $uid !== null && $uid > 0 ? $uid : null;
+    }
+
+    /** حساب المستخدم الشخصي المناسب للـ host (لو فيه). */
+    private static function userLogin(string $host): ?UIPullUserLogin
+    {
+        if (self::$uid === null) {
+            return null;
+        }
+        try {
+            $rows = UIPullUserLogin::query()->where('user_id', self::$uid)->where('enabled', true)->get();
+        } catch (\Throwable $e) {
+            return null; // الجدول لسه مش موجود (migration مشتغلتش)
+        }
+        foreach ($rows as $l) {
+            if ($l->matchesHost($host) && trim((string) $l->cookies) !== '') {
+                return $l;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * بيتضاف لمفتاح كاش التحليل: لو المستخدم ده ليه حساب شخصي للـ host، نتيجة التحليل خاصة بيه (فيديو خاص / بعمر محدد) ومبتتشاركش.
+     */
+    public static function scopeFor(string $host): string
+    {
+        $u = self::userLogin(strtolower(trim($host)));
+
+        return $u ? ':u' . $u->id : '';
+    }
+
     // ───────────────────────── البحث ─────────────────────────
 
     public static function flush(): void
@@ -35,12 +78,15 @@ class UIPullLogins
         self::$memoAt = 0;
     }
 
-    /** أول تسجيل دخول مفعّل ودومينه يطابق الـ host (وفيه cookies أو حساب). */
-    public static function forHost(string $host): ?UIPullSiteLogin
+    /** حساب المستخدم الشخصي الأول، وبعده أول تسجيل دخول عام مفعّل ودومينه يطابق الـ host (وفيه cookies أو حساب). */
+    public static function forHost(string $host): UIPullSiteLogin|UIPullUserLogin|null
     {
         $host = strtolower(trim($host));
         if ($host === '') {
             return null;
+        }
+        if (($u = self::userLogin($host)) !== null) {
+            return $u;
         }
         if (self::$memo === null || (time() - self::$memoAt) > 5) {
             try {
@@ -75,7 +121,7 @@ class UIPullLogins
         $args = [];
         $cookies = trim((string) $l->cookies);
         if ($cookies !== '') {
-            $f = $this->tmpFile('c', $cookies . "\n", (int) $l->id . '-' . time());
+            $f = $this->tmpFile('c', $cookies . "\n", ($l instanceof UIPullUserLogin ? 'u' : '') . (int) $l->id . '-' . time());
             if ($f === null) {
                 // قبل كده كان بيكمّل من غير cookies بصمت فيوتيوب يرد "not a bot": غالبًا الـ queue worker شغال بمستخدم غير اللي أنشأ مجلد الأسرار.
                 throw new UIPullException('تعذّر تجهيز ملف تسجيل الدخول المؤقت على السيرفر (صلاحيات مجلد UIPull). شغّل الـ queue worker بنفس مستخدم الويب (www-data) وبلّغ الإدارة.', 'tool_missing', 503);
@@ -133,18 +179,18 @@ class UIPullLogins
     private static function persistRefreshed(string $path): void
     {
         try {
-            if (!preg_match('~/c-(\d+)-(\d+)-[0-9a-f]{16}\.txt\z~', $path, $m) || !is_file($path)) {
+            if (!preg_match('~/c-(u?)(\d+)-(\d+)-[0-9a-f]{16}\.txt\z~', $path, $m) || !is_file($path)) {
                 return;
             }
             $raw = (string) @file_get_contents($path);
             if ($raw === '' || strlen($raw) > 2 * 1048576) {
                 return;
             }
-            $l = UIPullSiteLogin::query()->find((int) $m[1]);
+            $l = $m[1] === 'u' ? UIPullUserLogin::query()->find((int) $m[2]) : UIPullSiteLogin::query()->find((int) $m[2]);
             if (!$l) {
                 return;
             }
-            if ($l->updated_at !== null && $l->updated_at->getTimestamp() > (int) $m[2]) {
+            if ($l->updated_at !== null && $l->updated_at->getTimestamp() > (int) $m[3]) {
                 return; // اتعدّل بعد ما التشغيل ده بدأ: النسخة دي أقدم
             }
             $p = self::parseCookies($raw, $l->domainList());

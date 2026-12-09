@@ -46,7 +46,8 @@ class UIPullService
         $host = $chk['host'];
 
         // مفتاح الكاش بيشيل باراميترات التتبع (si / utm_* / fbclid ...) عشان نفس الفيديو من لينكين مختلفين يتحلل مرة واحدة.
-        $key = 'uipull:analyze:' . sha1($this->cacheUrl($url));
+        // لو المستخدم ربط حسابه الشخصي للمنصة دي، النتيجة خاصة بيه (ممكن تكون فيديو خاص / بعمر محدد) فمبتتشاركش مع غيره ولا بتتشارك له من غيره.
+        $key = 'uipull:analyze:' . sha1($this->cacheUrl($url)) . UIPullLogins::scopeFor($host);
         $hit = Cache::get($key);
         if (is_array($hit)) {
             return $hit;

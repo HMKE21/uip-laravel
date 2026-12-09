@@ -7,6 +7,7 @@ use App\Services\DriveAdminSettings;
 use App\Services\UIPullAdminSettings;
 use App\Services\UIPullBinary;
 use App\Services\UIPullJobService;
+use App\Services\UIPullLogins;
 use App\Services\UIPullService;
 use App\Support\DriveException;
 use App\Support\UIPullException;
@@ -87,10 +88,13 @@ class UIPullApiController extends Controller
         $data = $request->validate(['url' => ['required', 'string', 'max:2000']]);
         $uid = (int) $request->attributes->get('uip_user_id');
 
+        UIPullLogins::as($uid); // حساب المنصة الشخصي بتاع المستخدم (لو رابطه) بيتجرّب الأول في التحليل
         try {
             $result = $this->svc->analyze((string) $data['url']);
         } catch (UIPullException $e) {
             return $this->apiError($e->getMessage(), ['code' => $e->errorCode()], $e->httpStatus());
+        } finally {
+            UIPullLogins::as(null);
         }
 
         return $this->apiSuccess($result + ['quota' => $this->svc->quota($uid)]);
