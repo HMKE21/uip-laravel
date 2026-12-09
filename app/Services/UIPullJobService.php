@@ -8,6 +8,7 @@ use App\Support\DriveArchive;
 use App\Support\DriveException;
 use App\Support\Realtime;
 use App\Support\UIPullException;
+use App\Support\UIPullUrl;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
@@ -36,7 +37,7 @@ class UIPullJobService
     // ───────────────────────── إنشاء الطلب ─────────────────────────
 
     /**
-     * @param  array{url:string,kind:string,quality?:mixed,format?:mixed} $in
+     * @param  array{url:string,kind:string,quality?:mixed,format?:mixed,item?:mixed,_retry?:bool} $in
      *
      * @throws UIPullException|DriveException
      */
@@ -48,15 +49,20 @@ class UIPullJobService
         DriveAdminSettings::assertUploadsAllowed($uid);
 
         $kind = (string) ($in['kind'] ?? '');
-        if (!in_array($kind, ['video', 'audio', 'image'], true)) {
+        if (!in_array($kind, ['video', 'audio', 'image', 'file'], true)) {
             throw new UIPullException('نوع التحميل غير صحيح.', 'invalid_kind', 422);
         }
 
-        UIPullLogins::as($uid); // حساب المنصة الشخصي بتاع المستخدم (لو رابطه) بيتجرّب الأول في التحليل
-        try {
-            $info = $this->svc->analyze((string) ($in['url'] ?? ''));
-        } finally {
-            UIPullLogins::as(null);
+        if ($kind === 'file' && !empty($in['_retry'])) {
+            // إعادة محاولة لملف: الرابط هو رابط الملف نفسه (اتحلّل قبل كده)، فمنحلّلوش تاني.
+            $info = $this->retryFileInfo((string) ($in['url'] ?? ''), $in);
+        } else {
+            UIPullLogins::as($uid); // حساب المنصة الشخصي بتاع المستخدم (لو رابطه) بيتجرّب الأول في التحليل
+            try {
+                $info = $this->svc->analyze((string) ($in['url'] ?? ''));
+            } finally {
+                UIPullLogins::as(null);
+            }
         }
         if (empty($info['allowed'])) {
             throw new UIPullException((string) ($info['blocked_message'] ?: 'الرابط ده مش مسموح بتحميله.'), (string) ($info['blocked_reason'] ?: 'blocked'), 422);
@@ -65,6 +71,11 @@ class UIPullJobService
             throw new UIPullException('النوع ده مش متاح للرابط ده.', 'type_unavailable', 422);
         }
         [$quality, $format] = $this->resolveChoice($kind, $info, $in);
+        $item = $kind === 'file' ? $this->resolveItem($info, $in) : null;
+        $jobUrl = $item !== null ? (string) $item['url'] : (string) $info['url'];
+        if (strlen($jobUrl) > 2000) {
+            throw new UIPullException('رابط الملف طويل أوي ومش ممكن تحميله.', 'invalid_url', 422);
+        }
 
         $lock = Cache::lock('uipull:create:' . $uid, 10);
         try {
@@ -75,7 +86,7 @@ class UIPullJobService
 
         try {
             // نفس الطلب بالظبط شغّال دلوقتي؟ نرجّعه بدل ما نكرره.
-            $dup = UIPullJob::where('user_id', $uid)->where('url', $info['url'])->where('kind', $kind)
+            $dup = UIPullJob::where('user_id', $uid)->where('url', $jobUrl)->where('kind', $kind)
                 ->where('quality', $quality)->where('format', $format)->whereIn('status', UIPullJob::ACTIVE)->first();
             if ($dup) {
                 return $dup;
@@ -92,12 +103,22 @@ class UIPullJobService
                 throw new UIPullException('عندك ' . $maxActive . ' تحميلات شغّالة. استنى لما واحد يخلص أو الغي واحد.', 'too_many_active', 429);
             }
 
-            $thumb = isset($info['thumbnail']) && is_string($info['thumbnail']) && strlen($info['thumbnail']) <= 2000 ? $info['thumbnail'] : null;
+            $thumbSrc = $info['thumbnail'] ?? null;
+            $title = (string) ($info['title'] ?? '');
+            if ($item !== null) {
+                if (($item['kind'] ?? '') === 'image') {
+                    $thumbSrc = $item['url']; // صورة: هي نفسها المعاينة
+                }
+                if (count((array) ($info['types']['file']['items'] ?? [])) > 1 && !empty($item['label'])) {
+                    $title = (string) $item['label']; // صفحة فيها كذا ملف: اسم الملف المختار أوضح من عنوان الصفحة
+                }
+            }
+            $thumb = is_string($thumbSrc) && strlen($thumbSrc) <= 2000 ? $thumbSrc : null;
             $job = UIPullJob::create([
                 'user_id'      => $uid,
-                'url'          => (string) $info['url'],
+                'url'          => $jobUrl,
                 'host'         => (string) $info['host'],
-                'title'        => mb_substr((string) ($info['title'] ?? ''), 0, 300) ?: null,
+                'title'        => mb_substr($title, 0, 300) ?: null,
                 'thumbnail'    => $thumb,
                 'kind'         => $kind,
                 'quality'      => $quality,
@@ -168,7 +189,71 @@ class UIPullJobService
             return [in_array($br, $rates, true) ? $br : (in_array(192, $rates, true) ? 192 : ($rates[0] ?? 192)), $fmt];
         }
 
+        if ($kind === 'file') {
+            $item = $this->resolveItem($info, $in);
+            $ext = strtolower((string) ($item['ext'] ?? ($in['format'] ?? '')));
+
+            return [null, preg_match('/\A[a-z0-9]{1,5}\z/', $ext) === 1 ? $ext : 'bin'];
+        }
+
         return [null, ($info['types']['image']['kind'] ?? '') === 'direct' ? 'direct' : 'jpg'];
+    }
+
+    /**
+     * العنصر اللي الطالب اختاره من قايمة الملفات (لازم يكون واحد من اللي التحليل رجّعه بالظبط — مفيش رابط من برّه).
+     *
+     * @param  array<string,mixed> $info
+     * @param  array<string,mixed> $in
+     * @return array<string,mixed>
+     *
+     * @throws UIPullException
+     */
+    private function resolveItem(array $info, array $in): array
+    {
+        $items = array_values(array_filter((array) ($info['types']['file']['items'] ?? []), 'is_array'));
+        if ($items === []) {
+            throw new UIPullException('مفيش ملفات متاحة للرابط ده.', 'type_unavailable', 422);
+        }
+        $want = trim((string) ($in['item'] ?? ''));
+        if ($want === '') {
+            if (count($items) === 1) {
+                return $items[0];
+            }
+            throw new UIPullException('اختار الملف اللي عايز تحمّله الأول.', 'item_required', 422);
+        }
+        foreach ($items as $it) {
+            if ((string) ($it['url'] ?? '') === $want) {
+                return $it;
+            }
+        }
+        throw new UIPullException('الملف ده مش من الملفات اللي لقيناها في الرابط. حلّل الرابط تاني.', 'invalid_item', 422);
+    }
+
+    /**
+     * معلومات جاهزة لإعادة محاولة تحميل ملف (من غير تحليل جديد). الرابط بيتفحص أمنيًا زي أي رابط.
+     *
+     * @param  array<string,mixed> $in
+     * @return array<string,mixed>
+     *
+     * @throws UIPullException
+     */
+    private function retryFileInfo(string $url, array $in): array
+    {
+        $chk = UIPullUrl::check($url);
+        if (!$chk['ok']) {
+            throw new UIPullException(UIPullUrl::message($chk['code']), $chk['code'], 422);
+        }
+        $fmt = strtolower((string) ($in['format'] ?? ''));
+        $item = [
+            'url' => $chk['url'], 'label' => (string) ($in['title'] ?? $chk['host']), 'kind' => 'file',
+            'ext' => preg_match('/\A[a-z0-9]{1,5}\z/', $fmt) === 1 ? $fmt : null, 'bytes' => null,
+        ];
+
+        return [
+            'url' => $chk['url'], 'host' => $chk['host'], 'title' => (string) ($in['title'] ?? $chk['host']), 'thumbnail' => $in['thumbnail'] ?? null,
+            'duration_sec' => null, 'allowed' => true,
+            'types' => ['file' => ['available' => true, 'kind' => 'direct', 'items' => [$item]]],
+        ];
     }
 
     // ───────────────────────── التنفيذ (من الـ Job) ─────────────────────────
@@ -283,6 +368,8 @@ class UIPullJobService
             $base .= ' [' . (int) $job->quality . 'p]';
         } elseif ($job->kind === 'image' && $job->format !== 'direct') {
             $base .= ' (thumbnail)';
+        } elseif ($job->kind === 'file' && $ext !== '' && str_ends_with(strtolower($base), '.' . strtolower($ext))) {
+            $base = substr($base, 0, -(strlen($ext) + 1)) ?: 'UIPull'; // الاسم أصلًا فيه الامتداد: منكرّروش
         }
 
         return $base . '.' . $ext;
@@ -340,7 +427,10 @@ class UIPullJobService
             throw new UIPullException('تقدر تعيد المحاولة للتحميلات الفاشلة أو الملغية بس.', 'not_retryable', 409);
         }
 
-        $new = $this->create($uid, ['url' => $old->url, 'kind' => $old->kind, 'quality' => $old->quality, 'format' => $old->format === 'direct' ? null : $old->format]);
+        $new = $this->create($uid, [
+            'url' => $old->url, 'kind' => $old->kind, 'quality' => $old->quality, 'format' => $old->format === 'direct' ? null : $old->format,
+            'item' => $old->kind === 'file' ? $old->url : null, '_retry' => $old->kind === 'file', 'title' => $old->title, 'thumbnail' => $old->thumbnail,
+        ]);
 
         // المحاولة الجديدة بتحل محل الصف الفاشل القديم، عشان مايفضلش "فشل" ظاهر جنب نسخة نجحت بنفس العنوان.
         try {

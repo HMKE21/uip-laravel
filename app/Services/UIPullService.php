@@ -23,7 +23,13 @@ class UIPullService
 {
     private const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif'];
 
-    public function __construct(private UIPullBinary $binary, private UIPullLogins $logins)
+    /** امتدادات ملفات معروفة: الرابط بتاعها بيتحلّل كملف مباشرة من غير ما نضيّع وقت yt-dlp. */
+    private const FILE_EXT = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf', 'txt', 'csv', 'epub', 'mobi', 'zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'json', 'xml', 'psd'];
+
+    /** الأكواد اللي بعدها بنجرّب المحلّل الاحتياطي (yt-dlp مقدرش، لكن الرابط ممكن يبقى ملف أو صفحة فيها ميديا). */
+    private const FALLBACK_CODES = ['unsupported', 'login_required', 'analyze_failed'];
+
+    public function __construct(private UIPullBinary $binary, private UIPullLogins $logins, private UIPullPageScraper $scraper)
     {
         UIPullAdminSettings::applyToConfig(); // قيم الأدمن (Admin → UIPull Control) فوق .env
     }
@@ -75,15 +81,35 @@ class UIPullService
             if (in_array($ext, self::IMAGE_EXT, true)) {
                 $result = $this->imageResult($url, $host);
             }
+            if ($result === null && in_array($ext, self::FILE_EXT, true)) {
+                $result = $this->genericResult($url, $host); // ملف معروف (PDF/ZIP/Word...): مفيش لازمة لـ yt-dlp
+            }
             if ($result === null) {
                 try {
                     $result = $this->analyzeWithYtDlp($url, $host);
                 } catch (UIPullException $e) {
+                    if (!in_array($e->errorCode(), self::FALLBACK_CODES, true)) {
+                        throw $e; // خاص / مقيّد / بث مباشر / وقت: مفيش بديل
+                    }
                     if ($e->errorCode() === 'unsupported') {
                         $result = $this->imageResult($url, $host);
                     }
+                    // yt-dlp مقدرش: نفتح الرابط بنفسنا (ملف مباشر؟ صفحة فيها فيديو/صورة/ملفات؟)
+                    $result ??= $this->genericResult($url, $host);
                     if ($result === null) {
                         throw $e;
+                    }
+                    // الموقع طلب دخول والبديل ملقاش فيديو/صوت: نقول للطالب بصراحة إن اللي ظاهر هو المتاح بس (مش الفيديو نفسه).
+                    if ($e->errorCode() === 'login_required' && ($result['source'] ?? '') === 'WebPage') {
+                        $hasMedia = false;
+                        foreach ((array) ($result['types']['file']['items'] ?? []) as $it) {
+                            if (in_array($it['kind'] ?? '', ['video', 'audio'], true)) {
+                                $hasMedia = true;
+                            }
+                        }
+                        if (!$hasMedia) {
+                            $result['notice'] = 'الموقع طلب تسجيل دخول، فمقدرتش أجيب الفيديو نفسه. دي الحاجات العامة المتاحة من الصفحة بس.';
+                        }
                     }
                 }
             }
@@ -406,6 +432,7 @@ class UIPullService
                 'video' => ['available' => $videoOpts !== [], 'options' => $videoOpts],
                 'audio' => ['available' => $hasAudio, 'options' => $audioOpts],
                 'image' => ['available' => $thumb !== null, 'kind' => $thumb !== null ? 'thumbnail' : null],
+                'file'  => ['available' => false, 'kind' => null, 'items' => []],
             ],
             'limits'       => ['max_mb' => (int) config('uipull.max_mb', 500), 'max_minutes' => $maxMin],
         ];
@@ -475,6 +502,88 @@ class UIPullService
         return is_numeric($s) && $s > 0 ? (int) $s : null;
     }
 
+    // ───────────────────────── أي ملف / ميديا من صفحة (المحلّل الاحتياطي) ─────────────────────────
+
+    /**
+     * ملف مباشر (أي نوع) أو صفحة فيها ميديا. بيرجّع types.file.items = قايمة يختار منها الطالب.
+     *
+     * @return array<string,mixed>|null null = مفيش حاجة قابلة للتحميل
+     *
+     * @throws UIPullException
+     */
+    private function genericResult(string $url, string $host): ?array
+    {
+        $page = $this->scraper->fetch($url);
+        if ($page === null) {
+            return null;
+        }
+        $maxBytes = (int) config('uipull.max_mb', 500) * 1048576;
+        $title = $host;
+        $thumb = null;
+        $items = [];
+        $source = 'DirectFile';
+        $mode = 'direct';
+
+        if ($page['type'] === 'file') {
+            $ext = UIPullPageScraper::extFromMime($page['content_type'])
+                ?? strtolower((string) pathinfo((string) parse_url($page['url'], PHP_URL_PATH), PATHINFO_EXTENSION));
+            $name = $page['filename'] ?? rawurldecode((string) pathinfo((string) parse_url($page['url'], PHP_URL_PATH), PATHINFO_BASENAME));
+            $fext = strtolower((string) pathinfo((string) $name, PATHINFO_EXTENSION));
+            if ($fext !== '' && preg_match('/\A[a-z0-9]{1,5}\z/', $fext)) {
+                $ext = $fext;
+            }
+            if (!preg_match('/\A[a-z0-9]{1,5}\z/', (string) $ext)) {
+                $ext = '';
+            }
+            if ($ext !== '' && in_array($ext, UIPullPageScraper::BLOCKED_EXT, true)) {
+                throw new UIPullException('نوع الملف ده (' . strtoupper($ext) . ') مش مسموح بتحميله على المنصة.', 'blocked_type', 422);
+            }
+            $label = $this->clean($name !== '' ? $name : $host, 120);
+            $title = $label;
+            $items[] = ['url' => $page['url'], 'label' => $label, 'kind' => UIPullPageScraper::kindOfExt((string) $ext), 'ext' => $ext !== '' ? $ext : null, 'bytes' => $page['bytes']];
+        } else {
+            $source = 'WebPage';
+            $mode = 'page';
+            $ex = $this->scraper->extract((string) $page['html'], $page['url']);
+            if ($ex['items'] === [] && config('uipull.scrape_preview_ua', true)) {
+                // مواقع كتير (فيسبوك مثلًا) بتدّي بيانات المعاينة للمحتوى العام لـ crawler المعاينة حتى لو الصفحة للبشر محتاجة دخول.
+                $p2 = $this->scraper->fetch($url, UIPullPageScraper::UA_PREVIEW);
+                if ($p2 !== null && $p2['type'] === 'html') {
+                    $ex = $this->scraper->extract((string) $p2['html'], $p2['url']);
+                }
+            }
+            if ($ex['items'] === []) {
+                return null;
+            }
+            $items = $ex['items'];
+            $title = $ex['title'] !== '' ? $ex['title'] : $host;
+            $thumb = $ex['thumbnail'];
+        }
+
+        $single = count($items) === 1 && $items[0]['bytes'] !== null;
+        $tooBig = $single && $items[0]['bytes'] > $maxBytes;
+
+        return [
+            'url'          => $page['url'],
+            'host'         => $host,
+            'source'       => $source,
+            'title'        => $this->clean($title, 300),
+            'uploader'     => '',
+            'thumbnail'    => $thumb ?? (($items[0]['kind'] ?? '') === 'image' ? $items[0]['url'] : null),
+            'duration_sec' => null,
+            'allowed'      => !$tooBig,
+            'blocked_reason' => $tooBig ? 'too_large' : null,
+            'blocked_message' => $tooBig ? 'الملف أكبر من الحد المسموح (' . (int) config('uipull.max_mb', 500) . ' ميجا).' : null,
+            'types'        => [
+                'video' => ['available' => false, 'options' => []],
+                'audio' => ['available' => false, 'options' => []],
+                'image' => ['available' => false, 'kind' => null],
+                'file'  => ['available' => true, 'kind' => $mode, 'items' => $items],
+            ],
+            'limits'       => ['max_mb' => (int) config('uipull.max_mb', 500), 'max_minutes' => (int) config('uipull.max_minutes', 180)],
+        ];
+    }
+
     // ───────────────────────── صورة مباشرة ─────────────────────────
 
     /** @return array<string,mixed>|null null = مش صورة */
@@ -503,6 +612,7 @@ class UIPullService
                 'video' => ['available' => false, 'options' => []],
                 'audio' => ['available' => false, 'options' => []],
                 'image' => ['available' => true, 'kind' => 'direct', 'format' => $probe['ext'], 'approx_bytes' => $probe['bytes']],
+                'file'  => ['available' => false, 'kind' => null, 'items' => []],
             ],
             'limits'       => ['max_mb' => (int) config('uipull.max_mb', 500), 'max_minutes' => (int) config('uipull.max_minutes', 180)],
         ];

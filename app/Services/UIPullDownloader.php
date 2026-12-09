@@ -67,6 +67,9 @@ class UIPullDownloader
         }
         $max = $this->maxBytes((int) $job->user_id);
 
+        if ($job->kind === 'file') {
+            return $this->downloadFile($job, $dir, $max, $progress);
+        }
         if ($job->kind === 'image' && $job->format === 'direct') {
             return $this->downloadDirectImage($job, $dir, $max, $progress);
         }
@@ -332,6 +335,138 @@ class UIPullDownloader
         }
         $final = $dir . '/out.' . $ext;
         @rename($dest, $final);
+
+        return $this->finish($final, $max);
+    }
+
+    // ───────────────────────── أي ملف (kind = file) ─────────────────────────
+
+    /** أنواع المحتوى اللي بنرفضها حتى لو الامتداد شكله بريء (سكريبتات / تنفيذيات / صفحات). */
+    private const REJECT_MIME = [
+        'text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/x-php', 'application/x-httpd-php', 'text/javascript',
+        'application/javascript', 'application/x-javascript', 'application/x-dosexec', 'application/x-msdownload',
+        'application/x-executable', 'application/x-sharedlib', 'application/x-pie-executable', 'application/x-mach-binary',
+        'application/x-sh', 'text/x-shellscript', 'application/java-archive', 'application/vnd.android.package-archive',
+    ];
+
+    /**
+     * تحميل ملف مباشر (أي نوع) بالـ HTTP: كل hop بيتفحص (UIPullUrl) والـ IP بيتثبّت، والحجم بيتراقب أثناء التحميل،
+     * والإلغاء بيتفحص كل ثانية. الامتداد من (اختيار التحليل > Content-Disposition > Content-Type > الرابط)،
+     * والمحتوى بيتفحص فعليًا: صفحات HTML وسكريبتات وتنفيذيات مرفوضة حتى لو الاسم بريء.
+     *
+     * @return array{path:string,ext:string,mime:string,size:int}
+     */
+    private function downloadFile(UIPullJob $job, string $dir, int $max, callable $progress): array
+    {
+        $dest = $dir . '/out.bin';
+        $url = (string) $job->url;
+        $done = false;
+        $headers = ['ct' => '', 'cd' => ''];
+        $lastCheck = 0.0;
+
+        for ($hop = 0; $hop < 5 && !$done; $hop++) {
+            $chk = UIPullUrl::check($url);
+            if (!$chk['ok']) {
+                throw new UIPullException(UIPullUrl::message($chk['code']), $chk['code'], 422);
+            }
+            $p = parse_url($chk['url']);
+            $port = (int) ($p['port'] ?? (($p['scheme'] ?? 'https') === 'http' ? 80 : 443));
+            $ips = SafeUrl::resolve($chk['host']);
+            $opts = ['allow_redirects' => false, 'connect_timeout' => 10, 'http_errors' => false, 'sink' => $dest];
+            if ($ips !== [] && defined('CURLOPT_RESOLVE')) {
+                $ip = $ips[0];
+                $opts['curl'] = [CURLOPT_RESOLVE => [$chk['host'] . ':' . $port . ':' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip)]];
+            }
+            $opts['progress'] = function ($dlTotal, $dlNow) use ($max, $progress, $job, &$lastCheck) {
+                if ($dlNow > $max || $dlTotal > $max) {
+                    throw new UIPullException('حجم الملف أكبر من الحد المسموح (' . (int) ceil($max / 1048576) . ' ميجا).', 'too_large', 422);
+                }
+                $now = microtime(true);
+                if ($now - $lastCheck >= 1.0) {
+                    $lastCheck = $now;
+                    if (UIPullJob::whereKey($job->id)->value('status') === 'canceled') {
+                        throw new UIPullException('اتلغى التحميل.', 'canceled', 409);
+                    }
+                }
+                if ($dlTotal > 0) {
+                    $progress((int) max(1, min(92, round($dlNow / $dlTotal * 92))));
+                }
+            };
+
+            try {
+                $res = Http::timeout((int) config('uipull.download_timeout', 700))
+                    ->withOptions($opts)
+                    ->withHeaders([
+                        'User-Agent' => UIPullPageScraper::UA_BROWSER,
+                        'Accept'     => '*/*',
+                        'Referer'    => ($p['scheme'] ?? 'https') . '://' . $p['host'] . '/', // بعض السيرفرات بترفض الطلب من غير Referer (hotlink)
+                    ])
+                    ->get($chk['url']);
+            } catch (UIPullException $e) {
+                @unlink($dest);
+                throw $e;
+            } catch (\Throwable $e) {
+                @unlink($dest);
+                throw new UIPullException('معرفتش أنزّل الملف. جرّب تاني.', 'download_failed', 502);
+            }
+            $status = $res->status();
+            $loc = (string) $res->header('Location');
+            $headers = ['ct' => (string) $res->header('Content-Type'), 'cd' => (string) $res->header('Content-Disposition')];
+            unset($res);
+            gc_collect_cycles();
+
+            if (in_array($status, [301, 302, 303, 307, 308], true)) {
+                @unlink($dest);
+                $next = $loc !== '' ? UIPullPageScraper::absolutize($loc, $chk['url']) : null;
+                if ($next === null) {
+                    throw new UIPullException('الرابط بيحوّل لمكان غير صالح.', 'download_failed', 502);
+                }
+                $url = $next;
+                continue;
+            }
+            if ($status < 200 || $status >= 300) {
+                @unlink($dest);
+                throw new UIPullException('الموقع رفض تحميل الملف (' . $status . ').', 'download_failed', 502);
+            }
+            $done = true;
+        }
+        if (!$done || !is_file($dest)) {
+            throw new UIPullException('الرابط بيحوّل أكتر من اللازم.', 'download_failed', 502);
+        }
+
+        // المحتوى الفعلي (مش الاسم ولا Content-Type بس).
+        $mime = strtolower((string) (function_exists('mime_content_type') ? @mime_content_type($dest) : ''));
+        if (in_array($mime, self::REJECT_MIME, true)) {
+            @unlink($dest);
+            throw new UIPullException('الرابط ده رجّع صفحة أو ملف تنفيذي مش ملف عادي، فمش هينفع يتحمّل.', 'blocked_type', 422);
+        }
+
+        $ext = strtolower((string) $job->format);
+        if (!preg_match('/\A[a-z0-9]{1,5}\z/', $ext) || $ext === 'direct') {
+            $ext = '';
+        }
+        if ($ext === '') {
+            $dn = UIPullPageScraper::dispositionName($headers['cd']);
+            $ext = $dn !== null ? strtolower((string) pathinfo($dn, PATHINFO_EXTENSION)) : '';
+        }
+        if (!preg_match('/\A[a-z0-9]{1,5}\z/', $ext)) {
+            $ext = UIPullPageScraper::extFromMime($headers['ct']) ?? UIPullPageScraper::extFromMime($mime) ?? '';
+        }
+        if ($ext === '') {
+            $ext = strtolower((string) pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
+        }
+        if (!preg_match('/\A[a-z0-9]{1,5}\z/', $ext)) {
+            $ext = 'bin';
+        }
+        if (in_array($ext, UIPullPageScraper::BLOCKED_EXT, true)) {
+            @unlink($dest);
+            throw new UIPullException('نوع الملف ده (' . strtoupper($ext) . ') مش مسموح بتحميله على المنصة.', 'blocked_type', 422);
+        }
+        $final = $dir . '/out.' . $ext;
+        if (!@rename($dest, $final)) {
+            @unlink($dest);
+            throw new UIPullException('معرفتش أجهّز الملف بعد التحميل.', 'download_failed', 500);
+        }
 
         return $this->finish($final, $max);
     }

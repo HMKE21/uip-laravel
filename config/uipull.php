@@ -26,6 +26,7 @@
  *   UIPULL_BLOCKED_HOSTS    دومينات ممنوعة (مفصولة بفاصلة) — الدومين واللواحق بتاعته.
  *   UIPULL_FOLDER           اسم المجلد في My PC اللي بتتحفظ فيه التحميلات.
  *   UIPULL_KEEP_JOBS_DAYS   مدة الاحتفاظ بسجل التحميلات المنتهية.
+ *   UIPULL_SCRAPE_PREVIEW_UA true (افتراضي) = لو الصفحة مفيهاش ميديا للمتصفح العادي، نجرّب نفتحها بهوية "معاينة الروابط" (og tags للمحتوى العام).
  */
 return [
     'enabled'          => filter_var(env('UIPULL_ENABLED', true), FILTER_VALIDATE_BOOL),
@@ -56,6 +57,7 @@ return [
     ))),
     'folder'           => trim((string) env('UIPULL_FOLDER', 'UIPE Pull')) ?: 'UIPE Pull',
     'keep_jobs_days'   => max(1, (int) env('UIPULL_KEEP_JOBS_DAYS', 30)),
+    'scrape_preview_ua' => filter_var(env('UIPULL_SCRAPE_PREVIEW_UA', true), FILTER_VALIDATE_BOOL),
 
     // صيغ الصوت والفيديو والجودات اللي بنعرضها للطالب (الجودة الفعلية بتتحدد من اللي الرابط بيوفّره).
     'video_heights'    => [2160, 1440, 1080, 720, 480, 360, 240, 144],

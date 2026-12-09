@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Cache;
  *   POST /uipull/analyze   {url}  => عنوان + صورة مصغّرة + مدة + الأنواع المتاحة (فيديو بجودات / صوت / صورة)
  *
  *   GET    /uipull/jobs             سجل تحميلات الطالب + الحصة
- *   POST   /uipull/jobs             {url, kind: video|audio|image, quality?, format?}  => يبدأ تحميل في الخلفية (202)
+ *   POST   /uipull/jobs             {url, kind: video|audio|image|file, quality?, format?, item?}  => يبدأ تحميل في الخلفية (202)
  *   GET    /uipull/jobs/{id}        حالة تحميل واحد (للـ polling لو الـ websocket مش شغّال)
  *   POST   /uipull/jobs/{id}/cancel يلغي تحميل شغّال
  *   POST   /uipull/jobs/{id}/retry  يعيد تحميل فاشل/ملغي (بيتحسب من الحصة)
@@ -135,9 +135,10 @@ class UIPullApiController extends Controller
         }
         $data = $request->validate([
             'url'     => ['required', 'string', 'max:2000'],
-            'kind'    => ['required', 'string', 'in:video,audio,image'],
+            'kind'    => ['required', 'string', 'in:video,audio,image,file'],
             'quality' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'format'  => ['nullable', 'string', 'max:8'],
+            'item'    => ['nullable', 'string', 'max:2000'], // kind=file: رابط الملف المختار من قايمة التحليل
         ]);
         $uid = (int) $request->attributes->get('uip_user_id');
 
