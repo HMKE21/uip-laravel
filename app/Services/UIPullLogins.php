@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\UIPullSiteLogin;
+use App\Support\UIPullException;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -75,9 +76,11 @@ class UIPullLogins
         $cookies = trim((string) $l->cookies);
         if ($cookies !== '') {
             $f = $this->tmpFile('c', $cookies . "\n", (int) $l->id . '-' . time());
-            if ($f !== null) {
-                array_push($args, '--cookies', $f);
+            if ($f === null) {
+                // قبل كده كان بيكمّل من غير cookies بصمت فيوتيوب يرد "not a bot": غالبًا الـ queue worker شغال بمستخدم غير اللي أنشأ مجلد الأسرار.
+                throw new UIPullException('تعذّر تجهيز ملف تسجيل الدخول المؤقت على السيرفر (صلاحيات مجلد UIPull). شغّل الـ queue worker بنفس مستخدم الويب (www-data) وبلّغ الإدارة.', 'tool_missing', 503);
             }
+            array_push($args, '--cookies', $f);
         }
         $user = (string) $l->username;
         $pass = (string) $l->password;
