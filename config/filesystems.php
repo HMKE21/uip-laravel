@@ -52,6 +52,13 @@ return [
             'driver' => 'local',
             'root' => storage_path('app/drive'),
             'visibility' => 'private',
+            // الافتراضي زي ما كان (ملفات 0600 / مجلدات 0700 لمستخدم العملية اللي كتبتها).
+            // لو الـ queue worker (UIPull) شغّال بمستخدم غير مستخدم الويب، الويب مش هيعرف يقرا الملف ("The file is missing from storage").
+            // الحل الأفضل: شغّل الـ worker بنفس مستخدم الويب. بديل: DRIVE_FILE_PERM=0664 و DRIVE_DIR_PERM=0775 في .env.
+            'permissions' => [
+                'file' => ['public' => 0664, 'private' => (int) octdec((string) env('DRIVE_FILE_PERM', '0600'))],
+                'dir' => ['public' => 0755, 'private' => (int) octdec((string) env('DRIVE_DIR_PERM', '0700'))],
+            ],
             'throw' => false,
             'report' => false,
         ],
