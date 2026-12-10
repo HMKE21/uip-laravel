@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
  *    القراءة مفتوحة لأي حد يقدر يشوف الريل حتى لو الكتابة مقفولة.
  *  - الحذف: صاحب الكومنت، أو صاحب الريل، أو مودريتور. حذف كومنت أب بيحذف ردوده معاه، والعدّادات بتتظبط.
  *  - اللايك idempotent (POST = on، DELETE = off) والعدّاد بيتحسب من الجدول نفسه عشان ما يتفكش مع الضغط المتزامن.
+ *  - التفاعلات: نفس الستة بتوع المنشورات (config posts.reactions) — تفاعل واحد لكل مستخدم، تبديل النوع، أو إزالته (react type = null).
+ *  - الإبلاغ عن كومنت: بلاغ واحد لكل مستخدم (جدول reel_comment_reports)، مش بتبلّغ عن كومنتك.
  *  - الإشعارات: reel_comment لصاحب الريل، و reel_reply لصاحب الكومنت اللي اتردّ عليه (لو غير صاحب الريل).
  */
 class ReelCommentService
@@ -199,29 +201,83 @@ class ReelCommentService
     }
 
     /**
-     * لايك على كومنت (idempotent: on = true بيضيف لو مش موجود، on = false بيشيل لو موجود).
+     * لايك على كومنت (idempotent: on = true بيضيف like لو مفيش تفاعل — ولو فيه تفاعل تاني بيسيبه، on = false بيشيل التفاعل).
      *
-     * @return array{liked_by_me:bool,likes_count:int}
+     * @return array{liked_by_me:bool,likes_count:int,my_reaction:?string,reactions:array}
      * @throws \RuntimeException
      */
     public function setLike(int $uid, int $commentId, bool $on, bool $isModerator = false): array
     {
-        $c = $this->comment($commentId);
-        $this->target($uid, (int) $c->reel_id, $isModerator);
-        if ($this->notifier->blocked($uid, (int) $c->user_id)) {
-            throw new \RuntimeException('Comment not found.');
+        $cur = DB::table('reel_comment_likes')->where('comment_id', $commentId)->where('user_id', $uid)->value('type');
+        if ($on && $cur) {
+            $this->guardReact($uid, $commentId, $isModerator);
+
+            return $this->reactionState($commentId, (string) $cur);
         }
 
-        DB::transaction(function () use ($uid, $commentId, $on) {
-            if ($on) {
-                DB::table('reel_comment_likes')->insertOrIgnore(['comment_id' => $commentId, 'user_id' => $uid, 'created_at' => now()]);
+        return $this->react($uid, $commentId, $on ? 'like' : null, $isModerator);
+    }
+
+    /**
+     * تفاعل على كومنت بنفس أنواع تفاعلات المنشور: تفاعل واحد لكل مستخدم، تبديل النوع، أو إزالته (type = null).
+     *
+     * @return array{liked_by_me:bool,likes_count:int,my_reaction:?string,reactions:array}
+     * @throws \RuntimeException
+     */
+    public function react(int $uid, int $commentId, ?string $type, bool $isModerator = false): array
+    {
+        if ($type !== null && !in_array($type, $this->reactionTypes(), true)) {
+            throw new \RuntimeException('Invalid reaction.');
+        }
+        $this->guardReact($uid, $commentId, $isModerator);
+
+        DB::transaction(function () use ($uid, $commentId, $type) {
+            $q = DB::table('reel_comment_likes')->where('comment_id', $commentId)->where('user_id', $uid);
+            if ($type === null) {
+                $q->delete();
+            } elseif (!(clone $q)->exists()) {
+                DB::table('reel_comment_likes')->insertOrIgnore(['comment_id' => $commentId, 'user_id' => $uid, 'type' => $type, 'created_at' => now()]);
             } else {
-                DB::table('reel_comment_likes')->where('comment_id', $commentId)->where('user_id', $uid)->delete();
+                $q->update(['type' => $type]);
             }
+            // العدّاد بيتحسب من الجدول نفسه (مش increment) عشان ما يتفكش مع الضغط المتزامن.
             DB::table('reel_comments')->where('id', $commentId)->update(['likes_count' => DB::table('reel_comment_likes')->where('comment_id', $commentId)->count()]);
         });
 
-        return ['liked_by_me' => $on, 'likes_count' => (int) DB::table('reel_comments')->where('id', $commentId)->value('likes_count')];
+        return $this->reactionState($commentId, DB::table('reel_comment_likes')->where('comment_id', $commentId)->where('user_id', $uid)->value('type'));
+    }
+
+    /**
+     * إبلاغ عن كومنت (بلاغ واحد لكل مستخدم). الكومنت لازم يكون ظاهر للمبلّغ، ومينفعش تبلّغ عن كومنتك.
+     *
+     * @return array{reported:bool,already:bool}
+     * @throws \RuntimeException
+     */
+    public function report(int $uid, int $commentId, string $reason, ?string $details, bool $isModerator = false): array
+    {
+        $c = $this->comment($commentId);
+        $this->target($uid, (int) $c->reel_id, $isModerator);
+        if ((int) $c->user_id === $uid) {
+            throw new \RuntimeException('You cannot report your own comment.');
+        }
+        if ($this->notifier->blocked($uid, (int) $c->user_id)) {
+            throw new \RuntimeException('Comment not found.');
+        }
+        if (!in_array($reason, (array) config('reels.report_reasons'), true)) {
+            throw new \RuntimeException('Invalid report reason.');
+        }
+        $details = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $details)));
+        $details = $details === '' ? null : mb_substr($details, 0, 1000);
+
+        $already = DB::table('reel_comment_reports')->where('comment_id', $commentId)->where('reporter_id', $uid)->exists();
+        if (!$already) {
+            DB::table('reel_comment_reports')->insertOrIgnore([
+                'comment_id' => $commentId, 'reel_id' => (int) $c->reel_id, 'reporter_id' => $uid, 'reason' => $reason,
+                'details' => $details, 'status' => 'pending', 'created_at' => now(),
+            ]);
+        }
+
+        return ['reported' => true, 'already' => $already];
     }
 
     // ---------------------------------------------------------------- helpers
@@ -235,6 +291,35 @@ class ReelCommentService
         }
 
         return $r;
+    }
+
+    /** @return string[] */
+    private function reactionTypes(): array
+    {
+        return (array) config('reels.comment_reactions', config('posts.reactions', ['like', 'love', 'insightful', 'celebrate', 'support', 'funny']));
+    }
+
+    /** الكومنت لازم يكون موجود، والريل ظاهر للمستخدم، وصاحب الكومنت مش محظور بينكم. */
+    private function guardReact(int $uid, int $commentId, bool $isModerator): object
+    {
+        $c = $this->comment($commentId);
+        $this->target($uid, (int) $c->reel_id, $isModerator);
+        if ($this->notifier->blocked($uid, (int) $c->user_id)) {
+            throw new \RuntimeException('Comment not found.');
+        }
+
+        return $c;
+    }
+
+    /** @return array{liked_by_me:bool,likes_count:int,my_reaction:?string,reactions:array} */
+    private function reactionState(int $commentId, ?string $mine): array
+    {
+        return [
+            'liked_by_me' => $mine !== null,
+            'likes_count' => (int) DB::table('reel_comments')->where('id', $commentId)->value('likes_count'),
+            'my_reaction' => $mine,
+            'reactions'   => (object) DB::table('reel_comment_likes')->where('comment_id', $commentId)->selectRaw('type, COUNT(*) c')->groupBy('type')->pluck('c', 'type')->all(),
+        ];
     }
 
     private function comment(int $id): object
@@ -278,16 +363,31 @@ class ReelCommentService
             ->whereRaw('NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = ? AND b.blocked_user_id = c.user_id) OR (b.blocker_user_id = c.user_id AND b.blocked_user_id = ?))', [$uid, $uid]);
     }
 
-    /** @return array{liked:array,reel_owner:int,mod:bool} */
+    /** @return array{mine:array,breakdown:array,reel_owner:int,mod:bool} */
     private function context(int $uid, object $reel, array $rows, bool $isModerator): array
     {
         $ids = array_map(fn ($r) => (int) $r->id, $rows);
 
         return [
-            'liked'      => $ids ? array_flip(DB::table('reel_comment_likes')->where('user_id', $uid)->whereIn('comment_id', $ids)->pluck('comment_id')->all()) : [],
+            'mine'       => $ids ? DB::table('reel_comment_likes')->where('user_id', $uid)->whereIn('comment_id', $ids)->pluck('type', 'comment_id')->all() : [],
+            'breakdown'  => $this->breakdown($ids),
             'reel_owner' => (int) $reel->user_id,
             'mod'        => $isModerator,
         ];
+    }
+
+    /** @return array<int,array<string,int>> comment_id => [type => count] */
+    private function breakdown(array $ids): array
+    {
+        if (!$ids) {
+            return [];
+        }
+        $out = [];
+        foreach (DB::table('reel_comment_likes')->whereIn('comment_id', $ids)->selectRaw('comment_id, type, COUNT(*) c')->groupBy('comment_id', 'type')->get() as $row) {
+            $out[(int) $row->comment_id][(string) $row->type] = (int) $row->c;
+        }
+
+        return $out;
     }
 
     private function shape(object $r, int $uid, array $ctx): array
@@ -303,7 +403,9 @@ class ReelCommentService
             'replies_count' => (int) $r->replies_count,
             'created_at'    => $r->created_at,
             'edited_at'     => $r->edited_at,
-            'liked_by_me'   => isset($ctx['liked'][(int) $r->id]),
+            'liked_by_me'   => isset($ctx['mine'][(int) $r->id]),
+            'my_reaction'   => isset($ctx['mine'][(int) $r->id]) ? (($ctx['mine'][(int) $r->id]) ?: 'like') : null,
+            'reactions'     => $ctx['breakdown'][(int) $r->id] ?? (object) [],
             'author'        => [
                 'id'          => (int) $r->user_id,
                 'full_name'   => $r->full_name,
@@ -313,6 +415,7 @@ class ReelCommentService
             ],
             'can' => [
                 'edit'   => $mine,
+                'report' => !$mine,
                 'delete' => $mine || $uid === $ctx['reel_owner'] || $ctx['mod'],
             ],
         ];

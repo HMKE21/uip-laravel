@@ -35,6 +35,8 @@ use Illuminate\Support\Facades\URL;
  *   POST   /reels/{id}/comments       كومنت جديد { body, parent_id? } (parent_id = رد) — بيبعت إشعار لصاحب الريل
  *   GET    /reels/comments/{cid}/replies?page=&per_page=       ردود كومنت
  *   PATCH  /reels/comments/{cid}      تعديل كومنت (صاحبه بس) { body }
+ *   POST   /reels/comments/{cid}/react   تفاعل على كومنت { type | null }
+ *   POST   /reels/comments/{cid}/report  إبلاغ عن كومنت { reason, details? }
  *   DELETE /reels/comments/{cid}      حذف كومنت (صاحبه / صاحب الريل / مودريتور) — بيحذف ردوده معاه
  *   POST|DELETE /reels/comments/{cid}/like   لايك / شيل اللايك على كومنت (idempotent)
  *   POST   /reels/{id}/report         إبلاغ { reason, details? } (مش على ريل بتاعك) — idempotent
@@ -413,6 +415,41 @@ class ReelsApiController extends Controller
     public function likeCommentOff(Request $request, $cid)
     {
         return $this->likeComment($request, $cid, false, 'Like removed.');
+    }
+
+    /** POST /reels/comments/{cid}/react { type: like|love|insightful|celebrate|support|funny|null } — تفاعل على كومنت (null = إزالة) */
+    public function reactComment(Request $request, $cid)
+    {
+        $uid = $this->uid($request);
+        try {
+            $type = $request->input('type');
+            $type = ($type === null || $type === '') ? null : (string) $type;
+
+            return $this->apiSuccess($this->commentService->react($uid, (int) $cid, $type, $this->isModerator($uid)), 'Reaction saved.');
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel comment react DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
+    }
+
+    /** POST /reels/comments/{cid}/report { reason, details? } — إبلاغ عن كومنت */
+    public function reportComment(Request $request, $cid)
+    {
+        $uid = $this->uid($request);
+        try {
+            $r = $this->commentService->report($uid, (int) $cid, (string) $request->input('reason', ''), $request->input('details'), $this->isModerator($uid));
+
+            return $this->apiSuccess($r, 'Report received. Thank you.');
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel comment report DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
     }
 
     // ───────────────────────────── قايمة الثلاث نقاط ─────────────────────────────

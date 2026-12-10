@@ -2254,6 +2254,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/comments/{cid}/replies', [ReelsApiController::class, 'commentReplies'])->where('cid', '[0-9]+')->middleware('throttle:240,1');
         Route::patch('/comments/{cid}', [ReelsApiController::class, 'editComment'])->where('cid', '[0-9]+')->middleware('throttle:30,1');
         Route::delete('/comments/{cid}', [ReelsApiController::class, 'deleteComment'])->where('cid', '[0-9]+')->middleware('throttle:60,1');
+        Route::post('/comments/{cid}/react', [ReelsApiController::class, 'reactComment'])->where('cid', '[0-9]+')->middleware('throttle:120,1');
+        Route::post('/comments/{cid}/report', [ReelsApiController::class, 'reportComment'])->where('cid', '[0-9]+')->middleware('throttle:20,1');
         Route::post('/comments/{cid}/like', [ReelsApiController::class, 'likeCommentOn'])->where('cid', '[0-9]+')->middleware('throttle:120,1');
         Route::delete('/comments/{cid}/like', [ReelsApiController::class, 'likeCommentOff'])->where('cid', '[0-9]+')->middleware('throttle:120,1');
     });
