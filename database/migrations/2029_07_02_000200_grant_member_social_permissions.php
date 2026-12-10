@@ -8,7 +8,7 @@ return new class extends Migration {
     {
         $role = DB::table('roles')->where('slug', 'member')->value('id');
         foreach (DB::table('permissions')->whereIn('slug', ['posts.use', 'messaging.use'])->pluck('id') as $perm) {
-            if ($role) DB::table('role_permissions')->insertOrIgnore(['role_id' => $role, 'permission_id' => $perm]);
+            if ($role) DB::table('role_permission')->insertOrIgnore(['role_id' => $role, 'permission_id' => $perm]);
         }
     }
 
@@ -16,6 +16,6 @@ return new class extends Migration {
     {
         $role = DB::table('roles')->where('slug', 'member')->value('id');
         $perms = DB::table('permissions')->whereIn('slug', ['posts.use', 'messaging.use'])->pluck('id');
-        DB::table('role_permissions')->where('role_id', $role)->whereIn('permission_id', $perms)->delete();
+        DB::table('role_permission')->where('role_id', $role)->whereIn('permission_id', $perms)->delete();
     }
 };

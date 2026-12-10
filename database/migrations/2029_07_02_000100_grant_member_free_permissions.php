@@ -8,13 +8,16 @@ return new class extends Migration {
         $role = DB::table('roles')->where('slug', 'member')->value('id');
         $perm = DB::table('permissions')->where('slug', 'deen.use')->value('id');
         if ($role && $perm) {
-            DB::table('role_permissions')->insertOrIgnore(['role_id' => $role, 'permission_id' => $perm]);
+            DB::table('role_permission')->insertOrIgnore(['role_id' => $role, 'permission_id' => $perm]);
         }
     }
 
     public function down(): void
     {
         $role = DB::table('roles')->where('slug', 'member')->value('id');
-        DB::table('role_permissions')->where('role_id', $role)->delete();
+        $perm = DB::table('permissions')->where('slug', 'deen.use')->value('id');
+        if ($role && $perm) {
+            DB::table('role_permission')->where('role_id', $role)->where('permission_id', $perm)->delete();
+        }
     }
 };
