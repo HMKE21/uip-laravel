@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Events\Realtime\RealtimePing;
+use App\Services\Realtime\RealtimeManager;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -15,6 +16,12 @@ class Realtime
 {
     public static function enabled(): bool
     {
+        // بند 2: لو الـ default اتحوّل لـ 'realtime' (RealtimeServiceProvider) بنسأل RealtimeManager
+        // (في مزوّد جاهز؟). غير كده نفس القديم (log/null/ably).
+        if (RealtimeManager::managed()) {
+            return RealtimeManager::enabled();
+        }
+
         return in_array((string) config('broadcasting.default'), ['reverb', 'pusher', 'ably'], true);
     }
 

@@ -80,6 +80,13 @@ return [
             ],
         ],
 
+        // اتصال RealtimeManager (بند 2): driver مخصّص بيوزّع كل broadcast على المزوّد/المزوّدين النشطين
+        // (reverb | pusher | both). RealtimeServiceProvider بيحوّل الـ default ليه تلقائياً لما
+        // BROADCAST_CONNECTION يكون reverb أو pusher، فمفيش Event محتاج يتعدّل.
+        'realtime' => [
+            'driver' => 'realtime',
+        ],
+
         // Fallback عملي لبيئة التطوير/الاختبار (زي ما phpunit.xml بيظبط
         // BROADCAST_CONNECTION=log بالفعل) — بيكتب البرودكاست في الـ log
         // بدل ما يحاول يوصل سيرفر Reverb حقيقي، فـ ShouldBroadcast events
