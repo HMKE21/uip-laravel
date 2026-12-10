@@ -26,6 +26,16 @@ class ContentCenterApiController extends Controller
             'created_by'=>(int)$r->attributes->get('uip_user_id'),'created_at'=>now(),'updated_at'=>now()]);
         return $this->apiSuccess(null, 'Saved');
     }
+    public function toggleCommentBlock(Request $r, $id)
+    {
+        $uid = (int) $r->attributes->get('uip_user_id');
+        $c = DB::table('reel_comments as c')->join('reels as r','r.id','=','c.reel_id')->where('c.id',$id)->first(['c.user_id as author','r.user_id as owner']);
+        if (!$c || (int)$c->owner !== $uid || (int)$c->author === $uid) return $this->apiError('Only the reel owner can block this person.', null, 403);
+        $q = DB::table('reel_comment_blocks')->where('owner_id',$uid)->where('user_id',$c->author);
+        $blocked = !$q->exists();
+        $blocked ? DB::table('reel_comment_blocks')->insert(['owner_id'=>$uid,'user_id'=>$c->author]) : $q->delete();
+        return $this->apiSuccess(['blocked'=>$blocked], 'OK');
+    }
     public function unban($id) { DB::table('publish_bans')->where('id',$id)->delete(); return $this->apiSuccess(null,'Removed'); }
     public function deleteComment(Request $r, $id, PostInteractionService $s)
     {

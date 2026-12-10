@@ -91,6 +91,9 @@ class ReelCommentService
     {
         \App\Services\PublishGate::check($uid, 'comment');
         $reel = $this->target($uid, $reelId, $isModerator);
+        if (DB::table('reel_comment_blocks')->where('owner_id', $reel->user_id)->where('user_id', $uid)->exists()) {
+            throw new \RuntimeException('You cannot comment on this reel.');
+        }
         $body = trim((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $body));
         if ($body === '') {
             throw new \RuntimeException('Comment cannot be empty.');
