@@ -82,7 +82,9 @@ class UIPullService
                 $result = $this->imageResult($url, $host);
             }
             if ($result === null && in_array($ext, self::FILE_EXT, true)) {
-                $result = $this->genericResult($url, $host); // ملف معروف (PDF/ZIP/Word...): مفيش لازمة لـ yt-dlp
+                // ملف معروف (PDF/ZIP/Word...): لا حاجة إلى yt-dlp. وإن تعذّر فتح الرابط من الخادم (حجب أو مهلة)
+                // نعرضه كملف بحسب امتداده بدل تركه لمستخرج yt-dlp العام الذي يعرض الملف كأنه فيديو أو صوت.
+                $result = $this->genericResult($url, $host) ?? $this->fileByExtension($url, $host, $ext);
             }
             if ($result === null) {
                 try {
@@ -579,6 +581,43 @@ class UIPullService
                 'audio' => ['available' => false, 'options' => []],
                 'image' => ['available' => false, 'kind' => null],
                 'file'  => ['available' => true, 'kind' => $mode, 'items' => $items],
+            ],
+            'limits'       => ['max_mb' => (int) config('uipull.max_mb', 500), 'max_minutes' => (int) config('uipull.max_minutes', 180)],
+        ];
+    }
+
+    /**
+     * رابط ينتهي بامتداد ملف معروف لكن الخادم لم يستطع قراءة رؤوسه: نعرضه كملف واحد (الحجم غير معروف).
+     * الفحص الأمني الكامل (UIPullUrl + SafeUrl) يُطبَّق عند التحميل الفعلي في UIPullDownloader كالمعتاد.
+     *
+     * @return array<string,mixed>
+     */
+    private function fileByExtension(string $url, string $host, string $ext): array
+    {
+        if (in_array($ext, UIPullPageScraper::BLOCKED_EXT, true)) {
+            throw new UIPullException('نوع هذا الملف (' . strtoupper($ext) . ') غير مسموح بتحميله على المنصة.', 'blocked_type', 422);
+        }
+        $name = $this->clean(rawurldecode((string) pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_BASENAME)), 120);
+        $name = $name !== '' ? $name : $host;
+
+        return [
+            'url'          => $url,
+            'host'         => $host,
+            'source'       => 'DirectFile',
+            'title'        => $name,
+            'uploader'     => '',
+            'thumbnail'    => null,
+            'duration_sec' => null,
+            'allowed'      => true,
+            'blocked_reason' => null,
+            'blocked_message' => null,
+            'types'        => [
+                'video' => ['available' => false, 'options' => []],
+                'audio' => ['available' => false, 'options' => []],
+                'image' => ['available' => false, 'kind' => null],
+                'file'  => ['available' => true, 'kind' => 'direct', 'items' => [
+                    ['url' => $url, 'label' => $name, 'kind' => UIPullPageScraper::kindOfExt($ext), 'ext' => $ext, 'bytes' => null],
+                ]],
             ],
             'limits'       => ['max_mb' => (int) config('uipull.max_mb', 500), 'max_minutes' => (int) config('uipull.max_minutes', 180)],
         ];
