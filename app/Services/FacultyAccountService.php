@@ -43,7 +43,7 @@ class FacultyAccountService
         }
         if ($faculty->user_id) {
             return ['success' => false, 'message' => $locale === 'ar'
-                ? 'الكلية دي عندها حساب دخول بالفعل.'
+                ? 'لهذه الكلية حساب دخول بالفعل.'
                 : 'This faculty already has a login account.'];
         }
 
@@ -93,7 +93,7 @@ class FacultyAccountService
 
         if ($isCustomPassword) {
             return ['success' => true, 'message' => $locale === 'ar'
-                ? 'تم إنشاء حساب الكلية بالبريد الإلكتروني وكلمة المرور اللي حددتها.'
+                ? 'تم إنشاء حساب الكلية بالبريد الإلكتروني وكلمة المرور التي حددتها.'
                 : 'Faculty account created with the email and password you set.'];
         }
 
@@ -107,7 +107,7 @@ class FacultyAccountService
     {
         $faculty = $this->faculties->findOwned($facultyId, $universityId);
         if (!$faculty || !$faculty->user_id) {
-            return ['success' => false, 'message' => $locale === 'ar' ? 'مفيش حساب دخول لهذه الكلية بعد.' : 'This faculty has no login account yet.'];
+            return ['success' => false, 'message' => $locale === 'ar' ? 'لا يوجد حساب دخول لهذه الكلية بعد.' : 'This faculty has no login account yet.'];
         }
 
         $user = User::find($faculty->user_id);
@@ -136,7 +136,7 @@ class FacultyAccountService
     {
         $faculty = $this->faculties->findOwned($facultyId, $universityId);
         if (!$faculty || !$faculty->user_id) {
-            return ['success' => false, 'message' => $locale === 'ar' ? 'مفيش حساب دخول لهذه الكلية بعد.' : 'This faculty has no login account yet.'];
+            return ['success' => false, 'message' => $locale === 'ar' ? 'لا يوجد حساب دخول لهذه الكلية بعد.' : 'This faculty has no login account yet.'];
         }
 
         $user = User::find($faculty->user_id);
@@ -180,7 +180,7 @@ class FacultyAccountService
     {
         $faculty = $this->faculties->findOwned($facultyId, $universityId);
         if (!$faculty || !$faculty->user_id) {
-            return ['success' => false, 'message' => $locale === 'ar' ? 'مفيش حساب دخول لهذه الكلية بعد.' : 'This faculty has no login account yet.'];
+            return ['success' => false, 'message' => $locale === 'ar' ? 'لا يوجد حساب دخول لهذه الكلية بعد.' : 'This faculty has no login account yet.'];
         }
 
         $user = User::find($faculty->user_id);

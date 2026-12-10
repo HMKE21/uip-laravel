@@ -216,7 +216,7 @@ class MailService
             $ar ? "أهلاً {$recipientName}" : "Hi {$recipientName}",
             [
                 $ar
-                    ? "وصلتك رسالة من زائر لصفحة مشروعك \"{$projectTitle}\" على المنصة. للرد، اضغط Reply على الإيميل ده وهيوصل للمرسل مباشرة."
+                    ? "وصلتك رسالة من زائر لصفحة مشروعك \"{$projectTitle}\" على المنصة. للرد، اضغط Reply على هذا البريد وسيصل ردك إلى المرسل مباشرة."
                     : "A visitor sent a message through your project page \"{$projectTitle}\". Just hit Reply and your answer goes straight to the sender.",
                 $message,
             ],
@@ -257,7 +257,7 @@ class MailService
         ];
         if ($guest) {
             $lines[] = $ar
-                ? 'مش محتاج حساب على المنصة: افتح الرابط من المتصفح واكتب اسمك وانضم مباشرة.'
+                ? 'لا تحتاج إلى حساب على المنصة: افتح الرابط من المتصفح واكتب اسمك وانضم مباشرة.'
                 : 'No account needed: open the link in your browser, enter your name and join directly.';
         }
         if ($message !== null && trim($message) !== '') {
@@ -475,7 +475,7 @@ class MailService
             $lines[] = $ar
                 ? ($skipped || !$attachments
                     ? "الملفات متاحة للعرض والتحميل من الروابط أدناه لمدة {$days} أيام (من غير ما تحتاج تسجيل دخول)."
-                    : "تقدر كمان تعرض الملف أو تحمّله من الروابط أدناه (من غير تسجيل دخول) — الروابط صالحة لمدة {$days} أيام.")
+                    : "يمكنك أيضًا عرض الملف أو تحميله من الروابط أدناه (دون تسجيل دخول) — الروابط صالحة لمدة {$days} أيام.")
                 : ($skipped || !$attachments
                     ? "You can view and download the files from the links below for {$days} days (no sign-in needed)."
                     : "You can also view or download the file from the links below (no sign-in needed) — the links are valid for {$days} days.");
@@ -522,7 +522,7 @@ class MailService
         ];
         if ($resetUrl) {
             $lines[] = $ar
-                ? 'لو ماكنتش أنت، يُنصح بتغيير كلمة السر فورًا من الزر أدناه (الرابط صالح لمدة ساعة).'
+                ? 'إذا لم تكن أنت، فيُنصح بتغيير كلمة السر فورًا من الزر أدناه (الرابط صالح لمدة ساعة).'
                 : "If this wasn't you, we recommend changing your password right away using the button below (valid for one hour).";
         }
         $lines[] = $ar
@@ -559,14 +559,14 @@ class MailService
         if ($delete) {
             $lead = $ar ? "طُلب حذف حسابك على المنصة من إعدادات الحساب{$from}. استخدم الرمز التالي لتأكيد الحذف."
                         : "A request was made to delete your account from the account settings{$from}. Use the code below to confirm.";
-            $ignore = $ar ? 'لو ماكنتش أنت، تجاهل الرسالة وغيّر كلمة السر فورًا — مفيش حاجة هتتحذف.' : "If this wasn't you, ignore this email and change your password right away — nothing will be deleted.";
+            $ignore = $ar ? 'إذا لم تكن أنت، فتجاهل الرسالة وغيّر كلمة السر فورًا — لن يُحذف أي شيء.' : "If this wasn't you, ignore this email and change your password right away — nothing will be deleted.";
         } else {
             $lead = $merge
                 ? ($ar ? "طُلب نقل بيانات حسابك القديم (المحذوف) إلى حسابك الحالي{$from}. استخدم الرمز التالي لتأكيد إنك صاحب الإيميل."
                        : "A request was made to move the data of your old (deleted) account into your current account{$from}. Use the code below to confirm you own this email.")
                 : ($ar ? "طُلب استرجاع حسابك المحذوف على المنصة{$from}. استخدم الرمز التالي لتأكيد إنك صاحب الإيميل وتحديد كلمة سر جديدة."
                        : "A request was made to restore your deleted account on the platform{$from}. Use the code below to confirm you own this email and set a new password.");
-            $ignore = $ar ? 'لو ماكنتش أنت، تجاهل الرسالة — مفيش حاجة هتتغير.' : "If this wasn't you, ignore this email — nothing will change.";
+            $ignore = $ar ? 'إذا لم تكن أنت، فتجاهل الرسالة — لن يتغير أي شيء.' : "If this wasn't you, ignore this email — nothing will change.";
         }
 
         return $this->deliver(
@@ -575,7 +575,7 @@ class MailService
             $ar ? "أهلاً {$fullName}" : "Hi {$fullName}",
             [
                 $lead,
-                $ar ? "الرمز صالح لمدة {$minutes} دقايق ويُستخدم مرة واحدة. متشاركوش مع حد." : "The code is valid for {$minutes} minutes and works once. Never share it with anyone.",
+                $ar ? "الرمز صالح لمدة {$minutes} دقائق ويُستخدم مرة واحدة. لا تشاركه مع أحد." : "The code is valid for {$minutes} minutes and works once. Never share it with anyone.",
                 $ignore,
             ],
             null,
@@ -596,10 +596,10 @@ class MailService
             $ar ? "أهلاً {$fullName}" : "Hi {$fullName}",
             [
                 $ar
-                    ? 'حد حاول يدخل حسابك وهو مفتوح على جهاز تاني، وطلب استرجاع الحساب' . ($ip ? " (من IP: {$ip})" : '') . '. استخدم الرمز التالي لتغيير كلمة السر وقفل الجلسة التانية فورًا.'
+                    ? 'حاول شخص ما دخول حسابك أثناء فتحه على جهاز آخر، وطلب استرجاع الحساب' . ($ip ? " (من IP: {$ip})" : '') . '. استخدم الرمز التالي لتغيير كلمة السر وقفل الجلسة التانية فورًا.'
                     : 'Someone tried to sign in while your account is open on another device and asked to recover it' . ($ip ? " (from IP: {$ip})" : '') . '. Use the code below to set a new password and sign the other session out right away.',
-                $ar ? "الرمز صالح لمدة {$minutes} دقايق ويُستخدم مرة واحدة. متشاركوش مع حد." : "The code is valid for {$minutes} minutes and works once. Never share it with anyone.",
-                $ar ? 'لو ماكنتش أنت، تجاهل الرسالة، ويُفضّل تغيّر كلمة السر.' : "If this wasn't you, ignore this email, and consider changing your password.",
+                $ar ? "الرمز صالح لمدة {$minutes} دقائق ويُستخدم مرة واحدة. لا تشاركه مع أحد." : "The code is valid for {$minutes} minutes and works once. Never share it with anyone.",
+                $ar ? 'إذا لم تكن أنت، فتجاهل الرسالة، ويُفضّل أن تغيّر كلمة السر.' : "If this wasn't you, ignore this email, and consider changing your password.",
             ],
             null,
             $locale,
@@ -622,9 +622,9 @@ class MailService
                 $ar
                     ? 'شكرًا لتسجيلك. اكتب الرمز التالي في صفحة التأكيد لإثبات أن هذا البريد بريدك وتفعيل حسابك.'
                     : 'Thanks for signing up. Enter the code below on the confirmation page to prove this email is yours and activate your account.',
-                $ar ? "الرمز صالح لمدة {$minutes} دقايق ويُستخدم مرة واحدة. متشاركوش مع حد." : "The code is valid for {$minutes} minutes and works once. Never share it with anyone.",
+                $ar ? "الرمز صالح لمدة {$minutes} دقائق ويُستخدم مرة واحدة. لا تشاركه مع أحد." : "The code is valid for {$minutes} minutes and works once. Never share it with anyone.",
                 $ar
-                    ? 'لو ماكنتش أنت اللي سجّل بهذا البريد، تجاهل هذه الرسالة وماحدش هيقدر يستخدم الحساب.'
+                    ? 'إذا لم تكن أنت من سجّل بهذا البريد، فتجاهل هذه الرسالة ولن يتمكن أحد من استخدام الحساب.'
                     : "If you didn't sign up with this email, ignore this message — the account can't be used without this code.",
             ],
             null,
@@ -649,8 +649,8 @@ class MailService
                 $ar
                     ? "وصلنا طلب لإعادة تعيين كلمة السر الخاصة بحسابك{$from}. اكتب الرمز التالي في صفحة إعادة التعيين ثم اختر كلمة سر جديدة."
                     : "We received a request to reset your password{$from}. Enter the code below on the reset page, then choose a new password.",
-                $ar ? "الرمز صالح لمدة {$minutes} دقايق ويُستخدم مرة واحدة. متشاركوش مع حد." : "The code is valid for {$minutes} minutes and works once. Never share it with anyone.",
-                $ar ? 'لو ماكنتش أنت اللي طلبت ده، تجاهل هذه الرسالة — كلمة السر مش هتتغير.' : "If you didn't request this, ignore this email — your password won't change.",
+                $ar ? "الرمز صالح لمدة {$minutes} دقائق ويُستخدم مرة واحدة. لا تشاركه مع أحد." : "The code is valid for {$minutes} minutes and works once. Never share it with anyone.",
+                $ar ? 'إذا لم تكن أنت من طلب ذلك، فتجاهل هذه الرسالة — لن تتغير كلمة السر.' : "If you didn't request this, ignore this email — your password won't change.",
             ],
             ['label' => $ar ? 'فتح صفحة إعادة التعيين' : 'Open the reset page', 'url' => rtrim((string) (config('app.frontend_url') ?: config('app.url', 'http://localhost')), '/') . '/auth/reset-password?email=' . rawurlencode($toEmail) . '#code=' . rawurlencode($otp)],
             $locale,
@@ -674,8 +674,8 @@ class MailService
                 $ar
                     ? "وصلنا طلب لاسترجاع باسورد شاشة القفل في سطح مكتب \"جهازي\"{$from}. اكتب الرمز التالي في شاشة القفل ثم اختر باسورد جديد."
                     : "We received a request to reset your desktop lock screen password{$from}. Enter the code below on the lock screen, then choose a new password.",
-                $ar ? "الرمز صالح لمدة {$minutes} دقايق ويُستخدم مرة واحدة. متشاركوش مع حد." : "The code is valid for {$minutes} minutes and works once. Never share it with anyone.",
-                $ar ? 'لو ماكنتش أنت اللي طلبت ده، تجاهل هذه الرسالة — الباسورد مش هيتغير.' : "If you didn't request this, ignore this email — your lock password won't change.",
+                $ar ? "الرمز صالح لمدة {$minutes} دقائق ويُستخدم مرة واحدة. لا تشاركه مع أحد." : "The code is valid for {$minutes} minutes and works once. Never share it with anyone.",
+                $ar ? 'إذا لم تكن أنت من طلب ذلك، فتجاهل هذه الرسالة — لن تتغير كلمة المرور.' : "If you didn't request this, ignore this email — your lock password won't change.",
             ],
             null,
             $locale,
@@ -699,7 +699,7 @@ class MailService
                     ? "طلبت تغيير بريد حسابك إلى هذا العنوان. اضغط على الزر أدناه لتأكيده. الرابط صالح لمدة {$hours} ساعة."
                     : "You asked to change your account email to this address. Click the button below to confirm it. The link is valid for {$hours} hours.",
                 $ar
-                    ? 'لو ماكنتش أنت اللي طلب ده، تجاهل هذه الرسالة — بريد الحساب مش هيتغير.'
+                    ? 'إذا لم تكن أنت من طلب ذلك، فتجاهل هذه الرسالة — لن يتغير بريد الحساب.'
                     : "If you didn't request this, ignore this message — your account email won't change.",
             ],
             ['label' => $ar ? 'تأكيد البريد الجديد' : 'Confirm new email', 'url' => $confirmUrl],
@@ -724,7 +724,7 @@ class MailService
                     ? 'شكرًا لتسجيلك. اضغط على الزر أدناه لتأكيد أن هذا البريد بريدك وتفعيل حسابك. الرابط صالح لمدة 24 ساعة.'
                     : 'Thanks for signing up. Click the button below to confirm this email address is yours and activate your account. The link is valid for 24 hours.',
                 $ar
-                    ? 'لو ماكنتش أنت اللي سجّل بهذا البريد، تجاهل هذه الرسالة وماحدش هيقدر يستخدم الحساب.'
+                    ? 'إذا لم تكن أنت من سجّل بهذا البريد، فتجاهل هذه الرسالة ولن يتمكن أحد من استخدام الحساب.'
                     : "If you didn't sign up with this email, ignore this message — the account can't be used without this confirmation.",
             ],
             ['label' => $ar ? 'تأكيد البريد' : 'Confirm email', 'url' => $verifyUrl],
@@ -748,7 +748,7 @@ class MailService
                     ? 'وصلنا طلب لإعادة تعيين كلمة السر الخاصة بحسابك. اضغط على الزر أدناه لاختيار كلمة سر جديدة. الرابط صالح لمدة ساعة واحدة.'
                     : 'We received a request to reset your password. Click the button below to choose a new one. This link is valid for one hour.',
                 $ar
-                    ? 'لو ماكنتش أنت اللي طلبت ده، تجاهل هذه الرسالة.'
+                    ? 'إذا لم تكن أنت من طلب ذلك، فتجاهل هذه الرسالة.'
                     : "If you didn't request this, you can safely ignore this email.",
             ],
             ['label' => $ar ? 'إعادة تعيين كلمة السر' : 'Reset password', 'url' => $resetUrl],
@@ -774,7 +774,7 @@ class MailService
             $ar ? "أهلاً {$fullName}" : "Hi {$fullName}",
             [
                 $ar
-                    ? 'دي رسالة اختبار للتأكد إن إعدادات البريد الإلكتروني شغالة صح.'
+                    ? 'هذه رسالة اختبار للتأكد من أن إعدادات البريد الإلكتروني تعمل بشكل صحيح.'
                     : 'This is a test email to confirm your mail settings are working correctly.',
             ],
             null,

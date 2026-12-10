@@ -86,7 +86,7 @@ class UIPullDownloader
     {
         $bin = $this->binary->path();
         if ($bin === null) {
-            throw new UIPullException('أداة التحميل مش جاهزة على السيرفر حاليًا. بلّغ الإدارة.', 'tool_missing', 503);
+            throw new UIPullException('أداة التحميل غير جاهزة على الخادم حاليًا. أبلغ الإدارة.', 'tool_missing', 503);
         }
         $chk = UIPullUrl::check((string) $job->url); // إعادة فحص قبل التحميل نفسه (تقليل نافذة DNS-rebinding)
         if (!$chk['ok']) {
@@ -174,7 +174,7 @@ class UIPullDownloader
                 }
             });
         } catch (ProcessTimedOutException $e) {
-            throw new UIPullException('التحميل اتأخر أو وقف من غير تقدّم. جرّب تاني أو اختار جودة أقل.', 'timeout', 504);
+            throw new UIPullException('تأخر التحميل أو توقف دون تقدّم. حاول مرة أخرى أو اختر جودة أقل.', 'timeout', 504);
         } finally {
             // ملفات الأسرار المؤقتة (cookies / netrc) مبتفضلش بعد التشغيل مهما حصل (نجاح / مهلة / أي استثناء تاني).
             if ($process->isRunning()) {
@@ -184,7 +184,7 @@ class UIPullDownloader
         }
 
         if ($abort === 'canceled') {
-            throw new UIPullException('اتلغى التحميل.', 'canceled', 409);
+            throw new UIPullException('أُلغي التحميل.', 'canceled', 409);
         }
         if ($abort === 'too_large') {
             throw new UIPullException('حجم الملف أكبر من الحد المسموح (' . (int) ceil($max / 1048576) . ' ميجا). اختار جودة أقل.', 'too_large', 422);
@@ -347,7 +347,7 @@ class UIPullDownloader
                 if ($now - $lastCheck >= 1.0) {
                     $lastCheck = $now;
                     if (UIPullJob::whereKey($job->id)->value('status') === 'canceled') {
-                        throw new UIPullException('اتلغى التحميل.', 'canceled', 409);
+                        throw new UIPullException('أُلغي التحميل.', 'canceled', 409);
                     }
                 }
                 if ($dlTotal > 0) {
@@ -365,7 +365,7 @@ class UIPullDownloader
                 throw $e;
             } catch (\Throwable $e) {
                 @unlink($dest);
-                throw new UIPullException('معرفتش أنزّل الصورة. جرّب تاني.', 'download_failed', 502);
+                throw new UIPullException('تعذّر تنزيل الصورة. حاول مرة أخرى.', 'download_failed', 502);
             }
             $status = $res->status();
             $loc = (string) $res->header('Location');
@@ -399,11 +399,11 @@ class UIPullDownloader
         $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif', 'image/bmp' => 'bmp', 'image/avif' => 'avif'][$mime] ?? null;
         if ($ext === null) {
             @unlink($dest);
-            throw new UIPullException('الرابط ده مش صورة صالحة.', 'unsupported', 422);
+            throw new UIPullException('هذا الرابط ليس صورة صالحة.', 'unsupported', 422);
         }
         if (!self::signatureOk($dest, $ext)) {
             @unlink($dest);
-            throw new UIPullException('الرابط ده مش صورة صالحة.', 'unsupported', 422);
+            throw new UIPullException('هذا الرابط ليس صورة صالحة.', 'unsupported', 422);
         }
         $final = $dir . '/out.' . $ext;
         if (!@rename($dest, $final)) {
@@ -471,7 +471,7 @@ class UIPullDownloader
                 if ($now - $lastCheck >= 1.0) {
                     $lastCheck = $now;
                     if (UIPullJob::whereKey($job->id)->value('status') === 'canceled') {
-                        throw new UIPullException('اتلغى التحميل.', 'canceled', 409);
+                        throw new UIPullException('أُلغي التحميل.', 'canceled', 409);
                     }
                 }
                 if ($dlTotal > 0) {
@@ -506,7 +506,7 @@ class UIPullDownloader
                 throw $e;
             } catch (\Throwable $e) {
                 @unlink($dest);
-                throw new UIPullException('معرفتش أنزّل الملف. جرّب تاني.', 'download_failed', 502);
+                throw new UIPullException('تعذّر تنزيل الملف. حاول مرة أخرى.', 'download_failed', 502);
             }
             $status = $res->status();
             $loc = (string) $res->header('Location');
@@ -526,11 +526,11 @@ class UIPullDownloader
             if ($status < 200 || $status >= 300) {
                 @unlink($dest);
                 throw new UIPullException(match (true) {
-                    $status === 404 || $status === 410 => 'الملف غير موجود أو اتحذف من الموقع (' . $status . ').',
-                    $status === 401 => 'الملف محتاج تسجيل دخول (401) ومش متاح للتحميل العام.',
-                    $status === 403 => 'الموقع رفض تحميل الملف (403) حتى بعد تجربة أكتر من طريقة. غالبًا محمي أو محتاج تسجيل دخول.',
-                    $status === 429 => 'الموقع بيحدّ الطلبات حاليًا (429). جرّب بعد شوية.',
-                    $status >= 500 => 'سيرفر الموقع فيه مشكلة دلوقتي (' . $status . '). جرّب بعد شوية.',
+                    $status === 404 || $status === 410 => 'الملف غير موجود أو حُذف من الموقع (' . $status . ').',
+                    $status === 401 => 'الملف يتطلب تسجيل الدخول (401) وغير متاح للتحميل العام.',
+                    $status === 403 => 'رفض الموقع تحميل الملف (403) حتى بعد تجربة أكثر من طريقة. غالبًا هو محمي أو يتطلب تسجيل الدخول.',
+                    $status === 429 => 'الموقع يقيّد الطلبات حاليًا (429). حاول بعد قليل.',
+                    $status >= 500 => 'يواجه خادم الموقع مشكلة حاليًا (' . $status . '). حاول بعد قليل.',
                     default => 'الموقع رفض تحميل الملف (' . $status . ').',
                 }, 'download_failed', 502);
             }
@@ -544,7 +544,7 @@ class UIPullDownloader
         $mime = strtolower((string) (function_exists('mime_content_type') ? @mime_content_type($dest) : ''));
         if (in_array($mime, self::REJECT_MIME, true)) {
             @unlink($dest);
-            throw new UIPullException('الرابط ده رجّع صفحة أو ملف تنفيذي مش ملف عادي، فمش هينفع يتحمّل.', 'blocked_type', 422);
+            throw new UIPullException('أعاد هذا الرابط صفحة أو ملفًا تنفيذيًا وليس ملفًا عاديًا، لذا لا يمكن تحميله.', 'blocked_type', 422);
         }
 
         $ext = strtolower((string) $job->format);
@@ -567,12 +567,12 @@ class UIPullDownloader
         }
         if (in_array($ext, UIPullPageScraper::BLOCKED_EXT, true)) {
             @unlink($dest);
-            throw new UIPullException('نوع الملف ده (' . strtoupper($ext) . ') مش مسموح بتحميله على المنصة.', 'blocked_type', 422);
+            throw new UIPullException('نوع هذا الملف (' . strtoupper($ext) . ') غير مسموح بتحميله على المنصة.', 'blocked_type', 422);
         }
         // الامتداد لازم يطابق التوقيع الفعلي للأنواع الحساسة (PDF / ZIP / Office / صور ...)، مش بس الاسم.
         if (!self::signatureOk($dest, $ext)) {
             @unlink($dest);
-            throw new UIPullException('محتوى الملف مش مطابق لامتداده (' . strtoupper($ext) . ')، فمش هينفع يتحمّل.', 'blocked_type', 422);
+            throw new UIPullException('محتوى الملف غير مطابق لامتداده (' . strtoupper($ext) . ')، فمش هينفع يتحمّل.', 'blocked_type', 422);
         }
         $final = $dir . '/out.' . $ext;
         if (!@rename($dest, $final)) {
@@ -723,7 +723,7 @@ class UIPullDownloader
         }
         if ($bad) {
             @unlink($file);
-            throw new UIPullException('الملف الناتج مش من النوع المتوقع، فاتلغى التحميل.', 'blocked_type', 422);
+            throw new UIPullException('الملف الناتج ليس من النوع المتوقع، لذا أُلغي التحميل.', 'blocked_type', 422);
         }
     }
 
@@ -733,7 +733,7 @@ class UIPullDownloader
         $size = (int) filesize($file);
         if ($size <= 0) {
             @unlink($file);
-            throw new UIPullException('الملف اللي نزل فاضي.', 'download_failed', 502);
+            throw new UIPullException('الملف الذي تم تنزيله فارغ.', 'download_failed', 502);
         }
         if ($size > $max) {
             @unlink($file);

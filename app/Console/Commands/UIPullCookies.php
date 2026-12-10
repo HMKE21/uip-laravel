@@ -40,12 +40,12 @@ class UIPullCookies extends Command
                 }
                 $this->info('اتمسح ملف الـ cookies المحفوظ.');
                 if ((string) config('uipull.cookies_file', '') !== '') {
-                    $this->warn('لسه UIPULL_COOKIES_FILE مضبوط في .env وبيتستخدم.');
+                    $this->warn('ما زال UIPULL_COOKIES_FILE مضبوطًا في .env ويُستخدم.');
                 }
 
                 return self::SUCCESS;
         }
-        $this->error('action لازم يكون import أو status أو clear.');
+        $this->error('يجب أن تكون قيمة action هي import أو status أو clear.');
 
         return self::FAILURE;
     }
@@ -61,7 +61,7 @@ class UIPullCookies extends Command
         $raw = (string) file_get_contents($path, false, null, 0, 2 * 1048576);
         $raw = str_replace(["\r\n", "\r"], "\n", $raw);
         if ($raw === '' || str_contains($raw, "\0")) {
-            $this->error('الملف فاضي أو مش نصي.');
+            $this->error('الملف فارغ أو غير نصي.');
 
             return self::FAILURE;
         }
@@ -101,7 +101,7 @@ class UIPullCookies extends Command
         }
 
         if (count($keep) <= 1) {
-            $this->error('مفيش cookies صالحة في الملف (لازم صيغة Netscape ودومين youtube.com، ومش منتهية).');
+            $this->error('لا توجد cookies صالحة في الملف (يجب أن تكون بصيغة Netscape ولنطاق youtube.com وغير منتهية).');
             if ($expired > 0) {
                 $this->line("اتجاهلت {$expired} cookie منتهية.");
             }
@@ -123,14 +123,14 @@ class UIPullCookies extends Command
         $tmp = $stored . '.tmp';
         if (@file_put_contents($tmp, implode("\n", $keep) . "\n", LOCK_EX) === false || !@rename($tmp, $stored)) {
             @unlink($tmp);
-            $this->error('معرفتش أكتب الملف. اتأكد من صلاحيات storage/app.');
+            $this->error('تعذّرت كتابة الملف. تحقّق من صلاحيات storage/app.');
 
             return self::FAILURE;
         }
         @chmod($stored, 0600);
 
         $this->info('اتحفظ: ' . (count($keep) - 1) . ' cookie (' . implode(', ', array_keys($domains)) . ')' . ($expired ? " · اتجاهلت {$expired} منتهية" : ''));
-        $this->line('جرّب دلوقتي: php artisan uipull:probe');
+        $this->line('جرّب الآن: php artisan uipull:probe');
         $this->line('امسح الملف الأصلي من السيرفر: shred -u ' . escapeshellarg($path) . ' (أو rm)');
 
         return self::SUCCESS;
@@ -140,7 +140,7 @@ class UIPullCookies extends Command
     {
         $active = $svc->cookiesPath();
         if ($active === null) {
-            $this->line('cookies: مفيش');
+            $this->line('cookies: لا يوجد');
 
             return self::SUCCESS;
         }

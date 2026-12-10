@@ -37,7 +37,7 @@ final class WorkspaceAccess
                 return [
                     'code' => 'ip_not_allowed',
                     'message_en' => "Sign-in is only allowed from this workspace's approved networks.",
-                    'message_ar' => 'الدخول مسموح من الشبكات المعتمدة للمساحة دي بس.',
+                    'message_ar' => 'الدخول مسموح من الشبكات المعتمدة لهذه المساحة فقط.',
                 ];
             }
             if ($sec['domains'] !== []) {
@@ -46,7 +46,7 @@ final class WorkspaceAccess
                     return [
                         'code' => 'email_domain_not_allowed',
                         'message_en' => 'This email address is not on a domain allowed in this workspace.',
-                        'message_ar' => 'الإيميل ده مش على دومين مسموح له بالدخول للمساحة دي.',
+                        'message_ar' => 'هذا البريد ليس على نطاق مسموح له بالدخول إلى هذه المساحة.',
                     ];
                 }
             }
@@ -65,7 +65,7 @@ final class WorkspaceAccess
         return [
             'code' => 'not_workspace_member',
             'message_en' => 'This account is not a member of this workspace. Ask the workspace admin to add you.',
-            'message_ar' => 'الحساب ده مش عضو في المساحة دي. اطلب من مدير المساحة يضيفك.',
+            'message_ar' => 'هذا الحساب ليس عضوًا في هذه المساحة. اطلب من مدير المساحة إضافتك.',
         ];
     }
 

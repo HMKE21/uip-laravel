@@ -58,7 +58,7 @@ class CourseVideoService
             }
             $enrolled = DB::table('course_enrollments')->where('course_id', $c->id)->where('student_id', $scope['studentId'])->exists();
             if (!$enrolled) {
-                return $this->fail($l, 'لازم تكون مسجّل في المادة عشان تشوف الفيديوهات.', 'You must be enrolled in this course to watch its videos.', 403);
+                return $this->fail($l, 'يجب أن تكون مسجّلًا في المادة لتشاهد الفيديوهات.', 'You must be enrolled in this course to watch its videos.', 403);
             }
             return [$c, false];
         }
@@ -76,7 +76,7 @@ class CourseVideoService
         if (isset($acc['success'])) {
             return $acc;
         }
-        return $acc[1] ? null : $this->fail($l, 'مش مسموحلك ترفع فيديوهات للمادة دي.', 'You cannot upload videos to this course.', 403);
+        return $acc[1] ? null : $this->fail($l, 'غير مسموح لك برفع فيديوهات لهذه المادة.', 'You cannot upload videos to this course.', 403);
     }
 
     private function find(Course $course, $vid, bool $canManage)
@@ -224,7 +224,7 @@ class CourseVideoService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $v = $this->find($course, $vid, true);
         if (!$v) {
@@ -268,7 +268,7 @@ class CourseVideoService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $all = DB::table('course_videos')->where('course_id', $course->id)->orderBy('sort_order')->orderBy('id')->pluck('id')->map(fn ($x) => (int) $x)->all();
         $want = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($x) => in_array($x, $all, true))));
@@ -333,7 +333,7 @@ class CourseVideoService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك ترفع فيديوهات للمادة دي.', 'You cannot upload videos to this course.', 403);
+            return $this->fail($l, 'غير مسموح لك برفع فيديوهات لهذه المادة.', 'You cannot upload videos to this course.', 403);
         }
 
         $title = trim((string) ($d['title'] ?? ''));
@@ -343,7 +343,7 @@ class CourseVideoService
         $uploadId = (string) ($d['upload_id'] ?? '');
         $password = isset($d['password']) ? (string) $d['password'] : '';
         if ($password !== '' && (mb_strlen($password) < 4 || mb_strlen($password) > 100)) {
-            return $this->fail($l, 'الباسورد لازم يكون من 4 إلى 100 حرف.', 'The password must be 4 to 100 characters.');
+            return $this->fail($l, 'يجب أن تتكون كلمة المرور من 4 إلى 100 حرف.', 'The password must be 4 to 100 characters.');
         }
         $status = ($d['status'] ?? 'published') === 'draft' ? 'draft' : 'published';
 
@@ -351,7 +351,7 @@ class CourseVideoService
         try {
             $file = $this->chunks->open($userId, $uploadId, 'course_video');
         } catch (\Throwable $e) {
-            return $this->fail($l, 'الرفع لسه ماخلصش أو انتهت صلاحيته: ' . $e->getMessage(), $e->getMessage());
+            return $this->fail($l, 'لم يكتمل الرفع بعد أو انتهت صلاحيته: ' . $e->getMessage(), $e->getMessage());
         }
 
         try {
@@ -419,7 +419,7 @@ class CourseVideoService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $v = $this->find($course, $vid, true);
         if (!$v) {
@@ -448,7 +448,7 @@ class CourseVideoService
         } elseif (isset($d['password']) && (string) $d['password'] !== '') {
             $pw = (string) $d['password'];
             if (mb_strlen($pw) < 4 || mb_strlen($pw) > 100) {
-                return $this->fail($l, 'الباسورد لازم يكون من 4 إلى 100 حرف.', 'The password must be 4 to 100 characters.');
+                return $this->fail($l, 'يجب أن تتكون كلمة المرور من 4 إلى 100 حرف.', 'The password must be 4 to 100 characters.');
             }
             $upd['password_hash'] = Hash::make($pw);
         }
@@ -471,7 +471,7 @@ class CourseVideoService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $v = $this->find($course, $vid, true);
         if (!$v) {
@@ -540,7 +540,7 @@ class CourseVideoService
         }
         if (!$canManage && !empty($v->password_hash) && !$this->isUnlocked($v, (int) $scope['studentId'])) {
             if ($password === null || $password === '') {
-                return ['success' => false, 'message' => $this->ar($l) ? 'الفيديو ده محمي بباسورد.' : 'This video is password-protected.', 'code' => 423, 'data' => ['password_required' => true]];
+                return ['success' => false, 'message' => $this->ar($l) ? 'هذا الفيديو محمي بكلمة مرور.' : 'This video is password-protected.', 'code' => 423, 'data' => ['password_required' => true]];
             }
             if (!Hash::check($password, $v->password_hash)) {
                 return ['success' => false, 'message' => $this->ar($l) ? 'الباسورد غلط.' : 'Wrong password.', 'code' => 403, 'data' => ['password_required' => true]];
@@ -696,7 +696,7 @@ class CourseVideoService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $v = $this->find($course, $vid, true);
         if (!$v) {
@@ -747,7 +747,7 @@ class CourseVideoService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $videos = DB::table('course_videos')->where('course_id', $course->id)->where('status', 'published')->orderBy('sort_order')->orderBy('id')
             ->get(['id', 'title', 'duration_seconds']);

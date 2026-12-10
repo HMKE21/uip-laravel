@@ -43,10 +43,10 @@ class StaffAccessRequestService
                 return $this->fail($ar ? 'الصلاحية المطلوبة غير معروفة.' : 'Unknown permission.', 422, ['permission' => 'invalid']);
             }
             if (in_array($slug, app(PermissionService::class)->permissionsForUser($userId), true)) {
-                return $this->fail($ar ? 'الصلاحية دي مفتوحة لك بالفعل.' : 'You already have this permission.', 422);
+                return $this->fail($ar ? 'هذه الصلاحية مفتوحة لك بالفعل.' : 'You already have this permission.', 422);
             }
         } elseif (!DB::table('staff_account_scopes')->where('staff_account_id', $acc->id)->whereNotNull('department_id')->exists()) {
-            return $this->fail($ar ? 'حسابك مش مقيّد بأقسام.' : 'Your account is not limited to departments.', 422);
+            return $this->fail($ar ? 'حسابك غير مقيّد بأقسام.' : 'Your account is not limited to departments.', 422);
         }
         $dup = DB::table('staff_access_requests')->where('staff_account_id', $acc->id)->where('status', 'pending')->where('kind', $kind)
             ->when($slug, fn ($q) => $q->where('permission_slug', $slug))->exists();
@@ -79,7 +79,7 @@ class StaffAccessRequestService
     {
         $n = DB::table('staff_access_requests')->where('id', $id)->where('user_id', $userId)->where('status', 'pending')->update(['status' => 'cancelled']);
         return $n ? ['success' => true, 'message' => $locale === 'ar' ? 'اتلغى الطلب.' : 'Request cancelled.', 'data' => null]
-            : $this->fail($locale === 'ar' ? 'مفيش طلب معلّق بالرقم ده.' : 'No pending request found.', 404);
+            : $this->fail($locale === 'ar' ? 'لا يوجد طلب معلّق بهذا الرقم.' : 'No pending request found.', 404);
     }
 
     // ------------------------------------------------------------------ من ناحية الجهة المسؤولة
@@ -112,13 +112,13 @@ class StaffAccessRequestService
         }
         $req = $this->baseQuery($actor)->where('r.id', $id)->first(['r.*', 'sa.scope_type', 'sa.user_id as account_user_id']);
         if (!$req) {
-            return $this->fail($ar ? 'الطلب مش في نطاقك.' : 'Request is outside your scope.', 404);
+            return $this->fail($ar ? 'الطلب ليس ضمن نطاقك.' : 'Request is outside your scope.', 404);
         }
         if ($req->status !== 'pending') {
-            return $this->fail($ar ? 'الطلب اتراجع قبل كده.' : 'This request was already decided.', 409);
+            return $this->fail($ar ? 'سبقت مراجعة الطلب.' : 'This request was already decided.', 409);
         }
         if ((int) $req->user_id === (int) $actor['userId']) {
-            return $this->fail($ar ? 'مينفعش توافق على طلبك أنت.' : 'You cannot approve your own request.', 403);
+            return $this->fail($ar ? 'لا يمكنك الموافقة على طلبك.' : 'You cannot approve your own request.', 403);
         }
         $note = $note !== null ? mb_substr(trim($note), 0, 300) : null;
         if ($decision === 'reject' && ($note === null || mb_strlen($note) < 3)) {
@@ -136,7 +136,7 @@ class StaffAccessRequestService
                 $perm = DB::table('permissions')->where('slug', $req->permission_slug)->first(['id', 'slug', 'module']);
                 $ceiling = $this->accounts->ceilingFor($actor);
                 if (!$perm || !$this->accounts->scopeAllows((string) $req->scope_type, (string) $perm->module, (string) $perm->slug) || ($ceiling !== null && !in_array($perm->slug, $ceiling, true))) {
-                    return $this->fail($ar ? 'مينفعش تمنح الصلاحية دي (أعلى من صلاحياتك أو مش مناسبة لنطاق الموظف).' : 'You cannot grant this permission (above your own or not valid for the scope).', 403);
+                    return $this->fail($ar ? 'لا يمكنك منح هذه الصلاحية (أعلى من صلاحياتك أو غير مناسبة لنطاق الموظف).' : 'You cannot grant this permission (above your own or not valid for the scope).', 403);
                 }
                 $perm_id = (int) $perm->id;
                 $hasExpiry = StaffDelegationService::ready();

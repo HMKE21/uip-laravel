@@ -324,7 +324,7 @@ class IdCardService
                 ->update(['status' => 'ready', 'updated_at' => now()]);
             if ($n) {
                 $uid = DB::table('students')->where('id', $r->student_id)->value('user_id');
-                $this->notify($uid ? (int) $uid : null, 'كارت الهوية جاهز للطباعة', 'تم سداد رسوم الكارت وهيتم طباعته وتسليمه لك من الإدارة. رقم الكارت: ' . $r->serial);
+                $this->notify($uid ? (int) $uid : null, 'كارت الهوية جاهز للطباعة', 'تم سداد رسوم البطاقة، وستطبعها الإدارة وتسلّمها لك. رقم البطاقة: ' . $r->serial);
             }
         }
         return $rows->count();
@@ -335,7 +335,7 @@ class IdCardService
     public function settings(array $scope, ?int $facultyId, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $fid = ($scope['role'] === 'faculty') ? (int) $scope['facultyId'] : ($facultyId ?: null);
         $faculties = $scope['role'] === 'faculty' ? [] : DB::table('faculties')->where('university_id', $scope['universityId'])->orderBy('name_ar')
@@ -362,7 +362,7 @@ class IdCardService
     public function saveSettings(array $scope, array $d, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $fid = ($scope['role'] === 'faculty') ? (int) $scope['facultyId'] : (!empty($d['faculty_id']) ? (int) $d['faculty_id'] : null);
         if ($fid && !DB::table('faculties')->where('id', $fid)->where('university_id', $scope['universityId'])->exists()) {
@@ -404,7 +404,7 @@ class IdCardService
     public function saveRules(array $scope, array $d, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $uid = (int) $scope['universityId'];
         $fid = ($scope['role'] === 'faculty') ? (int) $scope['facultyId'] : (!empty($d['faculty_id']) ? (int) $d['faculty_id'] : null);
@@ -475,7 +475,7 @@ class IdCardService
     public function roster(array $scope, array $f, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $this->syncPayments((int) $scope['universityId'], $scope['role'] === 'faculty' ? (int) $scope['facultyId'] : null);
         $label = $this->studyYearLabel();
@@ -660,7 +660,7 @@ class IdCardService
         $byStudent = ($scope['role'] ?? null) === 'student';
         if ($byStudent) {
             if ((int) ($scope['studentId'] ?? 0) !== $studentId || !in_array($reason, self::REPLACEMENT_REASONS, true)) {
-                return $this->fail($l, 'تقدر تطلب بدل فاقد/تالف/مسروق لكارتك بس.', 'You can only request a replacement for your own card.', 403);
+                return $this->fail($l, 'يمكنك طلب بدل فاقد/تالف/مسروق لبطاقتك فقط.', 'You can only request a replacement for your own card.', 403);
             }
             $student = DB::table('students as s')->join('users as u', 'u.id', '=', 's.user_id')->leftJoin('faculties as fc', 'fc.id', '=', 's.faculty_id')
                 ->where('s.id', $studentId)->where('s.university_id', $scope['universityId'])
@@ -668,7 +668,7 @@ class IdCardService
         } elseif ($this->isManager($scope)) {
             $student = $this->scopedStudent($scope, $studentId);
         } else {
-            return $this->fail($l, 'مش مسموح.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح.', 'Not allowed.', 403);
         }
         if (!$student) {
             return $this->fail($l, 'الطالب غير موجود.', 'Student not found.', 404);
@@ -678,7 +678,7 @@ class IdCardService
         if ($open) {
             return $this->fail(
                 $l,
-                $open->status === 'awaiting_payment' ? 'فيه طلب كارت مفتوح للطالب ده منتظر السداد — لازم يتدفع أو يتلغى الأول.' : 'فيه كارت جاهز للطباعة بالفعل للطالب ده.',
+                $open->status === 'awaiting_payment' ? 'يوجد طلب بطاقة مفتوح لهذا الطالب في انتظار السداد — يجب دفعه أو إلغاؤه أولًا.' : 'توجد بطاقة جاهزة للطباعة بالفعل لهذا الطالب.',
                 $open->status === 'awaiting_payment' ? 'This student already has an open card request awaiting payment.' : 'This student already has a card ready to print.',
                 409
             );
@@ -686,7 +686,7 @@ class IdCardService
         if (in_array($reason, ['initial', 'new_year'], true)) {
             $has = DB::table('student_id_cards')->where('student_id', $studentId)->where('status', 'printed')->where('study_year_label', $this->studyYearLabel())->exists();
             if ($has) {
-                return $this->fail($l, 'الطالب معاه كارت مطبوع للسنة الدراسية دي بالفعل. لو ضاع أو اتلف اطلب «بدل فاقد/تالف».', 'The student already has a printed card for this study year. Use a replacement reason if it was lost or damaged.', 409);
+                return $this->fail($l, 'لدى الطالب بطاقة مطبوعة لهذه السنة الدراسية بالفعل. وإذا ضاعت أو تلفت فاطلب «بدل فاقد/تالف».', 'The student already has a printed card for this study year. Use a replacement reason if it was lost or damaged.', 409);
             }
         }
         if ($reason !== 'lost' && $reason !== 'stolen' && !$byStudent && $reason === 'data_change' && !DB::table('student_id_cards')->where('student_id', $studentId)->where('status', 'printed')->exists()) {
@@ -695,7 +695,7 @@ class IdCardService
 
         $res = $this->createCard($scope, $student, $reason, $note, $l);
         $msg = $res['needs_payment']
-            ? ($this->ar($l) ? 'تم فتح مطالبة بـ ' . number_format($res['fee'], 2) . ' جنيه على الطالب. هتتطبع بعد السداد.' : 'A charge of EGP ' . number_format($res['fee'], 2) . ' was opened. The card can be printed after payment.')
+            ? ($this->ar($l) ? 'تم فتح مطالبة بـ ' . number_format($res['fee'], 2) . ' جنيه على الطالب. وستُطبع البطاقة بعد السداد.' : 'A charge of EGP ' . number_format($res['fee'], 2) . ' was opened. The card can be printed after payment.')
             : ($this->ar($l) ? 'الكارت جاهز للطباعة.' : 'The card is ready to print.');
         return $this->ok($this->cardById((int) $res['id'], $l), $msg);
     }
@@ -704,7 +704,7 @@ class IdCardService
     public function bulkIssue(array $scope, array $studentIds, bool $allNeeding, string $reason, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         if (!in_array($reason, ['initial', 'new_year'], true)) {
             $reason = 'new_year';
@@ -741,7 +741,7 @@ class IdCardService
             $created++;
         }
         return $this->ok(['created' => $created, 'skipped' => $skipped, 'card_ids' => $cardIds], $this->ar($l)
-            ? "تم إصدار {$created} كارت" . ($skipped ? " (اتخطّينا {$skipped} طالب معاه كارت للسنة دي)" : '') . '.'
+            ? "تم إصدار {$created} كارت" . ($skipped ? " (تم تخطي {$skipped} طالب لديهم بطاقة لهذه السنة)" : '') . '.'
             : "Issued {$created} cards" . ($skipped ? " ({$skipped} skipped — already have a card this year)" : '') . '.');
     }
 
@@ -755,7 +755,7 @@ class IdCardService
     public function prepare(array $scope, array $studentIds, string $reason, bool $includePrinted, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $ids = array_values(array_unique(array_filter(array_map('intval', $studentIds))));
         if (!$ids) {
@@ -860,11 +860,11 @@ class IdCardService
     public function print(array $scope, array $cardIds, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $ids = array_values(array_unique(array_filter(array_map('intval', $cardIds))));
         if (!$ids) {
-            return $this->fail($l, 'مفيش كروت للطباعة.', 'No cards to print.');
+            return $this->fail($l, 'لا توجد بطاقات للطباعة.', 'No cards to print.');
         }
         $ids = array_slice($ids, 0, 500);
         $this->syncPayments((int) $scope['universityId'], $scope['role'] === 'faculty' ? (int) $scope['facultyId'] : null);
@@ -897,7 +897,7 @@ class IdCardService
             $validUntil = $c->valid_until ?: Carbon::now('UTC')->addYears((int) $cardSettings['validity_years'])->format('Y-m-d');
             DB::transaction(function () use ($c, $scope, $now, $validUntil, $yearForCard) {
                 DB::table('student_id_cards')->where('student_id', $c->student_id)->where('status', 'printed')->where('id', '<>', $c->id)
-                    ->update(['status' => 'void', 'voided_at' => $now, 'void_reason' => 'اتحل محله كارت جديد', 'updated_at' => $now]);
+                    ->update(['status' => 'void', 'voided_at' => $now, 'void_reason' => 'حلّت محلها بطاقة جديدة', 'updated_at' => $now]);
                 DB::table('student_id_cards')->where('id', $c->id)->update([
                     'status' => 'printed', 'valid_until' => $validUntil, 'academic_year' => $yearForCard, 'printed_by_user_id' => $scope['userId'] ?? null,
                     'printed_at' => $now, 'print_count' => DB::raw('print_count + 1'), 'updated_at' => $now,
@@ -913,7 +913,7 @@ class IdCardService
         if (!$payloads) {
             return $this->fail(
                 $l,
-                $blocked ? 'مفيش كارت جاهز للطباعة — الكروت المحدّدة منتظرة السداد أو ملغية أو فرقة الطالب غير محددة.' : 'الكروت المحدّدة غير موجودة.',
+                $blocked ? 'لا توجد بطاقة جاهزة للطباعة — البطاقات المحدّدة في انتظار السداد أو ملغاة أو فرقة الطالب غير محددة.' : 'الكروت المحدّدة غير موجودة.',
                 $blocked ? 'No card is ready — the selected cards await payment, are void, or the student has no academic year.' : 'Selected cards not found.',
                 $blocked ? 409 : 404
             );
@@ -931,7 +931,7 @@ class IdCardService
         $allowed = $this->isManager($scope) && ($scope['role'] !== 'faculty' || (int) $c->faculty_id === (int) $scope['facultyId']);
         $own = ($scope['role'] ?? null) === 'student' && (int) ($scope['studentId'] ?? 0) === (int) $c->student_id;
         if (!$allowed && !$own) {
-            return $this->fail($l, 'مش مسموح.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح.', 'Not allowed.', 403);
         }
         return $this->ok($this->printPayload($c, $l));
     }
@@ -941,7 +941,7 @@ class IdCardService
     public function void(array $scope, int $cardId, ?string $reason, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $q = DB::table('student_id_cards')->where('id', $cardId)->where('university_id', $scope['universityId']);
         if ($scope['role'] === 'faculty') {
@@ -980,7 +980,7 @@ class IdCardService
     public function history(array $scope, int $studentId, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $s = $this->scopedStudent($scope, $studentId);
         if (!$s) {
@@ -1009,7 +1009,7 @@ class IdCardService
     public function mine(array $scope, string $l): array
     {
         if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
-            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+            return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
         }
         $sid = (int) $scope['studentId'];
         $this->syncPayments((int) $scope['universityId'], null, $sid);
@@ -1132,7 +1132,7 @@ class IdCardService
             $out[] = $row;
         }
         if (!$out) {
-            return $this->fail($l, 'مفيش حد مطابق. راجع الاسم أو الرقم.', 'No matching person. Check the name or ID number.', 404);
+            return $this->fail($l, 'لا توجد نتيجة مطابقة. راجع الاسم أو الرقم.', 'No matching person. Check the name or ID number.', 404);
         }
         return $this->ok(['mode' => 'list', 'results' => $out, 'more' => $more]);
     }

@@ -77,7 +77,7 @@ class UniversityEmailService
     public function mine(array $scope, string $l): array
     {
         if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
-            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+            return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
         }
         $row = DB::table('students as s')->join('users as u', 'u.id', '=', 's.user_id')->where('s.id', $scope['studentId'])->first(['s.university_email', 'u.email']);
         $uni = $this->uni($scope);
@@ -93,7 +93,7 @@ class UniversityEmailService
     public function overview(array $scope, array $f, string $l): array
     {
         if (!in_array($scope['role'] ?? null, ['university', 'faculty'], true)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $uni = $this->uni($scope);
         $q = $this->students($scope);
@@ -127,7 +127,7 @@ class UniversityEmailService
     public function saveSettings(array $scope, array $d, string $l): array
     {
         if (($scope['role'] ?? null) !== 'university') {
-            return $this->fail($l, 'للجامعة بس.', 'University only.', 403);
+            return $this->fail($l, 'للجامعة فقط.', 'University only.', 403);
         }
         $pattern = ($d['pattern'] ?? 'number') === 'name' ? 'name' : 'number';
         $old = DB::table('universities')->where('id', $scope['universityId'])->value('email_domain');
@@ -158,7 +158,7 @@ class UniversityEmailService
     public function generate(array $scope, string $l): array
     {
         if (($scope['role'] ?? null) !== 'university') {
-            return $this->fail($l, 'للجامعة بس.', 'University only.', 403);
+            return $this->fail($l, 'للجامعة فقط.', 'University only.', 403);
         }
         $uni = $this->uni($scope);
         $domain = $uni->email_domain ?? null;
@@ -185,7 +185,7 @@ class UniversityEmailService
     public function setLocal(array $scope, int $studentId, ?string $local, string $l): array
     {
         if (($scope['role'] ?? null) !== 'university') {
-            return $this->fail($l, 'للجامعة بس.', 'University only.', 403);
+            return $this->fail($l, 'للجامعة فقط.', 'University only.', 403);
         }
         $s = DB::table('students')->where('id', $studentId)->where('university_id', $scope['universityId'])->first();
         if (!$s) {
@@ -215,7 +215,7 @@ class UniversityEmailService
     public function export(array $scope, string $l): array
     {
         if (!in_array($scope['role'] ?? null, ['university', 'faculty'], true)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $rows = $this->students($scope)->whereNotNull('s.university_email')->orderBy('s.university_email')->get(['s.university_email', 'u.email', 'u.full_name', 's.student_number']);
         $dir = storage_path('app/tmp');

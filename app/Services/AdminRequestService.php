@@ -206,7 +206,7 @@ class AdminRequestService
     public function saveType(array $scope, string $key, array $d, string $l): array
     {
         if (($scope['role'] ?? null) !== 'university') {
-            return $this->fail($l, 'للجامعة بس.', 'University only.', 403);
+            return $this->fail($l, 'للجامعة فقط.', 'University only.', 403);
         }
         if (!isset(self::DEFAULTS[$key])) {
             return $this->fail($l, 'نوع غير صالح.', 'Invalid type.', 404);
@@ -222,7 +222,7 @@ class AdminRequestService
         }
         $validity = array_key_exists('validity_days', $d) ? ($d['validity_days'] === null || $d['validity_days'] === '' ? null : (int) $d['validity_days']) : $cur['validity_days'];
         if ($validity !== null && ($validity < 1 || $validity > 3650)) {
-            return $this->fail($l, 'مدة الصلاحية بين 1 و 3650 يوم (أو سيبها فاضية = بدون انتهاء).', 'Validity must be 1–3650 days (or empty for no expiry).');
+            return $this->fail($l, 'مدة الصلاحية بين 1 و 3650 يومًا (أو اتركها فارغة = بدون انتهاء).', 'Validity must be 1–3650 days (or empty for no expiry).');
         }
         $proc = (int) ($d['processing_days'] ?? $cur['processing_days']);
         $payd = (int) ($d['payment_days'] ?? $cur['payment_days']);
@@ -609,7 +609,7 @@ class AdminRequestService
                     if ($paidAmt > 0) {   // اتدفع كله أو جزء منه → المدفوع فعليًا مستحق الاسترداد
                         $upd['refund_status'] = 'due';
                         $upd['refund_amount'] = $paidAmt;
-                        $msg = $this->t($l, 'تم إلغاء الطلب. المبلغ المدفوع مستحق الاسترداد وهتتواصل معاك الإدارة.', 'Request cancelled. The amount you paid is due for refund; the office will contact you.');
+                        $msg = $this->t($l, 'تم إلغاء الطلب. المبلغ المدفوع مستحق الاسترداد وستتواصل معك الإدارة.', 'Request cancelled. The amount you paid is due for refund; the office will contact you.');
                     }
                 }
             }
@@ -649,13 +649,13 @@ class AdminRequestService
             $r = DB::table('admin_requests')->where('id', (int) $id)->lockForUpdate()->first();
             if (!$r || $r->status !== 'pending') {
                 $msg = $r && $r->status === 'awaiting_payment'
-                    ? $this->fail($l, 'الطلب لسه منتظر سداد الرسوم.', 'The request is still waiting for payment.', 409)
+                    ? $this->fail($l, 'الطلب ما زال في انتظار سداد الرسوم.', 'The request is still waiting for payment.', 409)
                     : $this->fail($l, 'تم البتّ في هذا الطلب بالفعل.', 'This request has already been handled.', 409);
                 return $msg;
             }
             // الكلية بتتصرف بس وهو عندها؛ الجامعة في أي مرحلة.
             if ($scope['role'] === 'faculty' && $r->stage !== 'faculty') {
-                return $this->fail($l, 'الطلب عند الجامعة دلوقتي.', 'The request is with the university now.', 409);
+                return $this->fail($l, 'الطلب لدى الجامعة حاليًا.', 'The request is with the university now.', 409);
             }
             $cfg = $this->typeConfig((int) $r->university_id)[$r->type] ?? null;
 
@@ -757,7 +757,7 @@ class AdminRequestService
         $n = DB::table('admin_requests')->where('id', (int) $id)->where('refund_status', 'due')
             ->update(['refund_status' => 'refunded', 'refund_note' => $note !== '' ? mb_substr($note, 0, 500) : null, 'refunded_at' => now(), 'updated_at' => now()]);
         if (!$n) {
-            return $this->fail($l, 'مفيش استرداد مستحق لهذا الطلب.', 'No refund is due for this request.', 409);
+            return $this->fail($l, 'لا يوجد استرداد مستحق لهذا الطلب.', 'No refund is due for this request.', 409);
         }
         $r = DB::table('admin_requests')->where('id', (int) $id)->first();
         $this->event((int) $id, (int) ($scope['actorUserId'] ?? $scope['userId']), $scope['role'], 'refunded', $note ?: null);
@@ -922,7 +922,7 @@ class AdminRequestService
             }
             $this->event((int) $r->id, null, 'system', 'payment_confirmed', $r->fee_status === 'waived' ? 'المطالبة اتعفت من الإدارة' : null);
             $uid = $this->studentUserId((int) $r->student_id);
-            $this->notify($uid, 'admin_request_result', 'تم تأكيد دفع طلبك: ' . $this->typeLabel($r->type, 'ar'), 'طلبك دلوقتي قيد المراجعة وهيوصلك المستند بعد الاعتماد.', '/student/admin-requests?request=' . $r->id);
+            $this->notify($uid, 'admin_request_result', 'تم تأكيد دفع طلبك: ' . $this->typeLabel($r->type, 'ar'), 'طلبك الآن قيد المراجعة، وسيصلك المستند بعد الاعتماد.', '/student/admin-requests?request=' . $r->id);
             $this->notifyReviewers((int) $r->university_id, $r->faculty_id ? (int) $r->faculty_id : null, (string) $r->stage, (int) $r->id, $r->type, (int) $uid);
         }
         return $rows->count();

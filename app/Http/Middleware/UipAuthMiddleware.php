@@ -166,7 +166,7 @@ class UipAuthMiddleware
                 return response()->json([
                     'success' => false,
                     'message' => $ar
-                        ? 'لازم تفعّل المصادقة الثنائية (2FA) قبل ما تكمل استخدام المنصة.'
+                        ? 'يجب تفعيل المصادقة الثنائية (2FA) قبل متابعة استخدام المنصة.'
                         : 'You must enable two-factor authentication before you can keep using the platform.',
                     'data'    => $mfa,
                     'errors'  => ['code' => 'mfa_setup_required'],
@@ -183,7 +183,7 @@ class UipAuthMiddleware
             return response()->json([
                 'success' => false,
                 'message' => $ar
-                    ? 'حسابك مش مرتبط بجامعة. لازم تنضم لجامعة وتستنى موافقتها، أو تاخد صلاحية من الإدارة/الجامعة/الكلية قبل ما تستخدم الميزة دي.'
+                    ? 'حسابك غير مرتبط بجامعة. يجب أن تنضم إلى جامعة وتنتظر موافقتها، أو تحصل على صلاحية من الإدارة/الجامعة/الكلية قبل استخدام هذه الميزة.'
                     : 'Your account is not linked to a university. Join a university and wait for its approval, or get access from the admin, university or faculty, before using this feature.',
                 'data'    => $gate + ['required_feature' => $feature],
                 'errors'  => ['code' => 'university_approval_required', 'feature' => $feature],
@@ -199,9 +199,9 @@ class UipAuthMiddleware
             return response()->json([
                 'success' => false,
                 'message' => $needsPermission
-                    ? ($ar ? 'الخدمة دي مش مفتوحة لحسابك. اطلب الصلاحية من الجهة المسؤولة عنك.' : 'This service is not enabled for your account. Request access from your administration.')
+                    ? ($ar ? 'هذه الخدمة غير مفتوحة لحسابك. اطلب الصلاحية من الجهة المسؤولة عنك.' : 'This service is not enabled for your account. Request access from your administration.')
                     : ($ar
-                        ? ($blocked ? 'الخدمة دي معطّلة لحسابك بقرار من الإدارة.' : 'الخدمة دي للقراءة فقط على حسابك بقرار من الإدارة.')
+                        ? ($blocked ? 'هذه الخدمة معطّلة لحسابك بقرار من الإدارة.' : 'هذه الخدمة للقراءة فقط على حسابك بقرار من الإدارة.')
                         : ($blocked ? 'This service is disabled for your account by your administration.' : 'This service is read-only for your account by your administration.')),
                 'data'    => ['service' => $svc['service'], 'mode' => $svc['mode'], 'source' => $svc['source'], 'reason' => $svc['reason'], 'permission' => $svc['permission'] ?? null],
                 'errors'  => ['code' => $svc['code'], 'service' => $svc['service']],

@@ -246,7 +246,7 @@ class RegistrationService
                 $missing = $ctx['missing'] ?? $this->missingPrerequisites((int) $course->id, $studentId, $l);
                 if ($missing) {
                     $names = implode('، ', array_map(fn ($m) => $m['code'], $missing));
-                    $add('prerequisites', 'لازم تنجح الأول في: ' . $names . '.', 'You must first pass: ' . implode(', ', array_map(fn ($m) => $m['code'], $missing)) . '.');
+                    $add('prerequisites', 'يجب أن تنجح أولًا في: ' . $names . '.', 'You must first pass: ' . implode(', ', array_map(fn ($m) => $m['code'], $missing)) . '.');
                 }
             }
             if ($policy['enforce_hours'] && $course->credit_hours) {
@@ -255,7 +255,7 @@ class RegistrationService
                 $h = $ctx['hours'] ?? $this->currentHours($studentId);
                 $total = $h['enrolled'] + $h['pending'] + (int) $course->credit_hours;
                 if ($total > $max) {
-                    $add('hours', "تعدّيت الحد الأقصى للساعات ($max) — ساعاتك مع المادة دي $total.", "Over the credit-hour limit ($max) — you would have $total hours.");
+                    $add('hours', "تجاوزت الحد الأقصى للساعات ($max) — مجموع ساعاتك مع هذه المادة $total.", "Over the credit-hour limit ($max) — you would have $total hours.");
                 }
             }
 
@@ -266,7 +266,7 @@ class RegistrationService
             $enforceConflicts = !empty($policy['enforce_conflicts']);
 
             if ($enforceSchedule && $sessions->isEmpty()) {
-                $add('no_schedule', 'المادة لسه ملهاش جدول محاضرات — مينفعش التسجيل فيها قبل ما الجدول ينزل.', 'This course has no timetable yet — enrolment opens once its schedule is published.');
+                $add('no_schedule', 'ليس للمادة جدول محاضرات بعد — لا يمكن التسجيل فيها قبل نشر الجدول.', 'This course has no timetable yet — enrolment opens once its schedule is published.');
             } elseif ($courseGroups->isEmpty()) {
                 if ($enforceConflicts && ($c = $this->conflicts((int) $course->id, $studentId, $l, null, $mine, $sessions))) {
                     $add('conflict', 'تعارض مواعيد مع: ' . implode('، ', array_column($c, 'code')) . '.', 'Schedule conflict with: ' . implode(', ', array_column($c, 'code')) . '.');
@@ -276,26 +276,26 @@ class RegistrationService
                 if ($groupId) {
                     $o = $opts->firstWhere('id', $groupId);
                     if (!$o) {
-                        $add('group_invalid', 'المجموعة المختارة مش تابعة للمادة.', 'The selected group does not belong to this course.');
+                        $add('group_invalid', 'المجموعة المختارة غير تابعة للمادة.', 'The selected group does not belong to this course.');
                     } elseif ($o['is_full']) {
-                        $add('group_full', 'المجموعة دي اكتملت — اختار مجموعة تانية.', 'This group is full — choose another group.');
+                        $add('group_full', 'اكتملت هذه المجموعة — اختر مجموعة أخرى.', 'This group is full — choose another group.');
                     } elseif ($enforceSchedule && !$o['has_schedule']) {
-                        $add('no_schedule', 'المجموعة دي لسه ملهاش جدول.', 'This group has no timetable yet.');
+                        $add('no_schedule', 'ليس لهذه المجموعة جدول بعد.', 'This group has no timetable yet.');
                     } elseif ($enforceConflicts && $o['clashes']) {
                         $add('conflict', 'تعارض مواعيد مع: ' . implode('، ', $o['clashes']) . '.', 'Schedule conflict with: ' . implode(', ', $o['clashes']) . '.');
                     }
                 } else {
                     if ($requireGroup) {
-                        $add('group_required', 'اختار المجموعة (السكشن) اللي هتدرس فيها.', 'Choose the group (section) you will attend.');
+                        $add('group_required', 'اختر المجموعة (السكشن) التي ستدرس فيها.', 'Choose the group (section) you will attend.');
                     }
                     $usable = $opts->filter(fn ($o) => $o['available'] && (!$enforceConflicts || !$o['clashes']));
                     if ($usable->isEmpty()) {
                         if ($opts->every(fn ($o) => $o['is_full'])) {
                             $add('group_full', 'كل مجموعات المادة مكتملة.', 'Every group of this course is full.');
                         } elseif ($enforceSchedule && $opts->every(fn ($o) => !$o['has_schedule'])) {
-                            $add('no_schedule', 'مجموعات المادة لسه ملهاش جدول.', 'The course groups have no timetable yet.');
+                            $add('no_schedule', 'ليس لمجموعات المادة جدول بعد.', 'The course groups have no timetable yet.');
                         } else {
-                            $add('conflict', 'كل المجموعات المتاحة بتتعارض مع جدولك.', 'Every available group clashes with your timetable.');
+                            $add('conflict', 'كل المجموعات المتاحة تتعارض مع جدولك.', 'Every available group clashes with your timetable.');
                         }
                     }
                 }
@@ -319,7 +319,7 @@ class RegistrationService
     public function status(array $scope, string $l): array
     {
         if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
-            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+            return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
         }
         $sid = (int) $scope['studentId'];
         $policy = $this->effectivePolicy($scope['facultyId'] ?? null, $scope['universityId'] ?? null);
@@ -428,7 +428,7 @@ class RegistrationService
     {
         $lv = $this->level($scope);
         if (!$lv) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         [$type, $id] = $lv;
         $row = DB::table('registration_policies')->where('scope_type', $type)->where('scope_id', $id)->first();
@@ -450,7 +450,7 @@ class RegistrationService
     {
         $lv = $this->level($scope);
         if (!$lv) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         [$type, $id] = $lv;
         $vals = [];
@@ -479,7 +479,7 @@ class RegistrationService
     {
         $lv = $this->level($scope);
         if (!$lv) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         [$type, $id] = $lv;
         // التواريخ بتوصل UTC (الفرونت بيحوّل من توقيت المتصفح). مفيش فترة قديمة: القفل لازم يكون في المستقبل،
@@ -490,10 +490,10 @@ class RegistrationService
             return $this->fail($l, 'تاريخ الفتح أو القفل غير صالح.', 'Invalid opening or closing date.');
         }
         if ($closesTs <= $opensTs) {
-            return $this->fail($l, 'وقت القفل لازم يكون بعد وقت الفتح.', 'The closing time must be after the opening time.');
+            return $this->fail($l, 'يجب أن يكون وقت الإغلاق بعد وقت الفتح.', 'The closing time must be after the opening time.');
         }
         if ($closesTs <= time()) {
-            return $this->fail($l, 'وقت القفل لازم يكون في المستقبل — مينفعش فترة قديمة.', 'The closing time must be in the future — a period cannot be in the past.');
+            return $this->fail($l, 'يجب أن يكون وقت الإغلاق في المستقبل — لا يمكن تحديد فترة منتهية.', 'The closing time must be in the future — a period cannot be in the past.');
         }
         $keepsOldOpen = false;
         if ($periodId) {
@@ -501,7 +501,7 @@ class RegistrationService
             $keepsOldOpen = $cur && strtotime((string) $cur->opens_at . ' UTC') === $opensTs;
         }
         if (!$keepsOldOpen && $opensTs < time() - 300) {
-            return $this->fail($l, 'وقت الفتح مينفعش يكون في الماضي — اختار من دلوقتي فما بعد.', 'The opening time cannot be in the past — pick now or later.');
+            return $this->fail($l, 'لا يمكن أن يكون وقت الفتح في الماضي — اختر وقتًا من الآن فصاعدًا.', 'The opening time cannot be in the past — pick now or later.');
         }
         $d['opens_at'] = gmdate('Y-m-d H:i:s', $opensTs);
         $d['closes_at'] = gmdate('Y-m-d H:i:s', $closesTs);
@@ -521,7 +521,7 @@ class RegistrationService
     {
         $lv = $this->level($scope);
         if (!$lv) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         [$type, $id] = $lv;
         $n = DB::table('registration_periods')->where('id', $periodId)->where('scope_type', $type)->where('scope_id', $id)->delete();
@@ -562,7 +562,7 @@ class RegistrationService
         }
         $ids = array_values(array_unique(array_map('intval', $ids)));
         if (in_array($courseId, $ids, true)) {
-            return $this->fail($l, 'المادة مش ممكن تكون متطلب لنفسها.', 'A course cannot be its own prerequisite.');
+            return $this->fail($l, 'لا يمكن أن تكون المادة متطلبًا لنفسها.', 'A course cannot be its own prerequisite.');
         }
         $valid = DB::table('courses')->whereIn('id', $ids)->where('university_id', $scope['universityId'])->pluck('id')->map(fn ($v) => (int) $v)->all();
         if (count($valid) !== count($ids)) {
@@ -571,7 +571,7 @@ class RegistrationService
         // منع الدوران: أي متطلب لا يعتمد (مباشرة أو غير مباشرة) على هذه المادة.
         foreach ($ids as $pid) {
             if (in_array($courseId, $this->ancestors($pid), true)) {
-                return $this->fail($l, 'ده هيعمل دورة في المتطلبات.', 'That would create a prerequisite cycle.');
+                return $this->fail($l, 'سيؤدي هذا إلى حلقة دائرية في المتطلبات.', 'That would create a prerequisite cycle.');
             }
         }
         DB::transaction(function () use ($courseId, $ids) {

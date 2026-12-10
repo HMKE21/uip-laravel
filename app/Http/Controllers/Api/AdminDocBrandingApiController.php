@@ -97,7 +97,7 @@ class AdminDocBrandingApiController extends Controller
     {
         $scope = $this->scope($request);
         if (!$scope) {
-            return $this->apiError('للجامعة والكلية بس.', null, 403);
+            return $this->apiError('للجامعة والكلية فقط.', null, 403);
         }
         return $this->apiSuccess($this->payload($scope, $this->facultyId($scope, $request)));
     }
@@ -106,7 +106,7 @@ class AdminDocBrandingApiController extends Controller
     {
         $scope = $this->scope($request);
         if (!$scope) {
-            return $this->apiError('للجامعة والكلية بس.', null, 403);
+            return $this->apiError('للجامعة والكلية فقط.', null, 403);
         }
         $v = Validator::make($request->all(), ['file' => 'required|file|mimes:png,jpg,jpeg|max:2048']);
         if ($v->fails()) {
@@ -135,7 +135,7 @@ class AdminDocBrandingApiController extends Controller
     {
         $scope = $this->scope($request);
         if (!$scope) {
-            return $this->apiError('للجامعة والكلية بس.', null, 403);
+            return $this->apiError('للجامعة والكلية فقط.', null, 403);
         }
         $fid = $this->facultyId($scope, $request);
         if (!$fid) {
@@ -155,7 +155,7 @@ class AdminDocBrandingApiController extends Controller
     {
         $scope = $this->scope($request);
         if (!$scope) {
-            return $this->apiError('للجامعة والكلية بس.', null, 403);
+            return $this->apiError('للجامعة والكلية فقط.', null, 403);
         }
         $v = Validator::make($request->all(), array_fill_keys(self::DEAN, 'nullable|string|max:200'));
         if ($v->fails()) {

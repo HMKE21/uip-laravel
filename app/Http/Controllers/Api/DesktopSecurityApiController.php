@@ -273,13 +273,13 @@ class DesktopSecurityApiController extends Controller
     public function renameDevice(Request $request, int $id): JsonResponse
     {
         if (!$this->hasDetailCols()) {
-            return $this->apiError($this->ar($request) ? 'الميزة دي محتاجة تحديث قاعدة البيانات.' : 'This needs a database update.', null, 503);
+            return $this->apiError($this->ar($request) ? 'تحتاج هذه الميزة إلى تحديث قاعدة البيانات.' : 'This needs a database update.', null, 503);
         }
         $request->validate(['name' => 'nullable|string|max:60']);
         $uid = $this->uid($request);
         $ids = $this->deviceSessionIds($uid, $id);
         if (!$ids) {
-            return $this->apiError($this->ar($request) ? 'الجهاز مش موجود أو خرج بالفعل.' : 'Device not found or already signed out.', null, 404);
+            return $this->apiError($this->ar($request) ? 'الجهاز غير موجود أو سجّل خروجه بالفعل.' : 'Device not found or already signed out.', null, 404);
         }
         $name = trim(preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string) $request->input('name', '')));
         $name = $name === '' ? null : mb_substr($name, 0, 60);
@@ -307,7 +307,7 @@ class DesktopSecurityApiController extends Controller
         try {
             $saved = $this->security->save($uid, $request->only(array_keys(DesktopSecurityService::DEFAULTS)));
         } catch (\Throwable $e) {
-            return $this->apiError($this->ar($request) ? 'مقدرناش نحفظ الإعدادات دلوقتي.' : 'Could not save the settings right now.', null, 503);
+            return $this->apiError($this->ar($request) ? 'تعذّر حفظ الإعدادات حاليًا.' : 'Could not save the settings right now.', null, 503);
         }
 
         // حد الأجهزة الجديد بيتطبّق فورًا: لو الأجهزة المفتوحة أكتر منه، أقدم الأجهزة (غير الحالي) بتتسجّل خروج.
@@ -372,7 +372,7 @@ class DesktopSecurityApiController extends Controller
         $uid = $this->uid($request);
         $ids = $this->deviceSessionIds($uid, $id);
         if (!$ids) {
-            return $this->apiError($this->ar($request) ? 'الجهاز مش موجود أو خرج بالفعل.' : 'Device not found or already signed out.', null, 404);
+            return $this->apiError($this->ar($request) ? 'الجهاز غير موجود أو سجّل خروجه بالفعل.' : 'Device not found or already signed out.', null, 404);
         }
         $self = in_array($this->sid($request), $ids, true);
         foreach ($ids as $sid) {
@@ -402,12 +402,12 @@ class DesktopSecurityApiController extends Controller
     public function lockDevice(Request $request, int $id): JsonResponse
     {
         if (!$this->hasLockCol()) {
-            return $this->apiError($this->ar($request) ? 'الميزة دي محتاجة تحديث قاعدة البيانات.' : 'This needs a database update.', null, 503);
+            return $this->apiError($this->ar($request) ? 'تحتاج هذه الميزة إلى تحديث قاعدة البيانات.' : 'This needs a database update.', null, 503);
         }
         $uid = $this->uid($request);
         $ids = $this->deviceSessionIds($uid, $id);
         if (!$ids) {
-            return $this->apiError($this->ar($request) ? 'الجهاز مش موجود أو خرج بالفعل.' : 'Device not found or already signed out.', null, 404);
+            return $this->apiError($this->ar($request) ? 'الجهاز غير موجود أو سجّل خروجه بالفعل.' : 'Device not found or already signed out.', null, 404);
         }
         DB::table('user_sessions')->whereIn('id', $ids)->update(['remote_lock_at' => now()]);
 
@@ -417,7 +417,7 @@ class DesktopSecurityApiController extends Controller
     public function lockOthers(Request $request): JsonResponse
     {
         if (!$this->hasLockCol()) {
-            return $this->apiError($this->ar($request) ? 'الميزة دي محتاجة تحديث قاعدة البيانات.' : 'This needs a database update.', null, 503);
+            return $this->apiError($this->ar($request) ? 'تحتاج هذه الميزة إلى تحديث قاعدة البيانات.' : 'This needs a database update.', null, 503);
         }
         $uid = $this->uid($request);
         $cur = $this->sid($request);

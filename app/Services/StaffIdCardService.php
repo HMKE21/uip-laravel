@@ -217,7 +217,7 @@ class StaffIdCardService
     public function roster(array $scope, array $f, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $label = $this->cards->studyYearLabel();
 
@@ -312,7 +312,7 @@ class StaffIdCardService
             // الفاقد/المسروق: الكارت القديم المطبوع يبطل فورًا.
             if (in_array($reason, ['lost', 'stolen'], true)) {
                 DB::table('staff_id_cards')->where('staff_id', $staff->id)->where('status', 'printed')
-                    ->update(['status' => 'void', 'voided_at' => $now, 'void_reason' => $reason === 'lost' ? 'الكارت اتبلّغ فاقد' : 'الكارت اتبلّغ مسروق', 'updated_at' => $now]);
+                    ->update(['status' => 'void', 'voided_at' => $now, 'void_reason' => $reason === 'lost' ? 'أُبلغ عن فقدان البطاقة' : 'أُبلغ عن سرقة البطاقة', 'updated_at' => $now]);
             }
             $id = (int) DB::table('staff_id_cards')->insertGetId([
                 'university_id' => $uid, 'faculty_id' => $staff->faculty_id ?: null, 'staff_id' => $staff->id,
@@ -344,23 +344,23 @@ class StaffIdCardService
         $bySelf = ($scope['role'] ?? null) === 'academic_staff';
         if ($bySelf) {
             if ((int) ($scope['staffId'] ?? 0) !== $staffId || !in_array($reason, self::REPLACEMENT_REASONS, true)) {
-                return $this->fail($l, 'تقدر تطلب بدل فاقد/تالف/مسروق لكارتك بس.', 'You can only request a replacement for your own card.', 403);
+                return $this->fail($l, 'يمكنك طلب بدل فاقد/تالف/مسروق لبطاقتك فقط.', 'You can only request a replacement for your own card.', 403);
             }
             $staff = $this->staffRow($staffId, ['role' => 'university', 'universityId' => $scope['universityId']]);
         } elseif ($this->isManager($scope)) {
             $staff = $this->staffRow($staffId, $scope);
         } else {
-            return $this->fail($l, 'مش مسموح.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح.', 'Not allowed.', 403);
         }
         if (!$staff) {
             return $this->fail($l, 'العضو غير موجود.', 'Staff member not found.', 404);
         }
         if ($this->openCard($staffId)) {
-            return $this->fail($l, 'فيه كارت جاهز للطباعة بالفعل للعضو ده.', 'This person already has a card ready to print.', 409);
+            return $this->fail($l, 'توجد بطاقة جاهزة للطباعة بالفعل لهذا العضو.', 'This person already has a card ready to print.', 409);
         }
         if (in_array($reason, ['initial', 'new_year'], true)
             && DB::table('staff_id_cards')->where('staff_id', $staffId)->where('status', 'printed')->where('study_year_label', $this->cards->studyYearLabel())->exists()) {
-            return $this->fail($l, 'العضو معاه كارت مطبوع للسنة الدراسية دي بالفعل. لو ضاع أو اتلف اطلب «بدل فاقد/تالف».', 'A printed card already exists for this study year. Use a replacement reason if it was lost or damaged.', 409);
+            return $this->fail($l, 'لدى العضو بطاقة مطبوعة لهذه السنة الدراسية بالفعل. وإذا ضاعت أو تلفت فاطلب «بدل فاقد/تالف».', 'A printed card already exists for this study year. Use a replacement reason if it was lost or damaged.', 409);
         }
         if ($reason === 'data_change' && !DB::table('staff_id_cards')->where('staff_id', $staffId)->where('status', 'printed')->exists()) {
             $reason = 'initial';
@@ -373,7 +373,7 @@ class StaffIdCardService
     public function bulkIssue(array $scope, array $staffIds, bool $allNeeding, string $reason, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         if (!in_array($reason, ['initial', 'new_year'], true)) {
             $reason = 'new_year';
@@ -410,7 +410,7 @@ class StaffIdCardService
             $created++;
         }
         return $this->ok(['created' => $created, 'skipped' => $skipped, 'card_ids' => $cardIds], $this->ar($l)
-            ? "تم إصدار {$created} كارت" . ($skipped ? " (اتخطّينا {$skipped} معاه كارت للسنة دي)" : '') . '.'
+            ? "تم إصدار {$created} كارت" . ($skipped ? " (تم تخطي {$skipped} لديهم بطاقة لهذه السنة)" : '') . '.'
             : "Issued {$created} cards" . ($skipped ? " ({$skipped} skipped — already have a card this year)" : '') . '.');
     }
 
@@ -456,11 +456,11 @@ class StaffIdCardService
     public function print(array $scope, array $cardIds, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $ids = array_values(array_unique(array_filter(array_map('intval', $cardIds))));
         if (!$ids) {
-            return $this->fail($l, 'مفيش كروت للطباعة.', 'No cards to print.');
+            return $this->fail($l, 'لا توجد بطاقات للطباعة.', 'No cards to print.');
         }
         $ids = array_slice($ids, 0, 500);
         $q = DB::table('staff_id_cards')->where('university_id', $scope['universityId'])->whereIn('id', $ids);
@@ -483,7 +483,7 @@ class StaffIdCardService
             $kind = $staff ? $this->kindOf($staff, $this->leadershipOf([(int) $staff->id])[(int) $staff->id] ?? null, $l)['key'] : $c->kind;
             DB::transaction(function () use ($c, $scope, $now, $validUntil, $kind) {
                 DB::table('staff_id_cards')->where('staff_id', $c->staff_id)->where('status', 'printed')->where('id', '<>', $c->id)
-                    ->update(['status' => 'void', 'voided_at' => $now, 'void_reason' => 'اتحل محله كارت جديد', 'updated_at' => $now]);
+                    ->update(['status' => 'void', 'voided_at' => $now, 'void_reason' => 'حلّت محلها بطاقة جديدة', 'updated_at' => $now]);
                 $upd = [
                     'status' => 'printed', 'valid_until' => $validUntil, 'printed_by_user_id' => $scope['userId'] ?? null,
                     'printed_at' => $now, 'print_count' => DB::raw('print_count + 1'), 'updated_at' => $now,
@@ -514,7 +514,7 @@ class StaffIdCardService
         $allowed = $this->isManager($scope) && ($scope['role'] !== 'faculty' || (int) $c->faculty_id === (int) $scope['facultyId']);
         $own = ($scope['role'] ?? null) === 'academic_staff' && (int) ($scope['staffId'] ?? 0) === (int) $c->staff_id;
         if (!$allowed && !$own) {
-            return $this->fail($l, 'مش مسموح.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح.', 'Not allowed.', 403);
         }
         return $this->ok($this->printPayload($c, $l));
     }
@@ -522,7 +522,7 @@ class StaffIdCardService
     public function void(array $scope, int $cardId, ?string $reason, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $q = DB::table('staff_id_cards')->where('id', $cardId)->where('university_id', $scope['universityId']);
         if ($scope['role'] === 'faculty') {
@@ -546,7 +546,7 @@ class StaffIdCardService
     public function history(array $scope, int $staffId, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $s = $this->staffRow($staffId, $scope);
         if (!$s) {
@@ -572,7 +572,7 @@ class StaffIdCardService
     public function mine(array $scope, string $l): array
     {
         if (($scope['role'] ?? null) !== 'academic_staff' || empty($scope['staffId'])) {
-            return $this->fail($l, 'لأعضاء هيئة التدريس والعاملين بس.', 'Faculty and staff only.', 403);
+            return $this->fail($l, 'لأعضاء هيئة التدريس والعاملين فقط.', 'Faculty and staff only.', 403);
         }
         $sid = (int) $scope['staffId'];
         $s = $this->staffRow($sid);

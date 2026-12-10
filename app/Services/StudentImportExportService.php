@@ -63,22 +63,22 @@ class StudentImportExportService
     private const COLS = [
         'name_ar' => ['g' => 'account', 'ar' => 'الاسم بالعربي', 'en' => 'Arabic name', 'req' => true, 'ex' => 'أحمد محمد علي حسن', 'na' => 'مطلوب — اسم عربي كامل', 'ne' => 'Required — full Arabic name', 'al' => ['arabic_name', 'الاسم_عربي', 'اسم الطالب بالعربي']],
         'name_en' => ['g' => 'account', 'ar' => 'الاسم بالإنجليزي', 'en' => 'English name', 'req' => true, 'ex' => 'Ahmed Mohamed Ali Hassan', 'na' => 'مطلوب — اسم إنجليزي كامل', 'ne' => 'Required — full English name', 'al' => ['english_name', 'الاسم_انجليزي', 'اسم الطالب بالإنجليزي']],
-        'email' => ['g' => 'account', 'ar' => 'البريد الإلكتروني', 'en' => 'Email', 'req' => true, 'ex' => 'ahmed.hassan@example.com', 'na' => 'مطلوب — لازم يكون جديد على المنصة', 'ne' => 'Required — must be new on the platform', 'al' => ['e-mail', 'الايميل', 'الإيميل', 'بريد']],
+        'email' => ['g' => 'account', 'ar' => 'البريد الإلكتروني', 'en' => 'Email', 'req' => true, 'ex' => 'ahmed.hassan@example.com', 'na' => 'مطلوب — يجب أن يكون جديدًا على المنصة', 'ne' => 'Required — must be new on the platform', 'al' => ['e-mail', 'الايميل', 'الإيميل', 'بريد']],
         'phone' => ['g' => 'account', 'ar' => 'موبايل الطالب', 'en' => 'Student mobile', 'req' => false, 'ex' => '01012345678', 'na' => 'موبايل مصري صحيح (010/011/012/015)', 'ne' => 'Valid Egyptian mobile (010/011/012/015)', 'al' => ['mobile', 'تليفون الطالب', 'رقم الموبايل', 'الموبايل', 'تليفون']],
-        'password' => ['g' => 'account', 'ar' => 'كلمة السر', 'en' => 'Password', 'req' => false, 'ex' => '', 'na' => 'اختياري (8 أحرف على الأقل) — لو فاضي بتتولّد كلمة سر', 'ne' => 'Optional (min 8 chars) — generated when empty', 'al' => ['pass', 'الباسورد', 'كلمة المرور']],
+        'password' => ['g' => 'account', 'ar' => 'كلمة السر', 'en' => 'Password', 'req' => false, 'ex' => '', 'na' => 'اختياري (8 أحرف على الأقل) — إذا تُرك فارغًا تُولَّد كلمة سر', 'ne' => 'Optional (min 8 chars) — generated when empty', 'al' => ['pass', 'الباسورد', 'كلمة المرور']],
         'student_number' => ['g' => 'account', 'ar' => 'الرقم الجامعي', 'en' => 'Student number', 'req' => false, 'ex' => '26100014', 'na' => 'اختياري — ما يتكررش في الجامعة', 'ne' => 'Optional — unique within the university', 'al' => ['student_id', 'رقم الطالب', 'كود الطالب', 'الكود']],
 
         'faculty' => ['g' => 'academic', 'ar' => 'الكلية', 'en' => 'Faculty', 'req' => false, 'ex' => 'علوم الحاسب', 'na' => 'اسم الكلية (عربي/إنجليزي) أو رقمها — حساب الكلية بيتجاهله', 'ne' => 'Faculty name (Arabic/English) or id — ignored for faculty accounts', 'al' => ['faculty_id']],
-        'department' => ['g' => 'academic', 'ar' => 'القسم', 'en' => 'Department', 'req' => false, 'ex' => 'نظم المعلومات', 'na' => 'لازم يكون قسم موجود في الكلية', 'ne' => 'Must be an existing department of the faculty', 'al' => ['department_id', 'dept']],
+        'department' => ['g' => 'academic', 'ar' => 'القسم', 'en' => 'Department', 'req' => false, 'ex' => 'نظم المعلومات', 'na' => 'يجب أن يكون قسمًا موجودًا في الكلية', 'ne' => 'Must be an existing department of the faculty', 'al' => ['department_id', 'dept']],
         'academic_year' => ['g' => 'academic', 'ar' => 'الفرقة / السنة الدراسية', 'en' => 'Academic year', 'req' => false, 'ex' => '1', 'na' => 'رقم من 1 لـ 12', 'ne' => 'A number from 1 to 12', 'al' => ['year', 'الفرقة', 'السنة_الدراسية', 'السنة']],
         'current_semester' => ['g' => 'academic', 'ar' => 'الفصل الدراسي', 'en' => 'Semester', 'req' => false, 'ex' => '1', 'na' => 'رقم من 1 لـ 20', 'ne' => 'A number from 1 to 20', 'al' => ['semester', 'الترم', 'الفصل']],
         'group' => ['g' => 'academic', 'ar' => 'المجموعة', 'en' => 'Group', 'req' => false, 'ex' => '', 'na' => 'اسم مجموعة موجودة (أو رقمها)', 'ne' => 'An existing group name (or id)', 'al' => ['group_id', 'مجموعة', 'الفريق']],
         'study_start_date' => ['g' => 'academic', 'ar' => 'تاريخ بدء الدراسة', 'en' => 'Study start date', 'req' => false, 'ex' => '2026-09-20', 'na' => 'YYYY-MM-DD أو DD/MM/YYYY', 'ne' => 'YYYY-MM-DD or DD/MM/YYYY', 'al' => ['start_date']],
 
         'national_id' => ['g' => 'identity', 'ar' => 'الرقم القومي', 'en' => 'National ID', 'req' => false, 'ex' => '30601011234567', 'na' => '14 رقم — منه بيتحدد تاريخ الميلاد والنوع والمحافظة', 'ne' => '14 digits — derives birth date, gender and governorate', 'al' => ['nid', 'national_no', 'الرقم_القومي']],
-        'gender' => ['g' => 'identity', 'ar' => 'النوع', 'en' => 'Gender', 'req' => false, 'ex' => 'ذكر', 'na' => 'ذكر / أنثى — بيتجاهل لو الرقم القومي موجود', 'ne' => 'Male / Female — ignored when a national ID is given', 'al' => ['sex', 'الجنس']],
-        'birth_date' => ['g' => 'identity', 'ar' => 'تاريخ الميلاد', 'en' => 'Birth date', 'req' => false, 'ex' => '', 'na' => 'بيتجاهل لو الرقم القومي موجود', 'ne' => 'Ignored when a national ID is given', 'al' => ['dob', 'date_of_birth', 'birthdate']],
-        'governorate' => ['g' => 'identity', 'ar' => 'محافظة الميلاد', 'en' => 'Birth governorate', 'req' => false, 'ex' => '', 'na' => 'بيتجاهل لو الرقم القومي موجود', 'ne' => 'Ignored when a national ID is given', 'al' => ['birth_governorate', 'المحافظة']],
+        'gender' => ['g' => 'identity', 'ar' => 'النوع', 'en' => 'Gender', 'req' => false, 'ex' => 'ذكر', 'na' => 'ذكر / أنثى — يُتجاهل إذا كان الرقم القومي موجودًا', 'ne' => 'Male / Female — ignored when a national ID is given', 'al' => ['sex', 'الجنس']],
+        'birth_date' => ['g' => 'identity', 'ar' => 'تاريخ الميلاد', 'en' => 'Birth date', 'req' => false, 'ex' => '', 'na' => 'يُتجاهل إذا كان الرقم القومي موجودًا', 'ne' => 'Ignored when a national ID is given', 'al' => ['dob', 'date_of_birth', 'birthdate']],
+        'governorate' => ['g' => 'identity', 'ar' => 'محافظة الميلاد', 'en' => 'Birth governorate', 'req' => false, 'ex' => '', 'na' => 'يُتجاهل إذا كان الرقم القومي موجودًا', 'ne' => 'Ignored when a national ID is given', 'al' => ['birth_governorate', 'المحافظة']],
         'birth_place' => ['g' => 'identity', 'ar' => 'محل الميلاد', 'en' => 'Place of birth', 'req' => false, 'ex' => 'بني سويف', 'na' => '', 'ne' => '', 'al' => ['place_of_birth']],
         'nationality' => ['g' => 'identity', 'ar' => 'الجنسية', 'en' => 'Nationality', 'req' => false, 'ex' => 'مصري', 'na' => '', 'ne' => '', 'al' => []],
         'religion' => ['g' => 'identity', 'ar' => 'الديانة', 'en' => 'Religion', 'req' => false, 'ex' => 'مسلم', 'na' => 'مسلم / مسيحي / أخرى', 'ne' => 'Muslim / Christian / Other', 'al' => []],
@@ -459,7 +459,7 @@ class StudentImportExportService
                 }
             }
         } elseif ($ctx['forcedFacultyId'] === null && $v('faculty') === '') {
-            $warn('faculty', $this->t($l, 'مفيش كلية — الطالب هيتسجل بدون كلية.', 'No faculty — the student will be created without one.'));
+            $warn('faculty', $this->t($l, 'لا توجد كلية — سيُسجَّل الطالب بدون كلية.', 'No faculty — the student will be created without one.'));
         }
 
         $departmentId = null;
@@ -501,7 +501,7 @@ class StudentImportExportService
         if ($v('academic_year') !== '') {
             $y = self::numStr($v('academic_year'));
             if (!ctype_digit($y) || (int) $y < 1 || (int) $y > 12) {
-                $err('academic_year', $this->t($l, 'الفرقة لازم تكون رقم من 1 لـ 12.', 'Academic year must be a number from 1 to 12.'));
+                $err('academic_year', $this->t($l, 'يجب أن تكون الفرقة رقمًا من 1 إلى 12.', 'Academic year must be a number from 1 to 12.'));
             } else {
                 $academicYear = (int) $y;
                 $values['academic_year'] = $academicYear;
@@ -511,7 +511,7 @@ class StudentImportExportService
         if ($v('current_semester') !== '') {
             $s = self::numStr($v('current_semester'));
             if (!ctype_digit($s) || (int) $s < 1 || (int) $s > 20) {
-                $err('current_semester', $this->t($l, 'الفصل الدراسي لازم يكون رقم من 1 لـ 20.', 'Semester must be a number from 1 to 20.'));
+                $err('current_semester', $this->t($l, 'يجب أن يكون الفصل الدراسي رقمًا من 1 إلى 20.', 'Semester must be a number from 1 to 20.'));
             } else {
                 $semester = (int) $s;
                 $values['current_semester'] = $semester;
@@ -532,11 +532,11 @@ class StudentImportExportService
         if ($v('national_id') !== '') {
             $nid = EgyptianNationalId::normalize(self::numStr($v('national_id')));
             if (!$nid) {
-                $err('national_id', $this->t($l, 'الرقم القومي غير صحيح — لازم 14 رقم صحيح (تاريخ ميلاد وكود محافظة سليمين).', 'Invalid national ID — it must be a valid 14-digit Egyptian ID.'));
+                $err('national_id', $this->t($l, 'الرقم القومي غير صحيح — يجب أن يتكون من 14 رقمًا صحيحًا (تاريخ ميلاد ورمز محافظة صالحَين).', 'Invalid national ID — it must be a valid 14-digit Egyptian ID.'));
             } elseif (isset($ctx['seenNid'][$nid])) {
                 $err('national_id', $this->t($l, "الرقم القومي مكرر في الملف (الصف {$ctx['seenNid'][$nid]}).", "Duplicate national ID in the file (row {$ctx['seenNid'][$nid]})."));
             } elseif (isset($ctx['dbNids'][$nid])) {
-                $err('national_id', $this->t($l, "الرقم القومي ده مسجّل لطالب تاني: {$ctx['dbNids'][$nid]}.", "This national ID already belongs to another student: {$ctx['dbNids'][$nid]}."));
+                $err('national_id', $this->t($l, "هذا الرقم القومي مسجّل لطالب آخر: {$ctx['dbNids'][$nid]}.", "This national ID already belongs to another student: {$ctx['dbNids'][$nid]}."));
             }
             if ($nid) {
                 $ctx['seenNid'][$nid] ??= $n;
@@ -554,7 +554,7 @@ class StudentImportExportService
         if ($v('gender') !== '') {
             $g = $this->enumLookup('gender', $v('gender'));
             if (!$g) {
-                $err('gender', $this->t($l, 'النوع لازم يكون ذكر أو أنثى.', 'Gender must be Male or Female.'));
+                $err('gender', $this->t($l, 'يجب أن يكون النوع ذكرًا أو أنثى.', 'Gender must be Male or Female.'));
             } elseif ($nidParsed) {
                 if ($g !== $nidParsed['gender']) {
                     $warn('gender', $this->t($l, 'النوع في الملف بيخالف الرقم القومي — هيتاخد من الرقم القومي.', 'Gender differs from the national ID — the ID value is used.'));
@@ -649,7 +649,7 @@ class StudentImportExportService
             }
             $num = str_replace([',', '%', ' '], ['.', '', ''], self::latin($v($k)));
             if (!is_numeric($num) || (float) $num < 0 || (float) $num > $max) {
-                $err($k, $this->t($l, "القيمة لازم تكون رقم بين 0 و {$max}.", "The value must be a number between 0 and {$max}."));
+                $err($k, $this->t($l, "يجب أن تكون القيمة رقمًا بين 0 و {$max}.", "The value must be a number between 0 and {$max}."));
             } else {
                 $personal[$k] = round((float) $num, 2);
                 $values[$k] = $personal[$k];
@@ -891,7 +891,7 @@ class StudentImportExportService
             $guide[] = [$k, $l === 'ar' ? $c['ar'] : $c['en'], $c['req'] ? $this->t($l, 'مطلوب', 'Required') : $this->t($l, 'اختياري', 'Optional'), $l === 'ar' ? $c['na'] : $c['ne']];
         }
         $guide[] = ['', '', '', ''];
-        $guide[] = [$this->t($l, 'ملاحظات', 'Notes'), $this->t($l, 'اسم العمود يتقبّل بالإنجليزي أو بالعربي. أول صف لازم يكون الهيدر. الحد الأقصى ' . self::MAX_IMPORT_ROWS . ' صف في المرة.', 'Column names are accepted in English or Arabic. The first row must be the header. Max ' . self::MAX_IMPORT_ROWS . ' rows per import.'), '', ''];
+        $guide[] = [$this->t($l, 'ملاحظات', 'Notes'), $this->t($l, 'يُقبل اسم العمود بالإنجليزية أو بالعربية. يجب أن يكون الصف الأول صف العناوين. الحد الأقصى ' . self::MAX_IMPORT_ROWS . ' صف في المرة.', 'Column names are accepted in English or Arabic. The first row must be the header. Max ' . self::MAX_IMPORT_ROWS . ' rows per import.'), '', ''];
 
         return [
             'header' => $keys,

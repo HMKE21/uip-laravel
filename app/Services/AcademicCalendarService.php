@@ -84,7 +84,7 @@ class AcademicCalendarService
     public function save(array $scope, ?int $id, array $d, string $l): array
     {
         if (!$this->canManage($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $ends = !empty($d['ends_on']) ? $d['ends_on'] : null;
         if ($ends && $ends < $d['starts_on']) {
@@ -99,7 +99,7 @@ class AcademicCalendarService
             $cur = $this->visible($scope)->where('id', $id)->first();
             $mine = $cur && (($scope['role'] ?? null) === 'university' || (int) $cur->faculty_id === (int) $scope['facultyId']);
             if (!$mine) {
-                return $this->fail($l, 'الحدث غير موجود أو مش من صلاحيتك.', 'Event not found or not yours to edit.', 404);
+                return $this->fail($l, 'الحدث غير موجود أو ليس من صلاحيتك.', 'Event not found or not yours to edit.', 404);
             }
             DB::table('academic_calendar_events')->where('id', $id)->update($row);
             $msg = $this->ar($l) ? 'تم تعديل الحدث.' : 'Event updated.';
@@ -118,11 +118,11 @@ class AcademicCalendarService
     public function delete(array $scope, int $id, string $l): array
     {
         if (!$this->canManage($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $cur = $this->visible($scope)->where('id', $id)->first();
         if (!$cur || (($scope['role'] ?? null) === 'faculty' && (int) $cur->faculty_id !== (int) $scope['facultyId'])) {
-            return $this->fail($l, 'الحدث غير موجود أو مش من صلاحيتك.', 'Event not found or not yours to delete.', 404);
+            return $this->fail($l, 'الحدث غير موجود أو ليس من صلاحيتك.', 'Event not found or not yours to delete.', 404);
         }
         DB::table('academic_calendar_events')->where('id', $id)->delete();
         return $this->index($scope, [], $l) + ['message' => $this->ar($l) ? 'تم حذف الحدث.' : 'Event deleted.'];

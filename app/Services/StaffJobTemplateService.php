@@ -23,7 +23,7 @@ class StaffJobTemplateService
     {
         $ar = $locale === 'ar';
         if (!in_array($actor['kind'], ['admin', 'security_admin', 'university'], true)) {
-            return $this->fail($ar ? 'مش مسموح لك تعمل وظائف.' : 'You cannot create jobs.', 403);
+            return $this->fail($ar ? 'غير مسموح لك بإنشاء وظائف.' : 'You cannot create jobs.', 403);
         }
         $v = $this->validate($actor, $in, $locale);
         if (!$v['success']) {
@@ -83,7 +83,7 @@ class StaffJobTemplateService
         }
         $used = DB::table('staff_accounts')->where('job_template_id', $id)->count();
         if ($used > 0) {
-            return $this->fail($ar ? "الوظيفة دي مربوطة بـ $used موظف. انقلهم لوظيفة تانية أو عطّلها بدل الحذف." : "This job is used by $used employees. Move them to another job or deactivate it instead.", 409);
+            return $this->fail($ar ? "هذه الوظيفة مرتبطة بـ $used موظف. انقلهم إلى وظيفة أخرى أو عطّلها بدلًا من حذفها." : "This job is used by $used employees. Move them to another job or deactivate it instead.", 409);
         }
         DB::table('staff_job_templates')->where('id', $id)->delete();
         $this->audit->record($actor['userId'], 'staff.job_delete', 'StaffJobTemplate', $id, ['slug' => $t->slug], null, $ip);
@@ -110,15 +110,15 @@ class StaffJobTemplateService
         $ar = $locale === 'ar';
         $t = DB::table('staff_job_templates')->where('id', $id)->first();
         if (!$t) {
-            return $this->fail($ar ? 'الوظيفة مش موجودة.' : 'Job not found.', 404);
+            return $this->fail($ar ? 'الوظيفة غير موجودة.' : 'Job not found.', 404);
         }
         if ($t->is_system) {
-            return $this->fail($ar ? 'وظائف النظام مينفعش تتعدّل. اعمل نسخة مخصّصة منها.' : 'System jobs cannot be changed. Create a custom copy instead.', 403);
+            return $this->fail($ar ? 'لا يمكن تعديل وظائف النظام. أنشئ منها نسخة مخصّصة.' : 'System jobs cannot be changed. Create a custom copy instead.', 403);
         }
         $mine = $actor['kind'] === 'admin'
             || ($actor['kind'] === 'university' && (int) $t->university_id === (int) $actor['universityId'])
             || ($actor['kind'] === 'security_admin' && $t->university_id === null && (int) $t->created_by === (int) $actor['userId']);
-        return $mine ? $t : $this->fail($ar ? 'الوظيفة دي مش تابعة لك.' : 'This job is not yours.', 403);
+        return $mine ? $t : $this->fail($ar ? 'هذه الوظيفة غير تابعة لك.' : 'This job is not yours.', 403);
     }
 
     private function validate(array $actor, array $in, string $locale, ?int $universityId = null): array
@@ -144,7 +144,7 @@ class StaffJobTemplateService
             }
         }
         if ($bad) {
-            return $this->fail(($ar ? 'صلاحيات مش مسموحة لك أو غير معروفة: ' : 'Permissions not allowed or unknown: ') . implode(', ', $bad), 403, ['permissions' => $bad]);
+            return $this->fail(($ar ? 'صلاحيات غير مسموحة لك أو غير معروفة: ' : 'Permissions not allowed or unknown: ') . implode(', ', $bad), 403, ['permissions' => $bad]);
         }
         return ['success' => true, 'message' => 'OK', 'data' => [
             'name_ar' => mb_substr($nameAr, 0, 120), 'name_en' => mb_substr($nameEn, 0, 120),

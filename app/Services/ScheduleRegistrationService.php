@@ -217,7 +217,7 @@ class ScheduleRegistrationService
                 }
                 $group = $cGroups->firstWhere('id', $it['group_id']);
                 if (!$group) {
-                    $err($cid, 'group_invalid', "الجروب المختار مش تابع للمادة {$label}.", "The selected group does not belong to {$label}.");
+                    $err($cid, 'group_invalid', "المجموعة المختارة غير تابعة للمادة {$label}.", "The selected group does not belong to {$label}.");
                     continue;
                 }
                 $target = $cSessions->filter(fn ($x) => $x->group_id === null || (int) $x->group_id === (int) $group->id)->values();
@@ -225,7 +225,7 @@ class ScheduleRegistrationService
                 $target = $cSessions->filter(fn ($x) => $x->group_id === null)->values();
             }
             if ($target->isEmpty()) {
-                $err($cid, 'no_schedule', "المادة {$label} لسه ملهاش جدول — مينفعش تتسجّل.", "{$label} has no timetable yet.");
+                $err($cid, 'no_schedule', "ليس للمادة {$label} جدول بعد — لا يمكن تسجيلها.", "{$label} has no timetable yet.");
                 continue;
             }
             $chosen[$cid] = ['course' => $c, 'group' => $group, 'target' => $target];
@@ -243,7 +243,7 @@ class ScheduleRegistrationService
             $first = reset($keys);
             foreach ($keys as $cid => $k) {
                 if ($k !== $first) {
-                    $err($cid, 'same_group', 'كل المواد لازم تبقى على نفس رقم الجروب (' . $chosen[array_key_first($keys)]['group']->name . ').', 'All courses must use the same group number (' . $chosen[array_key_first($keys)]['group']->name . ').');
+                    $err($cid, 'same_group', 'يجب أن تكون كل المواد على رقم المجموعة نفسه (' . $chosen[array_key_first($keys)]['group']->name . ').', 'All courses must use the same group number (' . $chosen[array_key_first($keys)]['group']->name . ').');
                 }
             }
         }
@@ -292,7 +292,7 @@ class ScheduleRegistrationService
                     $missing = $this->registration->missingPrerequisites($cid, $studentId, $l);
                     if ($missing) {
                         $codes = implode(', ', array_column($missing, 'code'));
-                        $err($cid, 'prerequisites', "{$x['course']->code} محتاجة تنجح الأول في: {$codes}.", "{$x['course']->code} requires passing: {$codes}.");
+                        $err($cid, 'prerequisites', "{$x['course']->code} تتطلب أن تنجح أولًا في: {$codes}.", "{$x['course']->code} requires passing: {$codes}.");
                     }
                 }
             }
@@ -321,7 +321,7 @@ class ScheduleRegistrationService
     public function builder(array $scope, string $l): array
     {
         if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
-            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+            return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
         }
         $sid = (int) $scope['studentId'];
         $student = $this->studentRow($sid);
@@ -443,13 +443,13 @@ class ScheduleRegistrationService
     public function submit(array $scope, array $items, ?string $note, string $l): array
     {
         if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
-            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+            return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
         }
         $sid = (int) $scope['studentId'];
         $term = self::currentTerm();
 
         if (DB::table('schedule_submissions')->where('student_id', $sid)->where('term_label', $term)->where('status', 'approved')->exists()) {
-            return $this->fail($l, 'جدولك معتمد بالفعل. لو عايز تعدّل، كلّم الإدارة أو المرشد.', 'Your schedule is already approved. Ask your advisor or the administration to change it.');
+            return $this->fail($l, 'جدولك معتمد بالفعل. إذا أردت التعديل فتواصل مع الإدارة أو المرشد.', 'Your schedule is already approved. Ask your advisor or the administration to change it.');
         }
 
         $v = $this->validateItems($sid, $items, 'student', $l);
@@ -492,7 +492,7 @@ class ScheduleRegistrationService
             return $this->fail($l, 'الجدول غير موجود.', 'Schedule not found.', 404);
         }
         if ($s->status !== 'pending') {
-            return $this->fail($l, 'مينفعش تلغي جدول اتقرر فيه.', 'A decided schedule cannot be cancelled.');
+            return $this->fail($l, 'لا يمكن إلغاء جدول تم البتّ فيه.', 'A decided schedule cannot be cancelled.');
         }
         DB::table('schedule_submissions')->where('id', $s->id)->update(['status' => 'cancelled', 'updated_at' => now()]);
         return ['success' => true, 'message' => $this->t($l, 'تم إلغاء الطلب.', 'Request cancelled.'), 'data' => null];
@@ -677,7 +677,7 @@ class ScheduleRegistrationService
             return $this->fail($l, 'الجدول غير موجود.', 'Schedule not found.', 404);
         }
         if ($s->status !== 'pending') {
-            return $this->fail($l, 'الجدول ده اتقرر فيه قبل كده.', 'This schedule has already been decided.');
+            return $this->fail($l, 'سبق البتّ في هذا الجدول.', 'This schedule has already been decided.');
         }
         $items = DB::table('schedule_submission_items')->where('submission_id', $s->id)->get(['course_id', 'group_id'])
             ->map(fn ($i) => ['course_id' => (int) $i->course_id, 'group_id' => $i->group_id ? (int) $i->group_id : null])->all();
@@ -705,11 +705,11 @@ class ScheduleRegistrationService
             return $this->fail($l, 'الجدول غير موجود.', 'Schedule not found.', 404);
         }
         if ($s->status !== 'pending') {
-            return $this->fail($l, 'الجدول ده اتقرر فيه قبل كده.', 'This schedule has already been decided.');
+            return $this->fail($l, 'سبق البتّ في هذا الجدول.', 'This schedule has already been decided.');
         }
         $note = trim((string) $note);
         if ($note === '') {
-            return $this->fail($l, 'اكتب سبب الرفض عشان الطالب يعدّل.', 'Write the reason so the student can fix it.');
+            return $this->fail($l, 'اكتب سبب الرفض ليتمكن الطالب من التعديل.', 'Write the reason so the student can fix it.');
         }
         DB::table('schedule_submissions')->where('id', $s->id)->update([
             'status' => 'rejected', 'decision_note' => mb_substr($note, 0, 1000),
@@ -727,7 +727,7 @@ class ScheduleRegistrationService
             return $this->fail($l, 'الجدول غير موجود.', 'Schedule not found.', 404);
         }
         if (!in_array($s->status, ['pending', 'approved'], true)) {
-            return $this->fail($l, 'مينفعش تعدّل جدول مرفوض أو ملغي.', 'A rejected or cancelled schedule cannot be edited.');
+            return $this->fail($l, 'لا يمكن تعديل جدول مرفوض أو ملغى.', 'A rejected or cancelled schedule cannot be edited.');
         }
         $v = $this->validateItems((int) $s->student_id, $items, 'staff', $l, (int) $s->id);
         if (!$v['ok']) {
@@ -746,7 +746,7 @@ class ScheduleRegistrationService
             $oldIds = DB::table('schedule_submission_items')->where('submission_id', $s->id)->pluck('course_id')->map(fn ($x) => (int) $x)->all();
             $removed = array_diff($oldIds, array_column($clean, 'course_id'));
             if ($removed && DB::table('course_final_grades')->where('student_id', $s->student_id)->whereIn('course_id', $removed)->exists()) {
-                return $this->fail($l, 'مينفعش تشيل مادة للطالب ليها درجات.', 'You cannot remove a course the student already has grades for.');
+                return $this->fail($l, 'لا يمكن إزالة مادة للطالب فيها درجات.', 'You cannot remove a course the student already has grades for.');
             }
         }
 

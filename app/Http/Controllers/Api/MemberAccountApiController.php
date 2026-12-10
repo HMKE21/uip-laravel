@@ -126,7 +126,7 @@ class MemberAccountApiController extends Controller
         $path = $file->getRealPath();
         $info = $path ? @getimagesize($path) : false;
         if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
-            return $this->apiError($ar ? 'الصورة لازم تكون JPG أو PNG أو WebP.' : 'The photo must be JPG, PNG or WebP.', null, 422);
+            return $this->apiError($ar ? 'يجب أن تكون الصورة بصيغة JPG أو PNG أو WebP.' : 'The photo must be JPG, PNG or WebP.', null, 422);
         }
         $id = $this->uid($r);
         $u = User::find($id);
@@ -233,7 +233,7 @@ class MemberAccountApiController extends Controller
         if ($e = $this->member($r)) return $e;
         $id = $this->uid($r);
         $codes = $this->twoFactor->confirmSetup($id, (string) $r->input('setup_token'), trim((string) $r->input('code')));
-        if ($codes === null) return $this->apiError($this->isAr($r) ? 'الكود غير صحيح أو انتهت صلاحية الطلب. حاول تاني.' : 'That code did not match, or the setup request expired.', null, 422);
+        if ($codes === null) return $this->apiError($this->isAr($r) ? 'الرمز غير صحيح أو انتهت صلاحية الطلب. حاول مرة أخرى.' : 'That code did not match, or the setup request expired.', null, 422);
         $this->auditLog->record($id, 'member.two_factor_enabled', 'User', $id);
 
         return $this->apiSuccess(['recovery_codes' => $codes], 'OK', 201);
@@ -245,7 +245,7 @@ class MemberAccountApiController extends Controller
         if ($e = $this->member($r)) return $e;
         $id = $this->uid($r);
         if (!$this->twoFactor->disable($id, (string) $r->input('current_password'))) {
-            return $this->apiError($this->isAr($r) ? 'كلمة السر غير صحيحة، التحقق بخطوتين لسه شغال.' : 'Incorrect password — two-factor authentication was not disabled.', null, 422);
+            return $this->apiError($this->isAr($r) ? 'كلمة السر غير صحيحة، التحقق بخطوتين ما زال مفعّلًا.' : 'Incorrect password — two-factor authentication was not disabled.', null, 422);
         }
         $this->auditLog->record($id, 'member.two_factor_disabled', 'User', $id);
 
@@ -291,7 +291,7 @@ class MemberAccountApiController extends Controller
         )->ok;
         if (!$sent) {
             $this->otp->consume('self-delete:' . $id);
-            return $this->apiError($ar ? 'تعذّر إرسال الكود. حاول بعد شوية.' : 'Could not send the code. Try again shortly.', null, 502);
+            return $this->apiError($ar ? 'تعذّر إرسال الكود. حاول بعد قليل.' : 'Could not send the code. Try again shortly.', null, 502);
         }
 
         return $this->apiSuccess([
@@ -317,7 +317,7 @@ class MemberAccountApiController extends Controller
         if ($res !== AccountRecoveryOtp::OK) {
             $msg = [
                 AccountRecoveryOtp::EXPIRED => $ar ? 'انتهت صلاحية الكود. اطلب كود جديد.' : 'The code has expired. Request a new one.',
-                AccountRecoveryOtp::LOCKED => $ar ? 'محاولات كتير. اطلب كود جديد بعد شوية.' : 'Too many attempts. Request a new code in a moment.',
+                AccountRecoveryOtp::LOCKED => $ar ? 'محاولات كثيرة. اطلب رمزًا جديدًا بعد قليل.' : 'Too many attempts. Request a new code in a moment.',
                 AccountRecoveryOtp::INVALID => $ar ? 'الكود غير صحيح.' : 'The code is incorrect.',
             ][$res] ?? 'Invalid code.';
             return $this->apiError($msg, null, $res === AccountRecoveryOtp::LOCKED ? 429 : 422);

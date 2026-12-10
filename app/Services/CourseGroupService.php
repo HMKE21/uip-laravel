@@ -242,11 +242,11 @@ class CourseGroupService
             return $this->fail($l, 'اسم المجموعة مطلوب (حتى 60 حرف).', 'Group name is required (max 60 characters).');
         }
         if (DB::table('course_groups')->where('course_id', $c->id)->where('name', $name)->exists()) {
-            return $this->fail($l, 'فيه مجموعة بنفس الاسم في المادة دي.', 'A group with this name already exists in this course.', 409);
+            return $this->fail($l, 'توجد مجموعة بالاسم نفسه في هذه المادة.', 'A group with this name already exists in this course.', 409);
         }
         $cap = isset($d['capacity']) && $d['capacity'] !== '' && $d['capacity'] !== null ? (int) $d['capacity'] : null;
         if ($cap !== null && $cap < 1) {
-            return $this->fail($l, 'السعة لازم تكون 1 أو أكتر.', 'Capacity must be at least 1.');
+            return $this->fail($l, 'يجب أن تكون السعة 1 أو أكثر.', 'Capacity must be at least 1.');
         }
         $order = (int) DB::table('course_groups')->where('course_id', $c->id)->max('sort_order') + 1;
         $id = DB::table('course_groups')->insertGetId([
@@ -273,7 +273,7 @@ class CourseGroupService
                 return $this->fail($l, 'اسم المجموعة مطلوب (حتى 60 حرف).', 'Group name is required (max 60 characters).');
             }
             if (DB::table('course_groups')->where('course_id', $c->id)->where('name', $name)->where('id', '!=', $g->id)->exists()) {
-                return $this->fail($l, 'فيه مجموعة بنفس الاسم في المادة دي.', 'A group with this name already exists in this course.', 409);
+                return $this->fail($l, 'توجد مجموعة بالاسم نفسه في هذه المادة.', 'A group with this name already exists in this course.', 409);
             }
             $fill['name'] = $name;
         }
@@ -282,7 +282,7 @@ class CourseGroupService
             if ($cap !== null) {
                 $now = (int) DB::table('course_enrollments')->where('course_id', $c->id)->where('group_id', $g->id)->count();
                 if ($cap < 1) {
-                    return $this->fail($l, 'السعة لازم تكون 1 أو أكتر.', 'Capacity must be at least 1.');
+                    return $this->fail($l, 'يجب أن تكون السعة 1 أو أكثر.', 'Capacity must be at least 1.');
                 }
                 if ($cap < $now) {
                     return $this->fail($l, "السعة أقل من عدد الطلاب الحاليين ($now).", "Capacity is below the current number of students ($now).");
@@ -311,10 +311,10 @@ class CourseGroupService
             return $this->fail($l, 'المجموعة غير موجودة.', 'Group not found.', 404);
         }
         if (DB::table('course_enrollments')->where('course_id', $c->id)->where('group_id', $g->id)->exists()) {
-            return $this->fail($l, 'فيه طلاب في المجموعة دي — انقلهم لمجموعة تانية الأول.', 'This group still has students — move them to another group first.', 409);
+            return $this->fail($l, 'يوجد طلاب في هذه المجموعة — انقلهم إلى مجموعة أخرى أولًا.', 'This group still has students — move them to another group first.', 409);
         }
         if (DB::table('course_sessions')->where('group_id', $g->id)->exists()) {
-            return $this->fail($l, 'للمجموعة دي حصص في الجدول — احذفها الأول.', 'This group still has timetable sessions — delete them first.', 409);
+            return $this->fail($l, 'لهذه المجموعة حصص في الجدول — احذفها أولًا.', 'This group still has timetable sessions — delete them first.', 409);
         }
         DB::table('course_groups')->where('id', $g->id)->delete();
         return ['success' => true, 'message' => $this->ar($l) ? 'تم حذف المجموعة.' : 'Group deleted.', 'data' => null];
@@ -389,7 +389,7 @@ class CourseGroupService
         $skipped = [];
         foreach ($ids as $sid) {
             if (!in_array($sid, $valid, true)) {
-                $skipped[] = ['student_id' => $sid, 'reason' => $this->ar($l) ? 'مش مسجّل في المادة' : 'Not enrolled in this course'];
+                $skipped[] = ['student_id' => $sid, 'reason' => $this->ar($l) ? 'غير مسجّل في المادة' : 'Not enrolled in this course'];
                 continue;
             }
             $r = $this->tryAssign($c, $sid, $gid, $counts, $cap);

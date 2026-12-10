@@ -159,7 +159,7 @@ class CourseMaterialService
             $enrolled = DB::table('course_enrollments')
                 ->where('course_id', $c->id)->where('student_id', $scope['studentId'])->exists();
             if (!$enrolled) {
-                return $this->fail($l, 'لازم تكون مسجّل في المادة عشان تشوف محتواها.', 'You must be enrolled in this course to see its content.', 403);
+                return $this->fail($l, 'يجب أن تكون مسجّلًا في المادة لترى محتواها.', 'You must be enrolled in this course to see its content.', 403);
             }
             return [$c, false];
         }
@@ -353,9 +353,9 @@ class CourseMaterialService
         switch ($kind) {
             case 'lecture':
             case 'file':
-                return ($hasFile || $hasUrl) ? null : $need('ارفع ملف أو حط رابط.', 'Upload a file or add a link.');
+                return ($hasFile || $hasUrl) ? null : $need('ارفع ملفًا أو ضع رابطًا.', 'Upload a file or add a link.');
             case 'video':
-                return ($hasFile || $hasUrl) ? null : $need('ارفع فيديو أو حط رابط (YouTube / Drive ...).', 'Upload a video or add a link (YouTube / Drive ...).');
+                return ($hasFile || $hasUrl) ? null : $need('ارفع فيديو أو ضع رابطًا (YouTube / Drive ...).', 'Upload a video or add a link (YouTube / Drive ...).');
             case 'image':
                 return $hasFile ? null : $need('ارفع صورة.', 'Upload an image.');
             case 'post':
@@ -409,7 +409,7 @@ class CourseMaterialService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك تضيف محتوى للمادة دي.', 'You cannot add content to this course.', 403);
+            return $this->fail($l, 'غير مسموح لك بإضافة محتوى لهذه المادة.', 'You cannot add content to this course.', 403);
         }
 
         $kind = (string) $d['kind'];
@@ -475,7 +475,7 @@ class CourseMaterialService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك تعدّل المحتوى ده.', 'You cannot edit this content.', 403);
+            return $this->fail($l, 'غير مسموح لك بتعديل هذا المحتوى.', 'You cannot edit this content.', 403);
         }
         $m = $this->findMaterial($course, $mid, true);
         if (!$m) {
@@ -557,7 +557,7 @@ class CourseMaterialService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك تحذف المحتوى ده.', 'You cannot delete this content.', 403);
+            return $this->fail($l, 'غير مسموح لك بحذف هذا المحتوى.', 'You cannot delete this content.', 403);
         }
         $m = $this->findMaterial($course, $mid, true);
         if (!$m) {
@@ -612,7 +612,7 @@ class CourseMaterialService
     public function setSaved(array $scope, $courseId, $mid, bool $saved, string $l): array
     {
         if ($scope['role'] !== 'student') {
-            return $this->fail($l, 'الحفظ متاح للطلاب بس.', 'Saving is for students only.', 403);
+            return $this->fail($l, 'الحفظ متاح للطلاب فقط.', 'Saving is for students only.', 403);
         }
         $acc = $this->access($scope, $courseId, $l);
         if (isset($acc['success'])) {

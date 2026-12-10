@@ -51,7 +51,7 @@ class GithubAuthController extends Controller
             return $this->fail($ar ? 'طلب غير صالح.' : 'Invalid request.', 422);
         }
         if (!$this->github->isConfigured()) {
-            return $this->fail($ar ? 'الدخول بـ GitHub مش متفعّل على المنصة لسه.' : 'GitHub sign-in is not set up on this platform yet.', 503, ['code' => 'not_configured']);
+            return $this->fail($ar ? 'الدخول بـ GitHub غير مفعّل على المنصة بعد.' : 'GitHub sign-in is not set up on this platform yet.', 503, ['code' => 'not_configured']);
         }
 
         return response()->json([
@@ -82,12 +82,12 @@ class GithubAuthController extends Controller
             return match ($r['error']) {
                 'denied' => $this->fail($ar ? 'اتلغى الدخول بـ GitHub.' : 'GitHub sign-in was cancelled.', 422, ['code' => 'denied']),
                 'no_verified_email' => $this->fail($ar
-                    ? 'مفيش إيميل متأكَّد منه على حساب GitHub ده. أكّد إيميلك من إعدادات GitHub وجرّب تاني.'
+                    ? 'لا يوجد بريد مؤكَّد على حساب GitHub هذا. أكّد بريدك من إعدادات GitHub وحاول مرة أخرى.'
                     : 'This GitHub account has no verified email. Verify an email in your GitHub settings and try again.', 422, ['code' => 'no_verified_email']),
                 'private_email' => $this->fail($ar
-                    ? 'حساب GitHub ده بيخفي إيميله الحقيقي (noreply). ضيف إيميل متأكَّد منه وفعّل ظهوره، أو سجّل بالإيميل العادي.'
+                    ? 'حساب GitHub هذا يخفي بريده الحقيقي (noreply). أضف بريدًا مؤكَّدًا وفعّل ظهوره، أو سجّل بالبريد العادي.'
                     : 'This GitHub account only exposes a private noreply address. Add a verified email to GitHub, or sign up with your email instead.', 422, ['code' => 'private_email']),
-                default => $this->fail($ar ? 'مقدرناش نتأكد من حساب GitHub. جرّب تاني.' : "We couldn't verify your GitHub account. Please try again.", 401),
+                default => $this->fail($ar ? 'تعذّر التحقق من حساب GitHub. حاول مرة أخرى.' : "We couldn't verify your GitHub account. Please try again.", 401),
             };
         }
 

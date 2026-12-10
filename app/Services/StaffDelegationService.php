@@ -56,7 +56,7 @@ class StaffDelegationService
         }
         $ts = $expiresAt ? strtotime($expiresAt) : false;
         if (!$ts || $ts <= time()) {
-            return $this->fail($ar ? 'تاريخ الانتهاء لازم يكون في المستقبل.' : 'The end date must be in the future.', 422);
+            return $this->fail($ar ? 'يجب أن يكون تاريخ الانتهاء في المستقبل.' : 'The end date must be in the future.', 422);
         }
         if ($ts > strtotime('+' . self::MAX_DAYS . ' days')) {
             return $this->fail($ar ? 'أقصى مدة للتفويض ' . self::MAX_DAYS . ' يوم.' : 'A delegation can last at most ' . self::MAX_DAYS . ' days.', 422);
@@ -68,7 +68,7 @@ class StaffDelegationService
         $allowed = array_column($this->grantable($actor, $acc), 'slug');
         $bad = array_diff($permissions, $allowed);
         if ($bad) {
-            return $this->fail(($ar ? 'مينفعش تفوّض: ' : 'You cannot delegate: ') . implode(', ', $bad), 403);
+            return $this->fail(($ar ? 'لا يمكنك تفويض: ' : 'You cannot delegate: ') . implode(', ', $bad), 403);
         }
         $ids = DB::table('permissions')->whereIn('slug', $permissions)->pluck('id', 'slug');
         $exp = date('Y-m-d H:i:s', $ts);
@@ -81,7 +81,7 @@ class StaffDelegationService
             }
         });
         $this->audit->record($actor['userId'], 'staff.delegation_granted', 'StaffAccount', $acc['id'], null, ['permissions' => $permissions, 'expires_at' => $exp, 'reason' => $reason], $ip);
-        return ['success' => true, 'message' => $ar ? 'تم التفويض لحد ' . $exp . '.' : 'Delegated until ' . $exp . '.', 'data' => null];
+        return ['success' => true, 'message' => $ar ? 'تم التفويض حتى ' . $exp . '.' : 'Delegated until ' . $exp . '.', 'data' => null];
     }
 
     public function revoke(array $actor, int $accountId, string $permission, string $locale = 'ar', ?string $ip = null): array
@@ -94,7 +94,7 @@ class StaffDelegationService
         $pid = DB::table('permissions')->where('slug', $permission)->value('id');
         $n = $pid ? DB::table('user_permission_overrides')->where('user_id', $acc['user_id'])->where('permission_id', $pid)->whereNotNull('expires_at')->delete() : 0;
         if (!$n) {
-            return $this->fail($ar ? 'مفيش تفويض مؤقت بالصلاحية دي.' : 'No temporary delegation for that permission.', 404);
+            return $this->fail($ar ? 'لا يوجد تفويض مؤقت بهذه الصلاحية.' : 'No temporary delegation for that permission.', 404);
         }
         $this->audit->record($actor['userId'], 'staff.delegation_revoked', 'StaffAccount', $acc['id'], ['permission' => $permission], null, $ip);
         return ['success' => true, 'message' => $ar ? 'تم إلغاء التفويض.' : 'Delegation revoked.', 'data' => null];
@@ -129,16 +129,16 @@ class StaffDelegationService
     {
         $ar = $locale === 'ar';
         if (!self::ready()) {
-            return $this->fail($ar ? 'الميزة دي محتاجة تشغيل migration الحوكمة.' : 'Run the governance migration first.', 503);
+            return $this->fail($ar ? 'تحتاج هذه الميزة إلى تشغيل migration الحوكمة.' : 'Run the governance migration first.', 503);
         }
         $q = DB::table('staff_accounts as sa')->where('sa.id', $accountId);
         $this->policies->restrictAccounts($q, $actor);
         $row = $q->first(['sa.id', 'sa.user_id', 'sa.scope_type']);
         if (!$row) {
-            return $this->fail($ar ? 'الحساب مش موجود أو برا نطاقك.' : 'Account not found or outside your scope.', 404);
+            return $this->fail($ar ? 'الحساب غير موجود أو خارج نطاقك.' : 'Account not found or outside your scope.', 404);
         }
         if ((int) $row->user_id === (int) $actor['userId']) {
-            return $this->fail($ar ? 'مينفعش تفوّض لنفسك.' : 'You cannot delegate to yourself.', 403);
+            return $this->fail($ar ? 'لا يمكنك التفويض لنفسك.' : 'You cannot delegate to yourself.', 403);
         }
         return ['id' => (int) $row->id, 'user_id' => (int) $row->user_id, 'scope_type' => $row->scope_type];
     }

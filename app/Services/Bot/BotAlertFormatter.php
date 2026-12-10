@@ -139,7 +139,7 @@ class BotAlertFormatter
             . '🛡️ ' . $this->tr($l, 'الإجراء المتخذ', 'Action taken') . ': ' . $this->action($this->sec->actionFor($a), $l) . "\n";
 
         if ($this->sec->alertNeedsIntervention($a)) {
-            $out .= "\n🔔 <b>" . $this->tr($l, 'الحادث ده محتاج تدخل منك — يُنصح بالتحقيق الفوري.', 'This needs your intervention — immediate investigation is recommended.') . '</b>';
+            $out .= "\n🔔 <b>" . $this->tr($l, 'هذا الحادث يحتاج إلى تدخلك — يُنصح بالتحقيق الفوري.', 'This needs your intervention — immediate investigation is recommended.') . '</b>';
         }
 
         return $out . "\n\nUIPE Security  #A" . (int) $a->id;
@@ -182,7 +182,7 @@ class BotAlertFormatter
             . '📍 ' . $this->tr($l, 'المصدر', 'Source') . ": {$ip} — " . $this->e($country) . "\n"
             . '🕒 ' . $this->tr($l, 'وقت الاكتشاف', 'Detected') . ': ' . $this->time($i->detected_at ?? null) . "\n"
             . '🛡️ ' . $this->tr($l, 'الحالة', 'Status') . ': ' . $this->e((string) $i->status) . ($i->assigned_to ? '' : ' — ' . $this->tr($l, 'غير مُسندة لأحد', 'unassigned')) . "\n"
-            . "\n🔔 <b>" . $this->tr($l, 'الحادثة دي محتاجة تدخل منك.', 'This incident needs your intervention.') . '</b>'
+            . "\n🔔 <b>" . $this->tr($l, 'هذه الحادثة تحتاج إلى تدخلك.', 'This incident needs your intervention.') . '</b>'
             . "\n\nUIPE Security  #I" . (int) $i->id;
     }
 
@@ -197,7 +197,7 @@ class BotAlertFormatter
             . $this->sevIcon($sev) . ' ' . $this->tr($l, 'مستوى الخطورة', 'Severity') . ': <b>' . $this->sevLabel($sev, $l) . "</b>\n"
             . '🛡️ ' . $this->tr($l, 'الحالة', 'Status') . ': ' . $this->e((string) $i->status) . "\n"
             . '🕒 ' . $this->tr($l, 'كان مفروض يتحل قبل', 'Was due by') . ': ' . $this->time($i->sla_due_at ?? null) . "\n\n"
-            . '🔔 <b>' . $this->tr($l, 'محتاجة تدخل فوري.', 'Immediate intervention needed.') . "</b>\n\nUIPE Security  #I" . (int) $i->id;
+            . '🔔 <b>' . $this->tr($l, 'تحتاج إلى تدخل فوري.', 'Immediate intervention needed.') . "</b>\n\nUIPE Security  #I" . (int) $i->id;
     }
 
     public function incidentResolved(object $i, string $l): string
@@ -219,7 +219,7 @@ class BotAlertFormatter
         $chainLine = $chain === null ? $this->tr($l, 'غير متاح', 'N/A')
             : ($chain['ok'] === true ? '🟢 ' . $this->tr($l, 'سليم', 'Intact') : ($chain['ok'] === false ? '🔴 ' . $this->tr($l, 'تم رصد خلل', 'Issue detected') : '⚪ ' . $this->tr($l, 'لم يُفحص بعد', 'Not verified yet')));
         $crit = ((int) ($s['critical_incidents'] ?? 0)) + ((int) ($s['critical_alerts'] ?? 0));
-        $overall = $crit > 0 ? '🔴 ' . $this->tr($l, 'يحتاج تدخل', 'Needs attention') : (((int) ($s['open_incidents'] ?? 0)) > 0 || ((int) ($s['open_alerts'] ?? 0)) > 0 ? '🟡 ' . $this->tr($l, 'فيه عناصر مفتوحة', 'Open items') : '🟢 ' . $this->tr($l, 'مستقر', 'Stable'));
+        $overall = $crit > 0 ? '🔴 ' . $this->tr($l, 'يحتاج تدخل', 'Needs attention') : (((int) ($s['open_incidents'] ?? 0)) > 0 || ((int) ($s['open_alerts'] ?? 0)) > 0 ? '🟡 ' . $this->tr($l, 'توجد عناصر مفتوحة', 'Open items') : '🟢 ' . $this->tr($l, 'مستقر', 'Stable'));
 
         return $this->tr($l, '🛡️ <b>حالة أمان UIPE</b>', '🛡️ <b>UIPE Security Status</b>') . "\n\n"
             . $this->tr($l, 'الحالة العامة', 'Overall') . ": {$overall}\n\n"
@@ -239,7 +239,7 @@ class BotAlertFormatter
     public function threats(array $rows, string $l): string
     {
         if (!$rows) {
-            return '🟢 ' . $this->tr($l, '<b>مفيش حوادث أمنية نشطة دلوقتي.</b>', '<b>No active security incidents right now.</b>');
+            return '🟢 ' . $this->tr($l, '<b>لا توجد حوادث أمنية نشطة حاليًا.</b>', '<b>No active security incidents right now.</b>');
         }
         $out = $this->tr($l, "🚨 <b>التهديدات النشطة</b> (" . count($rows) . ")\n", "🚨 <b>Active threats</b> (" . count($rows) . ")\n");
         foreach ($rows as $r) {
@@ -256,10 +256,10 @@ class BotAlertFormatter
     public function alertsList(?array $rows, string $l): string
     {
         if ($rows === null) {
-            return $this->tr($l, '⚠️ تعذّر قراءة التنبيهات دلوقتي.', '⚠️ Could not read alerts right now.');
+            return $this->tr($l, '⚠️ تعذّر قراءة التنبيهات حاليًا.', '⚠️ Could not read alerts right now.');
         }
         if (!$rows) {
-            return '🟢 ' . $this->tr($l, 'مفيش تنبيهات حديثة.', 'No recent alerts.');
+            return '🟢 ' . $this->tr($l, 'لا توجد تنبيهات حديثة.', 'No recent alerts.');
         }
         $out = $this->tr($l, "🔔 <b>آخر تنبيهات الأمان</b>\n", "🔔 <b>Recent security alerts</b>\n");
         foreach ($rows as $r) {
@@ -275,10 +275,10 @@ class BotAlertFormatter
     public function blockedList(?array $rows, string $l): string
     {
         if ($rows === null) {
-            return $this->tr($l, '⚠️ تعذّر قراءة قايمة الحظر دلوقتي.', '⚠️ Could not read the block list right now.');
+            return $this->tr($l, '⚠️ تعذّر قراءة قائمة الحظر حاليًا.', '⚠️ Could not read the block list right now.');
         }
         if (!$rows) {
-            return '🟢 ' . $this->tr($l, 'مفيش عناوين IP محظورة.', 'No blocked IP addresses.');
+            return '🟢 ' . $this->tr($l, 'لا توجد عناوين IP محظورة.', 'No blocked IP addresses.');
         }
         $out = $this->tr($l, "🚫 <b>آخر عناوين IP المحظورة</b>\n", "🚫 <b>Recently blocked IP addresses</b>\n");
         foreach ($rows as $r) {
@@ -295,10 +295,10 @@ class BotAlertFormatter
     public function ipInfo(array $i, string $l): string
     {
         if (!$i['valid']) {
-            return $this->tr($l, '❌ ده مش عنوان IP صالح. مثال: <code>203.0.113.7</code>', '❌ That is not a valid IP address. Example: <code>203.0.113.7</code>');
+            return $this->tr($l, '❌ هذا ليس عنوان IP صالحًا. مثال: <code>203.0.113.7</code>', '❌ That is not a valid IP address. Example: <code>203.0.113.7</code>');
         }
         $g = $i['geo'] ?? [];
-        $label = ['clean' => ['🟢', 'نظيف (مفيش سجل عندنا)', 'Clean (no record on our side)'], 'low' => ['🟡', 'منخفض', 'Low'], 'medium' => ['🟠', 'متوسط', 'Medium'], 'high' => ['🔴', 'عالي', 'High']][$i['risk_label']];
+        $label = ['clean' => ['🟢', 'نظيف (لا يوجد سجل لدينا)', 'Clean (no record on our side)'], 'low' => ['🟡', 'منخفض', 'Low'], 'medium' => ['🟠', 'متوسط', 'Medium'], 'high' => ['🔴', 'عالي', 'High']][$i['risk_label']];
         $out = '🔎 <b>' . $this->tr($l, 'فحص IP', 'IP check') . '</b>: <code>' . $this->e($i['ip']) . "</code>\n\n";
         if (!$i['public']) {
             $out .= '🏠 ' . $this->tr($l, 'عنوان خاص/محجوز (شبكة داخلية).', 'Private/reserved address (internal network).') . "\n";
@@ -329,7 +329,7 @@ class BotAlertFormatter
             $out .= '🕒 ' . $this->tr($l, 'آخر ظهور', 'Last seen') . ': ' . $this->time($i['last_seen']) . "\n";
         }
         $out .= "\n{$label[0]} <b>" . $this->tr($l, 'تقييم الخطورة', 'Risk') . ':</b> ' . $this->tr($l, $label[1], $label[2]) . " ({$i['risk_score']}/100)\n";
-        $out .= '<i>' . $this->tr($l, 'التقييم مبني على سجلات UIPE الداخلية + بيانات الموقع الجغرافي، مش قاعدة سمعة خارجية.', 'Score is based on UIPE internal records + geo data, not an external reputation feed.') . '</i>';
+        $out .= '<i>' . $this->tr($l, 'التقييم مبني على سجلات UIPE الداخلية + بيانات الموقع الجغرافي، وليس على قاعدة سمعة خارجية.', 'Score is based on UIPE internal records + geo data, not an external reputation feed.') . '</i>';
 
         return $out;
     }
@@ -346,7 +346,7 @@ class BotAlertFormatter
                 $out .= '📄 ' . $this->e((string) $f->title) . ' (' . strtoupper($this->e((string) $f->file_extension)) . ') — ' . $this->time($f->created_at) . "\n";
             }
         } else {
-            $out .= $this->tr($l, 'مفيش تقارير مرفوعة.', 'No uploaded reports.') . "\n";
+            $out .= $this->tr($l, 'لا توجد تقارير مرفوعة.', 'No uploaded reports.') . "\n";
         }
         $out .= "\n" . $this->tr($l, 'التقارير الكاملة من بورتال الأمان: ', 'Full reports in the Security Portal: ') . $this->e((string) config('bot.site_url')) . '/security/reports';
 
@@ -357,7 +357,7 @@ class BotAlertFormatter
     public function activity(?array $rows, string $l): string
     {
         if (!$rows) {
-            return $this->tr($l, '⚠️ مفيش نشاط متاح دلوقتي.', '⚠️ No activity available right now.');
+            return $this->tr($l, '⚠️ لا يوجد نشاط متاح حاليًا.', '⚠️ No activity available right now.');
         }
         $out = $this->tr($l, "🧾 <b>آخر النشاطات (سجل التدقيق)</b>\n", "🧾 <b>Recent activity (audit log)</b>\n");
         foreach ($rows as $r) {

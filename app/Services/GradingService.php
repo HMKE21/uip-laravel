@@ -173,7 +173,7 @@ class GradingService
         foreach ((array) ($d['bands'] ?? []) as $b) {
             $letter = trim((string) ($b['letter'] ?? ''));
             if ($letter === '' || mb_strlen($letter) > 8) {
-                return $this->fail($l, 'كل تقدير لازم له رمز (حتى 8 حروف).', 'Every grade needs a letter (max 8 chars).');
+                return $this->fail($l, 'يجب أن يكون لكل تقدير رمز (حتى 8 أحرف).', 'Every grade needs a letter (max 8 chars).');
             }
             if (!isset($b['min_percent'], $b['points']) || !is_numeric($b['min_percent']) || !is_numeric($b['points'])) {
                 return $this->fail($l, 'ادخل النسبة الدنيا والنقاط لكل تقدير.', 'Enter min percent and points for every grade.');
@@ -192,10 +192,10 @@ class GradingService
             $bands[] = ['letter' => $letter, 'min_percent' => $min, 'points' => $pts, 'is_fail' => !empty($b['is_fail'])];
         }
         if (count($bands) < 2 || count($bands) > 30) {
-            return $this->fail($l, 'لازم من 2 إلى 30 تقدير.', 'Provide between 2 and 30 grades.');
+            return $this->fail($l, 'يجب أن يتراوح عدد التقديرات من 2 إلى 30.', 'Provide between 2 and 30 grades.');
         }
         if (!isset($mins['0'])) {
-            return $this->fail($l, 'لازم يكون فيه تقدير نسبته الدنيا 0 (عشان كل درجة لها تقدير).', 'One grade must start at 0% so every score maps to a grade.');
+            return $this->fail($l, 'يجب وجود تقدير نسبته الدنيا 0 (حتى يكون لكل درجة تقدير).', 'One grade must start at 0% so every score maps to a grade.');
         }
         $bands = $this->sortBands($bands);
         $depLetter = trim((string) ($d['deprivation_letter'] ?? 'DN'));
@@ -386,7 +386,7 @@ class GradingService
             }
             $w = round((float) ($r['weight'] ?? 0), 2);
             if ($w <= 0 || $w > 100) {
-                return $this->fail($l, 'الوزن لازم يكون بين 0 و100.', 'Each weight must be between 0 and 100.');
+                return $this->fail($l, 'يجب أن يكون الوزن بين 0 و100.', 'Each weight must be between 0 and 100.');
             }
             $title = trim((string) ($r['title'] ?? ''));
             $ref = null;
@@ -514,7 +514,7 @@ class GradingService
                 continue;
             }
             if (!is_numeric($v) || (float) $v < 0 || (float) $v > $max) {
-                return $this->fail($l, 'الدرجة لازم بين 0 و' . $max . '.', 'Scores must be between 0 and ' . $max . '.');
+                return $this->fail($l, 'يجب أن تكون الدرجة بين 0 و' . $max . '.', 'Scores must be between 0 and ' . $max . '.');
             }
             $clean[$sid] = round((float) $v, 2);
         }
@@ -553,13 +553,13 @@ class GradingService
         foreach (GradeStructure::CATEGORIES as $cat) {
             $v = $d[$cat] ?? null;
             if (!is_numeric($v) || (float) $v < 0 || (float) $v > 100) {
-                return $this->fail($l, 'سقف كل فئة لازم بين 0 و100.', 'Each category cap must be between 0 and 100.');
+                return $this->fail($l, 'يجب أن يكون سقف كل فئة بين 0 و100.', 'Each category cap must be between 0 and 100.');
             }
             $vals[$cat] = round((float) $v, 2);
         }
         $sum = array_sum($vals);
         if (abs($sum - GradeStructure::TOTAL) > 0.005) {
-            return $this->fail($l, 'مجموع الفئات لازم يساوي 100 بالظبط — الحالي ' . GradeStructure::n($sum) . '.', 'The categories must add up to exactly 100 — currently ' . GradeStructure::n($sum) . '.');
+            return $this->fail($l, 'يجب أن يساوي مجموع الفئات 100 تمامًا — المجموع الحالي ' . GradeStructure::n($sum) . '.', 'The categories must add up to exactly 100 — currently ' . GradeStructure::n($sum) . '.');
         }
         $min = $d['final_min_pct'] ?? null;
         if ($min === '' || $min === null) {
@@ -752,7 +752,7 @@ class GradingService
             }
             return $this->fail(
                 $l,
-                'هيكل الدرجات مش مكتمل: المجموع ' . GradeStructure::n($totalW) . ' من 100. الناقص: ' . implode('، ', $miss) . '.',
+                'هيكل الدرجات غير مكتمل: المجموع ' . GradeStructure::n($totalW) . ' من 100. الناقص: ' . implode('، ', $miss) . '.',
                 'The grade structure is incomplete: total ' . GradeStructure::n($totalW) . ' of 100. Missing: ' . implode(', ', $miss) . '.'
             );
         }
@@ -886,7 +886,7 @@ class GradingService
             }
             $max = (float) $comp->max_score;
             if (!is_numeric($v) || (float) $v < 0 || (float) $v > $max + 0.00001) {
-                return $this->fail($l, '«' . $comp->title . '»: الدرجة لازم بين 0 و' . GradeStructure::n($max) . '.', '"' . $comp->title . '": score must be between 0 and ' . GradeStructure::n($max) . '.');
+                return $this->fail($l, '«' . $comp->title . '»: يجب أن تكون الدرجة بين 0 و' . GradeStructure::n($max) . '.', '"' . $comp->title . '": score must be between 0 and ' . GradeStructure::n($max) . '.');
             }
             $clean[] = [$cid, $sid, round((float) $v, 2)];
         }
@@ -1010,7 +1010,7 @@ class GradingService
         } elseif (mb_strtolower($letter) === mb_strtolower($scale['deprivation_letter'])) {
             $set = ['letter' => $scale['deprivation_letter'], 'grade_points' => 0, 'is_fail' => 1];
         } else {
-            return $this->fail($l, 'التقدير مش موجود في نظام الدرجات.', 'That grade is not in the grading scale.');
+            return $this->fail($l, 'التقدير غير موجود في نظام الدرجات.', 'That grade is not in the grading scale.');
         }
         DB::table('course_final_grades')->where('id', $row->id)->update($set + ['overridden' => 1, 'override_reason' => mb_substr($reason, 0, 500), 'updated_at' => now()]);
         $this->auditLog->record($scope['userId'], 'course.grade_overridden', 'Course', $c->id, ['letter' => $row->letter], ['student_id' => (int) $studentId, 'letter' => $set['letter'], 'reason' => $reason]);
@@ -1031,7 +1031,7 @@ class GradingService
         }
         $enrolled = (int) DB::table('course_enrollments')->where('course_id', $c->id)->count();
         if ($rows->count() < $enrolled) {
-            return $this->fail($l, 'فيه طلاب اتسجّلوا بعد آخر حساب — أعد الحساب الأول.', 'Some students enrolled after the last calculation — recalculate first.');
+            return $this->fail($l, 'سُجّل طلاب بعد آخر عملية حساب — أعد الحساب أولًا.', 'Some students enrolled after the last calculation — recalculate first.');
         }
         $scale = $this->scaleForCourse($c);
 
@@ -1112,7 +1112,7 @@ class GradingService
     public function transcript(array $scope, string $l): array
     {
         if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
-            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+            return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
         }
         return $this->ok($this->transcriptData((int) $scope['studentId'], $l));
     }

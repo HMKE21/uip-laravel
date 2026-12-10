@@ -403,12 +403,12 @@ class UniversityRepository
             if ($removed) {
                 $title = $ar ? "تم إيقاف حسابك: تمت إزالة {$name} من المنصة" : "Your account was suspended: {$name} was removed from the platform";
                 $body  = $ar
-                    ? "تمت إزالة جامعتك ({$name}) من المنصة، ولذلك تم إيقاف حسابك مؤقتًا. تواصل مع إدارة المنصة لو محتاج مساعدة."
+                    ? "تمت إزالة جامعتك ({$name}) من المنصة، ولذلك تم إيقاف حسابك مؤقتًا. تواصل مع إدارة المنصة إذا احتجت إلى مساعدة."
                     : "Your university ({$name}) was removed from the platform, so your account has been suspended. Contact platform support if you need help.";
                 app(\App\Services\AccountLifecycleService::class)->revokeAccess((int) $row->id, 'university_removed');
             } else {
                 $title = $ar ? "تمت إعادة تفعيل حسابك: رجعت {$name} للمنصة" : "Your account was reactivated: {$name} is back on the platform";
-                $body  = $ar ? "تمت إعادة جامعتك ({$name}) للمنصة، وتم إعادة تفعيل حسابك. تقدر تسجّل الدخول دلوقتي."
+                $body  = $ar ? "تمت إعادة جامعتك ({$name}) إلى المنصة، وأُعيد تفعيل حسابك. يمكنك تسجيل الدخول الآن."
                              : "Your university ({$name}) was restored, and your account has been reactivated. You can sign in again.";
             }
 
@@ -424,11 +424,11 @@ class UniversityRepository
         $name = $ar ? $uniName['ar'] : $uniName['en'];
         if ($removed) {
             $title = $ar ? "تم حذف جامعتك ({$name}) من المنصة" : "Your university ({$name}) was removed from the platform";
-            $body  = $ar ? 'تم حذف حساب الجامعة وإيقاف جميع المرتبطين بها. تواصل مع إدارة المنصة لو محتاج مساعدة أو لاسترجاعها.'
+            $body  = $ar ? 'تم حذف حساب الجامعة وإيقاف جميع المرتبطين بها. تواصل مع إدارة المنصة إذا احتجت إلى مساعدة أو لاسترجاعها.'
                          : 'The university account was removed and everyone linked to it was suspended. Contact platform support for help or to restore it.';
         } else {
             $title = $ar ? "تم استرجاع جامعتك ({$name})" : "Your university ({$name}) was restored";
-            $body  = $ar ? 'تم استرجاع حساب الجامعة وجميع المرتبطين بها. تقدر تسجّل الدخول دلوقتي.'
+            $body  = $ar ? 'تم استرجاع حساب الجامعة وجميع المرتبطين بها. يمكنك تسجيل الدخول الآن.'
                          : 'The university account and everyone linked to it were reactivated. You can sign in again.';
         }
         try { app(\App\Services\NotificationService::class)->notify((int) $account->id, 'university_status', $title, $body, null, 'high'); } catch (\Throwable $e) { report($e); }

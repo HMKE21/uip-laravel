@@ -66,7 +66,7 @@ class AcademicCycleService
             $out['code'] = 'no_fee';
             $out['message'] = $this->t(
                 $l,
-                'لسه ماتصدرتش عليك المصروفات الدراسية. لازم تتصدر وتدفع الدفعة الأولى قبل التسجيل في أي مادة — كلّم شؤون الطلاب.',
+                'لم تصدر مصروفاتك الدراسية بعد. يجب إصدارها ودفع الدفعة الأولى قبل التسجيل في أي مادة — تواصل مع شؤون الطلاب.',
                 'Your tuition fees have not been issued yet. You must have them issued and pay the first installment before enrolling in any course — contact student affairs.'
             );
             return $out;
@@ -140,12 +140,12 @@ class AcademicCycleService
         $out['message'] = $worst['code'] === 'first_installment'
             ? $this->t(
                 $l,
-                "لازم تدفع الدفعة الأولى من المصروفات الدراسية ({$amt} متبقّي) قبل التسجيل في أي مادة.",
+                "يجب دفع الدفعة الأولى من المصروفات الدراسية (المتبقّي {$amt}) قبل التسجيل في أي مادة.",
                 "You must pay the first tuition installment ({$amt} remaining) before enrolling in any course."
             )
             : $this->t(
                 $l,
-                "عندك قسط متأخر من المصروفات الدراسية ({$amt} متبقّي). سدّده الأول علشان تقدر تسجّل.",
+                "لديك قسط متأخر من المصروفات الدراسية (المتبقّي {$amt}). سدّده أولًا لتتمكن من التسجيل.",
                 "You have an overdue tuition installment ({$amt} remaining). Pay it first to be able to enrol."
             );
         return $out;
@@ -214,7 +214,7 @@ class AcademicCycleService
             'detail' => match (true) {
                 $subState === 'approved' => $this->t($l, 'جدولك معتمد.', 'Your schedule is approved.'),
                 $subState === 'pending' => $this->t($l, 'جدولك قيد المراجعة.', 'Your schedule is under review.'),
-                $subState === 'rejected' => $this->t($l, 'جدولك اترفض — عدّله وابعته تاني.', 'Your schedule was rejected — edit and resubmit it.'),
+                $subState === 'rejected' => $this->t($l, 'رُفض جدولك — عدّله وأرسله مرة أخرى.', 'Your schedule was rejected — edit and resubmit it.'),
                 $enrolled > 0 => $this->t($l, 'مسجّل في مواد.', 'Enrolled in courses.'),
                 default => $this->t($l, 'اختار موادك وجروباتك وابعت الجدول للمراجعة.', 'Pick your courses and groups, then submit for review.'),
             },

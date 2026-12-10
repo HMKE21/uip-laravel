@@ -77,7 +77,7 @@ class SummerRegistrationService
     public function manage(array $scope, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $terms = $this->managedTerms($scope)->orderByDesc('opens_at')->get();
         $offerings = DB::table('summer_offerings as o')->join('courses as c', 'c.id', '=', 'o.course_id')
@@ -111,10 +111,10 @@ class SummerRegistrationService
     public function saveTerm(array $scope, ?int $termId, array $d, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         if (strtotime((string) $d['closes_at']) <= strtotime((string) $d['opens_at'])) {
-            return $this->fail($l, 'وقت القفل لازم يكون بعد وقت الفتح.', 'The closing time must be after the opening time.');
+            return $this->fail($l, 'يجب أن يكون وقت الإغلاق بعد وقت الفتح.', 'The closing time must be after the opening time.');
         }
         if (!empty($d['starts_on']) && !empty($d['ends_on']) && $d['ends_on'] < $d['starts_on']) {
             return $this->fail($l, 'نهاية الفصل قبل بدايته.', 'The term ends before it starts.');
@@ -146,7 +146,7 @@ class SummerRegistrationService
             return $this->fail($l, 'الفصل غير موجود.', 'Term not found.', 404);
         }
         if (DB::table('summer_registrations')->where('term_id', $termId)->where('status', 'approved')->exists()) {
-            return $this->fail($l, 'مش ممكن تحذف فصل فيه تسجيلات معتمدة.', 'A term with approved registrations cannot be deleted.', 409);
+            return $this->fail($l, 'لا يمكن حذف فصل توجد فيه تسجيلات معتمدة.', 'A term with approved registrations cannot be deleted.', 409);
         }
         DB::transaction(function () use ($termId) {
             DB::table('summer_registrations')->where('term_id', $termId)->delete();
@@ -160,7 +160,7 @@ class SummerRegistrationService
     public function saveOfferings(array $scope, int $termId, array $items, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $term = $this->managedTerms($scope)->where('id', $termId)->first();
         if (!$term) {
@@ -183,7 +183,7 @@ class SummerRegistrationService
             $okStaff = DB::table('academic_staff')->whereIn('id', $staffIds)->where('university_id', $scope['universityId'])
                 ->when($scope['role'] === 'faculty', fn ($q) => $q->where('faculty_id', (int) $scope['facultyId']))->count();
             if ($okStaff !== count($staffIds)) {
-                return $this->fail($l, 'دكتور غير صالح (لازم يكون من نفس الجامعة/الكلية).', 'Invalid instructor (must belong to your university/faculty).');
+                return $this->fail($l, 'دكتور غير صالح (يجب أن يكون من الجامعة/الكلية نفسها).', 'Invalid instructor (must belong to your university/faculty).');
             }
         }
         $courses = DB::table('courses')->whereIn('id', array_keys($clean))->where('university_id', $scope['universityId'])->get()->keyBy('id');
@@ -193,7 +193,7 @@ class SummerRegistrationService
         if ($term->faculty_id) {
             foreach ($courses as $c) {
                 if ($c->faculty_id && (int) $c->faculty_id !== (int) $term->faculty_id) {
-                    return $this->fail($l, 'مادة تابعة لكلية تانية.', 'A course belongs to another faculty.');
+                    return $this->fail($l, 'مادة تابعة لكلية أخرى.', 'A course belongs to another faculty.');
                 }
             }
         }
@@ -201,7 +201,7 @@ class SummerRegistrationService
         foreach (DB::table('summer_offerings')->where('term_id', $termId)->get() as $o) {
             $ap = $this->approvedCount($termId, (int) $o->course_id);
             if (!array_key_exists((int) $o->course_id, $clean) && $ap > 0) {
-                return $this->fail($l, 'مادة عليها تسجيلات معتمدة مش ممكن تتشال.', 'A course with approved registrations cannot be removed.', 409);
+                return $this->fail($l, 'لا يمكن إزالة مادة عليها تسجيلات معتمدة.', 'A course with approved registrations cannot be removed.', 409);
             }
             if (isset($clean[(int) $o->course_id]) && $clean[(int) $o->course_id]['capacity'] !== null && $clean[(int) $o->course_id]['capacity'] < $ap) {
                 return $this->fail($l, 'السعة أقل من عدد المعتمدين.', 'Capacity is lower than the approved count.', 409);
@@ -230,7 +230,7 @@ class SummerRegistrationService
     public function requests(array $scope, array $f, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $q = DB::table('summer_registrations as r')
             ->join('summer_terms as t', 't.id', '=', 'r.term_id')
@@ -270,7 +270,7 @@ class SummerRegistrationService
     private function decide(array $scope, $id, string $decision, ?string $note, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $note = $note !== null && trim($note) !== '' ? trim($note) : null;
         if ($decision === 'rejected' && !$note) {
@@ -358,7 +358,7 @@ class SummerRegistrationService
         $reasons = [];
         $now = now()->toDateTimeString();
         if ($term->opens_at > $now) {
-            $reasons[] = $this->ar($l) ? 'التسجيل لسه ما فتحش.' : 'Registration has not opened yet.';
+            $reasons[] = $this->ar($l) ? 'لم يُفتح التسجيل بعد.' : 'Registration has not opened yet.';
         } elseif ($term->closes_at < $now) {
             $reasons[] = $this->ar($l) ? 'التسجيل اتقفل.' : 'Registration is closed.';
         }
@@ -373,10 +373,10 @@ class SummerRegistrationService
             $reasons[] = $this->ar($l) ? 'الفصل الصيفي غير مسموح لكليتك/قسمك.' : 'Summer terms are not allowed for your faculty/department.';
         }
         if (in_array((int) $course->id, $ctx['taken'], true)) {
-            $reasons[] = $this->ar($l) ? 'مسجّل أو ناجح في المادة دي.' : 'Already enrolled in or passed this course.';
+            $reasons[] = $this->ar($l) ? 'أنت مسجّل في هذه المادة أو ناجح فيها.' : 'Already enrolled in or passed this course.';
         }
         if ($term->only_failed && !in_array((int) $course->id, $ctx['failed'], true)) {
-            $reasons[] = $this->ar($l) ? 'متاحة للمواد اللي رسبت فيها بس.' : 'Only for courses you failed.';
+            $reasons[] = $this->ar($l) ? 'متاحة للمواد التي رسبت فيها فقط.' : 'Only for courses you failed.';
         }
         if ($ctx['missing'][(int) $course->id] ?? []) {
             $reasons[] = ($this->ar($l) ? 'متطلبات سابقة: ' : 'Prerequisites: ') . implode(', ', array_column($ctx['missing'][(int) $course->id], 'code'));
@@ -393,7 +393,7 @@ class SummerRegistrationService
     public function status(array $scope, string $l): array
     {
         if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
-            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+            return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
         }
         $sid = (int) $scope['studentId'];
         $terms = $this->studentTerms($scope);
@@ -445,7 +445,7 @@ class SummerRegistrationService
     public function register(array $scope, $termId, $courseId, ?string $message, string $l): array
     {
         if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
-            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+            return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
         }
         $sid = (int) $scope['studentId'];
         $message = $message !== null && trim($message) !== '' ? mb_substr(trim($message), 0, 2000) : null;
@@ -492,7 +492,7 @@ class SummerRegistrationService
     public function cancel(array $scope, $id, string $l): array
     {
         if (($scope['role'] ?? null) !== 'student') {
-            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+            return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
         }
         $n = DB::table('summer_registrations')->where('id', (int) $id)->where('student_id', $scope['studentId'])->where('status', 'pending')
             ->update(['status' => 'cancelled', 'updated_at' => now()]);

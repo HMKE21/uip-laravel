@@ -89,7 +89,7 @@ final class CommTemplateCatalog
                     'minutes' => ['ar' => 'مدة الصلاحية بالدقايق', 'en' => 'Validity in minutes', 'sample' => '10'],
                 ],
                 'defaults' => [
-                    'ar' => ['sms' => '{brand}: كود ' . $label[0] . ' هو {code}. صالح {minutes} دقايق. متشاركوش مع حد.', 'email_subject' => null, 'email_body' => null],
+                    'ar' => ['sms' => '{brand}: كود ' . $label[0] . ' هو {code}. صالح {minutes} دقائق. لا تشاركه مع أحد.', 'email_subject' => null, 'email_body' => null],
                     'en' => ['sms' => '{brand}: Your ' . $label[1] . ' code is {code}. Valid for {minutes} min. Never share it.', 'email_subject' => null, 'email_body' => null],
                 ],
             ];
@@ -98,7 +98,7 @@ final class CommTemplateCatalog
         // 2) الإشعارات العامة: generic + فئة. SMS + إيميل إشعار (subject/body).
         $notifyVars = [
             'title' => ['ar' => 'عنوان الإشعار', 'en' => 'Notification title', 'sample' => 'امتحان قريب'],
-            'body' => ['ar' => 'نص الإشعار (ممكن يبقى فاضي)', 'en' => 'Notification text (may be empty)', 'sample' => 'امتحان البرمجة بكرة الساعة 10'],
+            'body' => ['ar' => 'نص الإشعار (يمكن أن يكون فارغًا)', 'en' => 'Notification text (may be empty)', 'sample' => 'امتحان البرمجة بكرة الساعة 10'],
             'name' => ['ar' => 'اسم المستلم', 'en' => 'Recipient name', 'sample' => 'أحمد'],
         ];
         $notifyDefaults = [
@@ -166,13 +166,13 @@ final class CommTemplateCatalog
         ]);
 
         // 4) قفل الحساب (SMS مختصر من غير لينك؛ الإيميل بقالبه المصمَّم).
-        $vUntil = ['ar' => 'وقت انتهاء القفل (فاضي لو دائم)', 'en' => 'Lock end time (empty if permanent)', 'sample' => '2028-12-31 14:30'];
-        $vSupport = ['ar' => 'رقم/إيميل الدعم (ممكن يبقى فاضي)', 'en' => 'Support phone/email (may be empty)', 'sample' => '19999'];
+        $vUntil = ['ar' => 'وقت انتهاء القفل (فارغ إذا كان دائمًا)', 'en' => 'Lock end time (empty if permanent)', 'sample' => '2028-12-31 14:30'];
+        $vSupport = ['ar' => 'رقم/إيميل الدعم (يمكن أن يكون فارغًا)', 'en' => 'Support phone/email (may be empty)', 'sample' => '19999'];
         $ev['account_lock.temporary'] = [
             'group' => 'account_lock', 'label' => ['ar' => 'قفل حساب مؤقت', 'en' => 'Temporary account lock'], 'secret' => false, 'email' => false, 'required' => [],
             'vars' => ['until' => $vUntil, 'support' => $vSupport],
             'defaults' => [
-                'ar' => ['sms' => '{brand}: تم قفل حسابك مؤقتًا[[ لحد {until}]] بعد محاولات دخول فاشلة. لو مش إنت غيّر كلمة السر فورًا[[ ({support})]].', 'email_subject' => null, 'email_body' => null],
+                'ar' => ['sms' => '{brand}: تم قفل حسابك مؤقتًا[[ حتى {until}]] بعد محاولات دخول فاشلة. إذا لم تكن أنت فغيّر كلمة السر فورًا[[ ({support})]].', 'email_subject' => null, 'email_body' => null],
                 'en' => ['sms' => '{brand}: Your account was temporarily locked[[ until {until}]] after failed sign-in attempts. If this was not you, change your password now[[ ({support})]].', 'email_subject' => null, 'email_body' => null],
             ],
         ];
@@ -180,7 +180,7 @@ final class CommTemplateCatalog
             'group' => 'account_lock', 'label' => ['ar' => 'قفل حساب دائم', 'en' => 'Permanent account lock'], 'secret' => false, 'email' => false, 'required' => [],
             'vars' => ['support' => $vSupport],
             'defaults' => [
-                'ar' => ['sms' => '{brand}: تم قفل حسابك قفلًا دائمًا بعد محاولات دخول فاشلة. لو مش إنت تواصل مع الدعم[[ ({support})]].', 'email_subject' => null, 'email_body' => null],
+                'ar' => ['sms' => '{brand}: تم قفل حسابك قفلًا دائمًا بعد محاولات دخول فاشلة. إذا لم تكن أنت فتواصل مع الدعم[[ ({support})]].', 'email_subject' => null, 'email_body' => null],
                 'en' => ['sms' => '{brand}: Your account was permanently locked after failed sign-in attempts. If this was not you, contact support[[ ({support})]].', 'email_subject' => null, 'email_body' => null],
             ],
         ];
@@ -191,7 +191,7 @@ final class CommTemplateCatalog
             'vars' => [
                 'severity' => ['ar' => 'درجة الخطورة (بحروف كبيرة)', 'en' => 'Severity (uppercase)', 'sample' => 'CRITICAL'],
                 'title' => ['ar' => 'عنوان التنبيه', 'en' => 'Alert title', 'sample' => 'Multiple failed logins'],
-                'detail' => ['ar' => 'أول سطر تفاصيل (ممكن يبقى فاضي)', 'en' => 'First detail line (may be empty)', 'sample' => '25 attempts from one IP'],
+                'detail' => ['ar' => 'أول سطر تفاصيل (يمكن أن يكون فارغًا)', 'en' => 'First detail line (may be empty)', 'sample' => '25 attempts from one IP'],
             ],
             'defaults' => [
                 'ar' => ['sms' => '{brand} ALERT [{severity}] {title}[[ - {detail}]]', 'email_subject' => null, 'email_body' => null],
@@ -203,7 +203,7 @@ final class CommTemplateCatalog
         $ev['test.sms'] = [
             'group' => 'test', 'label' => ['ar' => 'رسالة تجريبية', 'en' => 'Test message'], 'secret' => false, 'email' => false, 'required' => [], 'vars' => [],
             'defaults' => [
-                'ar' => ['sms' => '{brand}: رسالة تجريبية من بوابة الاتصالات. لو وصلتك يبقى الإعداد شغال.', 'email_subject' => null, 'email_body' => null],
+                'ar' => ['sms' => '{brand}: رسالة تجريبية من بوابة الاتصالات. إذا وصلتك فالإعداد يعمل.', 'email_subject' => null, 'email_body' => null],
                 'en' => ['sms' => '{brand}: test message from the communication gateway. If you got this, setup works.', 'email_subject' => null, 'email_body' => null],
             ],
         ];

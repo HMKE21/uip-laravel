@@ -92,7 +92,7 @@ class ProjectGradingService
         // 5.3: الدرجة النهائية مقفولة. التعديل بعد الاعتماد بيعدي على reopen() بسبب مكتوب، مش حفظ عادي.
         if ($existing && $existing->status === 'final') {
             return ['success' => false, 'code' => 'grade_locked', 'message' => $locale === 'ar'
-                ? 'الدرجة النهائية مقفولة. أعد فتحها بسبب مكتوب أولًا لو محتاج تعدّلها.'
+                ? 'الدرجة النهائية مقفولة. أعد فتحها بسبب مكتوب أولًا إذا احتجت إلى تعديلها.'
                 : 'This grade is finalized and locked. Reopen it with a written reason before changing it.'];
         }
         // بعد إعادة الفتح (reopen) الدرجة بتبقى draft ويتعدّل عليها عادي، والاعتماد النهائي بيقفلها تاني
@@ -106,7 +106,7 @@ class ProjectGradingService
                 || DB::table('universities')->where('user_id', $existing->graded_by)->exists();
             if (!$draftOwnerIsReviewer) {
                 return ['success' => false, 'code' => 'draft_owned_by_supervisor', 'message' => $locale === 'ar'
-                    ? 'الدكتور المشرف لسه شغال على مسودة الدرجة. انتظر اعتماده قبل التقييم.'
+                    ? 'ما زال الدكتور المشرف يعمل على مسودة الدرجة. انتظر اعتماده قبل التقييم.'
                     : 'The supervisor is still working on the draft grade. Wait for them to finalize it before grading.'];
             }
         }
@@ -167,7 +167,7 @@ class ProjectGradingService
             foreach ($clean as $row) {
                 if ($row['score'] === null) {
                     return ['success' => false, 'message' => $locale === 'ar'
-                        ? "لازم تدخل درجة لكل معيار قبل اعتماد التقييم النهائي (\"{$row['criterion']}\" بدون درجة)."
+                        ? "يجب إدخال درجة لكل معيار قبل اعتماد التقييم النهائي (\"{$row['criterion']}\" بدون درجة)."
                         : "Every criterion needs a score before finalizing (\"{$row['criterion']}\" has none)."];
                 }
             }
@@ -299,7 +299,7 @@ class ProjectGradingService
                 $adj = 0;
             }
             if (!is_numeric($adj) || (float) $adj < -100 || (float) $adj > 100) {
-                return $locale === 'ar' ? 'التعديل الفردي لازم يكون رقم بين -100 و100.' : 'The individual adjustment must be a number between -100 and 100.';
+                return $locale === 'ar' ? 'يجب أن يكون التعديل الفردي رقمًا بين -100 و100.' : 'The individual adjustment must be a number between -100 and 100.';
             }
             $comment = trim((string) ($m['comments'] ?? ''));
             if ((float) $adj !== 0.0 && $comment === '') {

@@ -199,7 +199,7 @@ class LoginController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => $locale === 'ar'
-                    ? 'لازم تأكّد بريدك الإلكتروني الأول. افتح الرسالة اللي وصلتك واضغط على رابط التأكيد، أو اطلب رسالة جديدة. ممكن كمان مدير المنصة يفعّل حسابك.'
+                    ? 'يجب تأكيد بريدك الإلكتروني أولًا. افتح الرسالة التي وصلتك واضغط على رابط التأكيد، أو اطلب رسالة جديدة. ويمكن أيضًا لمدير المنصة تفعيل حسابك.'
                     : 'Please confirm your email first. Open the message we sent you and click the confirmation link, or request a new one. A platform admin can also activate your account.',
                 'data'    => ['email_not_verified' => true, 'email' => $user->email, 'activation_fallback' => \App\Http\Controllers\Api\Auth\ActivateWithoutEmailController::mode() !== 'off'],
                 'errors'  => ['code' => 'email_not_verified'],
@@ -275,7 +275,7 @@ class LoginController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => $locale === 'ar'
-                        ? "الحساب ده مش حساب «{$label}». اختار نوع الحساب الصح وجرّب تاني."
+                        ? "هذا الحساب ليس حساب «{$label}». اختر نوع الحساب الصحيح وحاول مرة أخرى."
                         : "This isn't a {$label} account. Pick the right account type and try again.",
                 ], 422);
             }
@@ -288,7 +288,7 @@ class LoginController extends Controller
             $this->logLogin($request, $user, false, 'password_change_required');
             return response()->json([
                 'success' => false,
-                'message' => $locale === 'ar' ? 'لازم تغيّر كلمة المرور قبل ما تكمّل.' : 'You need to choose a new password before continuing.',
+                'message' => $locale === 'ar' ? 'يجب تغيير كلمة المرور قبل المتابعة.' : 'You need to choose a new password before continuing.',
                 'data'    => ['password_change_required' => true, 'email' => $user->email],
                 'errors'  => ['code' => 'password_change_required'],
                 'meta'    => (object) [],
@@ -326,8 +326,8 @@ class LoginController extends Controller
             $this->logLogin($request, $user, false, $code);
         }
         $msg = $code === 'ip_not_allowed'
-            ? ($ar ? 'الدخول مسموح من الشبكات المعتمدة للمنصة دي بس.' : 'Sign-in is only allowed from this platform\'s approved networks.')
-            : ($ar ? 'الإيميل ده مش على دومين مسموح له بالدخول للمنصة دي.' : 'This email address is not on a domain allowed to sign in to this platform.');
+            ? ($ar ? 'الدخول مسموح من الشبكات المعتمدة لهذه المنصة فقط.' : 'Sign-in is only allowed from this platform\'s approved networks.')
+            : ($ar ? 'هذا البريد ليس على نطاق مسموح له بالدخول إلى هذه المنصة.' : 'This email address is not on a domain allowed to sign in to this platform.');
         return response()->json(['success' => false, 'message' => $msg, 'data' => null, 'errors' => ['code' => $code], 'meta' => (object) []], 403);
     }
 

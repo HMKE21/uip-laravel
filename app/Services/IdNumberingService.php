@@ -62,10 +62,10 @@ class IdNumberingService
             return 'النمط مطلوب ولا يزيد عن 80 حرفًا.';
         }
         if (preg_match_all('/\{SEQ:([0-9])\}/', $pattern, $m) !== 1) {
-            return 'لازم النمط يحتوي على {SEQ:n} مرة واحدة بالظبط (مثال {SEQ:4}).';
+            return 'يجب أن يحتوي النمط على {SEQ:n} مرة واحدة تمامًا (مثال {SEQ:4}).';
         }
         if ((int) $m[1][0] < 2) {
-            return 'التسلسل لازم يكون من خانتين على الأقل.';
+            return 'يجب ألا يقل التسلسل عن خانتين.';
         }
         $rest = preg_replace('/\{(YYYY|YY|FAC|DEP|SEQ:[0-9])\}/', '', $pattern);
         if (preg_match('/[^A-Za-z0-9\-_\/]/', (string) $rest)) {
@@ -105,7 +105,7 @@ class IdNumberingService
         foreach ($facCodes as $id => $code) {
             $code = strtoupper(trim((string) $code));
             if ($code !== '' && !preg_match('/^[A-Z0-9]{1,12}$/', $code)) {
-                return ['success' => false, 'message' => 'كود الكلية لازم يكون حروف إنجليزية وأرقام فقط (حتى 12).'];
+                return ['success' => false, 'message' => 'يجب أن يتكون رمز الكلية من حروف إنجليزية وأرقام فقط (حتى 12).'];
             }
             if ($code !== '' && isset($seen[$code])) {
                 return ['success' => false, 'message' => "كود الكلية «{$code}» مكرر."];
@@ -115,7 +115,7 @@ class IdNumberingService
         foreach ($depCodes as $id => $code) {
             $code = strtoupper(trim((string) $code));
             if ($code !== '' && !preg_match('/^[A-Z0-9]{1,12}$/', $code)) {
-                return ['success' => false, 'message' => 'كود القسم لازم يكون حروف إنجليزية وأرقام فقط (حتى 12).'];
+                return ['success' => false, 'message' => 'يجب أن يتكون رمز القسم من حروف إنجليزية وأرقام فقط (حتى 12).'];
             }
         }
 

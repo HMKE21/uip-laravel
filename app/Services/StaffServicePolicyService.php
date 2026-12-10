@@ -209,13 +209,13 @@ class StaffServicePolicyService
     private function authorize(array $actor, string $type, int $id, string $locale): array
     {
         $ar = $locale === 'ar';
-        $deny = fn () => $this->fail($ar ? 'الموضوع ده مش في نطاقك.' : 'This target is outside your scope.', 404);
+        $deny = fn () => $this->fail($ar ? 'هذا الموضوع ليس ضمن نطاقك.' : 'This target is outside your scope.', 404);
         if (!in_array($type, self::SUBJECTS, true) || $id < 1) {
             return $this->fail($ar ? 'نوع الموضوع غير صالح.' : 'Invalid target.', 422);
         }
         $kind = $actor['kind'];
         if (!in_array($kind, ['admin', 'security_admin', 'university', 'faculty', 'employee'], true)) {
-            return $this->fail($ar ? 'حسابك مش مسموح له بتقييد الخدمات.' : 'Your account cannot restrict services.', 403);
+            return $this->fail($ar ? 'حسابك غير مسموح له بتقييد الخدمات.' : 'Your account cannot restrict services.', 403);
         }
 
         if ($type === 'account') {
@@ -226,7 +226,7 @@ class StaffServicePolicyService
                 return $deny();
             }
             if ((int) $row->user_id === (int) $actor['userId']) {
-                return $this->fail($ar ? 'مينفعش تقيّد خدمات حسابك بنفسك.' : 'You cannot restrict your own services.', 403);
+                return $this->fail($ar ? 'لا يمكنك تقييد خدمات حسابك بنفسك.' : 'You cannot restrict your own services.', 403);
             }
             return ['university_id' => $row->university_id ? (int) $row->university_id : null];
         }

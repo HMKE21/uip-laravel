@@ -183,12 +183,12 @@ class AcademicProgressService
         $dur = $vals['duration_years'] ?? null;
         $max = $vals['max_years'] ?? null;
         if ($dur !== null && $max !== null && $max < $dur) {
-            return ['success' => false, 'message' => $this->ar($l) ? 'الحد الأقصى للسنين لازم يكون ≥ مدة الدراسة.' : 'Max years must be ≥ the program duration.', 'code' => 422];
+            return ['success' => false, 'message' => $this->ar($l) ? 'يجب أن يكون الحد الأقصى للسنوات ≥ مدة الدراسة.' : 'Max years must be ≥ the program duration.', 'code' => 422];
         }
         $honors = $vals['honors_cgpa'] ?? null;
         $high = $vals['high_honors_cgpa'] ?? null;
         if ($honors !== null && $high !== null && $high < $honors) {
-            return ['success' => false, 'message' => $this->ar($l) ? 'معدل مرتبة الشرف الأولى لازم يكون ≥ مرتبة الشرف.' : 'High-honors CGPA must be ≥ honors CGPA.', 'code' => 422];
+            return ['success' => false, 'message' => $this->ar($l) ? 'يجب أن يكون معدل مرتبة الشرف الأولى ≥ معدل مرتبة الشرف.' : 'High-honors CGPA must be ≥ honors CGPA.', 'code' => 422];
         }
         if ($scopeType !== 'global' && !$this->scopeExists($scopeType, $scopeId)) {
             return ['success' => false, 'message' => $this->ar($l) ? 'المستوى غير موجود.' : 'Scope not found.', 'code' => 404];
@@ -347,26 +347,26 @@ class AcademicProgressService
             $checks[] = ['key' => $key, 'met' => $met, 'label' => $label, 'detail' => $detail, 'blocking' => $blocking];
         };
         $add('academic_status', $status === 'active' || $status === 'graduated',
-            $this->lbl('قيد الطالب ساري (مش موقوف/منسحب/مفصول)', 'Enrolment is in good standing (not suspended / withdrawn / dismissed)'), ['status' => $status]);
+            $this->lbl('قيد الطالب سارٍ (غير موقوف/منسحب/مفصول)', 'Enrolment is in good standing (not suspended / withdrawn / dismissed)'), ['status' => $status]);
         $add('total_hours', $earned >= $minHours,
             $this->lbl("إنجاز الساعات المعتمدة المطلوبة ({$minHours} ساعة)", "Completed the required credit hours ({$minHours})"), ['earned' => $earned, 'required' => $minHours, 'remaining' => $remaining]);
         $add('cgpa', $cgpa !== null && (float) $cgpa >= (float) $req['min_cgpa'],
             $this->lbl('المعدل التراكمي لا يقل عن ' . $req['min_cgpa'], 'Cumulative GPA is at least ' . $req['min_cgpa']), ['cgpa' => $cgpa, 'required' => (float) $req['min_cgpa']]);
         if ($req['require_no_failed_courses']) {
             $add('no_failed_courses', count($failed) === 0,
-                $this->lbl('مفيش مواد راسب/محروم فيها (لازم تتعاد وتنجح)', 'No outstanding failed / deprived courses'), ['count' => count($failed)]);
+                $this->lbl('لا توجد مواد رسوب/حرمان (تجب إعادتها والنجاح فيها)', 'No outstanding failed / deprived courses'), ['count' => count($failed)]);
         }
         if ($req['require_required_courses']) {
             $add('required_courses', count($requiredMissing) === 0,
                 $this->lbl('كل المواد الإجبارية ناجح فيها', 'All required courses are passed'), ['missing' => count($requiredMissing), 'total' => $requiredTotal]);
         }
         $add('no_in_progress', count($inProgress) === 0,
-            $this->lbl('مفيش مواد لسه بتتدرّس ومفيهاش نتيجة منشورة', 'No courses still in progress without a published result'), ['count' => count($inProgress)]);
+            $this->lbl('لا توجد مواد قيد الدراسة دون نتيجة منشورة', 'No courses still in progress without a published result'), ['count' => count($inProgress)]);
         $add('within_max_duration', !$overMax,
             $this->lbl('ضمن الحد الأقصى لمدة الدراسة (' . $req['max_years'] . ' سنة)', 'Within the maximum study duration (' . $req['max_years'] . ' years)'), ['elapsed_years' => $elapsedYears, 'max_years' => (float) $req['max_years']]);
         if ($req['require_fees_cleared']) {
             $add('fees_cleared', $feesDue <= 0.004,
-                $this->lbl('مفيش مستحقات مالية متأخرة', 'No overdue financial dues'), ['due' => $feesDue]);
+                $this->lbl('لا توجد مستحقات مالية متأخرة', 'No overdue financial dues'), ['due' => $feesDue]);
         }
 
         return [
@@ -471,7 +471,7 @@ class AcademicProgressService
             return ['success' => false, 'message' => $this->ar($l) ? 'الطالب متخرّج — الغِ التخرج الأول.' : 'The student has graduated — revoke graduation first.', 'code' => 409];
         }
         if ($from === $to) {
-            return ['success' => false, 'message' => $this->ar($l) ? 'الطالب بالفعل في الحالة دي.' : 'The student is already in this status.', 'code' => 409];
+            return ['success' => false, 'message' => $this->ar($l) ? 'الطالب في هذه الحالة بالفعل.' : 'The student is already in this status.', 'code' => 409];
         }
         $reason = $reason !== null && trim($reason) !== '' ? trim($reason) : null;
         if ($to !== 'active' && !$reason) {
@@ -524,10 +524,10 @@ class AcademicProgressService
             return ['allowed' => true, 'message' => null];
         }
         $msg = [
-            'suspended' => ['قيدك موقوف — مينفعش التسجيل. راجع شؤون الطلاب.', 'Your enrolment is suspended — registration is blocked. Contact student affairs.'],
-            'withdrawn' => ['انت منسحب من الجامعة — مينفعش التسجيل.', 'You have withdrawn — registration is blocked.'],
-            'dismissed' => ['تم فصلك أكاديميًا — مينفعش التسجيل.', 'You have been academically dismissed — registration is blocked.'],
-            'graduated' => ['انت متخرّج — مينفعش التسجيل.', 'You have graduated — registration is closed.'],
+            'suspended' => ['قيدك موقوف — لا يمكن التسجيل. راجع شؤون الطلاب.', 'Your enrolment is suspended — registration is blocked. Contact student affairs.'],
+            'withdrawn' => ['أنت منسحب من الجامعة — لا يمكن التسجيل.', 'You have withdrawn — registration is blocked.'],
+            'dismissed' => ['تم فصلك أكاديميًا — لا يمكن التسجيل.', 'You have been academically dismissed — registration is blocked.'],
+            'graduated' => ['أنت متخرّج — لا يمكن التسجيل.', 'You have graduated — registration is closed.'],
         ][$s] ?? ['القيد غير ساري.', 'Enrolment is not active.'];
         return ['allowed' => false, 'message' => $this->ar($l) ? $msg[0] : $msg[1]];
     }

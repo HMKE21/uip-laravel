@@ -19,7 +19,7 @@ class TelegramChatBotService
     /** [command => [en, ar]] — بتتسجّل في setMyCommands. */
     public const COMMANDS = [
         'start'    => ['Start the UIPE assistant', 'ابدأ مساعد UIPE'],
-        'help'     => ['What I can do', 'إيه اللي أقدر أعمله'],
+        'help'     => ['What I can do', 'ما الذي يمكنني فعله'],
         'ask'      => ['Ask anything about UIPE', 'اسأل أي سؤال عن UIPE'],
         'topics'   => ['Browse help topics', 'تصفّح مواضيع المساعدة'],
         'language' => ['Change language (Arabic/English)', 'تغيير اللغة (عربي/English)'],
@@ -27,7 +27,7 @@ class TelegramChatBotService
         'me'       => ['My link status', 'حالة ربط حسابي'],
         'unlink'   => ['Unlink your account', 'فك ربط حسابك'],
         'reset'    => ['Clear this conversation', 'مسح المحادثة'],
-        'privacy'  => ['How your data is handled', 'إزاي بنتعامل مع بياناتك'],
+        'privacy'  => ['How your data is handled', 'كيف نتعامل مع بياناتك'],
         'contact'  => ['Contact the UIPE team', 'التواصل مع فريق UIPE'],
         'about'    => ['About this assistant', 'عن المساعد'],
     ];
@@ -71,7 +71,7 @@ class TelegramChatBotService
 
         if ($text === '') {
             if ($isPrivate) { // صور/صوت/ملفات: مش مدعومة حاليًا
-                $this->api()->send($chatId, $this->tr($session->language, 'أنا بفهم الرسائل النصية بس دلوقتي. 🙏 اكتب سؤالك.', "I only understand text messages for now. 🙏 Please type your question."));
+                $this->api()->send($chatId, $this->tr($session->language, 'أنا أفهم الرسائل النصية فقط حاليًا. 🙏 اكتب سؤالك.', "I only understand text messages for now. 🙏 Please type your question."));
             }
 
             return;
@@ -121,7 +121,7 @@ class TelegramChatBotService
                     break;
                 }
                 $this->api()->send($chatId, $this->tr($l,
-                    "👋 <b>أهلاً بيك في مساعد UIPE!</b>\n\nأنا المساعد الرسمي لمنصة UIPE. بفهم عربي وإنجليزي، وبجاوب من قاعدة معرفة المنصة: المشاريع، الامتحانات، الحساب، الاجتماعات، التخرج وأكتر.\n\n💬 اكتب سؤالك مباشرة، أو استخدم /topics لتصفّح المواضيع.\n🔗 اربط حسابك بـ /link عشان أرد عليك حسب بوابتك.\n\n<i>Powered by UIPE.</i>",
+                    "👋 <b>أهلًا بك في مساعد UIPE!</b>\n\nأنا المساعد الرسمي لمنصة UIPE. أفهم العربية والإنجليزية، وأجيب من قاعدة معرفة المنصة: المشاريع، الامتحانات، الحساب، الاجتماعات، التخرج وغيرها.\n\n💬 اكتب سؤالك مباشرة، أو استخدم /topics لتصفّح المواضيع.\n🔗 اربط حسابك بـ /link لأرد عليك حسب بوابتك.\n\n<i>Powered by UIPE.</i>",
                     "👋 <b>Welcome to the UIPE assistant!</b>\n\nI'm the official assistant of the UIPE platform. I understand Arabic and English and answer from the platform's knowledge base: projects, exams, your account, meetings, graduation and more.\n\n💬 Just type your question, or use /topics to browse.\n🔗 Link your account with /link so I can answer based on your portal.\n\n<i>Powered by UIPE.</i>"),
                     $this->menu($l));
                 break;
@@ -132,7 +132,7 @@ class TelegramChatBotService
 
             case 'about':
                 $this->api()->send($chatId, $this->tr($l,
-                    "🤖 <b>عن مساعد UIPE</b>\n\nمساعد ذكي بيجاوب عن منصة UIPE بالعربي والإنجليزي من قاعدة معرفة منظّمة، وبيفهم أسئلتك حتى لو بصياغات مختلفة أو فرانكو.\nمبيعملش إجراءات على حسابك — بيشرح ويوجّه بس.\n\nاتبنى بواسطة هيثم محمد.",
+                    "🤖 <b>عن مساعد UIPE</b>\n\nمساعد ذكي يجيب عن أسئلة منصة UIPE بالعربية والإنجليزية من قاعدة معرفة منظّمة، ويفهم أسئلتك ولو بصياغات مختلفة أو بالفرانكو.\nلا ينفّذ إجراءات على حسابك — يشرح ويوجّه فقط.\n\nبناه هيثم محمد.",
                     "🤖 <b>About the UIPE assistant</b>\n\nA smart assistant that answers questions about the UIPE platform in Arabic and English from an organised knowledge base, and understands different phrasings and Arabizi.\nIt never performs actions on your account — it only explains and guides.\n\nBuilt by Haitham Mohamed."));
                 break;
 
@@ -186,7 +186,7 @@ class TelegramChatBotService
                     $s->forceFill(['user_id' => null, 'role' => null])->save();
                     $this->api()->send($chatId, $this->tr($l, '🔓 تم فك ربط حسابك. هكمّل أرد عليك كزائر.', '🔓 Your account was unlinked. I will keep answering you as a guest.'));
                 } else {
-                    $this->api()->send($chatId, $this->tr($l, 'مفيش حساب مربوط.', 'No account is linked.'));
+                    $this->api()->send($chatId, $this->tr($l, 'لا يوجد حساب مربوط.', 'No account is linked.'));
                 }
                 break;
 
@@ -198,7 +198,7 @@ class TelegramChatBotService
 
             case 'privacy':
                 $this->api()->send($chatId, $this->tr($l,
-                    "🔐 <b>بياناتك</b>\n\n• بنحتفظ برسائلك هنا عشان البوت يفهم سياق المحادثة ونحسّن الإجابات.\n• /reset بيمسح تاريخ المحادثة.\n• /unlink بيفك ربط حسابك.\n• البوت مش بيطلب كلمة السر ولا أكواد التحقق أبدًا — متبعتهاش لأي حد.\n• لو حسابك مربوط، البوت بيعرف دورك بس عشان يرد عليك حسب بوابتك.",
+                    "🔐 <b>بياناتك</b>\n\n• نحتفظ برسائلك هنا ليفهم البوت سياق المحادثة ولنحسّن الإجابات.\n• /reset يمسح سجل المحادثة.\n• /unlink يفك ربط حسابك.\n• لا يطلب البوت كلمة السر ولا رموز التحقق أبدًا — لا ترسلها لأي أحد.\n• إذا كان حسابك مربوطًا، يعرف البوت دورك فقط ليرد عليك حسب بوابتك.",
                     "🔐 <b>Your data</b>\n\n• Your messages are kept here so the bot can follow the conversation and improve answers.\n• /reset clears the conversation history.\n• /unlink removes the account link.\n• The bot never asks for your password or verification codes — never send them to anyone.\n• If your account is linked, the bot only knows your role so it can answer for your portal."));
                 break;
 
@@ -227,7 +227,7 @@ class TelegramChatBotService
         $l = $s->language;
         if (!$s->user_id) {
             $this->api()->send($chatId, $this->tr($l,
-                "👤 مفيش حساب مربوط (بتتكلم كزائر).\nلو عايز ردود حسب بوابتك: افتح الموقع ← إعدادات حسابك ← ربط بوت تليجرام، وخد كود، وابعت هنا <code>/link CODE</code>.",
+                "👤 لا يوجد حساب مربوط (أنت تتحدث كزائر).\nإذا أردت ردودًا حسب بوابتك: افتح الموقع ← إعدادات حسابك ← ربط بوت تليجرام، واحصل على رمز، ثم أرسل هنا <code>/link CODE</code>.",
                 "👤 No account linked (you're chatting as a guest).\nFor answers tailored to your portal: open the website → your account settings → Link Telegram bot, get a code, then send <code>/link CODE</code> here."));
 
             return;
@@ -241,20 +241,20 @@ class TelegramChatBotService
     {
         $l = $s->language;
         if (!$isPrivate) {
-            $this->api()->send($chatId, $this->tr($l, '🔒 استخدم /link في محادثة خاصة مع البوت، مش في الجروب.', '🔒 Use /link in a private chat with the bot, not in a group.'));
+            $this->api()->send($chatId, $this->tr($l, '🔒 استخدم /link في محادثة خاصة مع البوت، وليس في المجموعة.', '🔒 Use /link in a private chat with the bot, not in a group.'));
 
             return;
         }
         if (trim($code) === '') {
             $this->api()->send($chatId, $this->tr($l,
-                "🔗 ابعت الكود كده: <code>/link ABCD1234</code>\nتجيب الكود من الموقع: إعدادات حسابك ← ربط بوت تليجرام.",
+                "🔗 أرسل الرمز بهذه الصيغة: <code>/link ABCD1234</code>\nتحصل على الرمز من الموقع: إعدادات حسابك ← ربط بوت تليجرام.",
                 "🔗 Send the code like this: <code>/link ABCD1234</code>\nGet the code on the website: your account settings → Link Telegram bot."));
 
             return;
         }
         $r = $this->linker->redeem($code, $s, BotAccountLinker::PURPOSE_CHAT);
         if ($r === 'throttled') {
-            $this->api()->send($chatId, $this->tr($l, '⏳ محاولات كتير. جرّب بعد 10 دقايق.', '⏳ Too many attempts. Try again in 10 minutes.'));
+            $this->api()->send($chatId, $this->tr($l, '⏳ محاولات كثيرة. حاول بعد 10 دقائق.', '⏳ Too many attempts. Try again in 10 minutes.'));
 
             return;
         }
@@ -265,7 +265,7 @@ class TelegramChatBotService
         }
         $label = self::ROLE_LABELS[(string) $r['role']][$l === 'ar' ? 0 : 1] ?? (string) $r['role'];
         $this->api()->send($chatId, $this->tr($l,
-            "✅ <b>تم ربط حسابك.</b> دورك: <b>" . TelegramApi::esc($label) . "</b>\nدلوقتي هرد عليك حسب بوابتك. /unlink لفك الربط.",
+            "✅ <b>تم ربط حسابك.</b> دورك: <b>" . TelegramApi::esc($label) . "</b>\nسأرد عليك الآن حسب بوابتك. /unlink لفك الربط.",
             "✅ <b>Account linked.</b> Role: <b>" . TelegramApi::esc($label) . "</b>\nI'll now answer for your portal. /unlink to remove the link."));
     }
 
@@ -392,10 +392,10 @@ class TelegramChatBotService
             }
         } elseif (preg_match('/^q:([a-z_]+)$/', $data, $m)) {
             $map = [
-                'about_uipe' => ['إيه هي منصة UIPE؟', 'What is UIPE?'],
-                'submit_project' => ['إزاي أرفع مشروع التخرج؟', 'How do I submit my graduation project?'],
+                'about_uipe' => ['ما هي منصة UIPE؟', 'What is UIPE?'],
+                'submit_project' => ['كيف أرفع مشروع التخرج؟', 'How do I submit my graduation project?'],
                 'forgot_password' => ['نسيت كلمة السر', 'I forgot my password'],
-                'contact' => ['إزاي أتواصل مع فريق UIPE؟', 'How can I contact the UIPE team?'],
+                'contact' => ['كيف أتواصل مع فريق UIPE؟', 'How can I contact the UIPE team?'],
             ];
             if (isset($map[$m[1]])) {
                 $this->converse($map[$m[1]][$session->language === 'ar' ? 0 : 1], $session, $chatId);
@@ -407,7 +407,7 @@ class TelegramChatBotService
     private function menu(string $l): array
     {
         return ['inline_keyboard' => [
-            [['text' => $this->tr($l, '🏫 إيه هي UIPE؟', '🏫 What is UIPE?'), 'callback_data' => 'q:about_uipe'], ['text' => $this->tr($l, '🎓 رفع مشروع', '🎓 Submit a project'), 'callback_data' => 'q:submit_project']],
+            [['text' => $this->tr($l, '🏫 ما هي UIPE؟', '🏫 What is UIPE?'), 'callback_data' => 'q:about_uipe'], ['text' => $this->tr($l, '🎓 رفع مشروع', '🎓 Submit a project'), 'callback_data' => 'q:submit_project']],
             [['text' => $this->tr($l, '🔑 نسيت كلمة السر', '🔑 Forgot password'), 'callback_data' => 'q:forgot_password'], ['text' => $this->tr($l, '📬 تواصل', '📬 Contact'), 'callback_data' => 'q:contact']],
             [['text' => $this->tr($l, '📚 تصفّح المواضيع', '📚 Browse topics'), 'callback_data' => 'tb'], ['text' => '🌐 العربية / English', 'callback_data' => 'lang:' . ($l === 'ar' ? 'en' : 'ar')]],
         ]];

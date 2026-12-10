@@ -622,7 +622,7 @@ class BotBrainService
     public function defaultSuggestions(string $lang): array
     {
         return $lang === 'ar'
-            ? [['label' => 'إيه هي UIPE؟', 'query' => 'إيه هي منصة UIPE؟'], ['label' => 'إزاي أرفع مشروع تخرج؟', 'query' => 'إزاي أرفع مشروع التخرج؟'], ['label' => 'التواصل مع الدعم', 'query' => 'إزاي أتواصل معاكم؟']]
+            ? [['label' => 'ما هي UIPE؟', 'query' => 'ما هي منصة UIPE؟'], ['label' => 'كيف أرفع مشروع تخرج؟', 'query' => 'كيف أرفع مشروع التخرج؟'], ['label' => 'التواصل مع الدعم', 'query' => 'كيف أتواصل معكم؟']]
             : [['label' => 'What is UIPE?', 'query' => 'What is UIPE?'], ['label' => 'Submit a project', 'query' => 'How do I submit my graduation project?'], ['label' => 'Contact support', 'query' => 'How can I contact you?']];
     }
 
@@ -655,7 +655,7 @@ class BotBrainService
         }
         $list = implode("\n", array_map(fn ($x) => '- ' . $x['query'], $sug));
         $text = $lang === 'ar'
-            ? "سؤالك ممكن يقصد أكتر من حاجة، تقصد أنهي فيهم؟\n{$list}\nاضغط على اللي تقصده تحت."
+            ? "قد يقصد سؤالك أكثر من شيء، فأيها تقصد؟\n{$list}\nاضغط على ما تقصده أدناه."
             : "Your question could mean a few things — which one do you mean?\n{$list}\nTap the one you mean below.";
 
         return $this->r($text, 'clarify', 'ambiguous', (float) $hits[0]['score'], $sug);
@@ -668,13 +668,13 @@ class BotBrainService
         $contact = array_filter([$f['email'] ?? null, $f['phone'] ?? null]);
         $c = $contact ? implode(' — ', $contact) : '';
         $text = $lang === 'ar'
-            ? "🤔 مفهمتش سؤالك، ومش عايز أديك معلومة غلط. 🙏\nأنا بجاوب عن منصة UIPE: المشاريع، الامتحانات، الحساب، الاجتماعات، التخرج وأكتر.\nجرّب تكتب سؤالك بكلمات تانية أوضح، أو اختار من الأسئلة المقترحة تحت."
-            . ($c ? "\nولو محتاج مساعدة مباشرة تواصل معانا: {$c}" : '')
+            ? "🤔 لم أفهم سؤالك، ولا أريد أن أعطيك معلومة خاطئة. 🙏\nأنا أجيب عن أسئلة منصة UIPE: المشاريع، الامتحانات، الحساب، الاجتماعات، التخرج وغيرها.\nحاول كتابة سؤالك بكلمات أخرى أوضح، أو اختر من الأسئلة المقترحة أدناه."
+            . ($c ? "\nوإذا احتجت إلى مساعدة مباشرة فتواصل معنا: {$c}" : '')
             : "🤔 I didn't understand your question, and I don't want to give you wrong information. 🙏\nI answer questions about the UIPE platform: projects, exams, your account, meetings, graduation and more.\nTry rephrasing it more clearly, or pick one of the suggested questions below."
             . ($c ? "\nFor direct help, contact us: {$c}" : '');
         if ($hits && $hits[0]['score'] >= 0.3 && ($first = BotKnowledge::find($hits[0]['id']))) {
             $guess = $lang === 'ar' ? $first->title_ar : $first->title_en;
-            $text = ($lang === 'ar' ? "ممكن تقصد: **{$guess}**؟ لو أيوه اضغط عليه تحت.\n\n" : "Did you mean: **{$guess}**? If so, tap it below.\n\n") . $text;
+            $text = ($lang === 'ar' ? "ربما تقصد: **{$guess}**؟ إذا كان كذلك فاضغط عليه أدناه.\n\n" : "Did you mean: **{$guess}**? If so, tap it below.\n\n") . $text;
         }
         $sug = [];
         foreach (array_slice($hits, 0, 3) as $h) {
@@ -722,11 +722,11 @@ class BotBrainService
         }
 
         $ar = [
-            'greet'  => ["أهلاً بيك! 👋 أنا مساعد UIPE. اسألني عن المنصة، المشاريع، الامتحانات، الحساب، أو أي حاجة محتاجها.", "مرحباً! 👋 أقدر أساعدك في أي سؤال عن منصة UIPE. تحب نبدأ بإيه؟"],
-            'thanks' => ["العفو! 😊 لو محتاج أي حاجة تانية أنا هنا.", "ولا يهمك! 🙌 أي سؤال تاني؟"],
+            'greet'  => ["أهلًا بك! 👋 أنا مساعد UIPE. اسألني عن المنصة، المشاريع، الامتحانات، الحساب، أو أي شيء تحتاجه.", "مرحباً! 👋 أقدر أساعدك في أي سؤال عن منصة UIPE. تحب نبدأ بإيه؟"],
+            'thanks' => ["العفو! 😊 إذا احتجت إلى أي شيء آخر فأنا هنا.", "لا عليك! 🙌 هل لديك سؤال آخر؟"],
             'bye'    => ["مع السلامة! 👋 أنا موجود في أي وقت."],
             'who'    => ["أنا مساعد UIPE الرسمي 🤖 — بفهم عربي وإنجليزي، وبجاوب من قاعدة معرفة المنصة. اتبنيت بواسطة هيثم محمد."],
-            'how'    => ["تمام الحمد لله 😊 جاهز أساعدك. محتاج إيه؟"],
+            'how'    => ["بخير والحمد لله 😊 أنا جاهز لمساعدتك. ماذا تحتاج؟"],
             'can'    => ["أقدر أساعدك في:\n- شرح المنصة وبوابات كل دور (طالب، جامعة، كلية، مشرف...)\n- رفع المشاريع ومتابعتها واعتمادها\n- الامتحانات والتقييم والتخرج والشهادات\n- الحساب والأمان وتسجيل الدخول\n- الاجتماعات والمراسلات والمجتمع\n- التواصل مع فريق UIPE\nاسأل بالعربي أو الإنجليزي براحتك."],
         ];
         $en = [
@@ -762,7 +762,7 @@ class BotBrainService
                 $st = (array) ($session->state ?? []);
                 $st['lang_lock'] = $new;
                 $session->forceFill(['language' => $new, 'state' => $st])->save();
-                $confirm = $new === 'ar' ? 'تمام، هرد عليك بالعربي من دلوقتي. 🇪🇬' : "Sure — I'll reply in English from now on. 🇬🇧";
+                $confirm = $new === 'ar' ? 'حسنًا، سأرد عليك بالعربية من الآن. 🇪🇬' : "Sure — I'll reply in English from now on. 🇬🇧";
                 $last = $this->lastKbEntry($session);
                 if ($last && KnowledgeRetriever::visibleTo($last, $session->role ?: null)) {
                     $res = $this->fromEntry($last, $new, 1.0, 'kb', []);
@@ -776,7 +776,7 @@ class BotBrainService
 
             case 'human':
                 $text = $lang === 'ar'
-                    ? "أنا مساعد آلي، ومقدرش أحوّلك لشخص جوّه المحادثة. 🙏 بس تقدر تتواصل مع فريق UIPE مباشرة" . ($contact ? ": {$contact}" : ' من صفحة التواصل في الموقع') . ".\nولو سؤالك عن المنصة قولّي وأنا أحاول أحلها معاك."
+                    ? "أنا مساعد آلي، ولا أستطيع تحويلك إلى شخص داخل المحادثة. 🙏 لكن يمكنك التواصل مع فريق UIPE مباشرة" . ($contact ? ": {$contact}" : ' من صفحة التواصل في الموقع') . ".\nوإذا كان سؤالك عن المنصة فأخبرني وسأحاول حلها معك."
                     : "I'm an automated assistant and can't hand you over to a person inside this chat. 🙏 You can contact the UIPE team directly" . ($contact ? ": {$contact}" : ' from the contact page on the website') . ".\nIf it's a platform question, tell me and I'll try to help.";
 
                 return $this->r($text, 'smalltalk', 'human', 1.0, $this->defaultSuggestions($lang));
@@ -795,11 +795,11 @@ class BotBrainService
                     }
                 }
                 if ($last) {
-                    $text = $lang === 'ar' ? 'دي كل التفاصيل عندي عن الموضوع ده. تحب نكمّل في حاجة مرتبطة؟' : "That's everything I have on this topic. Want to continue with something related?";
+                    $text = $lang === 'ar' ? 'هذه كل التفاصيل التي لدي عن هذا الموضوع. هل تود أن نتابع في أمر مرتبط به؟' : "That's everything I have on this topic. Want to continue with something related?";
 
                     return $this->r($text, 'smalltalk', 'more', 1.0, $this->suggestionsFor($last, [], $lang));
                 }
-                $text = $lang === 'ar' ? 'تحب أشرحلك أكتر في إيه بالظبط؟ اكتب الموضوع أو اختار من تحت.' : 'What would you like to know more about? Type the topic or pick one below.';
+                $text = $lang === 'ar' ? 'ما الذي تود أن أشرحه لك أكثر تحديدًا؟ اكتب الموضوع أو اختر من القائمة أدناه.' : 'What would you like to know more about? Type the topic or pick one below.';
 
                 return $this->r($text, 'smalltalk', 'more', 1.0, $this->defaultSuggestions($lang));
 
@@ -822,23 +822,23 @@ class BotBrainService
                     }
                 }
                 $text = $lang === 'ar'
-                    ? 'آسف، شكلي مفهمتش قصدك صح. 🙏 ' . ($sug ? 'قصدك واحد من دول؟ ' : '') . 'أو اكتب سؤالك بكلمات تانية وأنا هحاول تاني' . ($contact ? "، أو تواصل مع الفريق: {$contact}" : '') . '.'
+                    ? 'آسف، شكلي مفهمتش قصدك صح. 🙏 ' . ($sug ? 'هل تقصد أحد هذه؟ ' : '') . 'أو اكتب سؤالك بكلمات أخرى وسأحاول مرة أخرى' . ($contact ? "، أو تواصل مع الفريق: {$contact}" : '') . '.'
                     : "Sorry, I probably misunderstood you. 🙏 " . ($sug ? 'Did you mean one of these? ' : '') . 'Or rephrase your question and I will try again' . ($contact ? ", or contact the team: {$contact}" : '') . '.';
 
                 return $this->r($text, 'smalltalk', 'wrong', 1.0, $sug ?: $this->defaultSuggestions($lang));
 
             case 'frustrated':
                 $text = $lang === 'ar'
-                    ? "آسف إني مفدتكش لحد دلوقتي. 🙏 جرّب تكتب سؤالك بكلمات تانية وأنا هحاول تاني" . ($contact ? "، أو تواصل مع الفريق مباشرة: {$contact}" : '') . '.'
+                    ? "آسف لأنني لم أفدك حتى الآن. 🙏 حاول كتابة سؤالك بكلمات أخرى وسأحاول مرة أخرى" . ($contact ? "، أو تواصل مع الفريق مباشرة: {$contact}" : '') . '.'
                     : "Sorry I haven't been helpful yet. 🙏 Try rephrasing your question and I'll try again" . ($contact ? ", or contact the team directly: {$contact}" : '') . '.';
 
                 return $this->r($text, 'smalltalk', 'frustrated', 1.0, $this->defaultSuggestions($lang));
 
             case 'compliment':
-                return $this->r($lang === 'ar' ? 'شكرًا ليك! 😊 أي حاجة تانية أقدر أساعدك فيها؟' : 'Thank you! 😊 Anything else I can help with?', 'smalltalk', 'compliment', 1.0, $this->defaultSuggestions($lang));
+                return $this->r($lang === 'ar' ? 'شكرًا لك! 😊 هل من شيء آخر أستطيع مساعدتك فيه؟' : 'Thank you! 😊 Anything else I can help with?', 'smalltalk', 'compliment', 1.0, $this->defaultSuggestions($lang));
 
             case 'ack':
-                return $this->r($lang === 'ar' ? 'تمام 👍 لو احتجت أي حاجة تانية أنا هنا.' : "Great 👍 I'm here if you need anything else.", 'smalltalk', 'ack', 1.0, $this->defaultSuggestions($lang));
+                return $this->r($lang === 'ar' ? 'حسنًا 👍 إذا احتجت إلى أي شيء آخر فأنا هنا.' : "Great 👍 I'm here if you need anything else.", 'smalltalk', 'ack', 1.0, $this->defaultSuggestions($lang));
 
             case 'maker':
                 return $this->r($lang === 'ar' ? 'أنا مساعد UIPE الرسمي، واتبنيت بواسطة هيثم محمد. 🤖' : "I'm the official UIPE assistant, built by Haitham Mohamed. 🤖", 'smalltalk', 'who', 1.0, $this->defaultSuggestions($lang));
@@ -966,7 +966,7 @@ class BotBrainService
     private function t(string $lang, string $key): string
     {
         $d = [
-            'guard' => ['ar' => 'مقدرش أشارك مفاتيح أو توكنات أو إعدادات داخلية أو بيانات سرية. 🔐 لو عندك مشكلة تقنية قولّي وأنا أساعدك بالطريقة الآمنة.', 'en' => "I can't share keys, tokens, internal configuration or secrets. 🔐 If you have a technical problem, tell me and I'll help the safe way."],
+            'guard' => ['ar' => 'لا أستطيع مشاركة المفاتيح أو الرموز أو الإعدادات الداخلية أو البيانات السرية. 🔐 إذا كانت لديك مشكلة تقنية فأخبرني وسأساعدك بالطريقة الآمنة.', 'en' => "I can't share keys, tokens, internal configuration or secrets. 🔐 If you have a technical problem, tell me and I'll help the safe way."],
         ];
 
         return $d[$key][$lang] ?? $d[$key]['en'];

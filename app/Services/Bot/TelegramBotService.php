@@ -37,7 +37,7 @@ class TelegramBotService
         'unmute'     => ['Resume automatic alerts', 'تشغيل التنبيهات التلقائية'],
         'language'   => ['Change language (Arabic/English)', 'تغيير اللغة (عربي/English)'],
         'link'       => ['Link your security account: /link <code>', 'ربط حساب الأمان: /link <code>'],
-        'mynumber'   => ['Share your phone number to receive reports sent to you', 'شارك رقمك عشان تستقبل التقارير والملفات المبعوتة ليك'],
+        'mynumber'   => ['Share your phone number to receive reports sent to you', 'شارك رقمك لتستقبل التقارير والملفات المرسلة إليك'],
     ];
 
     /** أوامر بتعرض بيانات أمنية: للأدمن المصرّح لهم بس. */
@@ -103,7 +103,7 @@ class TelegramBotService
         $lang = $s->language;
         if (in_array($cmd, self::ADMIN_ONLY, true) && !$this->authorized($s)) {
             $this->api->send($chatId, $this->tr($lang,
-                "🔒 <b>الأمر ده لفريق الأمان والأدمن المصرّح لهم بس.</b>\nلو إنت منهم: افتح بورتال الأمان في الموقع ← \"تنبيهات تليجرام\" وخد كود، وبعدين ابعت /link ومعاه الكود.",
+                "🔒 <b>هذا الأمر لفريق الأمان والمسؤولين المصرّح لهم فقط.</b>\nإذا كنت منهم: افتح بورتال الأمان في الموقع ← \"تنبيهات تليجرام\" واحصل على رمز، ثم أرسل /link ومعه الرمز.",
                 "🔒 <b>This command is for the security team and authorized administrators only.</b>\nIf that's you: open the Security Portal → \"Telegram alerts\", get a code, then send /link followed by the code."));
 
             return;
@@ -155,7 +155,7 @@ class TelegramBotService
 
             case 'unlink':
                 $s->forceFill(['user_id' => null, 'role' => null, 'is_security_admin' => false])->save();
-                $this->api->send($chatId, $this->tr($lang, '🔓 تم فك ربط حسابك. مش هتوصلك تنبيهات تاني على الشات ده.', '🔓 Your account was unlinked. You will no longer receive alerts in this chat.'));
+                $this->api->send($chatId, $this->tr($lang, '🔓 تم فك ربط حسابك. لن تصلك تنبيهات بعد الآن في هذه المحادثة.', '🔓 Your account was unlinked. You will no longer receive alerts in this chat.'));
                 break;
 
             case 'mute':
@@ -186,7 +186,7 @@ class TelegramBotService
             case 'ipcheck':
                 $ip = trim(explode(' ', $args)[0] ?? '');
                 if ($ip === '') {
-                    $this->api->send($chatId, $this->tr($lang, "🔎 ابعت الأمر كده: <code>/ipcheck 203.0.113.7</code>", "🔎 Send the command like this: <code>/ipcheck 203.0.113.7</code>"));
+                    $this->api->send($chatId, $this->tr($lang, "🔎 أرسل الأمر بهذه الصيغة: <code>/ipcheck 203.0.113.7</code>", "🔎 Send the command like this: <code>/ipcheck 203.0.113.7</code>"));
                     break;
                 }
                 $this->api->typing($chatId);
@@ -224,7 +224,7 @@ class TelegramBotService
         $lang = $s->language;
         $btn = $this->tr($lang, '📱 مشاركة رقمي', '📱 Share my number');
         $this->api->send($chatId, $this->tr($lang,
-            "📱 <b>استقبال التقارير والملفات</b>\n\nلو حد سجّل رقمك في UIPE عشان يبعتلك تقارير أو ملفات، دوس الزرار تحت لمشاركة رقمك. تليجرام بيأكد إن الرقم رقمك، ومبنشاركش رقمك مع حد.",
+            "📱 <b>استقبال التقارير والملفات</b>\n\nإذا سجّل أحد رقمك في UIPE ليرسل إليك تقارير أو ملفات، فاضغط الزر أدناه لمشاركة رقمك. يتأكد تليجرام من أن الرقم رقمك، ولا نشاركه مع أحد.",
             "📱 <b>Receive reports and files</b>\n\nIf someone registered your number in UIPE to send you reports or files, tap the button below to share your number. Telegram verifies that it is yours, and we do not share it with anyone."),
             ['keyboard' => [[['text' => $btn, 'request_contact' => true]]], 'resize_keyboard' => true, 'one_time_keyboard' => true]);
     }
@@ -247,18 +247,18 @@ class TelegramBotService
         $n = $this->delivery->claimContact((array) $msg['contact'], (array) ($msg['from'] ?? []), $chatId);
         $remove = ['remove_keyboard' => true];
         if ($n < 0) {
-            $this->api->send($chatId, $this->tr($lang, '⚠️ لازم تشارك رقمك إنت من الزرار (مش جهة اتصال حد تاني).', '⚠️ Please share your own number using the button (not someone else\'s contact).'), $remove);
+            $this->api->send($chatId, $this->tr($lang, '⚠️ يجب أن تشارك رقمك أنت من الزر (وليس جهة اتصال شخص آخر).', '⚠️ Please share your own number using the button (not someone else\'s contact).'), $remove);
         } elseif ($n === 0) {
-            $this->api->send($chatId, $this->tr($lang, 'ℹ️ استلمت رقمك، لكن مفيش حد سجّله لاستقبال تقارير لسه. لما حد يسجّله هتقدر تستلم من هنا.', 'ℹ️ Got your number, but nobody has registered it to send you reports yet. Once someone does, you will receive them here.'), $remove);
+            $this->api->send($chatId, $this->tr($lang, 'ℹ️ استلمت رقمك، لكن لم يسجّله أحد لاستقبال التقارير بعد. عندما يسجّله أحد ستتمكن من الاستلام هنا.', 'ℹ️ Got your number, but nobody has registered it to send you reports yet. Once someone does, you will receive them here.'), $remove);
         } else {
-            $this->api->send($chatId, $this->tr($lang, '✅ <b>تم تأكيد رقمك.</b> هتستلم هنا التقارير والملفات والصور اللي تتبعتلك من UIPE.', '✅ <b>Your number is confirmed.</b> Reports, files and images sent to you from UIPE will arrive here.'), $remove);
+            $this->api->send($chatId, $this->tr($lang, '✅ <b>تم تأكيد رقمك.</b> ستستلم هنا التقارير والملفات والصور المرسلة إليك من UIPE.', '✅ <b>Your number is confirmed.</b> Reports, files and images sent to you from UIPE will arrive here.'), $remove);
         }
     }
 
     private function startMessage(string $lang, bool $isAdmin): string
     {
         $head = $this->tr($lang,
-            "🛡️ <b>UIPE Security Alerts Bot</b>\n\nقناة إشعارات وتقارير أمنية من نظام الحماية في UIPE. مش شات، ومبيجاوبش على أسئلة عامة.\n\n<b>بيبعتلك:</b>\n• 🚨 تنبيه فوري عند اكتشاف تهديد أو نشاط مشبوه\n• 🔎 محاولات الاختراق وفحص المسارات غير المعتاد\n• 🚫 حظر عناوين IP ومصادر الهجمات\n• 🧯 الحوادث اللي محتاجة تدخل\n• 📅 ملخص يومي وتقرير أسبوعي\n\n<b>مستويات الخطورة:</b> 🔵 منخفض · 🟡 متوسط · 🟠 مرتفع · 🔴 حرج\n\n",
+            "🛡️ <b>UIPE Security Alerts Bot</b>\n\nقناة إشعارات وتقارير أمنية من نظام الحماية في UIPE. ليست محادثة، ولا تجيب عن الأسئلة العامة.\n\n<b>ترسل إليك:</b>\n• 🚨 تنبيه فوري عند اكتشاف تهديد أو نشاط مشبوه\n• 🔎 محاولات الاختراق وفحص المسارات غير المعتاد\n• 🚫 حظر عناوين IP ومصادر الهجمات\n• 🧯 الحوادث التي تحتاج إلى تدخل\n• 📅 ملخص يومي وتقرير أسبوعي\n\n<b>مستويات الخطورة:</b> 🔵 منخفض · 🟡 متوسط · 🟠 مرتفع · 🔴 حرج\n\n",
             "🛡️ <b>UIPE Security Alerts Bot</b>\n\nA security notification and reporting channel fed by the UIPE protection system. It is not a chat and does not answer general questions.\n\n<b>You will receive:</b>\n• 🚨 Instant alerts on threats and suspicious activity\n• 🔎 Intrusion attempts and unusual path scanning\n• 🚫 IP blocks and attack sources\n• 🧯 Incidents that need your intervention\n• 📅 A daily summary and a weekly report\n\n<b>Severity levels:</b> 🔵 Low · 🟡 Medium · 🟠 High · 🔴 Critical\n\n");
 
         if ($isAdmin) {
@@ -266,7 +266,7 @@ class TelegramBotService
         }
 
         return $head . $this->tr($lang,
-            "🔒 البوت ده لفريق الأمان والأدمن المصرّح لهم بس.\nلو إنت منهم: افتح بورتال الأمان ← \"تنبيهات تليجرام\" وخد كود، وبعدين ابعت <code>/link CODE</code>.",
+            "🔒 هذا البوت لفريق الأمان والمسؤولين المصرّح لهم فقط.\nإذا كنت منهم: افتح بورتال الأمان ← \"تنبيهات تليجرام\" واحصل على رمز، ثم أرسل <code>/link CODE</code>.",
             "🔒 This bot is for the security team and authorized administrators only.\nIf that's you: open the Security Portal → \"Telegram alerts\", get a code, then send <code>/link CODE</code>.");
     }
 
@@ -281,7 +281,7 @@ class TelegramBotService
         foreach (['status', 'threats', 'alerts', 'blocked', 'ipcheck', 'reports', 'activity', 'protection', 'summary', 'weekly', 'mute', 'unmute'] as $k) {
             $out .= '🔹 /' . $k . ' — ' . self::COMMANDS[$k][$i] . "\n";
         }
-        $out .= $this->tr($lang, "\nالتنبيهات بتوصلك تلقائي — مفيش محادثة مع البوت.", "\nAlerts arrive automatically — there is no conversation with this bot.");
+        $out .= $this->tr($lang, "\nتصلك التنبيهات تلقائيًا — لا توجد محادثة مع البوت.", "\nAlerts arrive automatically — there is no conversation with this bot.");
 
         return $out;
     }
@@ -291,14 +291,14 @@ class TelegramBotService
         $lang = $s->language;
         $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code) ?? '');
         if ($code === '') {
-            $this->api->send($chatId, $this->tr($lang, "🔗 ابعت الكود كده: <code>/link ABCD1234</code>\nتجيب الكود من بورتال الأمان في الموقع.", "🔗 Send the code like this: <code>/link ABCD1234</code>\nGet the code from the Security Portal on the website."));
+            $this->api->send($chatId, $this->tr($lang, "🔗 أرسل الرمز بهذه الصيغة: <code>/link ABCD1234</code>\nتحصل على الرمز من بورتال الأمان في الموقع.", "🔗 Send the code like this: <code>/link ABCD1234</code>\nGet the code from the Security Portal on the website."));
 
             return;
         }
         $key = 'uipe_bot:link_try:' . $s->id;
         $tries = (int) Cache::get($key, 0);
         if ($tries >= 5) {
-            $this->api->send($chatId, $this->tr($lang, '⏳ محاولات كتير. جرّب بعد 10 دقايق.', '⏳ Too many attempts. Try again in 10 minutes.'));
+            $this->api->send($chatId, $this->tr($lang, '⏳ محاولات كثيرة. حاول بعد 10 دقائق.', '⏳ Too many attempts. Try again in 10 minutes.'));
 
             return;
         }
@@ -307,7 +307,7 @@ class TelegramBotService
         $row = DB::table('bot_link_codes')->where('code_hash', hash('sha256', $code))->where('purpose', 'security')->whereNull('used_at')->where('expires_at', '>', now())->first();
         $role = $row ? self::securityRole((int) $row->user_id) : null;
         if (!$row || !$role) {
-            $this->api->send($chatId, $this->tr($lang, '❌ الكود غلط أو منتهي، أو الحساب مش مصرّح له بصلاحيات الأمان.', '❌ The code is invalid or expired, or the account has no security permissions.'));
+            $this->api->send($chatId, $this->tr($lang, '❌ الرمز خاطئ أو منتهٍ، أو الحساب غير مصرّح له بصلاحيات الأمان.', '❌ The code is invalid or expired, or the account has no security permissions.'));
 
             return;
         }
@@ -326,7 +326,7 @@ class TelegramBotService
         $lang = $s->language;
         $isAdmin = $this->authorized($s);
         $text = $this->tr($lang,
-            "🤔 <b>مفهمتش رسالتك.</b>\nأنا بوت تنبيهات وتقارير أمنية، مبفهمش الكلام العادي — بفهم الأوامر بس.\nاختار من الأوامر المقترحة تحت، أو ابعت /help لعرض كل الأوامر.",
+            "🤔 <b>لم أفهم رسالتك.</b>\nأنا بوت تنبيهات وتقارير أمنية، لا أفهم الكلام العادي — أفهم الأوامر فقط.\nاختر من الأوامر المقترحة أدناه، أو أرسل /help لعرض كل الأوامر.",
             "🤔 <b>I didn't understand your message.</b>\nI'm a security alerts and reports bot, I don't handle normal conversation — I only understand commands.\nPick one of the suggested commands below, or send /help to see them all.");
 
         $b = fn (string $ar, string $en, string $cmd) => ['text' => $this->tr($lang, $ar, $en), 'callback_data' => 'cmd:' . $cmd];
@@ -364,7 +364,7 @@ class TelegramBotService
             $assistant = $this->tr($lang, "\nللأسئلة عن المنصة: @{$u}", "\nFor questions about the platform: @{$u}");
         }
         $this->api->send($chatId, $this->tr($lang,
-            "🛡️ البوت ده قناة تنبيهات وتقارير أمنية فقط، ومش شات للأسئلة.\nاستخدم /help لعرض الأوامر المتاحة." . $assistant,
+            "🛡️ هذا البوت قناة تنبيهات وتقارير أمنية فقط، وليس محادثة للأسئلة.\nاستخدم /help لعرض الأوامر المتاحة." . $assistant,
             "🛡️ This bot is a security alerts and reporting channel only — not a chat.\nUse /help to see the available commands." . $assistant));
     }
 

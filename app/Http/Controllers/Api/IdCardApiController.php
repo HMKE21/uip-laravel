@@ -248,11 +248,11 @@ class IdCardApiController extends Controller
     {
         $scope = $this->scope($request);
         if (!$scope || !in_array($scope['role'], ['university', 'faculty'], true)) {
-            return $this->apiError('للجامعة والكلية بس.', null, 403);
+            return $this->apiError('للجامعة والكلية فقط.', null, 403);
         }
         if ($request->input('target') === 'university') {
             if ($scope['role'] !== 'university') {
-                return $this->apiError('شعار الجامعة بيتغيّر من حساب الجامعة بس.', null, 403);
+                return $this->apiError('يتغيّر شعار الجامعة من حساب الجامعة فقط.', null, 403);
             }
             return ['universities', (int) $scope['universityId'], $scope, 'university.logo_update', 'University'];
         }
@@ -320,7 +320,7 @@ class IdCardApiController extends Controller
         }
         return $this->with($request, function ($s, $l) use ($request) {
             if (($s['role'] ?? null) !== 'student' || empty($s['studentId'])) {
-                return ['success' => false, 'message' => $l === 'ar' ? 'للطلاب بس.' : 'Students only.', 'code' => 403];
+                return ['success' => false, 'message' => $l === 'ar' ? 'للطلاب فقط.' : 'Students only.', 'code' => 403];
             }
             return $this->cards->request($s, (int) $s['studentId'], (string) $request->input('reason'), $request->input('note'), $l);
         });
@@ -348,7 +348,7 @@ class IdCardApiController extends Controller
         }
         return $this->with($request, function ($s, $l) use ($request) {
             if (($s['role'] ?? null) !== 'academic_staff' || empty($s['staffId'])) {
-                return ['success' => false, 'message' => $l === 'ar' ? 'لأعضاء هيئة التدريس والعاملين بس.' : 'Faculty and staff only.', 'code' => 403];
+                return ['success' => false, 'message' => $l === 'ar' ? 'لأعضاء هيئة التدريس والعاملين فقط.' : 'Faculty and staff only.', 'code' => 403];
             }
             return $this->staffCards->request($s, (int) $s['staffId'], (string) $request->input('reason'), $request->input('note'), $l);
         });

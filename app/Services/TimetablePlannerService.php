@@ -162,7 +162,7 @@ class TimetablePlannerService
         }
         $dup = DB::table('campus_rooms')->where('university_id', $scope['universityId'])->where('code', $row['code'])->when($id, fn ($q) => $q->where('id', '!=', $id))->exists();
         if ($dup) {
-            return $this->fail($l, 'كود القاعة مستخدم قبل كده.', 'Room code already exists.', 409);
+            return $this->fail($l, 'رمز القاعة مستخدم من قبل.', 'Room code already exists.', 409);
         }
         if ($id) {
             $cur = DB::table('campus_rooms')->where('id', $id)->where('university_id', $scope['universityId'])->first();
@@ -214,7 +214,7 @@ class TimetablePlannerService
         $sid = $d['scope_id'] ?? null;
         if ($scope['role'] === 'faculty') {
             if ($type === 'university') {
-                return $this->fail($l, 'الكلية مش بتقدر تضيف فترة ممنوعة على مستوى الجامعة.', 'Faculties cannot add university-wide blackouts.', 403);
+                return $this->fail($l, 'لا تستطيع الكلية إضافة فترة ممنوعة على مستوى الجامعة.', 'Faculties cannot add university-wide blackouts.', 403);
             }
             if ($type === 'faculty') {
                 $sid = (int) $scope['facultyId'];
@@ -491,7 +491,7 @@ class TimetablePlannerService
             return $this->fail($l, 'المسودة غير موجودة.', 'Draft not found.', 404);
         }
         if (!in_array($d->status, ['draft', 'rejected'], true)) {
-            return $this->fail($l, 'المسودة مش قابلة للتعديل في حالتها الحالية.', 'Draft is not editable in its current status.', 409);
+            return $this->fail($l, 'المسودة غير قابلة للتعديل في حالتها الحالية.', 'Draft is not editable in its current status.', 409);
         }
         $op = (string) ($c['op'] ?? '');
         if (!in_array($op, ['create', 'update', 'delete'], true)) {
@@ -529,7 +529,7 @@ class TimetablePlannerService
             return $this->allowed($scope) ? $this->fail($l, 'المسودة غير موجودة.', 'Draft not found.', 404) : $this->denied($l);
         }
         if (!in_array($d->status, ['draft', 'rejected'], true)) {
-            return $this->fail($l, 'المسودة مش قابلة للتعديل.', 'Draft is not editable.', 409);
+            return $this->fail($l, 'المسودة غير قابلة للتعديل.', 'Draft is not editable.', 409);
         }
         DB::table('timetable_draft_changes')->where('draft_id', $draftId)->where('id', $changeId)->delete();
         return $this->ok(['deleted' => true]);
@@ -546,7 +546,7 @@ class TimetablePlannerService
             return $this->fail($l, 'المسودة غير موجودة.', 'Draft not found.', 404);
         }
         if (!in_array($d->status, ['draft', 'rejected'], true)) {
-            return $this->fail($l, 'المسودة مش قابلة للتعديل.', 'Draft is not editable.', 409);
+            return $this->fail($l, 'المسودة غير قابلة للتعديل.', 'Draft is not editable.', 409);
         }
         $changes = DB::table('timetable_draft_changes')->where('draft_id', $draftId)->orderBy('seq')->get();
         $ctx = $this->context($scope, $d->faculty_id ? (int) $d->faculty_id : null);
@@ -603,7 +603,7 @@ class TimetablePlannerService
             return $this->fail($l, 'المسودة غير موجودة.', 'Draft not found.', 404);
         }
         if (!in_array($d->status, $from, true)) {
-            return $this->fail($l, 'الحالة الحالية لا تسمح بالإجراء ده.', 'Current status does not allow this action.', 409);
+            return $this->fail($l, 'الحالة الحالية لا تسمح بهذا الإجراء.', 'Current status does not allow this action.', 409);
         }
         DB::table('timetable_drafts')->where('id', $id)->update(['status' => $to, 'updated_at' => now()] + $extra);
         $this->audit($scope, $action, $id, null, ['to' => $to]);
@@ -628,11 +628,11 @@ class TimetablePlannerService
         }
         // الجامعة تنشر أي مسودة معتمدة أو مسودتها؛ الكلية تنشر مسودة كليتها بعد اعتماد الجامعة.
         if ($d->status !== 'approved' && !($scope['role'] === 'university' && in_array($d->status, ['draft', 'review'], true))) {
-            return $this->fail($l, 'لازم المسودة تتعتمد قبل النشر.', 'The draft must be approved before publishing.', 409);
+            return $this->fail($l, 'يجب اعتماد المسودة قبل النشر.', 'The draft must be approved before publishing.', 409);
         }
         $changes = DB::table('timetable_draft_changes')->where('draft_id', $id)->orderBy('seq')->get();
         if ($changes->isEmpty()) {
-            return $this->fail($l, 'المسودة فاضية.', 'The draft has no changes.');
+            return $this->fail($l, 'المسودة فارغة.', 'The draft has no changes.');
         }
         $stale = $this->staleChanges($changes);
         if ($stale) {
@@ -723,11 +723,11 @@ class TimetablePlannerService
             return $this->fail($l, 'اللقطة غير موجودة.', 'Snapshot not found.', 404);
         }
         if ($snap->rolled_back_at) {
-            return $this->fail($l, 'تم التراجع عن النشر ده قبل كده.', 'This publish was already rolled back.', 409);
+            return $this->fail($l, 'تم التراجع عن هذا النشر من قبل.', 'This publish was already rolled back.', 409);
         }
         $latest = DB::table('timetable_publish_snapshots')->where('university_id', $scope['universityId'])->whereNull('rolled_back_at')->max('id');
         if ((int) $latest !== (int) $snap->id) {
-            return $this->fail($l, 'ينفع التراجع عن آخر نشر فقط (عشان مفيش حاجة تتكسر).', 'Only the latest publish can be rolled back.', 409);
+            return $this->fail($l, 'يمكن التراجع عن آخر نشر فقط (حتى لا يتعطل شيء).', 'Only the latest publish can be rolled back.', 409);
         }
         DB::transaction(function () use ($snap, $scope) {
             DB::table('course_sessions')->whereIn('id', json_decode($snap->created_ids, true) ?: [])->delete();

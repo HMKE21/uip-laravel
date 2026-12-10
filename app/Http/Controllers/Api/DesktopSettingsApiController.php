@@ -145,7 +145,7 @@ class DesktopSettingsApiController extends Controller
         $pw = $request->input('password');
         $ar = $this->ar($this->user($this->uid($request)));
         if (!is_string($pw) || mb_strlen($pw) < 4) {
-            return $this->apiError($ar ? 'الباسورد لازم يكون 4 حروف/أرقام على الأقل.' : 'The password must be at least 4 characters.', ['password' => ['too_short']], 422);
+            return $this->apiError($ar ? 'يجب ألا تقل كلمة المرور عن 4 أحرف/أرقام.' : 'The password must be at least 4 characters.', ['password' => ['too_short']], 422);
         }
         if (strlen($pw) > 72) {
             return $this->apiError($ar ? 'الباسورد طويل جدًا (الحد 72 حرف).' : 'The password is too long (72 characters max).', ['password' => ['too_long']], 422);
@@ -342,10 +342,10 @@ class DesktopSettingsApiController extends Controller
             return $this->apiError($d[0], ['code' => $d[2]], $d[1]);
         }
         if ((string) $request->input('confirm', '') !== 'RESET') {
-            return $this->apiError($ar ? 'لازم تأكّد إعادة التهيئة.' : 'Please confirm the reset.', ['confirm' => ['required']], 422);
+            return $this->apiError($ar ? 'يجب تأكيد إعادة التهيئة.' : 'Please confirm the reset.', ['confirm' => ['required']], 422);
         }
         if ($this->resets->examActive($uid)) {
-            return $this->apiError($ar ? 'فيه امتحان شغّال دلوقتي. سلّم الامتحان الأول وبعدها أعد التهيئة.' : 'An exam is in progress. Submit it first, then reset.', ['exam' => ['active']], 409);
+            return $this->apiError($ar ? 'يوجد امتحان جارٍ حاليًا. سلّم الامتحان أولًا ثم أعد التهيئة.' : 'An exam is in progress. Submit it first, then reset.', ['exam' => ['active']], 409);
         }
         if ($b = $this->blocked($uid, $ar)) {
             return $b;
@@ -360,7 +360,7 @@ class DesktopSettingsApiController extends Controller
         } catch (\Throwable $e) {
             Log::error('desktop reset failed', ['uid' => $uid, 'error' => $e->getMessage()]);
 
-            return $this->apiError($ar ? 'حصلت مشكلة أثناء إعادة التهيئة. حاول تاني.' : 'Something went wrong while resetting. Please try again.', null, 500);
+            return $this->apiError($ar ? 'حدثت مشكلة أثناء إعادة التهيئة. حاول مرة أخرى.' : 'Something went wrong while resetting. Please try again.', null, 500);
         }
         $this->otp->forget(self::OTP_PURPOSE, $uid);
         Log::info('desktop reset', ['uid' => $uid, 'removed' => $removed]);
@@ -464,7 +464,7 @@ class DesktopSettingsApiController extends Controller
             return $this->apiError($ar ? 'الحساب مفيهوش إيميل.' : 'This account has no email address.', null, 422);
         }
         if (empty($this->row($uid)->lock_hash)) {
-            return $this->apiError($ar ? 'مفيش باسورد قفل متفعّل.' : 'No lock password is set.', null, 422);
+            return $this->apiError($ar ? 'لا توجد كلمة مرور قفل مفعّلة.' : 'No lock password is set.', null, 422);
         }
         $wait = $this->otp->secondsUntilResend(self::OTP_PURPOSE, $uid);
         if ($wait > 0) {
@@ -483,7 +483,7 @@ class DesktopSettingsApiController extends Controller
             $this->otp->forget(self::OTP_PURPOSE, $uid);
             Log::error('Desktop lock OTP email failed', ['user_id' => $uid, 'error' => $this->mail->getLastError()]);
 
-            return $this->apiError($ar ? 'مقدرناش نبعت الإيميل دلوقتي. جرّب بعد شوية.' : 'We could not send the email right now. Try again shortly.', null, 502);
+            return $this->apiError($ar ? 'تعذّر إرسال البريد حاليًا. حاول بعد قليل.' : 'We could not send the email right now. Try again shortly.', null, 502);
         }
 
         return $this->apiSuccess(['retry_after' => OtpService::RESEND_AFTER_SECONDS, 'email' => $this->mask((string) $user->email)], 'Code sent.');

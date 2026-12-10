@@ -43,33 +43,33 @@ final class DeenSettings
             'audio_enabled' => [
                 'path' => 'deen_audio.enabled', 'type' => 'bool', 'group' => self::GROUP_GENERAL, 'section' => 'sections',
                 'label_ar' => 'الصوتيات (القرّاء)', 'label_en' => 'Audio (reciters)',
-                'hint_ar' => 'لو اتقفل: مفيش صوتيات ولا تحميل أوفلاين للصوت.', 'hint_en' => 'When off: no audio and no offline audio packs.',
+                'hint_ar' => 'عند الإيقاف: لا تتوفر الصوتيات ولا تحميل الصوت للاستخدام دون اتصال.', 'hint_en' => 'When off: no audio and no offline audio packs.',
             ],
             'recitation_enabled' => [
                 'path' => 'deen_recitation.enabled', 'type' => 'bool', 'group' => self::GROUP_GENERAL, 'section' => 'sections',
                 'label_ar' => 'التسميع', 'label_en' => 'Recitation check',
-                'hint_ar' => 'لو اتقفل: الكتالوج والموديلات مبيتقدّموش.', 'hint_en' => 'When off: the catalog and models are not served.',
+                'hint_ar' => 'عند الإيقاف: لا يُقدَّم الكتالوج ولا النماذج.', 'hint_en' => 'When off: the catalog and models are not served.',
             ],
             'halaqat_enabled' => [
                 'path' => 'deen_halaqat.enabled', 'type' => 'bool', 'group' => self::GROUP_GENERAL, 'section' => 'sections',
                 'label_ar' => 'الحلقات', 'label_en' => 'Halaqat (study circles)',
-                'hint_ar' => 'لو اتقفل: الحلقات المباشرة والمسجّلة مبتشتغلش (المسجّلة بتتبع الحلقات).', 'hint_en' => 'When off: live and recorded halaqat stop (recorded depends on halaqat).',
+                'hint_ar' => 'عند الإيقاف: لا تعمل الحلقات المباشرة ولا المسجّلة (المسجّلة تتبع الحلقات).', 'hint_en' => 'When off: live and recorded halaqat stop (recorded depends on halaqat).',
             ],
             'recorded_enabled' => [
                 'path' => 'deen_halaqat.recorded.enabled', 'type' => 'bool', 'group' => self::GROUP_GENERAL, 'section' => 'sections',
                 'label_ar' => 'الحلقات المسجّلة', 'label_en' => 'Recorded halaqat',
-                'hint_ar' => 'بيشتغل بس لو الحلقات شغّالة.', 'hint_en' => 'Works only while halaqat is on.',
+                'hint_ar' => 'يعمل فقط إذا كانت الحلقات مفعّلة.', 'hint_en' => 'Works only while halaqat is on.',
             ],
             'sync_enabled' => [
                 'path' => 'deen_sync.enabled', 'type' => 'bool', 'group' => self::GROUP_GENERAL, 'section' => 'sections',
                 'label_ar' => 'المزامنة', 'label_en' => 'Sync',
-                'hint_ar' => 'لو اتقفل: المزامنة مقفولة لكل المستخدمين (الأجهزة بتكمل محليًا).', 'hint_en' => 'When off: sync is closed for everyone (devices keep working locally).',
+                'hint_ar' => 'عند الإيقاف: تتوقف المزامنة لكل المستخدمين (وتستمر الأجهزة محليًا).', 'hint_en' => 'When off: sync is closed for everyone (devices keep working locally).',
             ],
 
             'notification_sound' => [
                 'path' => 'deen.notification_sound', 'type' => 'bool', 'group' => self::GROUP_GENERAL, 'section' => 'sections',
                 'label_ar' => 'صوت إشعارات الدين', 'label_en' => 'Deen notification sound',
-                'hint_ar' => 'لو اتقفل: إشعارات الدين تظهر من غير صوت تنبيه لكل المستخدمين (أصوات التذكير بالصلاة والأذكار مش بتتأثر).',
+                'hint_ar' => 'عند الإيقاف: تظهر إشعارات الدين دون صوت تنبيه لكل المستخدمين (ولا تتأثر أصوات التذكير بالصلاة والأذكار).',
                 'hint_en' => 'When off: Deen notifications show without an alert sound for everyone (prayer and dhikr reminder sounds are not affected).',
             ],
 
@@ -77,29 +77,29 @@ final class DeenSettings
             'recitation_default_model' => [
                 'path' => 'deen_recitation.default_model', 'type' => 'enum', 'group' => self::GROUP_GENERAL, 'section' => 'recitation',
                 'label_ar' => 'الموديل الافتراضي للتسميع', 'label_en' => 'Default recitation model',
-                'hint_ar' => 'هو الوحيد اللي بيظهر للناس؛ لو مش متاح (غير معتمد/موقوف) الكتالوج بيرجّع الباقي.', 'hint_en' => 'The only one shown to people; if unavailable (not approved/suspended) the catalog falls back.',
+                'hint_ar' => 'هو الوحيد الذي يظهر للمستخدمين؛ وإذا لم يكن متاحًا (غير معتمد/موقوف) يعرض الكتالوج البقية.', 'hint_en' => 'The only one shown to people; if unavailable (not approved/suspended) the catalog falls back.',
             ],
 
             // ───── الاعتماد والمراجعة (deen.review) ─────
             'require_approval' => [
                 'path' => 'deen.require_approval', 'type' => 'bool', 'group' => self::GROUP_REVIEW, 'section' => 'review',
                 'label_ar' => 'اشتراط الاعتماد الشرعي', 'label_en' => 'Require Sharia approval',
-                'hint_ar' => 'لو اتفعّل: أي مصدر مش معتمد مبيتقدّمش للناس.', 'hint_en' => 'When on: sources that are not approved are not served.',
+                'hint_ar' => 'عند التفعيل: لا يُقدَّم للمستخدمين أي مصدر غير معتمد.', 'hint_en' => 'When on: sources that are not approved are not served.',
             ],
             'allow_self_approve' => [
                 'path' => 'deen.allow_self_approve', 'type' => 'bool', 'group' => self::GROUP_REVIEW, 'section' => 'review',
                 'label_ar' => 'السماح باعتماد المصدر لمن قدّمه', 'label_en' => 'Allow approving what you submitted',
-                'hint_ar' => 'لو اتقفل: لازم مراجع تاني يعتمد.', 'hint_en' => 'When off: a different reviewer must approve.',
+                'hint_ar' => 'عند الإيقاف: يجب أن يعتمد مراجع آخر.', 'hint_en' => 'When off: a different reviewer must approve.',
             ],
             'halaqat_require_review' => [
                 'path' => 'deen_halaqat.require_review', 'type' => 'bool', 'group' => self::GROUP_REVIEW, 'section' => 'review',
                 'label_ar' => 'مراجعة الحلقات قبل النشر', 'label_en' => 'Review halaqat before publishing',
-                'hint_ar' => 'لو اتفعّل: الحلقة مبتظهرش إلا بعد اعتمادها.', 'hint_en' => 'When on: a halaqa is shown only after approval.',
+                'hint_ar' => 'عند التفعيل: لا تظهر الحلقة إلا بعد اعتمادها.', 'hint_en' => 'When on: a halaqa is shown only after approval.',
             ],
             'halaqat_teacher_approval' => [
                 'path' => 'deen_halaqat.teacher_requires_approval', 'type' => 'bool', 'group' => self::GROUP_REVIEW, 'section' => 'review',
                 'label_ar' => 'اعتماد المعلّمين', 'label_en' => 'Teacher approval',
-                'hint_ar' => 'لو اتفعّل: المعلّم الجديد ينتظر الاعتماد قبل ما يفتح حلقات.', 'hint_en' => 'When on: a new teacher waits for approval before opening halaqat.',
+                'hint_ar' => 'عند التفعيل: ينتظر المعلّم الجديد الاعتماد قبل أن يفتح حلقات.', 'hint_en' => 'When on: a new teacher waits for approval before opening halaqat.',
             ],
         ];
     }

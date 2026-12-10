@@ -472,7 +472,7 @@ class CourseTimetableService
             }
             $enr = DB::table('course_enrollments')->where('course_id', $c->id)->where('student_id', $scope['studentId'])->first();
             if (!$enr) {
-                return $this->fail($l, 'لازم تكون مسجّل في المادة عشان تشوف جدولها.', 'You must be enrolled in this course to see its timetable.', 403);
+                return $this->fail($l, 'يجب أن تكون مسجّلًا في المادة لترى جدولها.', 'You must be enrolled in this course to see its timetable.', 403);
             }
             return [$c, false, $enr->group_id ? (int) $enr->group_id : null];
         }
@@ -516,7 +516,7 @@ class CourseTimetableService
             return $this->fail($l, 'اليوم غير صحيح.', 'Invalid day.');
         }
         if (self::minutes($end) <= self::minutes($start)) {
-            return $this->fail($l, 'وقت النهاية لازم يكون بعد وقت البداية.', 'End time must be after start time.');
+            return $this->fail($l, 'يجب أن يكون وقت النهاية بعد وقت البداية.', 'End time must be after start time.');
         }
         if (!empty($d['starts_on']) && !empty($d['ends_on']) && $d['ends_on'] < $d['starts_on']) {
             return $this->fail($l, 'تاريخ النهاية قبل تاريخ البداية.', 'End date is before the start date.');
@@ -530,12 +530,12 @@ class CourseTimetableService
         // المجموعة لازم تكون تابعة للمادة.
         $groupId = !empty($d['group_id']) ? (int) $d['group_id'] : null;
         if ($groupId && !DB::table('course_groups')->where('id', $groupId)->where('course_id', $course->id)->exists()) {
-            return $this->fail($l, 'المجموعة دي مش تابعة للمادة.', 'This group does not belong to the course.');
+            return $this->fail($l, 'هذه المجموعة غير تابعة للمادة.', 'This group does not belong to the course.');
         }
 
         $staffId = !empty($d['academic_staff_id']) ? (int) $d['academic_staff_id'] : null;
         if ($staffId && !DB::table('course_staff')->where('course_id', $course->id)->where('academic_staff_id', $staffId)->exists()) {
-            return $this->fail($l, 'عضو هيئة التدريس مش مُعيَّن على المادة دي.', 'This staff member is not assigned to the course.');
+            return $this->fail($l, 'عضو هيئة التدريس غير مُعيَّن على هذه المادة.', 'This staff member is not assigned to the course.');
         }
 
         $cand = (object) [
@@ -566,7 +566,7 @@ class CourseTimetableService
             if ($staffId && (int) $o->academic_staff_id === $staffId) {
                 return $this->fail(
                     $l,
-                    "عضو هيئة التدريس عنده حصة تانية في نفس الوقت ({$o->course_code}، {$range}).",
+                    "لدى عضو هيئة التدريس حصة أخرى في الوقت نفسه ({$o->course_code}، {$range}).",
                     "This staff member already teaches {$o->course_code} at that time ($range).",
                     409
                 );
@@ -576,7 +576,7 @@ class CourseTimetableService
                 if ($sameScope) {
                     return $this->fail(
                         $l,
-                        "الحصة بتتداخل مع حصة تانية لنفس المادة/المجموعة ({$range}).",
+                        "تتداخل الحصة مع حصة أخرى للمادة/المجموعة نفسها ({$range}).",
                         "This overlaps another session of the same course/group ($range).",
                         409
                     );
@@ -628,7 +628,7 @@ class CourseTimetableService
             $range = self::hm($o->start_time) . '–' . self::hm($o->end_time);
             $res = $this->fail(
                 $l,
-                "الحصة بتتعارض مع مادة {$o->course_code} ({$range}) لنفس الدفعة (فرقة {$course->academic_year} · فصل {$course->semester}) — طلاب الدفعة مش هيقدروا يحضروا الاتنين. لو المادتين اختياريتين أكّد التداخل، وإلا غيّر الموعد أو وزّع على مجموعتين.",
+                "تتعارض الحصة مع مادة {$o->course_code} ({$range}) للدفعة نفسها (فرقة {$course->academic_year} · فصل {$course->semester}) — لن يتمكن طلاب الدفعة من حضور الاثنتين. إذا كانت المادتان اختياريتين فأكّد التداخل، وإلا فغيّر الموعد أو وزّع الطلاب على مجموعتين.",
                 "This overlaps {$o->course_code} ({$range}) for the same cohort (year {$course->academic_year} · semester {$course->semester}) — those students cannot attend both. Confirm the overlap if both are electives, otherwise change the time or split into groups.",
                 409
             );
@@ -674,7 +674,7 @@ class CourseTimetableService
         $list = implode(', ', array_slice(array_keys($codes), 0, 6));
         return $this->fail(
             $l,
-            "الموعد ده هيتعارض مع جدول {$n} طالب من المسجّلين (مواد: {$list}). غيّر الموعد أو انقل الطلاب لمجموعة تانية.",
+            "سيتعارض هذا الموعد مع جدول {$n} طالب من المسجّلين (مواد: {$list}). غيّر الموعد أو انقل الطلاب إلى مجموعة أخرى.",
             "This slot would clash with the timetable of {$n} enrolled student(s) (courses: {$list}). Pick another time or move those students to another group.",
             409,
             ['students' => $n, 'total' => count($students), 'courses' => array_keys($codes)]

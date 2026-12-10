@@ -10,10 +10,10 @@ class TenantCreate extends Command
 {
     protected $signature = 'tenant:create
         {name : اسم العميل}
-        {--domain= : الدومين اللي العميل هيدخل منه (مطلوب)}
-        {--admin-email= : إيميل أول أدمن عند العميل (مطلوب)}
+        {--domain= : النطاق الذي سيدخل منه العميل (مطلوب)}
+        {--admin-email= : بريد أول مسؤول لدى العميل (مطلوب)}
         {--admin-name=Admin : اسم الأدمن}
-        {--admin-password= : لو فاضي بيتولّد تلقائيًا ويتطبع مرة واحدة}
+        {--admin-password= : يُولَّد تلقائيًا إذا تُرك فارغًا ويتطبع مرة واحدة}
         {--slug= : اختياري}
         {--kind=company : company|university|developer}
         {--features= : ميزات تتفعّل من البداية، مفصولة بفاصلة (الافتراضي: ولا واحدة — الأساسيات بس)}';
@@ -47,7 +47,7 @@ class TenantCreate extends Command
             $keys = $list === 'all' ? array_keys(TenantFeatures::catalog()) : array_values(array_filter(array_map('trim', explode(',', $list))));
             foreach ($keys as $f) {
                 if (!array_key_exists($f, TenantFeatures::catalog())) {
-                    $this->warn("ميزة مش معروفة اتخطّت: {$f}");
+                    $this->warn("تم تخطي ميزة غير معروفة: {$f}");
                     continue;
                 }
                 TenantFeatures::decide((int) $r['tenant_id'], $f, 'enabled', null, 'enabled at creation');
@@ -56,10 +56,10 @@ class TenantCreate extends Command
         $this->table(['Field', 'Value'], [
             ['id', $r['tenant_id']], ['public_id', $r['public_id']], ['database', $r['db_name']],
             ['domain', $r['domain']], ['admin email', $r['admin_email']],
-            ['admin password', $r['admin_password'] ?? '(الباسورد اللي حددته)'],
+            ['admin password', $r['admin_password'] ?? '(كلمة المرور التي حددتها)'],
         ]);
         if ($r['admin_password']) {
-            $this->warn('احفظ الباسورد ده دلوقتي — مش هيتعرض تاني.');
+            $this->warn('احفظ كلمة المرور هذه الآن — لن تُعرض مرة أخرى.');
         }
         return self::SUCCESS;
     }

@@ -74,7 +74,7 @@ class GoogleAuthController extends Controller
         if (!$g) {
             SecurityLog::write('Google sign-in rejected - invalid token', ['ip' => $request->ip()]);
             return $this->fail($locale === 'ar'
-                ? 'مقدرناش نتأكد من حساب جوجل. جرّب تاني.'
+                ? 'تعذّر التحقق من حساب جوجل. حاول مرة أخرى.'
                 : "We couldn't verify your Google account. Please try again.", 401);
         }
 
@@ -96,7 +96,7 @@ class GoogleAuthController extends Controller
         // منصة معزولة: الدخول لحسابات المنصة نفسها بس — مفيش تسجيل ذاتي (الأدمن هو اللي بيضيف الناس).
         if (\App\Services\Tenancy\TenantContext::active()) {
             return $this->fail($locale === 'ar'
-                ? 'مفيش حساب بالإيميل ده على المنصة دي. اطلب من الأدمن يضيفك.'
+                ? 'لا يوجد حساب بهذا البريد على هذه المنصة. اطلب من المسؤول إضافتك.'
                 : 'There is no account with this email on this platform. Ask the admin to add you.', 403, ['code' => 'no_workspace_account']);
         }
 
@@ -163,12 +163,12 @@ class GoogleAuthController extends Controller
     {
         $locale = $this->locale($request);
         if (\App\Services\Tenancy\TenantContext::active()) {
-            return $this->fail($locale === 'ar' ? 'التسجيل مقفول على المنصة دي.' : 'Sign-up is closed on this platform.', 403, ['code' => 'registration_closed']);
+            return $this->fail($locale === 'ar' ? 'التسجيل مغلق على هذه المنصة.' : 'Sign-up is closed on this platform.', 403, ['code' => 'registration_closed']);
         }
         $claims = UipJwtService::decode((string) $request->input('registration_token', ''));
         if (!$claims || ($claims['typ'] ?? null) !== self::SIGNUP_TYP || empty($claims['email']) || empty($claims['gsub'])) {
             return $this->fail($locale === 'ar'
-                ? 'انتهت مهلة التسجيل. ارجع واختار حساب جوجل تاني.'
+                ? 'انتهت مهلة التسجيل. ارجع واختر حساب جوجل مرة أخرى.'
                 : 'Your sign-up session expired. Please choose your Google account again.', 422, ['code' => 'signup_expired']);
         }
         $g = [
@@ -284,12 +284,12 @@ class GoogleAuthController extends Controller
     {
         $locale = $this->locale($request);
         if (\App\Services\Tenancy\TenantContext::active()) {
-            return $this->fail($locale === 'ar' ? 'التسجيل مقفول على المنصة دي.' : 'Sign-up is closed on this platform.', 403, ['code' => 'registration_closed']);
+            return $this->fail($locale === 'ar' ? 'التسجيل مغلق على هذه المنصة.' : 'Sign-up is closed on this platform.', 403, ['code' => 'registration_closed']);
         }
         $claims = UipJwtService::decode((string) $request->input('registration_token', ''));
         if (!$claims || ($claims['typ'] ?? null) !== self::SIGNUP_TYP || empty($claims['email']) || empty($claims['gsub'])) {
             return $this->fail($locale === 'ar'
-                ? 'انتهت مهلة التسجيل. ارجع واختار حساب جوجل تاني.'
+                ? 'انتهت مهلة التسجيل. ارجع واختر حساب جوجل مرة أخرى.'
                 : 'Your sign-up session expired. Please choose your Google account again.', 422, ['code' => 'signup_expired']);
         }
         $g = [
@@ -307,11 +307,11 @@ class GoogleAuthController extends Controller
             if ($existing = $this->findUser($g)) {
                 return $this->signIn($request, $existing, $g, $locale);
             }
-            return $this->fail($locale === 'ar' ? 'مفيش حساب محذوف نقدر نسترجعه.' : 'There is no deleted account to restore.', 404, ['code' => 'not_found']);
+            return $this->fail($locale === 'ar' ? 'لا يوجد حساب محذوف يمكننا استرجاعه.' : 'There is no deleted account to restore.', 404, ['code' => 'not_found']);
         }
         if ($st['state'] !== 'restorable') {
             return $this->fail($locale === 'ar'
-                ? 'استرجاع الحساب ده محتاج موافقة الإدارة. تواصل مع الدعم.'
+                ? 'استرجاع هذا الحساب يحتاج إلى موافقة الإدارة. تواصل مع الدعم.'
                 : 'Restoring this account requires an administrator. Contact support.', 403, ['code' => (string) $st['code']]);
         }
         if (!$this->deviceRestriction->isAllowed($request->userAgent(), 'student')) {
@@ -346,7 +346,7 @@ class GoogleAuthController extends Controller
         // منصة معزولة: "admin" هناك أدمن الشركة نفسها (مش ستاف UIPE)، فبيدخل بجوجل/مايكروسوفت/SSO زي أي حد.
         if (!\App\Services\Tenancy\TenantContext::active() && in_array($role, ['admin', 'data_analyst', 'security_admin', 'security_officer'], true)) {
             SecurityLog::write('Google sign-in refused - staff account', ['user_id' => $user->id, 'ip' => $request->ip()]);
-            return $this->fail($locale === 'ar' ? 'مينفعش الدخول بجوجل للحساب ده.' : "This account can't sign in with Google.", 422);
+            return $this->fail($locale === 'ar' ? 'لا يمكن الدخول بجوجل إلى هذا الحساب.' : "This account can't sign in with Google.", 422);
         }
 
         $lock = $this->lockout->checkStatus($user, $locale);

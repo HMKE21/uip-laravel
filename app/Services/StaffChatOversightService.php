@@ -54,7 +54,7 @@ class StaffChatOversightService
     public function grants(array $actor, string $locale = 'ar'): array
     {
         if (!self::ready() || !$this->canOversee($actor)) {
-            return $this->fail($locale === 'ar' ? 'الاطلاع الرقابي مش متاح لحسابك.' : 'Supervisory access is not available to your account.', 403);
+            return $this->fail($locale === 'ar' ? 'الاطلاع الرقابي غير متاح لحسابك.' : 'Supervisory access is not available to your account.', 403);
         }
         $rows = DB::table('staff_chat_oversight as o')->join('users as t', 't.id', '=', 'o.target_user_id')
             ->where('o.requested_by', $actor['userId'])->where('o.created_at', '>', now()->subDays(30))->orderByDesc('o.id')->limit(50)
@@ -72,14 +72,14 @@ class StaffChatOversightService
     {
         $ar = $locale === 'ar';
         if (!self::ready() || !$this->canOversee($actor)) {
-            return $this->fail($ar ? 'الاطلاع الرقابي مش متاح لحسابك.' : 'Supervisory access is not available to your account.', 403);
+            return $this->fail($ar ? 'الاطلاع الرقابي غير متاح لحسابك.' : 'Supervisory access is not available to your account.', 403);
         }
         $acc = $this->targetAccount($actor, $accountId);
         if (!$acc) {
-            return $this->fail($ar ? 'الحساب مش موجود أو برا نطاقك.' : 'Account not found or outside your scope.', 404);
+            return $this->fail($ar ? 'الحساب غير موجود أو خارج نطاقك.' : 'Account not found or outside your scope.', 404);
         }
         if ((int) $acc->user_id === (int) $actor['userId']) {
-            return $this->fail($ar ? 'مينفعش تطّلع على شات نفسك بالطريقة دي.' : 'You cannot open your own chat this way.', 403);
+            return $this->fail($ar ? 'لا يمكنك الاطلاع على محادثاتك بهذه الطريقة.' : 'You cannot open your own chat this way.', 403);
         }
         $reason = trim((string) ($in['reason'] ?? ''));
         if (mb_strlen($reason) < 15) {
@@ -118,7 +118,7 @@ class StaffChatOversightService
         $ar = $locale === 'ar';
         $g = DB::table('staff_chat_oversight')->where('id', $grantId)->where('requested_by', $actor['userId'])->whereNull('revoked_at')->first(['id', 'staff_account_id']);
         if (!$g) {
-            return $this->fail($ar ? 'التصريح مش موجود.' : 'Grant not found.', 404);
+            return $this->fail($ar ? 'التصريح غير موجود.' : 'Grant not found.', 404);
         }
         DB::table('staff_chat_oversight')->where('id', $g->id)->update(['revoked_at' => now(), 'revoked_by' => $actor['userId']]);
         $this->audit->record($actor['userId'], 'staff.chat_oversight_closed', 'StaffAccount', (int) $g->staff_account_id, null, ['grant_id' => (int) $g->id], $ip);
@@ -143,7 +143,7 @@ class StaffChatOversightService
         $ar = $locale === 'ar';
         $g = $this->activeGrant($actor, $grantId);
         if (!$g) {
-            return $this->fail($ar ? 'التصريح منتهي أو مش موجود.' : 'The grant is expired or not found.', 403);
+            return $this->fail($ar ? 'التصريح منتهٍ أو غير موجود.' : 'The grant is expired or not found.', 403);
         }
         [$from, $to] = [$g->date_from . ' 00:00:00', $g->date_to . ' 23:59:59'];
         $rows = DB::table('conversation_participants as cp')->join('conversations as c', 'c.id', '=', 'cp.conversation_id')
@@ -167,10 +167,10 @@ class StaffChatOversightService
         $ar = $locale === 'ar';
         $g = $this->activeGrant($actor, $grantId);
         if (!$g) {
-            return $this->fail($ar ? 'التصريح منتهي أو مش موجود.' : 'The grant is expired or not found.', 403);
+            return $this->fail($ar ? 'التصريح منتهٍ أو غير موجود.' : 'The grant is expired or not found.', 403);
         }
         if (!DB::table('conversation_participants')->where('conversation_id', $conversationId)->where('user_id', $g->target_user_id)->exists()) {
-            return $this->fail($ar ? 'المحادثة دي مش بتاعة الموظف.' : 'This conversation does not include the employee.', 404);
+            return $this->fail($ar ? 'هذه المحادثة لا تخص الموظف.' : 'This conversation does not include the employee.', 404);
         }
         $page = max(1, $page);
         $perPage = max(1, min(self::PER_PAGE_MAX, $perPage));

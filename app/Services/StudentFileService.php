@@ -95,7 +95,7 @@ class StudentFileService
     public function show(array $scope, int $id, string $l): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $s = $this->fetchStudent($scope, $id);
         if (!$s) {
@@ -111,7 +111,7 @@ class StudentFileService
     public function showSelf(array $scope, string $l): array
     {
         if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
-            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+            return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
         }
         $s = $this->fetchStudent($scope, (int) $scope['studentId']);
         if (!$s) {
@@ -131,18 +131,18 @@ class StudentFileService
         return ['success' => true, 'message' => 'OK', 'data' => $data];
     }
 
-    /** الحقول اللي الطالب يقدر يحدّثها بنفسه (تواصل وإقامة وولي الأمر). الباقي (هوية/أسماء/قومي/تجنيد/قبول) للإدارة بس. */
+    /** الحقول اللي الطالب يقدر يحدّثها بنفسه (تواصل وإقامة وولي الأمر). الباقي (هوية/أسماء/قومي/تجنيد/قبول) للإدارة فقط. */
     public const SELF_EDITABLE = ['phone', 'alt_phone', 'address', 'city', 'residence_governorate', 'emergency_name', 'emergency_phone',
         'father_phone', 'mother_phone', 'guardian_name', 'guardian_relation', 'guardian_phone'];
 
     public function saveSelf(array $scope, array $d, string $l): array
     {
         if (($scope['role'] ?? null) !== 'student' || empty($scope['studentId'])) {
-            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+            return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
         }
         $d = array_intersect_key($d, array_flip(self::SELF_EDITABLE));
         if (!$d) {
-            return $this->fail($l, 'مفيش بيانات للتحديث.', 'Nothing to update.');
+            return $this->fail($l, 'لا توجد بيانات للتحديث.', 'Nothing to update.');
         }
         $r = $this->savePersonal($this->managerScope($scope), (int) $scope['studentId'], $d, $l);
         if (!$r['success']) {
@@ -282,7 +282,7 @@ class StudentFileService
     public function savePersonal(array $scope, int $id, array $d, string $l, bool $lean = false): array
     {
         if (!$this->isManager($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $s = $this->base($scope)->where('s.id', $id)->first(['s.id', 's.user_id']);
         if (!$s) {
@@ -334,7 +334,7 @@ class StudentFileService
             }
             $n = EgyptianNationalId::normalize($raw);
             if (!$n) {
-                return $this->fail($l, 'الرقم القومي غير صحيح — لازم 14 رقم صحيح (تاريخ ميلاد وكود محافظة سليمين).', 'Invalid national ID — it must be a valid 14-digit Egyptian ID.');
+                return $this->fail($l, 'الرقم القومي غير صحيح — يجب أن يتكون من 14 رقمًا صحيحًا (تاريخ ميلاد ورمز محافظة صالحَين).', 'Invalid national ID — it must be a valid 14-digit Egyptian ID.');
             }
             $row[$k] = $n;
         }
@@ -343,7 +343,7 @@ class StudentFileService
                 ->where('p.national_id', $row['national_id'])->where('s2.university_id', $scope['universityId'])->where('p.student_id', '!=', $id)
                 ->join('users as u2', 'u2.id', '=', 's2.user_id')->first(['s2.student_number', 'u2.full_name']);
             if ($dup) {
-                return $this->fail($l, "الرقم القومي ده مسجّل لطالب تاني: {$dup->full_name} ({$dup->student_number}).", "This national ID already belongs to another student: {$dup->full_name} ({$dup->student_number}).", 409);
+                return $this->fail($l, "هذا الرقم القومي مسجّل لطالب آخر: {$dup->full_name} ({$dup->student_number}).", "This national ID already belongs to another student: {$dup->full_name} ({$dup->student_number}).", 409);
             }
             $p = EgyptianNationalId::parse($row['national_id']);
             $row['birth_date'] = $p['birth_date'];
@@ -374,7 +374,7 @@ class StudentFileService
             if (array_key_exists($k, $d)) {
                 $v = $d[$k] === null || $d[$k] === '' ? null : round((float) $d[$k], 2);
                 if ($v !== null && ($v < 0 || $v > $max)) {
-                    return $this->fail($l, "قيمة {$k} لازم تكون بين 0 و {$max}.", "{$k} must be between 0 and {$max}.");
+                    return $this->fail($l, "يجب أن تكون قيمة {$k} بين 0 و {$max}.", "{$k} must be between 0 and {$max}.");
                 }
                 $row[$k] = $v;
             }

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
  * إعدادات الجدول (نافذة الدراسة اليومية + أيام الدراسة + مدة الحصة).
  *
  * الأولوية: config/timetable.php ← إعداد الجامعة ← إعداد الكلية (القيمة null بتورّث من الأعلى).
- * التعديل للجامعة والكلية بس.
+ * التعديل للجامعة والكلية فقط.
  */
 class TimetableSettingsService
 {
@@ -90,7 +90,7 @@ class TimetableSettingsService
     public function validateSlot(array $settings, int $day, string $start, string $end, string $l): ?array
     {
         if (!in_array($day, $settings['study_days'], true)) {
-            return $this->fail($l, 'اليوم ده خارج أيام الدراسة المحدّدة.', 'That day is outside the configured study days.');
+            return $this->fail($l, 'هذا اليوم خارج أيام الدراسة المحدّدة.', 'That day is outside the configured study days.');
         }
         $s = self::minutes($start);
         $e = self::minutes($end);
@@ -99,7 +99,7 @@ class TimetableSettingsService
         if ($s < $ws || $e > $we) {
             return $this->fail(
                 $l,
-                "الحصة لازم تكون داخل ساعات الدراسة ({$settings['day_start']} – {$settings['day_end']}).",
+                "يجب أن تكون الحصة داخل ساعات الدراسة ({$settings['day_start']} – {$settings['day_end']}).",
                 "Sessions must fall inside study hours ({$settings['day_start']} – {$settings['day_end']})."
             );
         }
@@ -107,7 +107,7 @@ class TimetableSettingsService
         if ($len < $settings['min_minutes'] || $len > $settings['max_minutes']) {
             return $this->fail(
                 $l,
-                "مدة الحصة لازم تكون بين {$settings['min_minutes']} و{$settings['max_minutes']} دقيقة.",
+                "يجب أن تكون مدة الحصة بين {$settings['min_minutes']} و{$settings['max_minutes']} دقيقة.",
                 "A session must last between {$settings['min_minutes']} and {$settings['max_minutes']} minutes."
             );
         }
@@ -156,7 +156,7 @@ class TimetableSettingsService
     {
         $lv = $this->level($scope);
         if (!$lv) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
 
         $vals = [];
@@ -182,7 +182,7 @@ class TimetableSettingsService
         $start = $pick('day_start', config('timetable.day_start'));
         $end = $pick('day_end', config('timetable.day_end'));
         if (self::minutes($end) <= self::minutes($start)) {
-            return $this->fail($l, 'نهاية اليوم الدراسي لازم تكون بعد بدايته.', 'The end of the study day must be after its start.');
+            return $this->fail($l, 'يجب أن تكون نهاية اليوم الدراسي بعد بدايته.', 'The end of the study day must be after its start.');
         }
         $min = $pick('min_minutes', config('timetable.min_minutes'));
         $max = $pick('max_minutes', config('timetable.max_minutes'));
@@ -213,7 +213,7 @@ class TimetableSettingsService
         if ($outside > 0) {
             return $this->fail(
                 $l,
-                "فيه {$outside} حصة موجودة بره الإعدادات الجديدة — عدّلها أو احذفها الأول.",
+                "توجد {$outside} حصة خارج الإعدادات الجديدة — عدّلها أو احذفها أولًا.",
                 "{$outside} existing session(s) would fall outside the new settings — move or delete them first."
             );
         }
