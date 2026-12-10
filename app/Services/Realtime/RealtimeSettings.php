@@ -33,6 +33,9 @@ final class RealtimeSettings
         'threshold.failback_stable_seconds'       => 'int:0:86400',
         'threshold.min_dwell_seconds'             => 'int:0:86400',
         'threshold.health_interval_seconds'       => 'int:5:3600',
+        'threshold.min_samples'                   => 'int:1:10000',
+        'threshold.client_fail_rate_pct'          => 'int:1:100',
+        'threshold.streak_fresh_seconds'          => 'int:10:3600',
 
         'pusher.app_id'  => 'str:50',
         'pusher.key'     => 'str:100',

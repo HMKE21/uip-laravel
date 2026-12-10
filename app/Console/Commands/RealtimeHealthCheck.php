@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Realtime\FailoverEngine;
+use App\Services\Realtime\FailoverStore;
 use App\Services\Realtime\HealthMonitor;
 use App\Services\Realtime\HealthProbe;
 use App\Services\Realtime\HealthStore;
@@ -18,6 +20,8 @@ use Illuminate\Console\Command;
  *   php artisan realtime:health --once   # فحص واحد وبيطبع النتيجة + ملخص النافذة (للتجربة اليدوية)
  *
  * بيفحص بس المزوّد المجهّز بمفاتيحه الكاملة. وبيمسح العدّادات القديمة مرة في الساعة (retention_hours).
+ *
+ * بند 6: بعد كل دورة فحص بيتنادى FailoverEngine::evaluate() — محرك القرار اللي بيبدّل المزوّد النشط في وضع auto.
  */
 class RealtimeHealthCheck extends Command
 {
@@ -32,7 +36,8 @@ class RealtimeHealthCheck extends Command
         $deadline = time() + 52; // نخلّص قبل الدقيقة الجاية عشان withoutOverlapping مايفوّتش دورة
 
         if ($once || (int) date('i') === 7) {
-            $removed = HealthStore::prune((int) config('realtime.health.retention_hours', 48));
+            $removed = HealthStore::prune((int) config('realtime.health.retention_hours', 48))
+                + FailoverStore::pruneEvents((int) config('realtime.failover.events_keep_days', 90));
             if ($once && $removed > 0) {
                 $this->line("pruned rows: {$removed}");
             }
@@ -45,8 +50,10 @@ class RealtimeHealthCheck extends Command
                     $this->printResult($provider, $r);
                 }
             }
+            $evaluation = FailoverEngine::evaluate();
             if ($once) {
                 $this->printSummary();
+                $this->printDecision($evaluation);
                 break;
             }
             sleep($interval);
@@ -83,5 +90,21 @@ class RealtimeHealthCheck extends Command
                 $s['probe_fresh'] ? 'yes' : 'no'
             ));
         }
+    }
+
+    /** @param array{decision:?array<string,mixed>,switched:bool,state:?array<string,mixed>} $e */
+    private function printDecision(array $e): void
+    {
+        $d = $e['decision'];
+        if ($d === null) {
+            $this->line('failover: no decision (storage unavailable)');
+
+            return;
+        }
+        $this->line(sprintf(
+            'failover: active=%s reason=%s%s | reverb=%s pusher=%s',
+            $d['provider'], $d['reason'], $e['switched'] ? ' (SWITCHED)' : '',
+            $d['assessments']['reverb']['status'], $d['assessments']['pusher']['status']
+        ));
     }
 }

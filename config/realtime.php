@@ -15,7 +15,8 @@
 return [
     'mode'    => env('REALTIME_MODE', 'reverb'),
     'primary' => env('REALTIME_PRIMARY', 'reverb'),
-    // مفتاح الكاش اللي بيحمل المزوّد النشط في وضع auto (بيكتبه محرك القرار في بند 6).
+    // (قديم) كان بيحمل المزوّد النشط في الكاش. من بند 6 الحالة بتتخزن في قاعدة المنصة الأم
+    // (FailoverStore) لأن الكاش معزول لكل tenant. المفتاح مبقاش مستخدم (سايبينه عشان أي ENV/كود قديم ما يتكسرش).
     'active_cache_key' => 'realtime:active_provider',
 
     // مدة (بالثواني) الاحتفاظ بإعدادات DB في ذاكرة الـ process. مهمة للـ queue workers طويلة العمر:
@@ -30,6 +31,20 @@ return [
         'failback_stable_seconds'       => (int) env('REALTIME_FAILBACK_STABLE_SECONDS', 300), // ثبات Reverb قبل الرجوع له
         'min_dwell_seconds'             => (int) env('REALTIME_MIN_DWELL_SECONDS', 120),       // أقل مدة بين تبديلين (يمنع التذبذب)
         'health_interval_seconds'       => (int) env('REALTIME_HEALTH_INTERVAL_SECONDS', 15),  // فاصل فحص الصحة
+        // بند 6 — محرك القرار (FailoverDecision):
+        'min_samples'                   => (int) env('REALTIME_FAILOVER_MIN_SAMPLES', 10),     // أقل محاولات إرسال عشان نسبة الفشل تتعدّ
+        'client_fail_rate_pct'          => (int) env('REALTIME_FAILOVER_CLIENT_FAIL_RATE_PCT', 50), // نسبة المستخدمين الفاشلين (بشرط enough_evidence)
+        'streak_fresh_seconds'          => (int) env('REALTIME_FAILOVER_STREAK_FRESH_SECONDS', 120), // سلسلة فشل إرسال أقدم من كده بتتجاهل
+    ],
+
+    // بند 6 — حالة الـ failover (App\Services\Realtime\FailoverStore / FailoverEngine).
+    'failover' => [
+        // مدة (ثواني) الاحتفاظ بالمزوّد النشط في ذاكرة الـ process (بيتقرا مع كل broadcast).
+        'state_ttl'        => (int) env('REALTIME_FAILOVER_STATE_TTL', 3),
+        // الاحتفاظ بسجل التبديل (أيام).
+        'events_keep_days' => (int) env('REALTIME_FAILOVER_EVENTS_KEEP_DAYS', 90),
+        // اجتماع شغّال = started_at موجود ومفيش ended_at/cancelled_at، وبدأ خلال المدة دي (دقايق) — أقدم من كده بنعتبره اتنسى مفتوح.
+        'busy_window_minutes' => (int) env('REALTIME_FAILOVER_BUSY_WINDOW_MINUTES', 180),
     ],
 
     // بند 5 — مراقب الصحة (App\Services\Realtime\HealthStore / HealthProbe / HealthMonitor).

@@ -2,7 +2,6 @@
 
 namespace App\Services\Realtime;
 
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -149,13 +148,14 @@ final class RealtimeManager
             && trim((string) ($c['app_id'] ?? '')) !== '';
     }
 
-    /** المزوّد النشط في وضع auto (بيكتبه محرك القرار — بند 6). null = استخدم الـ primary. */
+    /**
+     * المزوّد النشط في وضع auto (بيكتبه محرك القرار — FailoverEngine، بند 6). null = استخدم الـ primary.
+     * بيتقرا من قاعدة المنصة الأم (FailoverStore) مش من الـ cache لأن الـ cache معزول لكل tenant.
+     */
     public static function autoActive(): ?string
     {
         try {
-            $v = Cache::get((string) config('realtime.active_cache_key', 'realtime:active_provider'));
-
-            return is_string($v) && in_array($v, self::PROVIDERS, true) ? $v : null;
+            return FailoverStore::active();
         } catch (\Throwable $e) {
             return null;
         }
