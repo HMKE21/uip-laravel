@@ -1425,6 +1425,22 @@ Route::prefix('v1')->group(function () {
         Route::get('/', [\App\Http\Controllers\Api\MemberServicesApiController::class, 'mine']);
         Route::post('/', [\App\Http\Controllers\Api\MemberServicesApiController::class, 'request'])->middleware('throttle:10,1');
     });
+    // حساب العضو العام: بروفايل، صورة، تفضيلات، كلمة سر، 2FA، حذف الحساب. (الجلسات وتغيير الإيميل: auth/sessions و auth/email-change.)
+    Route::prefix('account')->middleware('uip.auth')->group(function () {
+        $c = \App\Http\Controllers\Api\MemberAccountApiController::class;
+        Route::get('/profile', [$c, 'show']);
+        Route::patch('/profile', [$c, 'update'])->middleware('throttle:30,1');
+        Route::post('/avatar', [$c, 'uploadAvatar'])->middleware('throttle:20,1');
+        Route::delete('/avatar', [$c, 'removeAvatar'])->middleware('throttle:20,1');
+        Route::patch('/preferences', [$c, 'preferences']);
+        Route::patch('/notification-preferences', [$c, 'notificationPreferences']);
+        Route::patch('/password', [$c, 'password'])->middleware('throttle:10,1');
+        Route::post('/2fa/setup', [$c, 'twoFactorSetup'])->middleware('throttle:20,1');
+        Route::post('/2fa/confirm', [$c, 'twoFactorConfirm'])->middleware('throttle:10,1');
+        Route::post('/2fa/disable', [$c, 'twoFactorDisable'])->middleware('throttle:10,1');
+        Route::post('/delete-account/send-otp', [$c, 'deleteSendOtp'])->middleware('throttle:6,1');
+        Route::post('/delete-account', [$c, 'deleteAccount'])->middleware('throttle:10,1');
+    });
     // الخطوة 4: دفع العضو العام (خطط، دفع يدوي بإيصال، Paymob، سجل، إيصالات).
     Route::prefix('account/billing')->middleware('uip.auth')->group(function () {
         $c = \App\Http\Controllers\Api\MemberBillingApiController::class;
