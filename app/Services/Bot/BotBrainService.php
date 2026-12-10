@@ -16,19 +16,19 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * مخ بوت UIPE (موقع + Telegram). نفس المسار لكل القنوات:
+ * عقل بوت UIPE (موقع + Telegram). نفس المسار لكل القنوات:
  *
- *   رسالة -> تنضيف + لغة -> (حماية) -> small-talk -> FAQ الموجودة -> قاعدة المعرفة (retrieval)
- *         -> لو الثقة عالية: رد مباشر من القاعدة | غير كده: LLM مؤسَّس على مقتطفات القاعدة + تاريخ المحادثة
- *         -> لو الـ LLM مش متاح: أقرب إجابة من القاعدة، وإلا رد "مش لاقي" + اقتراحات + تواصل.
+ *   رسالة -> تنظيف + لغة -> (حماية) -> small-talk -> الأسئلة الشائعة الحالية (FAQ) -> قاعدة المعرفة (retrieval)
+ *         -> إذا كانت الثقة عالية: رد مباشر من القاعدة | وإلا: LLM مؤسَّس على مقتطفات القاعدة + تاريخ المحادثة
+ *         -> إذا لم يكن الـ LLM متاحًا: أقرب إجابة من القاعدة، وإلا رد "لم أجد" + اقتراحات + تواصل.
  *
- * مبدأ: ماتخمّنش. الـ LLM مسموح له يجاوب بس من اللي اتبعتله، ولو مش موجود يقول ده بصراحة.
+ * مبدأ: لا تخمّن. يُسمح للـ LLM بالإجابة فقط ممّا أُرسل إليه، وإذا لم تكن المعلومة موجودة يقول ذلك بصراحة.
  */
 class BotBrainService
 {
     use ConfiguresAIClient;
 
-    /** لو متحدد: بيتنادى بأجزاء رد الـ LLM أول بأول (ستريمينج للموقع). */
+    /** إن كان محدَّدًا: يُستدعى بأجزاء رد الـ LLM تباعًا (بثّ مباشر للموقع). */
     private $sink = null;
     private static ?string $overview = null;
 
@@ -106,10 +106,10 @@ class BotBrainService
             }
         }
 
-        // 1) قاعدة المعرفة (مفهرسة ومتخزّنة في الكاش — أسرع من أي استعلام DB): لو واثقين جدًا نرد فورًا من غير FAQ ولا LLM.
+        // 1) قاعدة المعرفة (مفهرسة ومخزَّنة في الكاش — أسرع من أي استعلام DB): إذا كنا واثقين جدًا نردّ فورًا دون FAQ ولا LLM.
         $limit = (int) config('bot.context_items', 5) + 2;
         $hits = $this->retriever->search($message, $role, $limit);
-        // متابعة قصيرة ("وبعدين؟" / "طب والدكتور؟"): جرّب تلصقها بسؤال المستخدم اللي قبلها.
+        // متابعة قصيرة ("وبعدين؟" / "طب والدكتور؟"): حاول إلحاقها بسؤال المستخدم السابق.
         if ((float) ($hits[0]['score'] ?? 0) < 0.55 && ($ctxQ = $this->followUpQuery($message, $session)) !== null) {
             $h2 = $this->retriever->search($ctxQ, $role, $limit);
             if ((float) ($h2[0]['score'] ?? 0) > (float) ($hits[0]['score'] ?? 0) + 0.08) {
@@ -126,7 +126,7 @@ class BotBrainService
             }
         }
 
-        // 2) FAQ الموجودة (faq_intents) — لو فيها مطابقة واثقة جدًا
+        // 2) الأسئلة الشائعة الحالية (faq_intents) — إذا وُجدت مطابقة واثقة جدًا
         try {
             $f = $this->faq->resolve($message, ['role' => $role]);
             if (($f['matched'] ?? false) && ($f['confidence'] ?? 0) >= 0.9 && is_array($f['intent'])) {
@@ -144,7 +144,7 @@ class BotBrainService
 
         $llm = $this->llmAvailable();
 
-        // سؤال توضيحي: لو مفيش LLM وأول موضوعين متقاربين جدًا (والثقة مش عالية) نسأل المستخدم يقصد أنهي بدل ما نخمّن.
+        // سؤال توضيحي: إذا لم يتوفر LLM وكان أول موضوعين متقاربين جدًا (والثقة ليست عالية) نسأل المستخدم عمّا يقصد بدل أن نخمّن.
         if (!$llm && $top && $top['score'] >= 0.3 && isset($hits[1])
             && ($top['score'] - $hits[1]['score']) <= (float) config('bot.clarify_gap', 0.05)) {
             if ($clarify = $this->clarifyReply($lang, $hits)) {
@@ -164,7 +164,7 @@ class BotBrainService
             }
         }
 
-        // 4) من غير LLM: أحسن إجابة بثقة معقولة
+        // 4) دون LLM: أفضل إجابة بثقة معقولة
         if ($top && $top['score'] >= (float) config('bot.offline_min_score', 0.45)) {
             $entry = BotKnowledge::find($top['id']);
             if ($entry) {
@@ -179,7 +179,7 @@ class BotBrainService
 
     // ───────────────────────── LLM ─────────────────────────
 
-    /** موديل UIPE الصغير المحلي (llama.cpp) — بيتفعّل من BOT_LOCAL_LLM_ENABLED. شوف LOCAL-LLM.md. */
+    /** نموذج UIPE الصغير المحلي (llama.cpp) — يُفعَّل من BOT_LOCAL_LLM_ENABLED. راجع LOCAL-LLM.md. */
     private function localMode(): bool
     {
         return (bool) config('bot.use_llm', true) && (bool) config('bot.local_llm.enabled', false);
@@ -191,7 +191,7 @@ class BotBrainService
             return false;
         }
         if ($this->localMode()) {
-            // نسخة الـ client بتاعة البوت بس (مش singleton) — باقي خدمات الـ AI مش بتتأثر.
+            // نسخة الـ client الخاصة بالبوت فقط (وليست singleton) — فلا تتأثر باقي خدمات الـ AI.
             $this->client->applyOverrides([
                 'enabled'  => true,
                 'base_url' => (string) config('bot.local_llm.base_url', 'http://127.0.0.1:9932/v1'),
@@ -203,7 +203,7 @@ class BotBrainService
             return $this->client->isConfigured();
         }
         $this->applySettingsOverrides($this->client, $this->settings);
-        // شات مش بيستنى دقيقة: مهلة قصيرة، ولو عدّت بنرجع لأقرب إجابة من القاعدة (خطوة 4 في answer()).
+        // الدردشة لا تنتظر دقيقة: مهلة قصيرة، وإذا انتهت نعود إلى أقرب إجابة من القاعدة (الخطوة 4 في answer()).
         $this->client->setTimeout(max(5, (int) config('bot.llm_timeout', 20)));
 
         return $this->client->isConfigured();
@@ -223,7 +223,7 @@ class BotBrainService
         $topEntry = $ctxHits ? ($entries[$ctxHits[0]['id']] ?? null) : null;
         $history = $this->history($session, (int) config('bot.history_turns', 4));
 
-        // كاش: أول سؤال في الجلسة (من غير تاريخ محادثة) نفس الإجابة لنفس الدور واللغة — مفيش داعي نكلّم الـ LLM تاني.
+        // الكاش: أول سؤال في الجلسة (دون تاريخ محادثة) تكون إجابته واحدة لنفس الدور واللغة — فلا داعي لمخاطبة الـ LLM مرة أخرى.
         $cacheKey = null;
         $ttl = (int) config('bot.answer_cache_ttl', 1800);
         if ($ttl > 0 && !$history && $ctxHits) {
@@ -255,7 +255,7 @@ class BotBrainService
             if (!$e) {
                 continue;
             }
-            // بنبعت الإجابة بلغة المستخدم بس (الـ LLM بيترجم لو لزم) — نص أقل = رد أسرع.
+            // نرسل الإجابة بلغة المستخدم فقط (والـ LLM يترجم عند الحاجة) — نص أقل = ردّ أسرع.
             $title = $lang === 'ar' ? ($e->title_ar ?: $e->title_en) : ($e->title_en ?: $e->title_ar);
             $ans = $lang === 'ar' ? ($e->answer_ar ?: $e->answer_en) : ($e->answer_en ?: $e->answer_ar);
             $snippets[] = "[{$i}] {$title}\n" . mb_substr((string) $ans, 0, $chars);
@@ -276,16 +276,16 @@ class BotBrainService
         $temp = (float) config('bot.temperature', 0.3);
         $max = (int) config('bot.max_tokens', 520);
         if ($this->sink) {
-            // ستريمينج: الكلمات الأولى توصل المستخدم في ثانية بدل ما يستنى الرد كامل.
+            // البثّ: تصل الكلمات الأولى إلى المستخدم في ثانية بدل انتظار الرد كاملًا.
             $st = ['raw' => '', 'emitted' => 0];
             $this->client->withStreamTimeouts(max(30, (int) config('bot.llm_stream_total', 45)), max(5, (int) config('bot.llm_idle', 12)));
             try {
                 $raw = $this->client->streamChat($messages, $temp, $max, $this->streamFilter($this->sink, $st));
             } catch (\Throwable $e) {
                 if ($st['emitted'] < 40) {
-                    throw $e; // لسه مبعتناش حاجة تُذكر: نرجع للقاعدة
+                    throw $e; // لم نرسل شيئًا يُذكر بعد: نعود إلى القاعدة
                 }
-                $raw = $st['raw']; // الرد اتقطع في النص: بنكتفي باللي وصل بدل ما نمسحه
+                $raw = $st['raw']; // انقطع الرد في المنتصف: نكتفي بما وصل بدل حذفه
                 Log::notice('bot llm stream cut', ['e' => mb_substr($e->getMessage(), 0, 200)]);
             }
         } else {
@@ -305,7 +305,7 @@ class BotBrainService
             try {
                 Cache::put($cacheKey, ['text' => $text, 'score' => (float) $ctxHits[0]['score']], $ttl);
             } catch (\Throwable $e) {
-                // الكاش مش أهم من الرد
+                // الكاش ليس أهم من الرد
             }
         }
 
@@ -316,9 +316,9 @@ class BotBrainService
     }
 
     /**
-     * بيحوّل أجزاء الـ LLM لأجزاء نضيفة للمستخدم: بيشيل <think>…</think> (حتى لو لسه مقفولش) وبيمسك جزء "<thi" الناقص في الآخر.
+     * يحوّل أجزاء الـ LLM إلى أجزاء نظيفة للمستخدم: يزيل <think>…</think> (حتى لو لم يُغلق بعد) ويمسك الجزء الناقص "<thi" في الآخر.
      *
-     * @param array{raw:string,emitted:int} $st حالة مشتركة (بتتحدّث بالمرجع)
+     * @param array{raw:string,emitted:int} $st حالة مشتركة (تُحدَّث بالمرجع)
      */
     private function streamFilter(callable $sink, array &$st): \Closure
     {
@@ -329,7 +329,7 @@ class BotBrainService
             if ($open !== false) {
                 $clean = substr($clean, 0, $open);
             }
-            for ($n = 6; $n >= 1; $n--) { // "<think>" لسه بيتكتب
+            for ($n = 6; $n >= 1; $n--) { // "<think>" ما زال قيد الكتابة
                 if (strlen($clean) >= $n && strncasecmp(substr($clean, -$n), substr('<think>', 0, $n), $n) === 0) {
                     $clean = substr($clean, 0, -$n);
                     break;
@@ -344,9 +344,9 @@ class BotBrainService
     }
 
     /**
-     * الموديل الصغير المحلي: نفس صيغة التدريب بالظبط (training/build_dataset.py) — system مختصر + مقتطفات، من غير تاريخ محادثة،
-     * من غير ستريمينج. لو الموديل رفض والقاعدة لاقية موضوع واثق فيه → بنرد من القاعدة. أي فشل/مشغول/حروف غريبة → رمي استثناء
-     * والـ answer() بيكمّل من القاعدة (الخطوة 4).
+     * النموذج الصغير المحلي: نفس صيغة التدريب تمامًا (training/build_dataset.py) — system مختصر + مقتطفات، دون تاريخ محادثة،
+     * ودون بثّ. إذا رفض النموذج وكانت القاعدة تجد موضوعًا موثوقًا → نردّ من القاعدة. أي فشل/انشغال/حروف غريبة → يُرمى استثناء
+     * فيكمل answer() من القاعدة (الخطوة 4).
      *
      * @param list<array{id:int,slug:string,score:float}> $ctxHits
      * @param list<array{id:int,slug:string,score:float}> $allHits
@@ -399,14 +399,14 @@ class BotBrainService
             ['role' => 'user', 'content' => $message],
         ];
 
-        // طلب واحد في الوقت (llama-server -np 1): لو مشغول مش بنستنى في الطابور، بنرجع للقاعدة فورًا.
+        // طلب واحد في الوقت (llama-server -np 1): إذا كان مشغولًا فلا ننتظر في الطابور، بل نعود إلى القاعدة فورًا.
         $lock = null;
         $got = true;
         try {
             $lock = Cache::lock('uipe_bot:local_llm', (int) config('bot.local_llm.timeout', 45) + 10);
             $got = (bool) $lock->get();
         } catch (\Throwable $e) {
-            $lock = null; // الكاش مش بيدعم locks: نكمّل من غيره
+            $lock = null; // الكاش لا يدعم locks: نكمل بدونه
         }
         if (!$got) {
             throw new \RuntimeException('local llm busy');
@@ -418,7 +418,7 @@ class BotBrainService
                 try {
                     $lock->release();
                 } catch (\Throwable $e) {
-                    // مش مهم
+                    // غير مهم
                 }
             }
         }
@@ -426,12 +426,12 @@ class BotBrainService
         if ($text === '') {
             throw new \RuntimeException('empty local llm output');
         }
-        // حماية: حروف صينية/يابانية/كورية أو اسم الشركة المصنّعة = رد معيوب، نرجع للقاعدة.
+        // حماية: حروف صينية/يابانية/كورية أو اسم الشركة المصنّعة = ردّ معيب، نرجع للقاعدة.
         if (preg_match('/[\x{2E80}-\x{9FFF}\x{AC00}-\x{D7AF}]/u', $text) || preg_match('/qwen|alibaba/i', $text)) {
             Log::notice('bot local llm rejected output', ['sample' => mb_substr($text, 0, 120)]);
             throw new \RuntimeException('local llm output rejected');
         }
-        // رفض غلط: الموديل قال "مش عندي المعلومة" والقاعدة لاقية موضوع واثق فيه → نرد من القاعدة.
+        // رفض خاطئ: قال النموذج "مش عندي المعلومة" والقاعدة تجد موضوعًا موثوقًا → نردّ من القاعدة.
         $declined = (bool) preg_match("/مش عندي المعلومة|مفيش عندي معلومة|don't have that information|don't have confirmed information/iu", $text);
         if ($declined && $topEntry && $topScore >= (float) config('bot.local_llm.override_min_score', 0.45)) {
             Log::notice('bot local llm declined, answering from KB', ['slug' => $topEntry->slug, 'score' => $topScore]);
@@ -452,7 +452,7 @@ class BotBrainService
             try {
                 Cache::put($cacheKey, ['text' => $text, 'score' => $topScore, 'source' => 'llm'], $ttl);
             } catch (\Throwable $e) {
-                // الكاش مش أهم من الرد
+                // الكاش ليس أهم من الرد
             }
         }
         if ($this->sink) {
@@ -464,7 +464,7 @@ class BotBrainService
         return $res;
     }
 
-    /** لازم يطابق SYSTEM في training/build_dataset.py حرفًا بحرف — الموديل اتدرّب عليه. */
+    /** يجب أن يطابق SYSTEM في training/build_dataset.py حرفًا بحرف — فقد تدرّب النموذج عليه. */
     private function localSystemPrompt(): string
     {
         $f = (array) config('ai.founder', []);
@@ -477,7 +477,7 @@ class BotBrainService
             . 'never state live security numbers, and never say which AI model powers you.';
     }
 
-    /** نفس trim_answer في build_dataset.py: قص عند حد نضيف (فقرة/سطر/جملة) بدل نص الجملة. */
+    /** مثل trim_answer في build_dataset.py: القصّ عند حدّ نظيف (فقرة/سطر/جملة) بدل منتصف الجملة. */
     private function trimForPrompt(string $text, int $limit): string
     {
         $text = trim($text);
@@ -501,7 +501,7 @@ class BotBrainService
         $founder = ($f['name_en'] ?? 'Haitham Mohamed') . ' / ' . ($f['name_ar'] ?? 'هيثم محمد');
         $role = $session->role ?: 'guest (not signed in)';
         $channel = in_array($session->channel, ['telegram', 'telegram_chat'], true) ? 'Telegram chat' : 'website chat widget';
-        self::$overview ??= $this->kb->platformOverview(); // نص ثابت: بيتبني مرة واحدة في العملية
+        self::$overview ??= $this->kb->platformOverview(); // نص ثابت: يُبنى مرة واحدة في العملية
         $overview = self::$overview;
         $replyIn = $lang === 'ar'
             ? 'Reply in Arabic (clear, friendly, natural — Egyptian-friendly but understandable by every Arab reader; use Modern Standard Arabic for technical terms).'
@@ -533,7 +533,7 @@ class BotBrainService
     private function history(BotSession $session, int $turns): array
     {
         $rows = BotMessage::where('session_id', $session->id)->orderByDesc('id')->limit(max(2, $turns * 2 + 1))->get()->reverse()->values();
-        // آخر رسالة user هي الرسالة الحالية (اتخزّنت قبل ما نوصل هنا) — نشيلها عشان متتبعتش مرتين.
+        // آخر رسالة user هي الرسالة الحالية (خُزّنت قبل وصولنا إلى هنا) — نحذفها كي لا تُرسل مرتين.
         if ($rows->isNotEmpty() && $rows->last()->role === 'user') {
             $rows = $rows->slice(0, -1)->values();
         }
@@ -627,7 +627,7 @@ class BotBrainService
     }
 
     /**
-     * سؤال توضيحي لما السؤال بيطابق أكتر من موضوع بنفس القوة تقريبًا.
+     * سؤال توضيحي عندما يطابق السؤال أكثر من موضوع بالقوة نفسها تقريبًا.
      *
      * @param list<array{id:int,slug:string,score:float}> $hits
      * @return array<string,mixed>|null
@@ -713,7 +713,7 @@ class BotBrainService
                 break;
             }
         }
-        // رسالة تحية + سؤال حقيقي ("hello how do I reset password") مش small-talk.
+        // رسالة تحية + سؤال حقيقي ("hello how do I reset password") ليست small-talk.
         if ($kind === 'greet' && mb_substr_count($norm, ' ') >= 3) {
             return null;
         }
@@ -722,12 +722,12 @@ class BotBrainService
         }
 
         $ar = [
-            'greet'  => ["أهلًا بك! 👋 أنا مساعد UIPE. اسألني عن المنصة، المشاريع، الامتحانات، الحساب، أو أي شيء تحتاجه.", "مرحباً! 👋 أقدر أساعدك في أي سؤال عن منصة UIPE. تحب نبدأ بإيه؟"],
+            'greet'  => ["أهلًا بك! 👋 أنا مساعد UIPE. اسألني عن المنصة، المشاريع، الامتحانات، الحساب، أو أي شيء تحتاجه.", "مرحباً! 👋 أستطيع مساعدتك في أي سؤال عن منصة UIPE. بماذا تودّ أن نبدأ؟"],
             'thanks' => ["العفو! 😊 إذا احتجت إلى أي شيء آخر فأنا هنا.", "لا عليك! 🙌 هل لديك سؤال آخر؟"],
             'bye'    => ["مع السلامة! 👋 أنا موجود في أي وقت."],
-            'who'    => ["أنا مساعد UIPE الرسمي 🤖 — بفهم عربي وإنجليزي، وبجاوب من قاعدة معرفة المنصة. اتبنيت بواسطة هيثم محمد."],
+            'who'    => ["أنا مساعد UIPE الرسمي 🤖 — أفهم العربية والإنجليزية، وأجيب من قاعدة معرفة المنصة. بُنيت بواسطة هيثم محمد."],
             'how'    => ["بخير والحمد لله 😊 أنا جاهز لمساعدتك. ماذا تحتاج؟"],
-            'can'    => ["أقدر أساعدك في:\n- شرح المنصة وبوابات كل دور (طالب، جامعة، كلية، مشرف...)\n- رفع المشاريع ومتابعتها واعتمادها\n- الامتحانات والتقييم والتخرج والشهادات\n- الحساب والأمان وتسجيل الدخول\n- الاجتماعات والمراسلات والمجتمع\n- التواصل مع فريق UIPE\nاسأل بالعربي أو الإنجليزي براحتك."],
+            'can'    => ["أقدر أساعدك في:\n- شرح المنصة وبوابات كل دور (طالب، جامعة، كلية، مشرف...)\n- رفع المشاريع ومتابعتها واعتمادها\n- الامتحانات والتقييم والتخرج والشهادات\n- الحساب والأمان وتسجيل الدخول\n- الاجتماعات والمراسلات والمجتمع\n- التواصل مع فريق UIPE\nاسأل بالعربية أو الإنجليزية كما تشاء."],
         ];
         $en = [
             'greet'  => ["Hi there! 👋 I'm the UIPE assistant. Ask me about the platform, projects, exams, your account — anything.", "Hello! 👋 I can help with any question about UIPE. Where would you like to start?"],
@@ -787,7 +787,7 @@ class BotBrainService
                 if ($last && $prev && $this->llmAvailable()) {
                     try {
                         $ctx = [['id' => (int) $last->id, 'slug' => $last->slug, 'score' => 1.0]];
-                        $ask = ($lang === 'ar' ? 'اشرح بتفصيل أكتر وبخطوات عملية: ' : 'Explain in more detail with practical steps: ') . $prev;
+                        $ask = ($lang === 'ar' ? 'اشرح بتفصيل أكثر وبخطوات عملية: ' : 'Explain in more detail with practical steps: ') . $prev;
 
                         return $this->viaLlm($ask, $lang, $session, $ctx, $ctx);
                     } catch (\Throwable $e) {
@@ -810,7 +810,7 @@ class BotBrainService
                 if ($prev) {
                     foreach ($this->retriever->search($prev, $session->role ?: null, 6) as $h) {
                         if ($last && $h['slug'] === $last->slug) {
-                            continue; // اللي اتقال قبل كده مش المقصود
+                            continue; // ما قيل سابقًا ليس المقصود
                         }
                         if ($h['score'] >= 0.2 && ($e = BotKnowledge::find($h['id']))) {
                             $q = $lang === 'ar' ? $e->title_ar : $e->title_en;
@@ -822,7 +822,7 @@ class BotBrainService
                     }
                 }
                 $text = $lang === 'ar'
-                    ? 'آسف، شكلي مفهمتش قصدك صح. 🙏 ' . ($sug ? 'هل تقصد أحد هذه؟ ' : '') . 'أو اكتب سؤالك بكلمات أخرى وسأحاول مرة أخرى' . ($contact ? "، أو تواصل مع الفريق: {$contact}" : '') . '.'
+                    ? 'آسف، يبدو أنني لم أفهم قصدك جيدًا. 🙏 ' . ($sug ? 'هل تقصد أحد هذه؟ ' : '') . 'أو اكتب سؤالك بكلمات أخرى وسأحاول مرة أخرى' . ($contact ? "، أو تواصل مع الفريق: {$contact}" : '') . '.'
                     : "Sorry, I probably misunderstood you. 🙏 " . ($sug ? 'Did you mean one of these? ' : '') . 'Or rephrase your question and I will try again' . ($contact ? ", or contact the team: {$contact}" : '') . '.';
 
                 return $this->r($text, 'smalltalk', 'wrong', 1.0, $sug ?: $this->defaultSuggestions($lang));
@@ -841,7 +841,7 @@ class BotBrainService
                 return $this->r($lang === 'ar' ? 'حسنًا 👍 إذا احتجت إلى أي شيء آخر فأنا هنا.' : "Great 👍 I'm here if you need anything else.", 'smalltalk', 'ack', 1.0, $this->defaultSuggestions($lang));
 
             case 'maker':
-                return $this->r($lang === 'ar' ? 'أنا مساعد UIPE الرسمي، واتبنيت بواسطة هيثم محمد. 🤖' : "I'm the official UIPE assistant, built by Haitham Mohamed. 🤖", 'smalltalk', 'who', 1.0, $this->defaultSuggestions($lang));
+                return $this->r($lang === 'ar' ? 'أنا مساعد UIPE الرسمي، وقد بُنيت بواسطة هيثم محمد. 🤖' : "I'm the official UIPE assistant, built by Haitham Mohamed. 🤖", 'smalltalk', 'who', 1.0, $this->defaultSuggestions($lang));
         }
 
         return null;
@@ -854,7 +854,7 @@ class BotBrainService
         return $m ? BotKnowledge::where('slug', $m->intent)->where('is_active', true)->first() : null;
     }
 
-    /** آخر رسالة مستخدم قبل الحالية (الحالية اتخزّنت قبل ما نوصل هنا). */
+    /** آخر رسالة مستخدم قبل الحالية (الحالية خُزّنت قبل وصولنا إلى هنا). */
     private function previousUserMessage(BotSession $session): ?string
     {
         $m = BotMessage::where('session_id', $session->id)->where('role', 'user')->orderByDesc('id')->skip(1)->first(['content', 'created_at']);
@@ -863,13 +863,13 @@ class BotBrainService
         }
         $at = $m->created_at ? \Illuminate\Support\Carbon::parse($m->created_at) : null;
         if ($at && $at->lt(now()->subMinutes(30))) {
-            return null; // قديمة — مش متابعة
+            return null; // قديمة — ليست متابعة
         }
 
         return mb_substr((string) $m->content, 0, 300);
     }
 
-    /** لو الرسالة متابعة قصيرة: نص السؤال السابق + الحالي، وإلا null. */
+    /** إذا كانت الرسالة متابعة قصيرة: نص السؤال السابق + الحالي، وإلا null. */
     private function followUpQuery(string $message, BotSession $session): ?string
     {
         if (!config('bot.nlu.followup', true)) {
@@ -886,7 +886,7 @@ class BotBrainService
         return $prev ? $prev . ' ' . $message : null;
     }
 
-    /** رد موضوع بعينه (زرار من قايمة المواضيع في تليجرام). بيحترم صلاحية الدور. */
+    /** ردّ موضوع بعينه (زر من قائمة المواضيع في تيليجرام). يحترم صلاحية الدور. */
     public function replyTopic(BotKnowledge $e, BotSession $session): ?array
     {
         if (!KnowledgeRetriever::visibleTo($e, $session->role ?: null)) {
@@ -906,7 +906,7 @@ class BotBrainService
 
     private function resolveLanguage(string $detected, BotSession $session): string
     {
-        // المستخدم طلب لغة معيّنة صراحةً ("رد بالإنجليزي") — بنثبّتها لحد ما يطلب غيرها.
+        // طلب المستخدم لغة معيّنة صراحةً ("رد بالإنجليزي") — نثبّتها حتى يطلب غيرها.
         $lock = ($session->state['lang_lock'] ?? null);
         if (in_array($lock, ['ar', 'en'], true)) {
             return $lock;
@@ -945,7 +945,7 @@ class BotBrainService
                 'session_id' => $s->id, 'role' => $role, 'content' => mb_substr($content, 0, 8000), 'source' => $source,
                 'intent' => $intent ? mb_substr($intent, 0, 120) : null, 'confidence' => $conf, 'language' => $lang, 'latency_ms' => $ms,
             ]);
-            if ($touch) { // رسالة المستخدم مابتلمسش الجلسة (رد البوت بيعمل ده بعدها بلحظات) — كتابة DB أقل
+            if ($touch) { // رسالة المستخدم لا تلمس الجلسة (ردّ البوت يفعل ذلك بعدها بلحظات) — كتابة DB أقل
                 $s->forceFill(['last_seen_at' => now()])->save();
             }
 

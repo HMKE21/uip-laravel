@@ -11,10 +11,10 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * فحص المحتوى المركزي: نصوص + صور + فيديو + GIF. شوف config/content_safety.php.
+ * فحص المحتوى المركزي: نصوص وصور وفيديو وGIF. راجع config/content_safety.php.
  *
- * كل الدوال "assert*" بترمي ContentBlockedException (رسالتها آمنة تتعرض للمستخدم)،
- * والدوال "check*" بترجّع النتيجة من غير ما ترمي.
+ * جميع دوال "assert*" تُلقي ContentBlockedException (رسالتها آمنة للعرض على المستخدم)،
+ * أما دوال "check*" فتُرجع النتيجة دون إلقاء استثناء.
  */
 class ContentSafetyService
 {
@@ -52,7 +52,7 @@ class ContentSafetyService
         $hit = $this->checkText($text, $strict, $extra);
         if ($hit) {
             $hash = sha1(trim($text));
-            if ($this->isAllowed('text', $hash)) { // الأدمن راجع النص ده بالظبط وسمح بيه
+            if ($this->isAllowed('text', $hash)) { // راجع المشرف هذا النص بعينه وسمح به
                 return;
             }
             $this->record($kind, $hit['category'], $hit['term'], true, ['sample' => $this->excerpt($text, (string) $hit['term']), 'content_hash' => $hash]);
@@ -60,7 +60,7 @@ class ContentSafetyService
         }
     }
 
-    // ───────────── مراجعة الأدمن: مسموح + حجر الملفات ─────────────
+    // ───────────── مراجعة المشرف: المسموح وحجر الملفات ─────────────
 
     /** @return string[] "type:hash" */
     private function allowedSet(): array
@@ -171,7 +171,7 @@ class ContentSafetyService
         return request()?->header('X-Locale', 'en') === 'ar';
     }
 
-    /** سبب الحظر بجملة قصيرة (بتتعرض للمستخدم جوه رسالة الحظر وفي errors.reason). */
+    /** سبب الحظر في جملة قصيرة (تُعرض للمستخدم داخل رسالة الحظر وفي errors.reason). */
     public function reasonLabel(string $category = 'sexual'): string
     {
         $ar = $this->isArabic();
@@ -187,7 +187,7 @@ class ContentSafetyService
         };
     }
 
-    /** رسالة الحظر الكاملة (فيها السبب). */
+    /** رسالة الحظر الكاملة (تتضمن السبب). */
     public function message(string $category = 'sexual'): string
     {
         $ar = $this->isArabic();
@@ -210,7 +210,7 @@ class ContentSafetyService
         return in_array($r, ['g', 'pg', 'pg-13'], true) ? $r : 'pg';
     }
 
-    /** @return string[] التصنيفات المسموحة لحد الأعلى. */
+    /** @return string[] التصنيفات المسموح بها حتى الحد الأعلى. */
     public function allowedGifRatings(?string $cap = null): array
     {
         $order = ['g', 'pg', 'pg-13'];
@@ -220,7 +220,7 @@ class ContentSafetyService
         return array_slice($order, 0, $max + 1);
     }
 
-    /** الأقل تساهلًا بين تصنيفين (مفيش 'r' أبدًا). */
+    /** الأكثر تشددًا بين تصنيفين (لا يُسمح بـ 'r' إطلاقًا). */
     public function minRating(string $a, string $b): string
     {
         $order = ['g' => 0, 'pg' => 1, 'pg-13' => 2];
@@ -247,15 +247,15 @@ class ContentSafetyService
         if (str_starts_with($mime, 'image/') && $mime !== 'image/svg+xml') {
             return 'image';
         }
-        // صوت صريح (mp3 / m4a / ogg / wav …) — مفيش صورة تتفحص. اسم الملف لسه بيتفحص في assertFileSafe.
+        // صوت صريح (mp3 / m4a / ogg / wav …) — لا توجد صورة للفحص. ويظل اسم الملف يُفحص في assertFileSafe.
         if (str_starts_with($mime, 'audio/')) {
             return null;
         }
         $looksVideo = str_starts_with($mime, 'video/') || in_array($ext, self::VIDEO_EXT, true);
         if ($looksVideo) {
-            // حاويات mp4 / mov / webm / 3gp بتتشارك بين الفيديو والصوت: تسجيلات واتساب الصوتية مثلًا امتدادها .mp4
-            // والـ MIME بتاعها video/mp4 رغم إنها صوت بس. لو مفيش ستريم فيديو حقيقي فمفيش إطارات تتفحص،
-            // ومحاولة استخراج إطارات منها كانت بتفشل وبتتحجب الرسالة بـ "تعذّر فحص الملف".
+            // حاويات mp4 / mov / webm / 3gp مشتركة بين الفيديو والصوت: فتسجيلات واتساب الصوتية مثلًا امتدادها .mp4
+            // ونوع MIME الخاص بها video/mp4 رغم أنها صوت فقط. وإذا لم يوجد مسار فيديو حقيقي فلا توجد إطارات للفحص،
+            // وكانت محاولة استخراج إطارات منها تفشل فتُحجب الرسالة بعبارة "تعذّر فحص الملف".
             if ($this->hasVideoStream($path) === false) {
                 return null;
             }
@@ -270,8 +270,8 @@ class ContentSafetyService
     }
 
     /**
-     * هل الملف فيه ستريم فيديو حقيقي؟ (غلاف الألبوم attached_pic في m4a/mp3 مش بيتحسب فيديو.)
-     * true = فيه فيديو، false = صوت بس، null = مقدرناش نحدد (ffprobe مش متاح/فشل) → نتصرف كأنه فيديو (الأحوط).
+     * هل يحتوي الملف على مسار فيديو حقيقي؟ (غلاف الألبوم attached_pic في m4a/mp3 لا يُعد فيديو.)
+     * true = يحتوي فيديو، false = صوت فقط، null = تعذّر التحديد (ffprobe غير متاح أو فشل) → نتعامل معه كفيديو (الأحوط).
      */
     private function hasVideoStream(string $path): ?bool
     {
@@ -287,14 +287,14 @@ class ContentSafetyService
             '-show_entries', 'stream=index:stream_disposition=attached_pic', '-of', 'csv=p=0', $path,
         ], 20);
         if (($res['code'] ?? -1) !== 0) {
-            return null; // ffprobe نفسه فشل (ملف تالف/غير مقروء) — مش دليل إنه صوت
+            return null; // فشل ffprobe نفسه (ملف تالف أو غير مقروء) — وهذا ليس دليلًا على أنه صوت
         }
         foreach ($res['lines'] as $line) {
             $parts = explode(',', trim((string) $line));
             if ($parts[0] === '' || !ctype_digit($parts[0])) {
                 continue;
             }
-            if (($parts[1] ?? '0') !== '1') { // attached_pic=1 → غلاف مش فيديو
+            if (($parts[1] ?? '0') !== '1') { // attached_pic=1 → غلاف وليس فيديو
                 return true;
             }
         }
@@ -303,7 +303,7 @@ class ContentSafetyService
     }
 
     /**
-     * فحص ملف مرفوع كامل: اسم الملف + (لو صورة/فيديو/GIF) المحتوى نفسه + (SVG) النص اللي جواه.
+     * فحص ملف مرفوع بالكامل: اسم الملف + (إن كان صورة أو فيديو أو GIF) المحتوى نفسه + (SVG) النص الموجود بداخله.
      * @throws ContentBlockedException
      */
     public function assertFileSafe(string $path, string $displayName, bool $scanMedia = true): void
@@ -312,7 +312,7 @@ class ContentSafetyService
             return;
         }
         $sha = null;
-        if ($this->allowedSet()) { // ملف الأدمن سمح بيه (بالهاش) بيعدّي من كل الفحوصات
+        if ($this->allowedSet()) { // ملف سمح به المشرف (بحسب الهاش) يتجاوز جميع الفحوصات
             $sha = @sha1_file($path) ?: null;
             if ($sha && $this->isAllowed('file', $sha)) {
                 return;
@@ -361,7 +361,7 @@ class ContentSafetyService
         }
     }
 
-    /** data:image/...;base64,... جوه نص (محرر الوورد، الستوري…). @throws ContentBlockedException */
+    /** data:image/...;base64,... داخل نص (محرر النصوص، القصص…). @throws ContentBlockedException */
     public function assertDataImagesIn(string $text): void
     {
         if (!$this->enabled() || stripos($text, 'data:image/') === false) {
@@ -391,14 +391,14 @@ class ContentSafetyService
         }
     }
 
-    /** @var array<int,array<string,mixed>>|null درجات الفاحص لكل إطار — بتتملي بس أثناء analyzeFile (صفحة الأدمن). */
+    /** @var array<int,array<string,mixed>>|null درجات الفاحص لكل إطار — تُملأ فقط أثناء analyzeFile (صفحة المشرف). */
     private ?array $trace = null;
 
-    /** آخر سبب فشل تقني (بيتعرض للأدمن في صفحة الاختبار عشان نعرف المشكلة الحقيقية). */
+    /** آخر سبب فشل تقني (يُعرض للمشرف في صفحة الاختبار لمعرفة المشكلة الحقيقية). */
     private ?string $lastFailure = null;
 
     /**
-     * اختبار ملف من صفحة الأدمن: بيرجّع الحكم + درجات الفاحص لكل إطار، من غير كاش ومن غير تسجيل في سجل المحاولات.
+     * اختبار ملف من صفحة المشرف: يُرجع الحكم ودرجات الفاحص لكل إطار، دون تخزين مؤقت ودون تسجيل في سجل المحاولات.
      *
      * @return array{kind:?string,provider:string,scanned:bool,blocked:bool,category:?string,reason:?string,error:?string,filename_hit:?array,frames:array,thresholds:array,note:?string}
      */
@@ -429,7 +429,7 @@ class ContentSafetyService
         $kind = $this->mediaKind($path, $displayName);
         $out['kind'] = $kind;
         if ($kind === null) {
-            $out['note'] = 'unsupported_type'; // مش صورة/فيديو: اسم الملف (ونص SVG) بس اتفحصوا
+            $out['note'] = 'unsupported_type'; // ليس صورة ولا فيديو: فُحص اسم الملف (ونص SVG) فقط
             return $out;
         }
         if ($out['provider'] === 'none') {
@@ -441,7 +441,7 @@ class ContentSafetyService
         $this->trace = [];
         $this->lastFailure = null;
         $failOpen = config('content_safety.fail_open', false);
-        config(['content_safety.fail_open' => false]); // في الاختبار نعرض أخطاء الفاحص بدل ما نخبّيها
+        config(['content_safety.fail_open' => false]); // في الاختبار نعرض أخطاء الفاحص بدلًا من إخفائها
         try {
             $verdict = $this->moderateMedia($path, $kind);
             $out['scanned'] = true;
@@ -452,7 +452,7 @@ class ContentSafetyService
             }
         } catch (ContentBlockedException $e) {
             $out['error'] = $e->getMessage();
-            $out['error_detail'] = $this->lastFailure; // السبب التقني الحقيقي (ffmpeg / HTTP من المزوّد…)
+            $out['error_detail'] = $this->lastFailure; // السبب التقني الفعلي (ffmpeg / HTTP من المزوّد…)
         } finally {
             config(['content_safety.fail_open' => $failOpen]);
             $out['frames'] = $this->trace ?? [];
@@ -491,19 +491,19 @@ class ContentSafetyService
             'provider' => $this->provider(),
             'ffmpeg' => $this->ffmpeg() !== null,
             'ffmpeg_path' => $this->ffmpeg(),
-            'ffmpeg_hevc' => $this->anyFfmpegHasHevc(), // false = بيلف ffmpeg مش بيفك H.265 (فيديوهات الآيفون) — ركّب نسخة static (scripts/install-ffmpeg.sh)
+            'ffmpeg_hevc' => $this->anyFfmpegHasHevc(), // false = إصدار ffmpeg الحالي لا يفك ترميز H.265 (فيديوهات الآيفون) — ثبّت نسخة static (scripts/install-ffmpeg.sh)
             'video_api_fallback' => $this->videoApiFallbackEnabled(),
             'gd' => function_exists('imagecreatefromstring'),
             'fail_open' => (bool) config('content_safety.fail_open', false),
             'require_scanner' => (bool) config('content_safety.require_image_scanner', false),
-            // Lexicon Hub (lexicon:sync): النسخة المحمّلة + آخر محاولة. loaded=false => القاموس المدمج بس.
+            // Lexicon Hub (lexicon:sync): النسخة المحمّلة وآخر محاولة. loaded=false => القاموس المدمج فقط.
             'lexicon' => ['configured' => !empty(config('content_safety.remote.urls'))] + \App\Support\LexiconStore::status(),
         ];
     }
 
     /**
-     * @return array{category:string,reason:string}|null  null = نضيف
-     * @throws ContentBlockedException لو الفحص نفسه فشل والإعداد fail-closed
+     * @return array{category:string,reason:string}|null  null = سليم
+     * @throws ContentBlockedException إذا فشل الفحص نفسه وكان الإعداد fail-closed
      */
     private function moderateMedia(string $path, string $kind): ?array
     {
@@ -519,8 +519,8 @@ class ContentSafetyService
                 throw new ContentBlockedException($this->unavailableMessage(), 'scanner_unavailable');
             }
 
-            // مفيش مزوّد صور متظبط => الصورة/الـ GIF/الفيديو المرفوع بيعدّي من غير فحص محتوى (النص واسم الملف بس بيتفحصوا).
-            // قبل كده كان ده بيحصل بصمت؛ دلوقتي بيتسجّل تحذير في اللوج (مرة كل ساعة) عشان يبان.
+            // لا يوجد مزوّد صور مُهيَّأ => تمر الصورة أو الـ GIF أو الفيديو المرفوع دون فحص محتوى (يُفحص النص واسم الملف فقط).
+            // كان ذلك يحدث سابقًا بصمت؛ أما الآن فيُسجَّل تحذير في السجل (مرة كل ساعة) ليكون ظاهرًا.
             if (Cache::add('csafe:no_scanner_warned', 1, now()->addHour())) {
                 Log::warning('Content safety: NO image scanner configured — uploaded images/videos are NOT being checked. Set CONTENT_SAFETY_OPENAI_KEY (or SIGHTENGINE_API_USER/SECRET) in .env, then php artisan config:clear.');
             }
@@ -541,7 +541,7 @@ class ContentSafetyService
                 @mkdir($tmpDir, 0700, true);
                 $frames = $this->extractFrames($path, $tmpDir, $kind === 'video' ? 4 : 3);
                 if (!$frames && $kind === 'video') {
-                    // ffmpeg مش قادر يفك الفيديو (غالبًا H.265/HEVC على build ناقص) → نبعت الفيديو نفسه لفاحص الفيديو عند Sightengine.
+                    // تعذّر على ffmpeg فك الفيديو (غالبًا H.265/HEVC على إصدار ناقص) → نرسل الفيديو نفسه إلى فاحص الفيديو لدى Sightengine.
                     if ($provider === 'sightengine' && $this->videoApiFallbackEnabled() && $size > 0 && $size <= $this->videoApiMaxBytes()) {
                         $v = $this->scanSightengineVideo($path);
                         if ($v === false) {
@@ -567,7 +567,7 @@ class ContentSafetyService
             }
             foreach ($frames as $f) {
                 $v = $provider === 'openai' ? $this->scanOpenAi($f) : $this->scanSightengine($f);
-                // OpenAI وقع (مفتاح / رصيد / rate limit) و Sightengine متظبط => نجرّبه بدل ما الرفع كله يترفض.
+                // تعطّل OpenAI (مفتاح أو رصيد أو rate limit) وكان Sightengine مُهيَّأً => نجرّبه بدلًا من رفض الرفع بالكامل.
                 if ($v === false && $provider === 'openai'
                     && trim((string) config('content_safety.sightengine.user', '')) !== ''
                     && trim((string) config('content_safety.sightengine.secret', '')) !== '') {
@@ -595,7 +595,7 @@ class ContentSafetyService
     private function unavailableMessage(): string
     {
         return request()?->header('X-Locale', 'en') === 'ar'
-            ? 'تعذّر فحص الملف حاليًا. حاول مرة تانية بعد شوية.'
+            ? 'تعذّر فحص الملف حاليًا. يُرجى المحاولة مرة أخرى بعد قليل.'
             : 'The file could not be checked right now. Please try again shortly.';
     }
 
@@ -624,12 +624,12 @@ class ContentSafetyService
         return false;
     }
 
-    /** true لو آخر محاولة فك فيديو فشلت بسبب decoder ناقص في ffmpeg. */
+    /** true إذا فشلت آخر محاولة لفك الفيديو بسبب نقص مُفكِّك الترميز في ffmpeg. */
     private bool $decoderMissing = false;
 
     /**
-     * كل نسخ ffmpeg المتاحة بالترتيب: FFMPEG_PATH (من config مش env() عشان config:cache) ← FFMPEG_FALLBACK_PATH
-     * ← أماكن الـ static builds الشائعة ← اللي في الـ PATH. أول واحدة بتفك الفيديو بتتستخدم.
+     * جميع إصدارات ffmpeg المتاحة بالترتيب: FFMPEG_PATH (من config لا env() بسبب config:cache) ← FFMPEG_FALLBACK_PATH
+     * ← مواضع الإصدارات الثابتة (static builds) الشائعة ← المتاح في PATH. يُستخدم أول إصدار ينجح في فك الفيديو.
      *
      * @return string[]
      */
@@ -666,7 +666,7 @@ class ContentSafetyService
         return $this->ffmpegCandidates()[0] ?? null;
     }
 
-    /** هل أي نسخة ffmpeg عندنا فيها HEVC decoder؟ */
+    /** هل يتوفر لدينا أي إصدار ffmpeg يدعم HEVC decoder؟ */
     private function anyFfmpegHasHevc(): bool
     {
         static $has = null;
@@ -714,8 +714,8 @@ class ContentSafetyService
     }
 
     /**
-     * إطار واحد من الفيديو في الوقت $t. بيجرّب أكتر من طريقة (بعض الفيديوهات/إصدارات ffmpeg بتفشل مع seek سريع،
-     * وffmpeg 7+ بيرفض JPEG من فيديو yuv420p العادي من غير format=yuvj420p).
+     * إطار واحد من الفيديو عند الزمن $t. يجرّب أكثر من طريقة (بعض الفيديوهات أو إصدارات ffmpeg تفشل مع seek السريع،
+     * كما يرفض ffmpeg 7+ إخراج JPEG من فيديو yuv420p العادي دون format=yuvj420p).
      */
     private function grabFrame(string $ff, string $path, float $t, string $dst, int $timeout): bool
     {
@@ -725,9 +725,9 @@ class ContentSafetyService
         $variants = [
             // seek سريع قبل الإدخال
             array_merge([$ff, '-nostdin', '-v', 'error', '-ss', $ss, '-i', $path], $tail),
-            // seek بعد الإدخال (أبطأ بس أدق مع ملفات moov-at-end / seek مكسور)
+            // seek بعد الإدخال (أبطأ لكنه أدق مع ملفات moov-at-end أو seek المعطوب)
             array_merge([$ff, '-nostdin', '-v', 'error', '-i', $path, '-ss', $ss], $tail),
-            // أول إطار من غير أي seek
+            // أول إطار دون أي seek
             array_merge([$ff, '-nostdin', '-v', 'error', '-i', $path], $tail),
         ];
         foreach ($variants as $argv) {
@@ -743,7 +743,7 @@ class ContentSafetyService
                 $this->lastFailure = 'ffmpeg exit ' . $code . ($msg !== '' ? ': ' . mb_substr($msg, 0, 220) : '');
                 if (preg_match('/decoder|does not include|unknown codec|not compiled|Unsupported codec/i', $msg)) {
                     $this->decoderMissing = true;
-                    break; // نفس الـ build هيفشل بنفس السبب في باقي المحاولات — جرّب نسخة تانية
+                    break; // سيفشل الإصدار نفسه للسبب نفسه في باقي المحاولات — جرّب إصدارًا آخر
                 }
             }
         }
@@ -779,11 +779,11 @@ class ContentSafetyService
                 if ($this->grabFrame($ff, $path, $t, $dst, $timeout)) {
                     $frames[] = $dst;
                 } elseif (!$frames && $this->decoderMissing) {
-                    break; // النسخة دي مش بتفك الكودك — جرّب اللي بعدها بدل ما نضيّع وقت
+                    break; // هذا الإصدار لا يفك الترميز — جرّب التالي بدلًا من إضاعة الوقت
                 }
             }
             if ($frames) {
-                $this->lastFailure = null; // لقينا إطارات — أي خطأ ffmpeg على إطارات تانية مش مهم
+                $this->lastFailure = null; // وُجدت إطارات — وأي خطأ من ffmpeg على إطارات أخرى غير مؤثر
                 $this->decoderMissing = false;
 
                 return $frames;
@@ -794,9 +794,9 @@ class ContentSafetyService
     }
 
     /**
-     * فيديو كامل (≤ دقيقة) لفاحص الفيديو عند Sightengine — بيتستخدم لما ffmpeg مش قادر يفك الكودك (HEVC مثلًا).
+     * فيديو كامل (≤ دقيقة) لفاحص الفيديو لدى Sightengine — يُستخدم عندما يعجز ffmpeg عن فك الترميز (HEVC مثلًا).
      *
-     * @return array{category:string,reason:string}|null|false  null = نضيف، false = خطأ
+     * @return array{category:string,reason:string}|null|false  null = سليم، false = خطأ
      */
     private function scanSightengineVideo(string $path)
     {
@@ -849,7 +849,7 @@ class ContentSafetyService
             if ($v !== null && $worst === null) {
                 $worst = $v;
                 if ($this->trace === null) {
-                    break; // مش في وضع الاختبار — أول مخالفة تكفي
+                    break; // لسنا في وضع الاختبار — تكفي أول مخالفة
                 }
             }
         }
@@ -857,7 +857,7 @@ class ContentSafetyService
         return $worst;
     }
 
-    /** صورة ثابتة جاهزة للإرسال للمزوّد (بتتصغّر لو كبيرة). */
+    /** صورة ثابتة جاهزة للإرسال إلى المزوّد (تُصغَّر إذا كانت كبيرة). */
     private function prepareStill(string $path, bool $downscale): ?string
     {
         if (!$downscale && filesize($path) <= 4_000_000) {
@@ -894,7 +894,7 @@ class ContentSafetyService
         return filesize($path) <= 15_000_000 ? $path : null;
     }
 
-    /** @return array{category:string,reason:string}|null|false  false = خطأ في المزوّد */
+    /** @return array{category:string,reason:string}|null|false  false = خطأ لدى المزوّد */
     private function scanOpenAi(string $file)
     {
         $bin = @file_get_contents($file);
@@ -963,7 +963,7 @@ class ContentSafetyService
             return false;
         }
         $r = null;
-        for ($try = 0; $try < 2; $try++) { // محاولة تانية لو الشبكة/المزوّد هبّت لحظيًا
+        for ($try = 0; $try < 2; $try++) { // محاولة ثانية إذا حدث عطل لحظي في الشبكة أو لدى المزوّد
             try {
                 $r = Http::timeout((int) config('content_safety.timeout', 12))
                     ->attach('media', $bin, 'media.jpg')
@@ -984,7 +984,7 @@ class ContentSafetyService
                 return $this->sightengineVerdict((array) $r->json());
             }
             if ($r->status() < 500 && $r->status() !== 429) {
-                break; // خطأ دايم (مفتاح غلط / رصيد خلص / طلب غلط) — مفيش فايدة من إعادة المحاولة
+                break; // خطأ دائم (مفتاح خاطئ أو نفاد الرصيد أو طلب غير صحيح) — لا جدوى من إعادة المحاولة
             }
         }
         if ($r !== null) {
@@ -1022,7 +1022,7 @@ class ContentSafetyService
         if ($very >= ($t['suggestive'] ?? 0.50)) {
             return ['category' => 'sexual', 'reason' => 'sightengine very_suggestive=' . round($very, 3)];
         }
-        // صور إيحائية (إيحائية…) بتتصنّف "suggestive" — قبل كده كانت بتعدّي.
+        // الصور الإيحائية تُصنَّف "suggestive" — وكانت تمر سابقًا.
         if ($mid >= ($t['suggestive_mid'] ?? 0.70)) {
             return ['category' => 'sexual', 'reason' => 'sightengine suggestive=' . round($mid, 3)];
         }
@@ -1035,8 +1035,8 @@ class ContentSafetyService
     }
 
     // ───────────────────────── صور الـ GIF (Giphy) ─────────────────────────
-    // تصنيف Giphy (g/pg) بيحطّه اللي رفع الـ GIF، فكتير GIFs غير لائقة بتتصنّف "g" غلط. عشان كده بنفحص الصورة نفسها (لقطة ثابتة صغيرة)
-    // بنفس مزوّد فحص الصور (OpenAI/Sightengine) — بالتوازي، والنتيجة بتتكاش 30 يوم، والفشل = رفض (إلا لو CONTENT_SAFETY_FAIL_OPEN).
+    // تصنيف Giphy (g/pg) يحدده الشخص الذي رفع الـ GIF، فكثير من الـ GIFs غير اللائقة تُصنَّف "g" خطأً. لذلك نفحص الصورة نفسها (لقطة ثابتة صغيرة)
+    // بمزوّد فحص الصور نفسه (OpenAI/Sightengine) — بالتوازي، وتُخزَّن النتيجة مؤقتًا 30 يومًا، والفشل = رفض (إلا إذا كان CONTENT_SAFETY_FAIL_OPEN مفعّلًا).
 
     private function isGiphyUrl(string $url): bool
     {
@@ -1045,7 +1045,7 @@ class ContentSafetyService
         return str_starts_with($url, 'https://') && ($host === 'giphy.com' || str_ends_with($host, '.giphy.com'));
     }
 
-    /** هل فيه فاحص صور شغّال لنتايج الـ GIF؟ */
+    /** هل يوجد فاحص صور يعمل لنتائج الـ GIF؟ */
     public function canScanGifImages(): bool
     {
         return $this->enabled() && !\App\Support\SafetyPauses::paused('media') && $this->provider() !== 'none';
@@ -1053,7 +1053,7 @@ class ContentSafetyService
 
     /**
      * @param string[] $urls لقطات ثابتة من Giphy
-     * @return array<string,true|array{category:string,reason:string}>  url => true (نضيف) | حكم المنع
+     * @return array<string,true|array{category:string,reason:string}>  url => true (سليم) | حكم المنع
      */
     public function scanRemoteStills(array $urls): array
     {
@@ -1089,7 +1089,7 @@ class ContentSafetyService
         $timeout = max(3, min(10, (int) config('content_safety.timeout', 12)));
         $err = ['category' => 'scanner_unavailable', 'reason' => 'scanner error'];
 
-        // 1) تنزيل اللقطات بالتوازي (صغيرة: بضع KB)
+        // 1) تنزيل اللقطات بالتوازي (صغيرة: بضعة KB)
         $bins = [];
         try {
             $downloads = Http::pool(function ($pool) use ($todo, $timeout) {
@@ -1159,7 +1159,7 @@ class ContentSafetyService
                 $out[$u] = true;
             } else {
                 Cache::put($ck, $verdict, now()->addDays(30));
-                $this->record('gif_result', $verdict['category'], $verdict['reason'], false); // نتيجة بحث مش ذنب المستخدم => من غير strike
+                $this->record('gif_result', $verdict['category'], $verdict['reason'], false); // نتيجة بحث وليست ذنب المستخدم => دون strike
                 $out[$u] = $verdict;
             }
         }
@@ -1168,8 +1168,8 @@ class ContentSafetyService
     }
 
     /**
-     * يشيل من نتايج بحث الـ GIF أي نتيجة صورتها مش نضيفة. من غير فاحص صور: بترجّع النتايج زي ما هي (والأدمن بيشوف تحذير).
-     * @param array<int,array<string,mixed>> $items كل عنصر فيه still أو preview
+     * يحذف من نتائج بحث الـ GIF أي نتيجة صورتها غير سليمة. وفي غياب فاحص الصور يُرجع النتائج كما هي (ويرى المشرف تحذيرًا).
+     * @param array<int,array<string,mixed>> $items كل عنصر يحتوي على still أو preview
      * @return array<int,array<string,mixed>>
      */
     public function filterSafeGifItems(array $items): array
@@ -1183,7 +1183,7 @@ class ContentSafetyService
         return array_values(array_filter($items, fn ($i) => ($verdicts[$key($i)] ?? null) === true));
     }
 
-    /** @throws ContentBlockedException لو لقطة الـ GIF مش نضيفة أو الفحص فشل. */
+    /** @throws ContentBlockedException إذا كانت لقطة الـ GIF غير سليمة أو فشل الفحص. */
     public function assertRemoteStillSafe(?string $stillUrl, string $kind = 'gif'): void
     {
         if (!$this->canScanGifImages()) {
@@ -1208,7 +1208,7 @@ class ContentSafetyService
 
     // ───────────────────────── تسجيل المخالفات ─────────────────────────
 
-    /** يسجّل مخالفة (مفيش نص المحتوى بيتخزّن — بس الكلمة/السبب). Never throws. */
+    /** يسجّل مخالفة (لا يُخزَّن نص المحتوى — بل الكلمة والسبب فقط). Never throws. */
     public function record(string $kind, string $category, string $detail = '', bool $strike = true, array $extra = []): void
     {
         try {
@@ -1242,11 +1242,11 @@ class ContentSafetyService
                     app(AuditLogService::class)->record($uid, 'content_safety.repeat_offender', 'User', $uid, null, ['violations_24h' => $n, 'last' => $kind . '/' . $category], $ip);
                     SecurityLog::write('Content safety: repeated violations by user', ['user_id' => $uid, 'violations_24h' => $n]);
                 }
-                // تحذير ودّي بسيط للمستخدم (سبب الحجب + لينك الاعتراض) — مرة كل 10 دقايق كحد أقصى.
+                // تحذير ودّي مبسّط للمستخدم (سبب الحجب + رابط الاعتراض) — مرة كل 10 دقائق كحد أقصى.
                 app(ContentAppealService::class)->warnUser((int) $uid, $category, $n);
             }
         } catch (\Throwable $e) {
-            // التسجيل مايكسرش الحجب
+            // التسجيل لا يعطّل الحجب
         }
     }
 
