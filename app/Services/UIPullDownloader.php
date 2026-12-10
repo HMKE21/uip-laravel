@@ -6,6 +6,7 @@ use App\Models\UIPullJob;
 use App\Support\Cmd;
 use App\Support\SafeUrl;
 use App\Support\UIPullException;
+use App\Support\UIPullHttp;
 use App\Support\UIPullUrl;
 use Illuminate\Support\Facades\Http;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
@@ -357,7 +358,7 @@ class UIPullDownloader
             try {
                 $res = Http::timeout((int) config('uipull.download_timeout', 700))
                     ->withOptions($opts)
-                    ->withHeaders(['User-Agent' => 'Mozilla/5.0 (UIPull)'])
+                    ->withHeaders(UIPullHttp::ladder($chk['url'], 'file')[0]['headers'])
                     ->get($chk['url']);
             } catch (UIPullException $e) {
                 @unlink($dest);
@@ -434,6 +435,16 @@ class UIPullDownloader
     {
         $dest = $dir . '/out.bin';
         $url = (string) $job->url;
+        // روابط البث (HLS / DASH): مش ملف عادي، yt-dlp + ffmpeg هما اللي بيجمّعوا القطع في فيديو واحد.
+        $sext = strtolower((string) pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
+        if (in_array($sext, ['m3u8', 'mpd'], true)) {
+            $c = clone $job;
+            $c->kind = 'video';
+            $c->quality = 1080;
+            $c->format = 'mp4';
+
+            return $this->downloadWithYtDlp($c, $dir, $max, $progress);
+        }
         $done = false;
         $headers = ['ct' => '', 'cd' => ''];
         $lastCheck = 0.0;
@@ -472,14 +483,24 @@ class UIPullDownloader
             };
 
             try {
-                $res = Http::timeout((int) config('uipull.download_timeout', 700))
-                    ->withOptions($opts)
-                    ->withHeaders([
-                        'User-Agent' => UIPullPageScraper::UA_BROWSER,
-                        'Accept'     => '*/*',
-                        'Referer'    => ($p['scheme'] ?? 'https') . '://' . $p['host'] . '/', // بعض السيرفرات بترفض الطلب من غير Referer (hotlink)
-                    ])
-                    ->get($chk['url']);
+                // سلّم الهويات: 403/406/429/503 = نجرّب هوية متصفح تانية (Referer / UA / HTTP1.1) قبل الفشل.
+                $res = null;
+                foreach (array_slice(UIPullHttp::ladder($chk['url'], 'file'), 0, 5) as $i => $profile) {
+                    if ($i > 0) {
+                        unset($res);
+                        @unlink($dest);
+                        usleep(max(1, (int) $profile['pause']) * 400000);
+                    }
+                    $try = $opts;
+                    $try['curl'] = ($opts['curl'] ?? []) + UIPullHttp::curlExtra($profile);
+                    $res = Http::timeout((int) config('uipull.download_timeout', 700))
+                        ->withOptions($try)
+                        ->withHeaders($profile['headers'])
+                        ->get($chk['url']);
+                    if (!UIPullHttp::retryable($res->status())) {
+                        break;
+                    }
+                }
             } catch (UIPullException $e) {
                 @unlink($dest);
                 throw $e;
@@ -504,7 +525,14 @@ class UIPullDownloader
             }
             if ($status < 200 || $status >= 300) {
                 @unlink($dest);
-                throw new UIPullException('الموقع رفض تحميل الملف (' . $status . ').', 'download_failed', 502);
+                throw new UIPullException(match (true) {
+                    $status === 404 || $status === 410 => 'الملف غير موجود أو اتحذف من الموقع (' . $status . ').',
+                    $status === 401 => 'الملف محتاج تسجيل دخول (401) ومش متاح للتحميل العام.',
+                    $status === 403 => 'الموقع رفض تحميل الملف (403) حتى بعد تجربة أكتر من طريقة. غالبًا محمي أو محتاج تسجيل دخول.',
+                    $status === 429 => 'الموقع بيحدّ الطلبات حاليًا (429). جرّب بعد شوية.',
+                    $status >= 500 => 'سيرفر الموقع فيه مشكلة دلوقتي (' . $status . '). جرّب بعد شوية.',
+                    default => 'الموقع رفض تحميل الملف (' . $status . ').',
+                }, 'download_failed', 502);
             }
             $done = true;
         }
@@ -533,8 +561,9 @@ class UIPullDownloader
         if ($ext === '') {
             $ext = strtolower((string) pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
         }
-        if (!preg_match('/\A[a-z0-9]{1,5}\z/', $ext)) {
-            $ext = 'bin';
+        if (!preg_match('/\A[a-z0-9]{1,5}\z/', $ext) || $ext === 'bin') {
+            // مفيش امتداد واضح (رابط تحميل من غير اسم ملف): نعرف النوع من محتوى الملف الفعلي.
+            $ext = UIPullPageScraper::extFromMime($mime) ?? (preg_match('/\A[a-z0-9]{1,5}\z/', $ext) ? $ext : 'bin');
         }
         if (in_array($ext, UIPullPageScraper::BLOCKED_EXT, true)) {
             @unlink($dest);

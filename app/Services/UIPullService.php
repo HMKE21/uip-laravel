@@ -90,7 +90,7 @@ class UIPullService
             // روابط المشاركة (Drive / Docs / Dropbox / OneDrive / GitHub ...) بتتحوّل لرابط التحميل الحقيقي الأول.
             $res = $this->resolver->resolve($url, $host);
             if ($res !== null) {
-                $result = $this->resolvedResult($res, $host);
+                $result = $this->resolvedResult($res, $host, $url);
             }
             // قوائم التشغيل والقنوات: نعرض الفيديوهات ونسيب الطالب يختار منها (تحميل جماعي).
             if ($result === null && $this->playlistHint($url) === 'pure') {
@@ -569,6 +569,17 @@ class UIPullService
             $label = $this->clean($name !== '' ? $name : $host, 120);
             $title = $label;
             $items[] = ['url' => $page['url'], 'label' => $label, 'kind' => UIPullPageScraper::kindOfExt((string) $ext), 'ext' => $ext !== '' ? $ext : null, 'bytes' => $page['bytes']];
+        } elseif ($page['type'] === 'feed') {
+            // RSS / Atom / بودكاست: كل حلقة/ملف مرفق بيتعرض كعنصر.
+            $source = 'Feed';
+            $mode = 'page';
+            $ex = $this->scraper->extractFeed((string) $page['html'], $page['url']);
+            if ($ex['items'] === []) {
+                return null;
+            }
+            $items = $ex['items'];
+            $title = $ex['title'] !== '' ? $ex['title'] : $host;
+            $thumb = $ex['thumbnail'];
         } else {
             $source = 'WebPage';
             $mode = 'page';
@@ -580,12 +591,40 @@ class UIPullService
                     $ex = $this->scraper->extract((string) $p2['html'], $p2['url']);
                 }
             }
+            // الصفحة فيها فيديو مضمّن (iframe يوتيوب / فيميو / ...) ومفيهاش فيديو/صوت مباشر: نحلّل المضمّن بـ yt-dlp.
+            $hasMedia = false;
+            foreach ($ex['items'] as $it) {
+                if (in_array($it['kind'], ['video', 'audio'], true)) {
+                    $hasMedia = true;
+                    break;
+                }
+            }
+            if (!$hasMedia && !empty($ex['embeds'])) {
+                foreach (array_slice((array) $ex['embeds'], 0, 3) as $emb) {
+                    $watch = UIPullPageScraper::embedToWatch((string) $emb);
+                    $ec = UIPullUrl::check($watch);
+                    if (!$ec['ok']) {
+                        continue;
+                    }
+                    try {
+                        $er = $this->analyzeWithYtDlp($ec['url'], $ec['host']);
+                        $er['notice'] = 'الفيديو ده مضمّن في الصفحة، وده مصدره الأصلي.';
+
+                        return $er;
+                    } catch (UIPullException) {
+                        continue;
+                    }
+                }
+            }
             if ($ex['items'] === []) {
                 return null;
             }
             $items = $ex['items'];
             $title = $ex['title'] !== '' ? $ex['title'] : $host;
             $thumb = $ex['thumbnail'];
+            if (!empty($ex['index'])) {
+                $title = $title !== '' ? $title : $host;
+            }
         }
 
         $single = count($items) === 1 && $items[0]['bytes'] !== null;
@@ -657,7 +696,7 @@ class UIPullService
      *
      * @throws UIPullException
      */
-    private function resolvedResult(array $res, string $host): ?array
+    private function resolvedResult(array $res, string $host, string $origUrl = ''): ?array
     {
         if (isset($res['error'])) {
             throw new UIPullException((string) $res['error'][0], (string) $res['error'][1], 422);
@@ -665,6 +704,9 @@ class UIPullService
         $private = ($res['hint'] ?? '') === 'private';
         if (isset($res['items'])) {
             $r = $this->itemsResult($res, $host);
+            if ($origUrl !== '') {
+                $r['url'] = $origUrl; // الواجهة بتبعت الرابط الأصلي مع العنصر المختار، فإعادة التحليل بتطلع بنفس العناصر بالظبط
+            }
             if ($private) {
                 $r['notice'] = 'لازم يكون المستند مشارَكًا ("أي شخص لديه الرابط") عشان يتحمّل.';
             }

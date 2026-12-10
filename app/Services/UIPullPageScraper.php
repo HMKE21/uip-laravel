@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Support\SafeUrl;
+use App\Support\UIPullHttp;
 use App\Support\UIPullUrl;
 use Illuminate\Support\Facades\Http;
 
@@ -20,7 +21,7 @@ final class UIPullPageScraper
 {
     private const HTML_MAX = 1572864; // 1.5MB
     private const MAX_HOPS = 5;
-    private const MAX_ITEMS = 24;
+    private const MAX_ITEMS = 60;
 
     public const UA_BROWSER = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
     /** user-agent بتاع معاينة الروابط (link preview): مواقع كتير بتدّي الـ og tags للمحتوى العام للـ crawler ده حتى لو الصفحة محتاجة دخول للبشر. */
@@ -95,11 +96,28 @@ final class UIPullPageScraper
                     $ip = $ips[0];
                     $opts['curl'] = [CURLOPT_RESOLVE => [$chk['host'] . ':' . $port . ':' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip)]];
                 }
-                $res = Http::timeout(25)->withOptions($opts)->withHeaders([
-                    'User-Agent'      => $ua,
-                    'Accept'          => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-                    'Accept-Language' => 'en-US,en;q=0.9,ar;q=0.8',
-                ])->get($chk['url']);
+                // سلّم الهويات: لو الموقع رد 403/406/429/503 نجرّب هوية متصفح تانية (Referer / UA / HTTP1.1) قبل ما نستسلم.
+                $ladder = $ua === self::UA_BROWSER ? UIPullHttp::ladder($chk['url'], 'page') : [[
+                    'headers' => [
+                        'User-Agent'      => $ua,
+                        'Accept'          => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                        'Accept-Language' => 'en-US,en;q=0.9,ar;q=0.8',
+                    ],
+                    'http11' => false, 'pause' => 0,
+                ]];
+                $res = null;
+                foreach (array_slice($ladder, 0, 4) as $i => $profile) {
+                    if ($i > 0) {
+                        $res?->toPsrResponse()->getBody()->close();
+                        usleep(min(2, (int) $profile['pause']) * 300000);
+                    }
+                    $try = $opts;
+                    $try['curl'] = ($opts['curl'] ?? []) + UIPullHttp::curlExtra($profile);
+                    $res = Http::timeout(25)->withOptions($try)->withHeaders($profile['headers'])->get($chk['url']);
+                    if (!UIPullHttp::retryable($res->status())) {
+                        break;
+                    }
+                }
 
                 $status = $res->status();
                 if (in_array($status, [301, 302, 303, 307, 308], true)) {
@@ -124,7 +142,8 @@ final class UIPullPageScraper
                 $len = $res->header('Content-Length');
                 $bytes = is_numeric($len) ? (int) $len : null;
                 $filename = self::dispositionName((string) $res->header('Content-Disposition'));
-                $isHtml = in_array($ct, ['text/html', 'application/xhtml+xml'], true) && $filename === null;
+                $isFeed = in_array($ct, ['application/rss+xml', 'application/atom+xml', 'application/xml', 'text/xml'], true) && $filename === null;
+                $isHtml = (in_array($ct, ['text/html', 'application/xhtml+xml'], true) || $isFeed) && $filename === null;
 
                 if (!$isHtml) {
                     $res->toPsrResponse()->getBody()->close();
@@ -143,7 +162,7 @@ final class UIPullPageScraper
                 }
                 $body->close();
 
-                return ['type' => 'html', 'url' => $chk['url'], 'host' => $chk['host'], 'content_type' => $ct, 'bytes' => null, 'filename' => null, 'html' => $html];
+                return ['type' => $isFeed && $this->looksLikeFeed($html) ? 'feed' : 'html', 'url' => $chk['url'], 'host' => $chk['host'], 'content_type' => $ct, 'bytes' => null, 'filename' => null, 'html' => $html];
             }
         } catch (\Throwable $e) {
             return null;
@@ -204,6 +223,8 @@ final class UIPullPageScraper
 
         $meta = [];
         $base = $pageUrl;
+        $embeds = [];
+        $isIndex = false;
         if ($ok) {
             $xp = new \DOMXPath($dom);
             $t = $xp->query('//title');
@@ -296,16 +317,40 @@ final class UIPullPageScraper
                 }
             }
 
+            // 3.5) أوراق بحثية / مستندات مضمّنة: citation_pdf_url و <embed> و <object> و <iframe> لملف PDF.
+            foreach ($meta['citation_pdf_url'] ?? [] as $v) {
+                $add($v, 'file', null, 'pdf');
+            }
+            foreach ($xp->query('//embed[@src] | //object[@data] | //iframe[@src]') ?: [] as $n) {
+                $src = trim((string) ($n->getAttribute('src') ?: $n->getAttribute('data')));
+                $sext = strtolower((string) pathinfo((string) parse_url($src, PHP_URL_PATH), PATHINFO_EXTENSION));
+                if ($sext !== '' && (in_array($sext, self::DOC_EXT, true) || in_array(self::kindOfExt($sext), ['video', 'audio'], true))) {
+                    $add($src, self::kindOfExt($sext), null, $sext);
+                } elseif ($n->nodeName === 'iframe' && $src !== '') {
+                    $abs = self::absolutize(html_entity_decode($src, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $pageUrl);
+                    if ($abs !== null && count($embeds) < 4 && self::isVideoEmbed($abs)) {
+                        $embeds[] = $abs;
+                    }
+                }
+            }
+
+            // "Index of /..." (قايمة ملفات سيرفر مفتوح): نعرض كل الملفات مش أول 12 بس.
+            $isIndex = preg_match('/\\bindex of\\b/i', $title) === 1 || $xp->query('//h1[contains(translate(., "INDEX OF", "index of"), "index of")]')->length > 0;
+
             // 4) روابط ملفات (PDF, ZIP, DOCX ...)
             $docs = 0;
+            $docCap = $isIndex ? 50 : 12;
             foreach ($xp->query('//a[@href]') ?: [] as $a) {
-                if ($docs >= 12) {
+                if ($docs >= $docCap) {
                     break;
                 }
                 $href = (string) $a->getAttribute('href');
+                if ($isIndex && ($href === '' || $href[0] === '?' || $href[0] === '#' || str_ends_with($href, '/'))) {
+                    continue;
+                }
                 $ext = strtolower((string) pathinfo((string) parse_url($href, PHP_URL_PATH), PATHINFO_EXTENSION));
                 $k = self::kindOfExt($ext);
-                if ($ext !== '' && ($k !== 'file' || in_array($ext, self::DOC_EXT, true)) && !in_array($ext, self::BLOCKED_EXT, true)) {
+                if ($ext !== '' && ($isIndex || $k !== 'file' || in_array($ext, self::DOC_EXT, true)) && !in_array($ext, self::BLOCKED_EXT, true)) {
                     $txt = trim(preg_replace('/\s+/u', ' ', (string) $a->textContent) ?? '');
                     $before = count($items);
                     $add($href, $k, $txt !== '' ? mb_substr($txt, 0, 80) : null, $ext);
@@ -336,11 +381,121 @@ final class UIPullPageScraper
             }
         }
 
+        // 7) روابط بث (HLS / DASH) ومقاطع مباشرة مكتوبة جوه سكريبتات الصفحة (مشغّلات الفيديو بتحطها في config JS).
+        if (preg_match_all('#https?:(?:\\\\?/){2}[^\s"\'<>\\\\]+?\.(?:m3u8|mpd)(?:\?[^\s"\'<>\\\\]*)?#i', $html, $sm)) {
+            foreach (array_slice(array_unique($sm[0]), 0, 4) as $raw) {
+                $u = str_replace(['\\/', '\\u0026'], ['/', '&'], $raw);
+                $e = stripos($u, '.mpd') !== false ? 'mpd' : 'm3u8';
+                $add($u, 'video', 'Stream (' . strtoupper($e) . ')', $e);
+            }
+        }
+        if (preg_match_all('#https?:(?:\\\\?/){2}[^\s"\'<>\\\\]+?\.(?:mp4|webm|mp3|m4a|ogg|wav)(?:\?[^\s"\'<>\\\\]*)?#i', $html, $dm)) {
+            foreach (array_slice(array_unique($dm[0]), 0, 6) as $raw) {
+                $u = str_replace(['\\/', '\\u0026'], ['/', '&'], $raw);
+                $e = strtolower((string) pathinfo((string) parse_url($u, PHP_URL_PATH), PATHINFO_EXTENSION));
+                $add($u, self::kindOfExt($e), null, $e);
+            }
+        }
+
         // ترتيب: فيديو، صوت، صورة، ملفات.
         $rank = ['video' => 0, 'audio' => 1, 'image' => 2, 'file' => 3];
         usort($items, static fn ($a, $b) => ($rank[$a['kind']] ?? 9) <=> ($rank[$b['kind']] ?? 9));
 
-        return ['title' => mb_substr(trim(preg_replace('/\s+/u', ' ', $title) ?? ''), 0, 300), 'thumbnail' => $thumb, 'items' => $items];
+        return ['title' => mb_substr(trim(preg_replace('/\s+/u', ' ', $title) ?? ''), 0, 300), 'thumbnail' => $thumb, 'items' => $items, 'embeds' => array_values(array_unique($embeds)), 'index' => $isIndex];
+    }
+
+    /** مضيفين الفيديو المضمّن اللي yt-dlp بيعرفهم (iframe بيشاور عليهم). */
+    public static function isVideoEmbed(string $url): bool
+    {
+        $h = strtolower((string) parse_url($url, PHP_URL_HOST));
+        foreach (['youtube.com', 'youtube-nocookie.com', 'youtu.be', 'vimeo.com', 'dailymotion.com', 'facebook.com', 'streamable.com', 'twitch.tv', 'ok.ru', 'rutube.ru', 'bilibili.com', 'soundcloud.com', 'mixcloud.com', 'wistia.com', 'wistia.net', 'loom.com', 'drive.google.com', 'player.vimeo.com', 'tiktok.com', 'instagram.com', 'x.com', 'twitter.com', 'archive.org', 'bandcamp.com', 'brightcove.net', 'jwplatform.com', 'vk.com', 'odysee.com'] as $d) {
+            if ($h === $d || str_ends_with($h, '.' . $d)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** روابط embed بتتحوّل لرابط عادي يعرفه yt-dlp (youtube.com/embed/ID => watch?v=ID ...). */
+    public static function embedToWatch(string $url): string
+    {
+        $p = parse_url($url) ?: [];
+        $h = strtolower((string) ($p['host'] ?? ''));
+        $path = (string) ($p['path'] ?? '');
+        if ((str_ends_with($h, 'youtube.com') || str_ends_with($h, 'youtube-nocookie.com')) && preg_match('#^/embed/([A-Za-z0-9_-]{6,20})#', $path, $m)) {
+            return 'https://www.youtube.com/watch?v=' . $m[1];
+        }
+        if ($h === 'player.vimeo.com' && preg_match('#^/video/(\d+)#', $path, $m)) {
+            return 'https://vimeo.com/' . $m[1];
+        }
+        if (str_ends_with($h, 'dailymotion.com') && preg_match('#^/embed/video/([A-Za-z0-9]+)#', $path, $m)) {
+            return 'https://www.dailymotion.com/video/' . $m[1];
+        }
+
+        return $url;
+    }
+
+    private function looksLikeFeed(string $xml): bool
+    {
+        return preg_match('/<(rss|feed|rdf:RDF)\b/i', substr($xml, 0, 4096)) === 1;
+    }
+
+    /**
+     * RSS / Atom / Podcast: كل <enclosure> (ملف صوت/فيديو/PDF) أو <link rel="enclosure"> بيتعرض كعنصر.
+     *
+     * @return array{title:string,thumbnail:?string,items:list<array{url:string,label:string,kind:string,ext:?string,bytes:?int}>}
+     */
+    public function extractFeed(string $xml, string $pageUrl): array
+    {
+        $items = [];
+        $title = '';
+        $thumb = null;
+        $prev = libxml_use_internal_errors(true);
+        $sx = @simplexml_load_string($xml, \SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOCDATA);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prev);
+        if ($sx === false) {
+            return ['title' => '', 'thumbnail' => null, 'items' => []];
+        }
+        $title = trim((string) ($sx->channel->title ?? $sx->title ?? ''));
+        $img = (string) ($sx->channel->image->url ?? '');
+        $thumb = $img !== '' ? self::absolutize($img, $pageUrl) : null;
+        $entries = $sx->channel->item ?? $sx->entry ?? [];
+        foreach ($entries as $en) {
+            if (count($items) >= self::MAX_ITEMS) {
+                break;
+            }
+            $label = trim((string) ($en->title ?? ''));
+            $url = null;
+            $len = null;
+            $type = '';
+            if (isset($en->enclosure)) {
+                $url = (string) ($en->enclosure['url'] ?? '');
+                $len = isset($en->enclosure['length']) && is_numeric((string) $en->enclosure['length']) ? (int) $en->enclosure['length'] : null;
+                $type = (string) ($en->enclosure['type'] ?? '');
+            } elseif (isset($en->link)) {
+                foreach ($en->link as $l) {
+                    if ((string) ($l['rel'] ?? '') === 'enclosure' && !empty($l['href'])) {
+                        $url = (string) $l['href'];
+                        $type = (string) ($l['type'] ?? '');
+                        $len = isset($l['length']) && is_numeric((string) $l['length']) ? (int) $l['length'] : null;
+                        break;
+                    }
+                }
+            }
+            $abs = $url !== null && $url !== '' ? self::absolutize($url, $pageUrl) : null;
+            if ($abs === null) {
+                continue;
+            }
+            $ext = self::extFromMime($type) ?? strtolower((string) pathinfo((string) parse_url($abs, PHP_URL_PATH), PATHINFO_EXTENSION));
+            if (!preg_match('/\A[a-z0-9]{1,5}\z/', $ext) || in_array($ext, self::BLOCKED_EXT, true)) {
+                $ext = '';
+            }
+            $items[] = ['url' => $abs, 'label' => mb_substr($label !== '' ? $label : basename((string) parse_url($abs, PHP_URL_PATH)), 0, 120), 'kind' => self::kindOfExt($ext), 'ext' => $ext !== '' ? $ext : null, 'bytes' => $len];
+        }
+
+        return ['title' => mb_substr($title, 0, 300), 'thumbnail' => $thumb, 'items' => $items];
     }
 
     /** @param array<mixed> $node */

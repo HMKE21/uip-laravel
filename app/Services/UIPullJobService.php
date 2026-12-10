@@ -412,7 +412,55 @@ class UIPullJobService
                 return $it;
             }
         }
-        throw new UIPullException('هذا الملف ليس من الملفات التي وجدناها في الرابط. حلّل الرابط مرة أخرى.', 'invalid_item', 422);
+        // الرابط اتحلّل تاني وطلع بصيغة مختلفة (redirect / رابط مشاركة اتحوّل لرابط تحميل مباشر / كاش قديم)،
+        // فبدل ما نرفض ملف سليم نقبله لو ينفع أمنيًا (نفس فحص SSRF، والتحميل نفسه بيعيد الفحص كمان مرة).
+        $chk = UIPullUrl::check($want);
+        if ($chk['ok'] && $this->itemBelongsToAnalysis($info, $chk['url'], (string) $chk['host'])) {
+            $ext = strtolower((string) pathinfo((string) parse_url($chk['url'], PHP_URL_PATH), PATHINFO_EXTENSION));
+            $ext = preg_match('/\A[a-z0-9]{1,5}\z/', $ext) === 1 ? $ext : strtolower((string) ($in['format'] ?? ''));
+
+            return [
+                'url' => $chk['url'], 'label' => (string) ($info['title'] ?? $chk['host']), 'kind' => 'file',
+                'ext' => preg_match('/\A[a-z0-9]{1,5}\z/', $ext) === 1 ? $ext : null, 'bytes' => null,
+            ];
+        }
+        throw new UIPullException('الملف ده مش من الملفات اللي لقيناها في الرابط. الصق الرابط وحلّله تاني.', 'invalid_item', 422);
+    }
+
+    /**
+     * الرابط المختار لازم يكون "من نفس العيلة" بتاعة نتيجة التحليل: نفس الدومين الأساسي لأي عنصر، أو أي عنصر بنفس الاسم/المسار،
+     * أو نفس الدومين الأساسي للرابط المحلَّل. ده بيمنع إن العميل يبعت رابط عشوائي مالوش علاقة بالتحليل.
+     *
+     * @param array<string,mixed> $info
+     */
+    private function itemBelongsToAnalysis(array $info, string $url, string $host): bool
+    {
+        $base = \App\Support\UIPullPlatforms::baseDomain($host);
+        $cands = [(string) ($info['host'] ?? '')];
+        foreach ((array) ($info['types']['file']['items'] ?? []) as $it) {
+            if (is_array($it) && !empty($it['url'])) {
+                $cands[] = strtolower((string) parse_url((string) $it['url'], PHP_URL_HOST));
+            }
+        }
+        foreach ($cands as $c) {
+            if ($c !== '' && \App\Support\UIPullPlatforms::baseDomain($c) === $base) {
+                return true;
+            }
+        }
+        // ملفات الاستضافة: github.com => codeload.github.com / objects.githubusercontent.com ... وهكذا بعد الـ redirect.
+        $family = [
+            'github.com' => ['githubusercontent.com', 'github.com'], 'gitlab.com' => ['gitlab.com'], 'dropbox.com' => ['dropboxusercontent.com', 'dropbox.com'],
+            'google.com' => ['googleusercontent.com', 'google.com', 'gstatic.com'], 'onedrive.com' => ['onedrive.com', 'sharepoint.com', '1drv.com', 'live.com'],
+            'huggingface.co' => ['huggingface.co', 'hf.co'], 'archive.org' => ['archive.org'], 'sourceforge.net' => ['sourceforge.net'],
+        ];
+        $mine = \App\Support\UIPullPlatforms::baseDomain((string) ($info['host'] ?? ''));
+        foreach ($family as $k => $allowed) {
+            if ($mine === $k || in_array($mine, $allowed, true)) {
+                return in_array($base, $allowed, true) || $base === $k;
+            }
+        }
+
+        return false;
     }
 
     /**
