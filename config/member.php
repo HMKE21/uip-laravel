@@ -7,8 +7,8 @@ return [
     'free_sections' => ['auth', 'deen', 'uipull', 'notifications', 'push', 'account', 'session', 'sessions',
         // الأساسيات المفتوحة لكل عضو: الريلز والشبكة والمنشورات والشات (والمكالمات جواه). الاجتماعات بس بالطلب.
         'reels', 'network', 'posts', 'messaging',
-        // تحميل الفيديوهات: فحص الوصول + عرض وتنزيل ملفات العضو نفسه (من غير رفع ملفات).
-        'desktop/access', 'drive/config', 'drive/resolve', 'drive/nodes'],
+        // جهازي مجاني. أدوات Docker (الترمنال وتشغيل المشاريع) بالطلب، شوف MemberAccess.
+        'desktop', 'drive'],
 
     // الدفع (الخطوة 4). اليدوي (فودافون كاش / إنستاباي) بيشتغل دايمًا؛ Paymob اختياري ومقفول لحد ما تحط المفاتيح.
     'currency' => env('MEMBER_CURRENCY', 'EGP'),

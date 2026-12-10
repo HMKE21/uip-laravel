@@ -39,5 +39,5 @@ return [
         'key'           => env('SECRET_KEY_TO_PC_CONTROL_ACTIVITY_LOG', ''),
         'grant_minutes' => (int) env('DRIVE_AUDIT_GRANT_MINUTES', 15),
     ],
-    'roles'            => array_values(array_filter(array_map('trim', explode(',', (string) env('DRIVE_ROLES', implode(',', (array) ((require __DIR__ . '/roles.php')['available'] ?? ['student']))))))),
+    'roles'            => array_merge(['member'], array_values(array_filter(array_map('trim', explode(',', (string) env('DRIVE_ROLES', implode(',', (array) ((require __DIR__ . '/roles.php')['available'] ?? ['student'])))))))),
 ];

@@ -28,7 +28,7 @@ class AdminMemberBillingApiController extends Controller
 
     private function planRules(): array
     {
-        return ['service' => 'required|in:posts,chat,calls,meetings', 'name_ar' => 'required|string|max:120', 'name_en' => 'nullable|string|max:120',
+        return ['service' => 'required|in:posts,chat,calls,meetings,devtools', 'name_ar' => 'required|string|max:120', 'name_en' => 'nullable|string|max:120',
             'billing' => 'required|in:once,monthly', 'price' => 'required|numeric|min:1|max:1000000', 'duration_days' => 'nullable|integer|min:1|max:3650',
             'active' => 'boolean', 'sort' => 'nullable|integer|min:0|max:65000'];
     }

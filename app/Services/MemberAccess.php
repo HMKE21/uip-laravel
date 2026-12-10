@@ -12,6 +12,7 @@ class MemberAccess
         $uid = (int) $request->attributes->get('uip_user_id');
         $path = (string) preg_replace('#^api/(v1/)?#', '', $request->path());
         $service = match (true) {
+            (bool) preg_match('#^drive/(terminal-token|nodes/[0-9]+/sandbox-token)(/|$)#', $path) => 'devtools',
             (bool) preg_match('#^meetings(/|$)#', $path) => 'meetings',
             default => null,
         };
