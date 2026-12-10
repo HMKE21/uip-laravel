@@ -51,6 +51,7 @@ class LoginController extends Controller
         'academic_staff' => ['en' => 'Academic staff',  'ar' => 'دكتور / عضو هيئة تدريس'],
         'supervisor'     => ['en' => 'Supervisor',      'ar' => 'مشرف'],
         'employee'       => ['en' => 'Staff member',    'ar' => 'موظف'],
+        'member'         => ['en' => 'Public member',   'ar' => 'عضو عام'],
     ];
 
     public function __construct(
