@@ -42,7 +42,7 @@ class ReelCommentService
 
         $q = $this->query($uid)->where('c.reel_id', $reelId)->whereNull('c.parent_id');
         $sort === 'new' ? $q->orderByDesc('c.id') : $q->orderByDesc('c.likes_count')->orderByDesc('c.id');
-        $rows = $q->offset(($page - 1) * $perPage)->limit($perPage + 1)->get(['c.*', 'u.full_name', 'u.avatar_path'])->all();
+        $rows = $q->offset(($page - 1) * $perPage)->limit($perPage + 1)->get(['c.*', 'u.full_name', 'u.name_ar', 'u.name_en', 'u.avatar_path'])->all();
         $hasMore = count($rows) > $perPage;
         $rows = array_slice($rows, 0, $perPage);
 
@@ -71,7 +71,7 @@ class ReelCommentService
         [$page, $perPage] = $this->paging($page, $perPage);
 
         $rows = $this->query($uid)->where('c.parent_id', $commentId)->orderBy('c.id')
-            ->offset(($page - 1) * $perPage)->limit($perPage + 1)->get(['c.*', 'u.full_name', 'u.avatar_path'])->all();
+            ->offset(($page - 1) * $perPage)->limit($perPage + 1)->get(['c.*', 'u.full_name', 'u.name_ar', 'u.name_en', 'u.avatar_path'])->all();
         $hasMore = count($rows) > $perPage;
         $rows = array_slice($rows, 0, $perPage);
         $ctx = $this->context($uid, $reel, $rows, $isModerator);
@@ -133,7 +133,7 @@ class ReelCommentService
             $this->notifier->notify((int) $parent->user_id, $uid, 'reel_reply', 'replied to your comment', $reelId, $body);
         }
 
-        $row = $this->query($uid)->where('c.id', $id)->first(['c.*', 'u.full_name', 'u.avatar_path']);
+        $row = $this->query($uid)->where('c.id', $id)->first(['c.*', 'u.full_name', 'u.name_ar', 'u.name_en', 'u.avatar_path']);
 
         return $this->shape($row, $uid, $this->context($uid, $reel, [$row], $isModerator));
     }
@@ -162,7 +162,7 @@ class ReelCommentService
             DB::table('reel_comments')->where('id', $commentId)->update(['body' => $body, 'edited_at' => now()]);
         }
 
-        $row = $this->query($uid)->where('c.id', $commentId)->first(['c.*', 'u.full_name', 'u.avatar_path']);
+        $row = $this->query($uid)->where('c.id', $commentId)->first(['c.*', 'u.full_name', 'u.name_ar', 'u.name_en', 'u.avatar_path']);
         if (!$row) {
             throw new \RuntimeException('Comment not found.');
         }
@@ -408,7 +408,9 @@ class ReelCommentService
             'reactions'     => $ctx['breakdown'][(int) $r->id] ?? (object) [],
             'author'        => [
                 'id'          => (int) $r->user_id,
-                'full_name'   => $r->full_name,
+                'full_name'   => ReelService::personName($r),
+                'name_ar'     => $r->name_ar ?? null,
+                'name_en'     => $r->name_en ?? null,
                 'avatar_path' => $this->messaging->isAvatarHidden((int) $r->user_id, $uid) ? null : $r->avatar_path,
                 'is_author'   => (int) $r->user_id === $ctx['reel_owner'],
                 'is_me'       => $mine,

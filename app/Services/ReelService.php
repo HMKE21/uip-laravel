@@ -34,6 +34,22 @@ class ReelService
         return (bool) config('reels.enabled', true);
     }
 
+    /**
+     * اسم الشخص بلغة المنصة (X-Locale → app()->getLocale()): عربي → name_ar، إنجليزي → name_en، ولو الاسم الناقص يرجع للتاني ثم full_name.
+     * لازم الصف يكون جايب name_ar و name_en و full_name.
+     */
+    public static function personName($u, string $fallback = ''): string
+    {
+        $u = (array) $u;
+
+        return \App\Support\BilingualName::pick(
+            $u['name_ar'] ?? '',
+            $u['name_en'] ?? '',
+            app()->getLocale() === 'en' ? 'en' : 'ar',
+            (string) ($u['full_name'] ?? $fallback)
+        );
+    }
+
     /** @throws \RuntimeException */
     private function assertEnabled(): void
     {
@@ -522,33 +538,85 @@ class ReelService
     }
 
     /** @return array<string,mixed>|null */
-    public function show(int $uid, int $id, bool $isModerator = false): ?array
+    public function show(int $uid, int $id, bool $isModerator = false, int $repostedBy = 0): ?array
     {
         $r = $this->find($uid, $id, $isModerator);
+        if (!$r) {
+            return null;
+        }
 
-        return $r ? ($this->shapeMany($uid, [(array) $r])[0] ?? null) : null;
+        // فتح ريل من صفحة "إعادة النشر" بتاعة حد: نرجّع معاه بيانات معيد النشر (لو الريبوست موجود فعلًا ومفيش حظر)
+        $ctx = [];
+        if ($repostedBy > 0) {
+            $row = DB::table('reel_reposts as xr')
+                ->join('users as xu', 'xu.id', '=', 'xr.user_id')
+                ->where('xr.reel_id', $id)->where('xr.user_id', $repostedBy)
+                ->whereNull('xu.deleted_at')->where('xu.status', 'active')
+                ->whereRaw('NOT EXISTS (SELECT 1 FROM user_blocks xb WHERE (xb.blocker_user_id = ? AND xb.blocked_user_id = xr.user_id) OR (xb.blocker_user_id = xr.user_id AND xb.blocked_user_id = ?))', [$uid, $uid])
+                ->first(['xr.user_id', 'xr.created_at']);
+            if ($row) {
+                $ctx[$id] = ['user_id' => (int) $row->user_id, 'at' => $row->created_at];
+            }
+        }
+
+        return $this->shapeMany($uid, [(array) $r], $ctx)[0] ?? null;
     }
 
     /**
      * فيد بصفحات (cursor).
      *
      * @param  array{tab?:string,user_id?:int,tag?:string,cursor?:?string,limit?:int} $opts
-     *   tab: for_you (الكل، الأحدث أولًا) | following (اللي بتتابعهم) | mine (ريلزاتي) | saved (المحفوظة)
+     *   tab: for_you (الكل، الأحدث أولًا) | following (اللي بتتابعهم + اللي أعادوا نشره) | mine (ريلزاتي) | saved (المحفوظة)
+     *        | user (ريلزات شخص معيّن = user_id) | reposts (الريلز اللي user_id أعاد نشرها، ولو user_id فاضي = أنا)
      * @return array{items:list<array<string,mixed>>,next_cursor:?string,has_more:bool}
      */
     public function feed(int $uid, array $opts): array
     {
         $this->assertEnabled();
-        $tab = in_array($opts['tab'] ?? 'for_you', ['for_you', 'following', 'mine', 'saved'], true) ? $opts['tab'] : 'for_you';
+        $tab = in_array($opts['tab'] ?? 'for_you', ['for_you', 'following', 'mine', 'saved', 'user', 'reposts'], true) ? $opts['tab'] : 'for_you';
         $limit = min(20, max(1, (int) ($opts['limit'] ?? config('reels.page_size'))));
 
         $q = $this->visibleQuery($uid);
         $userId = (int) ($opts['user_id'] ?? 0);
+        $repostBy = [];
+        $cols = ['r.*'];
+        $effSql = null;
+        $effB = [];
+        $target = 0;
 
         if ($tab === 'mine') {
             $q->where('r.user_id', $uid);
+        } elseif ($tab === 'user') {
+            if ($userId <= 0) {
+                $userId = $uid;
+            }
+        } elseif ($tab === 'reposts') {
+            // الريلز اللي $target أعاد نشرها (الأصل لازم يكون ظاهر للمشاهد — visibleQuery). فلتر user_id هنا بيخص معيد النشر مش صاحب الريل.
+            $target = $userId > 0 ? $userId : $uid;
+            $userId = 0;
+            $q->join('reel_reposts as rp', function ($j) use ($target) {
+                $j->on('rp.reel_id', '=', 'r.id')->where('rp.user_id', '=', $target);
+            });
+            if ($target !== $uid) {
+                $q->join('users as ru', 'ru.id', '=', 'rp.user_id')->whereNull('ru.deleted_at')->where('ru.status', 'active');
+                $q->whereRaw('NOT EXISTS (SELECT 1 FROM user_blocks b2 WHERE (b2.blocker_user_id = ? AND b2.blocked_user_id = rp.user_id) OR (b2.blocker_user_id = rp.user_id AND b2.blocked_user_id = ?))', [$uid, $uid]);
+                $q->whereRaw(str_replace('p.user_id', 'rp.user_id', ProfilePrivacyService::SQL_NOT_LOCKED_OUT), [$uid, $uid, $uid]);
+            }
+            $cols = ['r.*', 'rp.created_at as rp_at'];
         } elseif ($tab === 'following') {
-            $q->whereRaw('EXISTS (SELECT 1 FROM post_follows ff WHERE ff.follower_id = ? AND ff.followee_id = r.user_id)', [$uid]);
+            $author = 'EXISTS (SELECT 1 FROM post_follows ff WHERE ff.follower_id = ? AND ff.followee_id = r.user_id)';
+            // ريبوست من حد بتتابعه (مش محظور وحسابه شغّال)
+            $xr = 'xr.reel_id = r.id AND xr.user_id <> ?
+                AND EXISTS (SELECT 1 FROM post_follows xf WHERE xf.follower_id = ? AND xf.followee_id = xr.user_id)
+                AND EXISTS (SELECT 1 FROM users xu WHERE xu.id = xr.user_id AND xu.deleted_at IS NULL AND xu.status = \'active\')
+                AND NOT EXISTS (SELECT 1 FROM user_blocks xb WHERE (xb.blocker_user_id = ? AND xb.blocked_user_id = xr.user_id) OR (xb.blocker_user_id = xr.user_id AND xb.blocked_user_id = ?))';
+            $q->where(function ($w) use ($uid, $author, $xr) {
+                $w->whereRaw($author, [$uid])->orWhereRaw('EXISTS (SELECT 1 FROM reel_reposts xr WHERE ' . $xr . ')', [$uid, $uid, $uid, $uid]);
+            });
+            // وقت الظهور: لو الريل لحد مش متابَع وأعاد نشره حد متابَع، بيطلع وقت الريبوست (آخر ريبوست) مش وقت النشر الأصلي
+            $effSql = 'GREATEST(r.published_at, COALESCE((SELECT MAX(xr.created_at) FROM reel_reposts xr WHERE ' . $xr
+                . ' AND NOT EXISTS (SELECT 1 FROM post_follows xa WHERE xa.follower_id = ? AND xa.followee_id = r.user_id)), r.published_at))';
+            $effB = [$uid, $uid, $uid, $uid, $uid];
         } elseif ($tab === 'saved') {
             $q->whereRaw('EXISTS (SELECT 1 FROM reel_saves rs WHERE rs.reel_id = r.id AND rs.user_id = ?)', [$uid]);
         } else {
@@ -569,19 +637,70 @@ class ReelService
 
         if ($cur = $this->decodeCursor($opts['cursor'] ?? null)) {
             [$ts, $cid] = $cur;
-            $q->where(function ($w) use ($ts, $cid) {
-                $w->where('r.published_at', '<', $ts)->orWhere(fn ($x) => $x->where('r.published_at', $ts)->where('r.id', '<', $cid));
-            });
+            if ($tab === 'reposts') {
+                $q->where(function ($w) use ($ts, $cid) {
+                    $w->where('rp.created_at', '<', $ts)->orWhere(fn ($x) => $x->where('rp.created_at', $ts)->where('r.id', '<', $cid));
+                });
+            } elseif ($effSql !== null) {
+                $q->whereRaw('(' . $effSql . ' < ? OR (' . $effSql . ' = ? AND r.id < ?))', array_merge($effB, [$ts], $effB, [$ts, $cid]));
+            } else {
+                $q->where(function ($w) use ($ts, $cid) {
+                    $w->where('r.published_at', '<', $ts)->orWhere(fn ($x) => $x->where('r.published_at', $ts)->where('r.id', '<', $cid));
+                });
+            }
         }
 
-        $rows = $q->orderByDesc('r.published_at')->orderByDesc('r.id')->limit($limit + 1)->get(['r.*']);
+        if ($tab === 'reposts') {
+            $q->orderByDesc('rp.created_at')->orderByDesc('r.id');
+        } elseif ($effSql !== null) {
+            $q->selectRaw('r.*, ' . $effSql . ' as eff_at', $effB)->orderByDesc('eff_at')->orderByDesc('r.id');
+            $cols = [];
+        } else {
+            $q->orderByDesc('r.published_at')->orderByDesc('r.id');
+        }
+
+        $rows = ($cols ? $q->limit($limit + 1)->get($cols) : $q->limit($limit + 1)->get());
         $hasMore = $rows->count() > $limit;
         $rows = $rows->take($limit)->map(fn ($r) => (array) $r)->all();
         $last = $rows ? end($rows) : null;
 
+        if ($tab === 'reposts') {
+            foreach ($rows as $r) {
+                $repostBy[(int) $r['id']] = ['user_id' => $target, 'at' => $r['rp_at'] ?? null];
+            }
+        } elseif ($tab === 'following' && $rows) {
+            // الريلز اللي ظهرت بسبب ريبوست (صاحبها مش متابَع): نعلّم مين من اللي بتتابعهم أعاد نشرها (آخر واحد)
+            $ids = array_map(fn ($r) => (int) $r['id'], $rows);
+            $authorOf = [];
+            foreach ($rows as $r) {
+                $authorOf[(int) $r['id']] = (int) $r['user_id'];
+            }
+            $followed = array_flip(DB::table('post_follows')->where('follower_id', $uid)->whereIn('followee_id', array_values(array_unique($authorOf)))->pluck('followee_id')->all());
+            $reps = DB::table('reel_reposts as xr')
+                ->join('users as xu', 'xu.id', '=', 'xr.user_id')
+                ->whereIn('xr.reel_id', $ids)->where('xr.user_id', '<>', $uid)
+                ->whereNull('xu.deleted_at')->where('xu.status', 'active')
+                ->whereRaw('EXISTS (SELECT 1 FROM post_follows xf WHERE xf.follower_id = ? AND xf.followee_id = xr.user_id)', [$uid])
+                ->whereRaw('NOT EXISTS (SELECT 1 FROM user_blocks xb WHERE (xb.blocker_user_id = ? AND xb.blocked_user_id = xr.user_id) OR (xb.blocker_user_id = xr.user_id AND xb.blocked_user_id = ?))', [$uid, $uid])
+                ->orderByDesc('xr.created_at')
+                ->get(['xr.reel_id', 'xr.user_id', 'xr.created_at']);
+            foreach ($reps as $x) {
+                $rid = (int) $x->reel_id;
+                if (isset($repostBy[$rid]) || isset($followed[$authorOf[$rid] ?? 0])) {
+                    continue;
+                }
+                $repostBy[$rid] = ['user_id' => (int) $x->user_id, 'at' => $x->created_at];
+            }
+        }
+
+        $cursorTs = null;
+        if ($last) {
+            $cursorTs = (string) ($tab === 'reposts' ? ($last['rp_at'] ?? $last['published_at']) : ($effSql !== null ? ($last['eff_at'] ?? $last['published_at']) : $last['published_at']));
+        }
+
         return [
-            'items'       => $this->shapeMany($uid, $rows),
-            'next_cursor' => $hasMore && $last ? $this->encodeCursor((string) $last['published_at'], (int) $last['id']) : null,
+            'items'       => $this->shapeMany($uid, $rows, $repostBy),
+            'next_cursor' => $hasMore && $last ? $this->encodeCursor($cursorTs, (int) $last['id']) : null,
             'has_more'    => $hasMore,
         ];
     }
@@ -609,9 +728,10 @@ class ReelService
 
     /**
      * @param  list<array<string,mixed>> $rows
+     * @param  array<int,array{user_id:int,at:?string}> $repostBy  reel id => مين أعاد نشره (بيظهر في الواجهة كعلامة "أعاد النشر")
      * @return list<array<string,mixed>>
      */
-    public function shapeMany(int $uid, array $rows): array
+    public function shapeMany(int $uid, array $rows, array $repostBy = []): array
     {
         if (!$rows) {
             return [];
@@ -620,7 +740,9 @@ class ReelService
         $authorIds = array_values(array_unique(array_map(fn ($r) => (int) $r['user_id'], $rows)));
         $mediaIds = array_values(array_filter(array_map(fn ($r) => (int) ($r['media_id'] ?? 0), $rows)));
 
-        $authors = DB::table('users')->whereIn('id', $authorIds)->get(['id', 'full_name', 'avatar_path'])->keyBy('id');
+        $authors = DB::table('users')->whereIn('id', $authorIds)->get(['id', 'full_name', 'name_ar', 'name_en', 'avatar_path'])->keyBy('id');
+        $reposterIds = array_values(array_unique(array_map(fn ($x) => (int) $x['user_id'], $repostBy)));
+        $reposters = $reposterIds ? DB::table('users')->whereIn('id', $reposterIds)->get(['id', 'full_name', 'name_ar', 'name_en', 'avatar_path'])->keyBy('id') : collect();
         $media = DB::table('post_media')->whereIn('id', $mediaIds)->get(['id', 'thumbnail_path', 'size_bytes'])->keyBy('id');
         $liked = array_flip(DB::table('reel_likes')->where('user_id', $uid)->whereIn('reel_id', $ids)->pluck('reel_id')->all());
         $saved = array_flip(DB::table('reel_saves')->where('user_id', $uid)->whereIn('reel_id', $ids)->pluck('reel_id')->all());
@@ -674,12 +796,15 @@ class ReelService
                 ] : null,
                 'author'           => [
                     'id'           => $authorId,
-                    'full_name'    => $a->full_name ?? 'Deleted user',
+                    'full_name'    => $a ? self::personName($a, 'Deleted user') : 'Deleted user',
+                    'name_ar'      => $a->name_ar ?? null,
+                    'name_en'      => $a->name_en ?? null,
                     'avatar_path'  => $a && !$this->messaging->isAvatarHidden($authorId, $uid) ? $a->avatar_path : null,
                     'is_me'        => $isMine,
                     'is_following' => isset($following[$authorId]),
                     'follow_requested' => !isset($following[$authorId]) && isset($requested[$authorId]),
                 ],
+                'reposted_by'      => $this->shapeReposter($repostBy[$id] ?? null, $reposters, $uid),
                 'hashtags'         => $tagsBy[$id] ?? [],
                 'liked_by_me'      => isset($liked[$id]),
                 'saved_by_me'      => isset($saved[$id]),
@@ -691,5 +816,27 @@ class ReelService
         }
 
         return $out;
+    }
+
+    /** مين أعاد نشر الريل (للعلامة في الفيد وصفحة إعادة النشر). null لو الريل ظاهر بصاحبه عادي. */
+    private function shapeReposter(?array $ctx, $reposters, int $uid): ?array
+    {
+        if (!$ctx) {
+            return null;
+        }
+        $u = $reposters[(int) $ctx['user_id']] ?? null;
+        if (!$u) {
+            return null;
+        }
+
+        return [
+            'id'          => (int) $u->id,
+            'full_name'   => self::personName($u),
+            'name_ar'     => $u->name_ar ?? null,
+            'name_en'     => $u->name_en ?? null,
+            'avatar_path' => !$this->messaging->isAvatarHidden((int) $u->id, $uid) ? $u->avatar_path : null,
+            'is_me'       => (int) $u->id === $uid,
+            'at'          => $ctx['at'] ?? null,
+        ];
     }
 }

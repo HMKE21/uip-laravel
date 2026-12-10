@@ -174,7 +174,8 @@ class ReelsApiController extends Controller
     public function show(Request $request, $id)
     {
         $uid = $this->uid($request);
-        $reel = $this->reels->show($uid, (int) $id, $this->isModerator($uid));
+        // ?by=<user id>: الريل اتفتح من صفحة إعادة النشر بتاعة الشخص ده -> نرجّع معاه علامة "أعاد النشر"
+        $reel = $this->reels->show($uid, (int) $id, $this->isModerator($uid), (int) $request->query('by', 0));
 
         return $reel ? $this->apiSuccess($reel, 'Reel retrieved successfully.') : $this->apiError('Reel not found.', null, 404);
     }
@@ -559,7 +560,8 @@ class ReelsApiController extends Controller
             absolute: false
         );
         $thumb = DB::table('post_media')->where('id', (int) $r->media_id)->value('thumbnail_path');
-        $author = DB::table('users')->where('id', (int) $r->user_id)->value('full_name');
+        $au = DB::table('users')->where('id', (int) $r->user_id)->first(['full_name', 'name_ar', 'name_en']);
+        $author = $au ? \App\Services\ReelService::personName($au) : null;
 
         return $this->apiSuccess([
             'id'        => (int) $r->id,

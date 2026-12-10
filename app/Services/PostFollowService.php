@@ -110,7 +110,7 @@ class PostFollowService
     public function profile(int $uid, int $userId): array
     {
         $this->assertReachable($uid, $userId);
-        $u = DB::table('users')->where('id', $userId)->first(['id', 'full_name', 'avatar_path']);
+        $u = DB::table('users')->where('id', $userId)->first(['id', 'full_name', 'name_ar', 'name_en', 'avatar_path']);
         $aff = $this->safety->affiliationFor($userId);
         $viewer = $this->vis->viewer($uid);
         $visiblePosts = $this->vis->visibleQuery($viewer)->where('p.user_id', $userId)->count();
@@ -119,7 +119,9 @@ class PostFollowService
         $lists = $this->privacy->canSeeLists($uid, $userId);
         $out = array_merge([
             'id'            => (int) $u->id,
-            'full_name'     => $u->full_name,
+            'full_name'     => ReelService::personName($u), // الاسم بلغة المنصة (عربي/إنجليزي)
+            'name_ar'       => $u->name_ar ?? null,
+            'name_en'       => $u->name_en ?? null,
             'avatar_path'   => $this->messaging->isAvatarHidden($userId, $uid) ? null : $u->avatar_path,
             'role'          => $this->roles->primaryRoleFor($userId),
             'university_id' => $aff['university_id'],
@@ -159,13 +161,15 @@ class PostFollowService
         if (!$ids) {
             return [];
         }
-        $users = DB::table('users')->whereIn('id', $ids)->get(['id', 'full_name', 'avatar_path'])->keyBy('id');
+        $users = DB::table('users')->whereIn('id', $ids)->get(['id', 'full_name', 'name_ar', 'name_en', 'avatar_path'])->keyBy('id');
         $out = [];
         foreach ($ids as $id) {
             if (isset($users[$id])) {
                 $out[] = [
                     'id'          => $id,
-                    'full_name'   => $users[$id]->full_name,
+                    'full_name'   => ReelService::personName($users[$id]),
+                    'name_ar'     => $users[$id]->name_ar ?? null,
+                    'name_en'     => $users[$id]->name_en ?? null,
                     'avatar_path' => $this->messaging->isAvatarHidden($id, $uid) ? null : $users[$id]->avatar_path,
                     'role'        => $this->roles->primaryRoleFor($id),
                 ];
