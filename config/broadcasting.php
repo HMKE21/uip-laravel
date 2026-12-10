@@ -49,6 +49,37 @@ return [
             'client_options' => [],
         ],
 
+        // ───────────────────────────────────────────────────────────
+        // Pusher Channels — المزوّد الاحتياطي (خطة Pusher/Reverb، بند 1).
+        // الباكدج pusher/pusher-php-server مطلوب (موجود في composer.json؛
+        // وكان أصلاً تبعية لـ laravel/reverb). الاتصال ده مش هو الـ default:
+        // الـ default لسه 'reverb'، والتبديل/التشغيل المزدوج هيتحكم فيه
+        // RealtimeManager (بند 2) وإعدادات DB (بند 3). المفاتيح هنا قيم
+        // افتراضية من الـ ENV فقط، ولما نوصل بند 3 اللوحة هتكتب فوقها.
+        // لو PUSHER_HOST فاضي بنستخدم نطاق الـ cluster الرسمي
+        // (api-{cluster}.pusher.com) بنفس أسلوب سكيلتون لارافيل.
+        // ملاحظة: أسماء قنوات Pusher ممنوع فيها ':' (بند 11).
+        // ───────────────────────────────────────────────────────────
+        'pusher' => [
+            'driver'  => 'pusher',
+            'key'     => env('PUSHER_APP_KEY'),
+            'secret'  => env('PUSHER_APP_SECRET'),
+            'app_id'  => env('PUSHER_APP_ID'),
+            'options' => [
+                'cluster'   => env('PUSHER_APP_CLUSTER', 'mt1'),
+                'host'      => env('PUSHER_HOST') ?: 'api-' . env('PUSHER_APP_CLUSTER', 'mt1') . '.pusher.com',
+                'port'      => env('PUSHER_PORT', 443),
+                'scheme'    => env('PUSHER_SCHEME', 'https'),
+                'encrypted' => true,
+                'useTLS'    => env('PUSHER_SCHEME', 'https') === 'https',
+                'timeout'   => (int) env('PUSHER_TIMEOUT', 5),
+            ],
+            'client_options' => [
+                // Guzzle options (مهلة قصيرة عشان publish معلّق ما يوقفش الريكويست)
+                'connect_timeout' => (int) env('PUSHER_CONNECT_TIMEOUT', 3),
+            ],
+        ],
+
         // Fallback عملي لبيئة التطوير/الاختبار (زي ما phpunit.xml بيظبط
         // BROADCAST_CONNECTION=log بالفعل) — بيكتب البرودكاست في الـ log
         // بدل ما يحاول يوصل سيرفر Reverb حقيقي، فـ ShouldBroadcast events
