@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Log;
  * بيعدّي على اتصال 'realtime' (FanOutBroadcaster) اللي بيسأل الكلاس ده يبعت لمين.
  * كده مفيش Event محتاج يتعدّل، وأي Event جديد بيتغطى تلقائياً.
  *
- * مصدر الإعدادات: settings() (ENV حالياً، وDB في بند 3 من غير ما يتغيّر أي مستدعي).
+ * مصدر الإعدادات: settings() — من DB (RealtimeSettings، بند 3) والـ ENV/config كـ fallback.
  * القرار نفسه في resolveProviders() دالة نقية (من غير config/cache) عشان تتختبر لوحدها.
  */
 final class RealtimeManager
@@ -36,8 +36,8 @@ final class RealtimeManager
      */
     public static function settings(): array
     {
-        $mode = self::normalizeMode((string) config('realtime.mode', self::MODE_REVERB));
-        $primary = self::normalizeProvider((string) config('realtime.primary', self::REVERB));
+        $mode = self::normalizeMode((string) RealtimeSettings::get('mode', (string) config('realtime.mode', self::MODE_REVERB)));
+        $primary = self::normalizeProvider((string) RealtimeSettings::get('primary', (string) config('realtime.primary', self::REVERB)));
 
         return [
             'mode'    => $mode,
@@ -117,6 +117,9 @@ final class RealtimeManager
     /** مفاتيح المزوّد كاملة (key + secret + app_id)؟ */
     public static function isConfigured(string $provider): bool
     {
+        if ($provider === self::PUSHER) {
+            RealtimeSettings::apply(); // مفاتيح DB فوق ENV قبل الفحص وقبل بناء الـ driver
+        }
         $c = (array) config('broadcasting.connections.' . $provider, []);
 
         return trim((string) ($c['key'] ?? '')) !== ''
