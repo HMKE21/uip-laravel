@@ -24,6 +24,9 @@ run composer install --no-dev --optimize-autoloader --no-interaction
 
 # 3) migrations + caches
 run php artisan migrate --force
+# Bot knowledge base (chat assistant topics + answers). Without this the table stays empty: "Topics" shows nothing and the bot never matches a question.
+# --only-new: adds what is missing and never overwrites edits made by an admin. Safe to run on every deploy. It also clears the topics cache.
+run php artisan bot:kb-sync --only-new || echo "WARNING: bot:kb-sync failed - the assistant may have no topics (run it by hand and check storage/logs)"
 run php artisan config:clear
 # Every artisan command boots the app, and a booted app that finds routes-v7.php listed but gone crashes with
 # "require(.../routes-v7.php): Failed to open stream". So: event cache first, route cache LAST, then verify the file really exists.
