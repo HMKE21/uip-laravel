@@ -12,11 +12,7 @@ class MemberAccess
         $uid = (int) $request->attributes->get('uip_user_id');
         $path = (string) preg_replace('#^api/(v1/)?#', '', $request->path());
         $service = match (true) {
-            (bool) preg_match('#^messaging/calls(/|$)#', $path) => 'calls',
-            (bool) preg_match('#^messaging/uploads(/|$)#', $path) => null,
-            (bool) preg_match('#^messaging(/|$)#', $path) => 'chat',
             (bool) preg_match('#^meetings(/|$)#', $path) => 'meetings',
-            (bool) preg_match('#^posts(/(?!media|follow)|$)#', $path) => 'posts',
             default => null,
         };
         if ($service) {
