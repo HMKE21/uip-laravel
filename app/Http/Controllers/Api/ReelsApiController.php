@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\URL;
  *   POST|DELETE /reels/{id}/save      حفظ / شيل الحفظ
  *   POST|DELETE /reels/{id}/repost    ريبوست / شيل الريبوست (مش لريل بتاعك)
  *   POST   /reels/{id}/share          تسجيل مشاركة { channel: link|chat|embed|other }
+ *   POST   /reels/{id}/share-chat     مشاركة في محادثات { conversation_ids[], link, note? } — السيرفر بيبعت والعدّاد بيزيد بعدد اللي اتبعت فعلاً
  *   POST   /reels/{id}/view           مشاهدة { watched_ms, completed }
  *   GET    /reels/{id}/comments?sort=top|new&page=&per_page=   كومنتات المستوى الأول (meta: has_more, can_comment, comments_mode, total)
  *   POST   /reels/{id}/comments       كومنت جديد { body, parent_id? } (parent_id = رد) — بيبعت إشعار لصاحب الريل
@@ -253,6 +254,29 @@ class ReelsApiController extends Controller
             return $this->fail($e);
         } catch (\Illuminate\Database\QueryException $e) {
             Log::error('Reel share DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
+    }
+
+    public function shareChat(Request $request, $id)
+    {
+        try {
+            $data = $request->validate([
+                'conversation_ids'   => 'required|array|min:1|max:10',
+                'conversation_ids.*' => 'integer|min:1',
+                'link'               => 'required|string|max:300',
+                'note'               => 'nullable|string|max:500',
+            ]);
+
+            return $this->apiSuccess(
+                $this->actions->shareToChats($this->uid($request), (int) $id, $data['conversation_ids'], $data['link'], (string) ($data['note'] ?? '')),
+                'Reel sent.'
+            );
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel share-chat DB error: ' . $e->getMessage());
 
             return $this->apiError('Server Error', null, 500);
         }

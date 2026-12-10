@@ -21,6 +21,7 @@ class ReelInteractionService
         'repost' => ['table' => 'reel_reposts', 'col' => 'reposts_count', 'flag' => 'reposted_by_me'],
     ];
 
+    private const MAX_CHAT_TARGETS = 10;
     private const SHARE_CHANNELS = ['link', 'chat', 'embed', 'other'];
     private const VIEW_DEDUPE_MINUTES = 30;
     private const VIEW_MIN_MS = 1500;
@@ -77,6 +78,51 @@ class ReelInteractionService
         });
 
         return $this->state($uid, $reelId);
+    }
+
+    /**
+     * مشاركة الريل في محادثات المنصة: السيرفر هو اللي بيبعت الرسالة، والعدّاد بيزيد بعدد الرسائل اللي اتبعتت فعلاً
+     * (فشل الإرسال = مفيش زيادة). كل محادثة ليها نتيجة لوحدها عشان الفرونت يعرض اللي نجح واللي فشل.
+     *
+     * @param array<int,mixed> $conversationIds
+     * @return array{results:array<int,array<string,mixed>>,sent:int,counts:?array<string,int>}
+     * @throws \RuntimeException
+     */
+    public function shareToChats(int $uid, int $reelId, array $conversationIds, string $link, string $note = ''): array
+    {
+        $this->target($uid, $reelId);
+        $ids = array_values(array_unique(array_filter(array_map('intval', $conversationIds), fn ($i) => $i > 0)));
+        if (!$ids) {
+            throw new \RuntimeException('Pick at least one conversation.');
+        }
+        if (count($ids) > self::MAX_CHAT_TARGETS) {
+            throw new \RuntimeException('You can send to at most ' . self::MAX_CHAT_TARGETS . ' conversations at once.');
+        }
+        // الرابط لازم يبقى رابط ريل بتاع الريل ده بالظبط (مفيش نص حر بيتحوّل لرسالة باسم المستخدم).
+        if (!preg_match('~^https?://[^\s/]+/(?:[a-z0-9-]+/)?reels\?reel=' . $reelId . '$~i', $link)) {
+            throw new \RuntimeException('Invalid reel link.');
+        }
+        $note = trim(mb_substr($note, 0, 500));
+        $body = $note !== '' ? $note . "\n" . $link : $link;
+
+        $messaging = app(MessagingService::class);
+        $results = [];
+        $sent = 0;
+        foreach ($ids as $cid) {
+            try {
+                $messaging->sendMessage($cid, $uid, $body);
+                DB::transaction(function () use ($uid, $reelId) {
+                    DB::table('reel_shares')->insert(['reel_id' => $reelId, 'user_id' => $uid, 'channel' => 'chat', 'created_at' => now()]);
+                    DB::table('reels')->where('id', $reelId)->increment('shares_count');
+                });
+                $results[] = ['conversation_id' => $cid, 'ok' => true];
+                $sent++;
+            } catch (\RuntimeException $e) {
+                $results[] = ['conversation_id' => $cid, 'ok' => false, 'error' => $e->getMessage()];
+            }
+        }
+
+        return ['results' => $results, 'sent' => $sent] + $this->state($uid, $reelId);
     }
 
     /**

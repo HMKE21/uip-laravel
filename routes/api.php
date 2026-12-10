@@ -2240,6 +2240,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/{id}/repost', [ReelsApiController::class, 'repost'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         Route::delete('/{id}/repost', [ReelsApiController::class, 'unrepost'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         Route::post('/{id}/share', [ReelsApiController::class, 'share'])->where('id', '[0-9]+')->middleware('throttle:60,1');
+        Route::post('/{id}/share-chat', [ReelsApiController::class, 'shareChat'])->where('id', '[0-9]+')->middleware('throttle:30,1');
         // قايمة الثلاث نقاط (بند 6)
         Route::post('/{id}/report', [ReelsApiController::class, 'report'])->where('id', '[0-9]+')->middleware('throttle:20,1');
         Route::post('/{id}/hide', [ReelsApiController::class, 'hide'])->where('id', '[0-9]+')->middleware('throttle:60,1');
