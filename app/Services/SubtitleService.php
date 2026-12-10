@@ -25,9 +25,19 @@ class SubtitleService
 
     /** كود اللغة => اسمها (للـ prompt) + مقارنة بالـ language اللي Whisper بيرجّعه (اسم إنجليزي). */
     public const LANGUAGES = [
-        'ar' => 'Arabic', 'en' => 'English', 'fr' => 'French', 'de' => 'German', 'es' => 'Spanish',
-        'it' => 'Italian', 'tr' => 'Turkish', 'ru' => 'Russian', 'pt' => 'Portuguese', 'zh' => 'Chinese',
-        'ja' => 'Japanese', 'ko' => 'Korean', 'hi' => 'Hindi', 'ur' => 'Urdu', 'fa' => 'Persian',
+        'ar' => 'Arabic', 'en' => 'English', 'fr' => 'French', 'de' => 'German', 'es' => 'Spanish', 'it' => 'Italian',
+        'tr' => 'Turkish', 'ru' => 'Russian', 'pt' => 'Portuguese', 'zh' => 'Chinese', 'ja' => 'Japanese',
+        'ko' => 'Korean', 'hi' => 'Hindi', 'ur' => 'Urdu', 'fa' => 'Persian', 'nl' => 'Dutch', 'pl' => 'Polish',
+        'uk' => 'Ukrainian', 'id' => 'Indonesian', 'sv' => 'Swedish', 'no' => 'Norwegian', 'da' => 'Danish',
+        'fi' => 'Finnish', 'el' => 'Greek', 'he' => 'Hebrew', 'cs' => 'Czech', 'sk' => 'Slovak', 'hu' => 'Hungarian',
+        'ro' => 'Romanian', 'bg' => 'Bulgarian', 'sr' => 'Serbian', 'hr' => 'Croatian', 'sl' => 'Slovenian',
+        'lt' => 'Lithuanian', 'lv' => 'Latvian', 'et' => 'Estonian', 'th' => 'Thai', 'vi' => 'Vietnamese',
+        'ms' => 'Malay', 'tl' => 'Filipino', 'bn' => 'Bengali', 'ta' => 'Tamil', 'te' => 'Telugu',
+        'ml' => 'Malayalam', 'kn' => 'Kannada', 'gu' => 'Gujarati', 'pa' => 'Punjabi', 'mr' => 'Marathi',
+        'ne' => 'Nepali', 'si' => 'Sinhala', 'sw' => 'Swahili', 'af' => 'Afrikaans', 'am' => 'Amharic',
+        'ps' => 'Pashto', 'ka' => 'Georgian', 'hy' => 'Armenian', 'az' => 'Azerbaijani', 'kk' => 'Kazakh',
+        'uz' => 'Uzbek', 'sq' => 'Albanian', 'is' => 'Icelandic', 'ca' => 'Catalan', 'my' => 'Burmese',
+        'km' => 'Khmer', 'lo' => 'Lao', 'so' => 'Somali',
     ];
 
     private const BATCH = 40; // سطور الترجمة في الطلب الواحد
@@ -213,7 +223,7 @@ class SubtitleService
      */
     private function machineTranslate(array $texts, string $target): array
     {
-        $tl  = $target === 'zh' ? 'zh-CN' : $target;
+        $tl  = match ($target) { 'zh' => 'zh-CN', 'he' => 'iw', 'tl' => 'tl', 'my' => 'my', default => $target }; // أكواد جوجل المختلفة عن ISO-639-1
         $out = array_fill(0, count($texts), null);
         try {
             $responses = Http::pool(function ($pool) use ($texts, $tl) {
@@ -419,13 +429,33 @@ class SubtitleService
             'ko'             => $count('/\p{Hangul}/u'),
             'hi'             => $count('/\p{Devanagari}/u'),
             'zh', 'ja'       => $count('/[\p{Han}\p{Hiragana}\p{Katakana}]/u'),
+            'uk', 'bg', 'sr', 'kk' => $count('/\p{Cyrillic}/u'),
+            'ps'             => $count('/\p{Arabic}/u'),
+            'mr', 'ne'       => $count('/\p{Devanagari}/u'),
+            'el'             => $count('/\p{Greek}/u'),
+            'he'             => $count('/\p{Hebrew}/u'),
+            'th'             => $count('/\p{Thai}/u'),
+            'bn'             => $count('/\p{Bengali}/u'),
+            'ta'             => $count('/\p{Tamil}/u'),
+            'te'             => $count('/\p{Telugu}/u'),
+            'ml'             => $count('/\p{Malayalam}/u'),
+            'kn'             => $count('/\p{Kannada}/u'),
+            'gu'             => $count('/\p{Gujarati}/u'),
+            'pa'             => $count('/\p{Gurmukhi}/u'),
+            'si'             => $count('/\p{Sinhala}/u'),
+            'my'             => $count('/\p{Myanmar}/u'),
+            'km'             => $count('/\p{Khmer}/u'),
+            'lo'             => $count('/\p{Lao}/u'),
+            'ka'             => $count('/\p{Georgian}/u'),
+            'hy'             => $count('/\p{Armenian}/u'),
+            'am'             => $count('/\p{Ethiopic}/u'),
             default          => $count('/\p{Latin}/u'),
         };
         if ($own / $letters < 0.5) {
             return true; // السطر أغلبه بأبجدية تانية غير بتاعة اللغة المطلوبة
         }
         // أبجدية مميزة للغة (روسي / كوري / هندي): السطر بيها فعلاً → مفيش ترجمة
-        if (in_array($target, ['ru', 'ko', 'hi'], true)) {
+        if (in_array($target, ['ru', 'ko', 'hi', 'el', 'he', 'th', 'bn', 'ta', 'te', 'ml', 'kn', 'gu', 'pa', 'si', 'my', 'km', 'lo', 'ka', 'hy', 'am'], true)) {
             return false;
         }
         // نفس الأبجدية: نفرّق بس بلغة Whisper
