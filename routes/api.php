@@ -2264,6 +2264,10 @@ Route::prefix('v1')->group(function () {
     // Social Posts — لوحة الأدمن (إعدادات + بلاغات + منشورات معلّقة).
     Route::prefix('posts-admin')->middleware(['uip.auth', 'uip.can:posts.moderate'])->group(function () {
         Route::get('/stats', [PostsAdminApiController::class, 'stats']);
+        Route::get('/overview', [\App\Http\Controllers\Api\ContentCenterApiController::class, 'overview']);
+        Route::post('/bans', [\App\Http\Controllers\Api\ContentCenterApiController::class, 'ban']);
+        Route::delete('/bans/{id}', [\App\Http\Controllers\Api\ContentCenterApiController::class, 'unban'])->whereNumber('id');
+        Route::delete('/comments/{id}', [\App\Http\Controllers\Api\ContentCenterApiController::class, 'deleteComment'])->whereNumber('id');
         Route::get('/settings', [PostsAdminApiController::class, 'settings']);
         Route::put('/settings', [PostsAdminApiController::class, 'updateSettings']);
         Route::get('/reports', [PostsAdminApiController::class, 'reports']);

@@ -89,6 +89,7 @@ class ReelCommentService
      */
     public function add(int $uid, int $reelId, string $body, ?int $parentId = null, bool $isModerator = false): array
     {
+        \App\Services\PublishGate::check($uid, 'comment');
         $reel = $this->target($uid, $reelId, $isModerator);
         $body = trim((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $body));
         if ($body === '') {

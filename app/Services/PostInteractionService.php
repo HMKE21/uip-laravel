@@ -432,6 +432,7 @@ class PostInteractionService
 
     public function addComment(int $uid, int $postId, string $body, ?int $parentId): array
     {
+        \App\Services\PublishGate::check($uid, 'comment');
         $post = $this->visiblePublished($uid, $postId);
         $body = trim($body);
         if ($body === '') {

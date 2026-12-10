@@ -61,6 +61,7 @@ class PostService
     /** @throws \RuntimeException رسالة آمنة للعرض */
     public function create(int $uid, array $in): array
     {
+        \App\Services\PublishGate::check($uid, 'post');
         if (!PostSettings::get('enabled')) {
             throw new \RuntimeException('Posts are turned off by the administrator.');
         }

@@ -332,6 +332,7 @@ class ReelService
      */
     public function create(int $uid, array $in): array
     {
+        \App\Services\PublishGate::check($uid, 'reel');
         $this->assertEnabled();
 
         $mediaId = (int) ($in['media_id'] ?? 0);
