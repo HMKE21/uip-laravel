@@ -331,6 +331,8 @@ Route::prefix('v1')->group(function () {
     // Public: where the browser should open its WebSocket (key/host/port/scheme only, never the secret).
     Route::get('realtime/config', [\App\Http\Controllers\Api\RealtimeConfigController::class, 'show'])->middleware('throttle:120,1');
     Route::post('realtime/auth', [\App\Http\Controllers\Api\RealtimeAuthController::class, 'auth'])->middleware(['uip.auth', 'throttle:240,1']);
+    // بند 5: تقرير المتصفح عن صحة اتصاله بالمزوّد (صوت واحد لكل مستخدم في الدقيقة — راجع RealtimeHealthReportController).
+    Route::post('realtime/health-report', [\App\Http\Controllers\Api\RealtimeHealthReportController::class, 'store'])->middleware(['uip.auth', 'throttle:30,1']);
 
     Route::prefix('drive')->middleware(['uip.auth', 'uip.realtime:drive'])->group(function () {
         Route::get('/', [DriveApiController::class, 'index']);

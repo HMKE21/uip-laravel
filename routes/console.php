@@ -52,6 +52,11 @@ Schedule::command('notifications:send-emails')->everyMinute()->withoutOverlappin
 // و withoutOverlapping بيمنع تداخل دقيقتين. من غير الـ scheduler الـ failover لسه بيشتغل من فشل الطلبات الفعلية بس.
 // runInBackground: الأمر بيفضل شغّال ~52 ثانية (بيكرر الفحص جواه) — من غير الخلفية كان بيحجز كل الأوامر اللي بعده في نفس الدورة (mail:process وغيره).
 Schedule::command('sfu:health')->everyMinute()->withoutOverlapping(2)->runInBackground();
+
+// فحص صحة مزوّدي الـ Realtime (Reverb / Pusher) — خطة Pusher الاحتياطي، بند 5. نفس فكرة sfu:health بالظبط:
+// الأمر بيعيد الفحص جواه كل REALTIME_HEALTH_INTERVAL_SECONDS (أو من اللوحة) لحد قرب نهاية الدقيقة، فمحتاج runInBackground
+// عشان ما يحجزش الأوامر اللي بعده. من غير الـ scheduler قياسات الـ publish الحقيقية لسه بتتسجّل، بس الفحص الدوري هيقف.
+Schedule::command('realtime:health')->everyMinute()->withoutOverlapping(2)->runInBackground();
 Schedule::command('projects:send-deadline-reminders')->hourly()->withoutOverlapping();
 Schedule::command('admin-requests:maintain')->everyTenMinutes()->withoutOverlapping();
 

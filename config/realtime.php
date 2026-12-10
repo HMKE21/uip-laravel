@@ -31,4 +31,25 @@ return [
         'min_dwell_seconds'             => (int) env('REALTIME_MIN_DWELL_SECONDS', 120),       // أقل مدة بين تبديلين (يمنع التذبذب)
         'health_interval_seconds'       => (int) env('REALTIME_HEALTH_INTERVAL_SECONDS', 15),  // فاصل فحص الصحة
     ],
+
+    // بند 5 — مراقب الصحة (App\Services\Realtime\HealthStore / HealthProbe / HealthMonitor).
+    'health' => [
+        // نافذة الحساب (بالدقايق) اللي محرك القرار (بند 6) هيقرا منها نسبة الفشل والـ latency.
+        'window_minutes'        => (int) env('REALTIME_HEALTH_WINDOW_MINUTES', 5),
+        // نافذة تقارير المتصفحات (بالدقايق) + أقل عدد مستخدمين مختلفين عشان التقارير تتعدّ دليل (صوت واحد مش كفاية).
+        'client_window_minutes' => (int) env('REALTIME_HEALTH_CLIENT_WINDOW_MINUTES', 5),
+        'client_min_reporters'  => (int) env('REALTIME_HEALTH_CLIENT_MIN_REPORTERS', 3),
+        // الاحتفاظ بالعدّادات (بالساعات) قبل ما prune يمسحها.
+        'retention_hours'       => (int) env('REALTIME_HEALTH_RETENTION_HOURS', 48),
+        // مهلة طلب الفحص (ثواني) — لازم تفضل أقل بكتير من فاصل الفحص.
+        'probe_timeout'         => (int) env('REALTIME_HEALTH_PROBE_TIMEOUT', 5),
+        // بعد كام ثانية من آخر فحص ناجح نعتبر الفحص نفسه "قديم" (الـ scheduler واقف).
+        'probe_stale_seconds'   => (int) env('REALTIME_HEALTH_PROBE_STALE_SECONDS', 180),
+        // الفحص بـ publish حقيقي على قناة صحة (بيستهلك رسالة من حصة Pusher، فمقفول افتراضياً له).
+        'probe_publish' => [
+            'reverb' => filter_var(env('REALTIME_PROBE_PUBLISH_REVERB', true), FILTER_VALIDATE_BOOLEAN),
+            'pusher' => filter_var(env('REALTIME_PROBE_PUBLISH_PUSHER', false), FILTER_VALIDATE_BOOLEAN),
+        ],
+        'probe_channel' => 'realtime-health',
+    ],
 ];

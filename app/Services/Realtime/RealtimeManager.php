@@ -28,7 +28,7 @@ final class RealtimeManager
     public const MODES = [self::MODE_REVERB, self::MODE_PUSHER, self::MODE_AUTO, self::MODE_BOTH];
     public const PROVIDERS = [self::REVERB, self::PUSHER];
 
-    /** @var array<string,array{ok:int,fail:int,last_error:?string,last_at:?int}> عدّادات داخل الـ process (بند 5 هيخزّنها). */
+    /** @var array<string,array{ok:int,fail:int,last_error:?string,last_at:?int}> عدّادات داخل الـ process (التخزين الدائم في HealthStore — بند 5). */
     private static array $stats = [];
 
     /**
@@ -179,17 +179,23 @@ final class RealtimeManager
         return in_array($provider, self::PROVIDERS, true) ? $provider : self::REVERB;
     }
 
-    /** نتيجة محاولة publish لمزوّد (بند 5 هيحوّلها لمراقب صحة دائم). */
-    public static function recordPublish(string $provider, bool $ok, ?string $error = null): void
+    /**
+     * نتيجة محاولة publish لمزوّد (بند 5): عدّاد داخل الـ process + تسجيل في HealthStore (بيتكتب بعد الرد، مش وقت البث).
+     * $latencyMs = زمن الـ publish الفعلي لو اتقاس.
+     */
+    public static function recordPublish(string $provider, bool $ok, ?string $error = null, ?int $latencyMs = null): void
     {
         $s = &self::$stats[$provider];
         $s ??= ['ok' => 0, 'fail' => 0, 'last_error' => null, 'last_at' => null];
         $ok ? $s['ok']++ : $s['fail']++;
         $s['last_at'] = time();
         if (!$ok) {
-            $s['last_error'] = $error;
-            Log::warning('realtime publish failed on ' . $provider . ': ' . $error);
+            $s['last_error'] = $error === null ? null : HealthStore::sanitize($error);
+            Log::warning('realtime publish failed on ' . $provider . ': ' . $s['last_error']);
         }
+        unset($s);
+
+        HealthStore::record($provider, HealthStore::PUBLISH, $ok, $latencyMs, $error);
     }
 
     /** @return array<string,array{ok:int,fail:int,last_error:?string,last_at:?int}> */
