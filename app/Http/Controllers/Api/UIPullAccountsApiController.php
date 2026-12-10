@@ -77,7 +77,7 @@ class UIPullAccountsApiController extends Controller
         }
         $p = UIPullPlatforms::find($platform);
         if ($p === null) {
-            return $this->apiError('المنصة دي مش مدعومة.', ['code' => 'unknown_platform'], 404);
+            return $this->apiError('هذه المنصة غير مدعومة.', ['code' => 'unknown_platform'], 404);
         }
         $data = $request->validate([
             'cookies'          => ['required', 'array', 'min:1', 'max:8'],
@@ -116,7 +116,7 @@ class UIPullAccountsApiController extends Controller
         }
         $parsed = UIPullLogins::parseCookies(implode("\n", $lines), $p['cookie_domains']);
         if (!$parsed['ok'] || !$parsed['has_session']) {
-            return $this->apiError('تسجيل الدخول لسه مكملش. ادخل بحسابك وافتح الصفحة الرئيسية للمنصة وبعدين اضغط «تم».', ['code' => 'not_logged_in'], 422);
+            return $this->apiError('لم يكتمل تسجيل الدخول بعد. سجّل الدخول بحسابك وافتح الصفحة الرئيسية للمنصة ثم اضغط «تم».', ['code' => 'not_logged_in'], 422);
         }
 
         $row = UIPullUserLogin::query()->updateOrCreate(
@@ -142,7 +142,7 @@ class UIPullAccountsApiController extends Controller
         }
         $p = UIPullPlatforms::find($platform);
         if ($p === null) {
-            return $this->apiError('المنصة دي مش مدعومة.', ['code' => 'unknown_platform'], 404);
+            return $this->apiError('هذه المنصة غير مدعومة.', ['code' => 'unknown_platform'], 404);
         }
         $uid = (int) $request->attributes->get('uip_user_id');
         UIPullUserLogin::query()->where('user_id', $uid)->where('platform', $platform)->delete();

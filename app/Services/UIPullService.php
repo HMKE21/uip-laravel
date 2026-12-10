@@ -42,7 +42,7 @@ class UIPullService
     public function analyze(string $rawUrl): array
     {
         if (!config('uipull.enabled')) {
-            throw new UIPullException('UIPE Pull مقفول حاليًا من الإدارة.', 'disabled', 503);
+            throw new UIPullException('UIPE Pull متوقف حاليًا من الإدارة.', 'disabled', 503);
         }
         $chk = UIPullUrl::check($rawUrl);
         if (!$chk['ok']) {
@@ -108,7 +108,7 @@ class UIPullService
                             }
                         }
                         if (!$hasMedia) {
-                            $result['notice'] = 'الموقع طلب تسجيل دخول، فمقدرتش أجيب الفيديو نفسه. دي الحاجات العامة المتاحة من الصفحة بس.';
+                            $result['notice'] = 'طلب الموقع تسجيل الدخول، فتعذّر جلب الفيديو نفسه. هذه المعلومات العامة المتاحة من الصفحة فقط.';
                         }
                     }
                 }
@@ -279,7 +279,7 @@ class UIPullService
         $raw = $this->rawTail($stderr);
         $e = strtolower($stderr);
         if ($timeout) {
-            return new UIPullException('الموقع اتأخر في الرد. جرّب تاني بعد شوية.', 'timeout', 504, $raw);
+            return new UIPullException('تأخر الموقع في الرد. حاول مرة أخرى بعد قليل.', 'timeout', 504, $raw);
         }
         $ex = $this->classify($e, $raw);
         Log::info('uipull: yt-dlp failed', ['code' => $ex->errorCode(), 'raw' => $raw]);
@@ -292,38 +292,38 @@ class UIPullService
         $x = static fn (string $m, string $c, int $s) => new UIPullException($m, $c, $s, $raw);
 
         if (str_contains($e, 'unsupported url')) {
-            return $x('الرابط ده مش مدعوم أو مفيهوش ميديا قابلة للتحميل.', 'unsupported', 422);
+            return $x('هذا الرابط غير مدعوم أو لا يحتوي على وسائط قابلة للتحميل.', 'unsupported', 422);
         }
         if (str_contains($e, 'private video') || str_contains($e, 'is private')) {
-            return $x('الفيديو ده خاص ومش متاح للتحميل.', 'private', 422);
+            return $x('هذا الفيديو خاص وغير متاح للتحميل.', 'private', 422);
         }
         if (str_contains($e, 'confirm your age') || str_contains($e, 'age-restricted') || str_contains($e, 'age restricted') || str_contains($e, 'inappropriate for some users')) {
-            return $x('المحتوى ده مقيّد بالسن ومش متاح للتحميل.', 'age_restricted', 422);
+            return $x('هذا المحتوى مقيّد بالسن وغير متاح للتحميل.', 'age_restricted', 422);
         }
         if (str_contains($e, 'not available in your country') || str_contains($e, 'geo restrict') || str_contains($e, 'geo-restrict') || str_contains($e, 'blocked it in your country')) {
-            return $x('المحتوى ده محجوب في بلد السيرفر.', 'geo_blocked', 422);
+            return $x('هذا المحتوى محجوب في بلد الخادم.', 'geo_blocked', 422);
         }
         if (str_contains($e, 'drm')) {
-            return $x('المحتوى ده محمي (DRM) ومش ممكن تحميله.', 'drm', 422);
+            return $x('هذا المحتوى محمي (DRM) ولا يمكن تحميله.', 'drm', 422);
         }
         if (str_contains($e, 'live event') || str_contains($e, 'is live') || str_contains($e, 'this live')) {
-            return $x('البث المباشر مش ممكن تحميله.', 'live', 422);
+            return $x('لا يمكن تحميل البث المباشر.', 'live', 422);
         }
         // الموقع اشتبه في السيرفر (bot check / IP محظور / 403) — الحل في الإعدادات (cookies/proxy) مش عند الطالب.
         if (str_contains($e, 'not a bot') || str_contains($e, 'sign in to confirm') || str_contains($e, 'confirm you')
             || str_contains($e, 'login required') || str_contains($e, 'log in') || str_contains($e, 'sign in')
             || str_contains($e, '--cookies') || str_contains($e, 'cookies-from-browser')
             || str_contains($e, 'http error 403') || str_contains($e, 'forbidden') || str_contains($e, 'your ip')) {
-            return $x('الموقع طلب تسجيل دخول أو اشتبه في السيرفر. المحتوى ده مش متاح للتحميل من المنصة حاليًا.', 'login_required', 422);
+            return $x('طلب الموقع تسجيل الدخول أو اشتبه في الخادم. هذا المحتوى غير متاح للتحميل من المنصة حاليًا.', 'login_required', 422);
         }
         if (str_contains($e, '429') || str_contains($e, 'too many requests')) {
-            return $x('الموقع بيحدّ من الطلبات دلوقتي. جرّب تاني بعد شوية.', 'rate_limited', 429);
+            return $x('يحدّ الموقع من الطلبات حاليًا. حاول مرة أخرى بعد قليل.', 'rate_limited', 429);
         }
         if (str_contains($e, 'video unavailable') || str_contains($e, 'been removed') || str_contains($e, 'does not exist') || str_contains($e, 'http error 404') || str_contains($e, 'not found')) {
-            return $x('المحتوى ده مش موجود أو اتحذف.', 'unavailable', 404);
+            return $x('هذا المحتوى غير موجود أو حُذف.', 'unavailable', 404);
         }
 
-        return $x('معرفتش أحلّل الرابط ده. اتأكد منه أو جرّب رابط تاني.', 'analyze_failed', 422);
+        return $x('تعذّر تحليل هذا الرابط. تأكد منه أو جرّب رابطًا آخر.', 'analyze_failed', 422);
     }
 
     /** آخر سطور ERROR من stderr (بدون مسارات/توكنز طويلة) — للتشخيص بس. */
@@ -371,7 +371,7 @@ class UIPullService
     {
         $bin = $this->binary->path();
         if ($bin === null) {
-            throw new UIPullException('أداة التحميل مش جاهزة على السيرفر حاليًا. بلّغ الإدارة.', 'tool_missing', 503);
+            throw new UIPullException('أداة التحميل غير جاهزة على الخادم حاليًا. أبلغ الإدارة.', 'tool_missing', 503);
         }
         $argv = array_merge(
             [$bin, '--dump-single-json', '--skip-download'],
@@ -393,14 +393,14 @@ class UIPullService
         UIPullLogins::markOk($host);
         $info = json_decode($r['out'], true);
         if (!is_array($info)) {
-            throw new UIPullException('معرفتش أقرا بيانات الرابط ده.', 'analyze_failed', 422);
+            throw new UIPullException('تعذّرت قراءة بيانات هذا الرابط.', 'analyze_failed', 422);
         }
         // لو الرابط قايمة تشغيل، --no-playlist بياخد أول عنصر؛ لو لسه _type=playlist ناخد أول مدخل.
         if (($info['_type'] ?? '') === 'playlist' && !empty($info['entries'][0]) && is_array($info['entries'][0])) {
             $info = $info['entries'][0];
         }
         if (!empty($info['is_live']) || ($info['live_status'] ?? '') === 'is_live') {
-            throw new UIPullException('البث المباشر مش ممكن تحميله.', 'live', 422);
+            throw new UIPullException('لا يمكن تحميل البث المباشر.', 'live', 422);
         }
 
         $maxMin   = (int) config('uipull.max_minutes', 180);
@@ -536,7 +536,7 @@ class UIPullService
                 $ext = '';
             }
             if ($ext !== '' && in_array($ext, UIPullPageScraper::BLOCKED_EXT, true)) {
-                throw new UIPullException('نوع الملف ده (' . strtoupper($ext) . ') مش مسموح بتحميله على المنصة.', 'blocked_type', 422);
+                throw new UIPullException('نوع هذا الملف (' . strtoupper($ext) . ') غير مسموح بتحميله على المنصة.', 'blocked_type', 422);
             }
             $label = $this->clean($name !== '' ? $name : $host, 120);
             $title = $label;
@@ -573,7 +573,7 @@ class UIPullService
             'duration_sec' => null,
             'allowed'      => !$tooBig,
             'blocked_reason' => $tooBig ? 'too_large' : null,
-            'blocked_message' => $tooBig ? 'الملف أكبر من الحد المسموح (' . (int) config('uipull.max_mb', 500) . ' ميجا).' : null,
+            'blocked_message' => $tooBig ? 'الملف أكبر من الحد المسموح (' . (int) config('uipull.max_mb', 500) . ' ميجابايت).' : null,
             'types'        => [
                 'video' => ['available' => false, 'options' => []],
                 'audio' => ['available' => false, 'options' => []],
@@ -607,7 +607,7 @@ class UIPullService
             'duration_sec' => null,
             'allowed'      => !$tooBig,
             'blocked_reason' => $tooBig ? 'too_large' : null,
-            'blocked_message' => $tooBig ? 'الصورة أكبر من الحد المسموح (' . (int) config('uipull.max_mb', 500) . ' ميجا).' : null,
+            'blocked_message' => $tooBig ? 'الصورة أكبر من الحد المسموح (' . (int) config('uipull.max_mb', 500) . ' ميجابايت).' : null,
             'types'        => [
                 'video' => ['available' => false, 'options' => []],
                 'audio' => ['available' => false, 'options' => []],

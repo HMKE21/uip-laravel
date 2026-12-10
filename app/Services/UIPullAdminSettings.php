@@ -263,17 +263,19 @@ class UIPullAdminSettings
         if (!(bool) self::get('feature_uipull')) {
             $m = trim((string) self::get('maintenance_message'));
 
-            return [$m !== '' ? $m : 'UIPE Pull مقفول حاليًا من الإدارة.', 503, 'disabled'];
+            return [$m !== '' ? $m : 'UIPE Pull متوقف حاليًا من الإدارة.', 503, 'disabled'];
         }
+        // العضو العام يملك UIPull مجانًا لكل عضو (config/member.php → free_sections)، فلا تُقيّده قائمة الأدوار؛
+        // ولو أرادت الإدارة منعه فلها مفتاح الميزة أو قفل المستخدم الواحد.
         $roles = (array) self::get('allowed_roles');
-        if ($role !== null && $roles && !in_array($role, $roles, true)) {
-            return ['UIPE Pull مش متاح لنوع حسابك.', 403, 'role'];
+        if ($role !== null && $role !== 'member' && $roles && !in_array($role, $roles, true)) {
+            return ['UIPE Pull غير متاح لنوع حسابك.', 403, 'role'];
         }
         $l = self::limitsFor($uid);
         if ($l['blocked']) {
             $r = trim((string) $l['reason']);
 
-            return [$r !== '' ? $r : 'الإدارة قفلت UIPE Pull على حسابك.', 403, 'blocked'];
+            return [$r !== '' ? $r : 'أوقفت الإدارة UIPE Pull على حسابك.', 403, 'blocked'];
         }
 
         return null;

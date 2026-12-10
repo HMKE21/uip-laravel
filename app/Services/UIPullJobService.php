@@ -44,7 +44,7 @@ class UIPullJobService
     public function create(int $uid, array $in): UIPullJob
     {
         if (!config('uipull.enabled')) {
-            throw new UIPullException('UIPE Pull مقفول حاليًا من الإدارة.', 'disabled', 503);
+            throw new UIPullException('UIPE Pull متوقف حاليًا من الإدارة.', 'disabled', 503);
         }
         DriveAdminSettings::assertUploadsAllowed($uid);
 
@@ -65,23 +65,23 @@ class UIPullJobService
             }
         }
         if (empty($info['allowed'])) {
-            throw new UIPullException((string) ($info['blocked_message'] ?: 'الرابط ده مش مسموح بتحميله.'), (string) ($info['blocked_reason'] ?: 'blocked'), 422);
+            throw new UIPullException((string) ($info['blocked_message'] ?: 'لا يُسمح بتحميل هذا الرابط.'), (string) ($info['blocked_reason'] ?: 'blocked'), 422);
         }
         if (empty($info['types'][$kind]['available'])) {
-            throw new UIPullException('النوع ده مش متاح للرابط ده.', 'type_unavailable', 422);
+            throw new UIPullException('هذا النوع غير متاح لهذا الرابط.', 'type_unavailable', 422);
         }
         [$quality, $format] = $this->resolveChoice($kind, $info, $in);
         $item = $kind === 'file' ? $this->resolveItem($info, $in) : null;
         $jobUrl = $item !== null ? (string) $item['url'] : (string) $info['url'];
         if (strlen($jobUrl) > 2000) {
-            throw new UIPullException('رابط الملف طويل أوي ومش ممكن تحميله.', 'invalid_url', 422);
+            throw new UIPullException('رابط الملف طويل جدًا ولا يمكن تحميله.', 'invalid_url', 422);
         }
 
         $lock = Cache::lock('uipull:create:' . $uid, 10);
         try {
             $lock->block(5);
         } catch (\Throwable $e) {
-            throw new UIPullException('في طلب تاني لسه بيتسجّل. جرّب تاني بعد ثانية.', 'busy', 429);
+            throw new UIPullException('هناك طلب آخر قيد التسجيل. حاول مرة أخرى بعد ثانية.', 'busy', 429);
         }
 
         try {
@@ -95,12 +95,12 @@ class UIPullJobService
             $limit = UIPullAdminSettings::dailyLimitFor($uid); // تخصيص المستخدم > حد الدور > الحد العام
             if ($limit > 0 && $this->svc->usedToday($uid) >= $limit) {
                 $this->auditEvent($uid, 'uipull.limit_hit', ['code' => 'daily_limit', 'limit' => $limit, 'host' => (string) ($info['host'] ?? '')]);
-                throw new UIPullException('خلصت حصتك اليومية (' . $limit . ' تحميل). جرّب بكرة.', 'daily_limit', 429);
+                throw new UIPullException('استنفدت حصتك اليومية (' . $limit . ' تحميل). حاول غدًا.', 'daily_limit', 429);
             }
             $maxActive = (int) config('uipull.max_active', 2);
             if ($this->svc->activeCount($uid) >= $maxActive) {
                 $this->auditEvent($uid, 'uipull.limit_hit', ['code' => 'too_many_active', 'limit' => $maxActive, 'host' => (string) ($info['host'] ?? '')]);
-                throw new UIPullException('عندك ' . $maxActive . ' تحميلات شغّالة. استنى لما واحد يخلص أو الغي واحد.', 'too_many_active', 429);
+                throw new UIPullException('لديك ' . $maxActive . ' تحميلات جارية. انتظر حتى ينتهي أحدها أو ألغِ أحدها.', 'too_many_active', 429);
             }
 
             $thumbSrc = $info['thumbnail'] ?? null;
@@ -137,8 +137,8 @@ class UIPullJobService
             UIPullDownloadJob::dispatch($job->id);
         } catch (\Throwable $e) {
             Log::error('uipull dispatch failed: ' . $e->getMessage());
-            $this->failJob($job, 'معرفتش أبدأ التحميل (الطابور مش شغّال). بلّغ الإدارة.', 'queue_failed', false);
-            throw new UIPullException('معرفتش أبدأ التحميل (الطابور مش شغّال). بلّغ الإدارة.', 'queue_failed', 503);
+            $this->failJob($job, 'تعذّر بدء التحميل (قائمة الانتظار لا تعمل). أبلغ الإدارة.', 'queue_failed', false);
+            throw new UIPullException('تعذّر بدء التحميل (قائمة الانتظار لا تعمل). أبلغ الإدارة.', 'queue_failed', 503);
         }
         $this->push($job);
 
@@ -158,7 +158,7 @@ class UIPullJobService
             $heights = array_values(array_unique(array_map('intval', array_column((array) ($info['types']['video']['options'] ?? []), 'height'))));
             rsort($heights);
             if ($heights === []) {
-                throw new UIPullException('مفيش جودات فيديو متاحة للرابط ده.', 'type_unavailable', 422);
+                throw new UIPullException('لا توجد جودات فيديو متاحة لهذا الرابط.', 'type_unavailable', 422);
             }
             $want = (int) ($in['quality'] ?? 0);
             $pick = null;
@@ -212,21 +212,21 @@ class UIPullJobService
     {
         $items = array_values(array_filter((array) ($info['types']['file']['items'] ?? []), 'is_array'));
         if ($items === []) {
-            throw new UIPullException('مفيش ملفات متاحة للرابط ده.', 'type_unavailable', 422);
+            throw new UIPullException('لا توجد ملفات متاحة لهذا الرابط.', 'type_unavailable', 422);
         }
         $want = trim((string) ($in['item'] ?? ''));
         if ($want === '') {
             if (count($items) === 1) {
                 return $items[0];
             }
-            throw new UIPullException('اختار الملف اللي عايز تحمّله الأول.', 'item_required', 422);
+            throw new UIPullException('اختر الملف الذي تريد تحميله أولًا.', 'item_required', 422);
         }
         foreach ($items as $it) {
             if ((string) ($it['url'] ?? '') === $want) {
                 return $it;
             }
         }
-        throw new UIPullException('الملف ده مش من الملفات اللي لقيناها في الرابط. حلّل الرابط تاني.', 'invalid_item', 422);
+        throw new UIPullException('هذا الملف ليس من الملفات التي وجدناها في الرابط. حلّل الرابط مرة أخرى.', 'invalid_item', 422);
     }
 
     /**
@@ -335,7 +335,7 @@ class UIPullJobService
             $this->failJob($job, $msg, $code);
         } catch (\Throwable $e) {
             Log::error('uipull job #' . $job->id . ' crashed: ' . $e->getMessage());
-            $this->failJob($job, 'حصل خطأ غير متوقع أثناء التحميل. جرّب تاني.', 'internal');
+            $this->failJob($job, 'حدث خطأ غير متوقع أثناء التحميل. حاول مرة أخرى.', 'internal');
         } finally {
             $this->rmDir($dir);
         }
@@ -346,7 +346,7 @@ class UIPullJobService
     {
         $job = UIPullJob::find($jobId);
         if ($job && in_array($job->status, UIPullJob::ACTIVE, true)) {
-            $this->failJob($job, 'التحميل وقف قبل ما يخلص (السيرفر اتعمله restart أو الوقت خلص). جرّب تاني.', 'worker_stopped');
+            $this->failJob($job, 'توقف التحميل قبل اكتماله (أُعيد تشغيل الخادم أو انتهت المهلة). حاول مرة أخرى.', 'worker_stopped');
         }
     }
 
@@ -380,16 +380,16 @@ class UIPullJobService
     {
         $m = $e->getMessage();
         if (str_contains($m, 'Not enough storage')) {
-            return ['مساحتك في جهازي مش كفاية. فضّي السلة أو امسح ملفات وجرّب تاني.', 'drive_full'];
+            return ['مساحتك في جهازي غير كافية. أفرغ سلة المحذوفات أو احذف بعض الملفات ثم حاول مرة أخرى.', 'drive_full'];
         }
         if (str_contains($m, 'larger than the maximum')) {
-            return ['حجم الملف أكبر من الحد المسموح في جهازي. اختار جودة أقل.', 'too_large'];
+            return ['حجم الملف أكبر من الحد المسموح في جهازي. اختر جودة أقل.', 'too_large'];
         }
         if ($e->getCode() === 403) {
-            return ['الحفظ في جهازي مقفول لحسابك حاليًا.', 'drive_blocked'];
+            return ['الحفظ في جهازي معطّل لحسابك حاليًا.', 'drive_blocked'];
         }
 
-        return ['معرفتش أحفظ الملف في جهازي. جرّب تاني.', 'save_failed'];
+        return ['تعذّر حفظ الملف في جهازي. حاول مرة أخرى.', 'save_failed'];
     }
 
     private function discardNode(int $uid, int $nodeId): void
@@ -409,7 +409,7 @@ class UIPullJobService
     {
         $job = $this->find($uid, $id);
         if (!in_array($job->status, UIPullJob::ACTIVE, true)) {
-            throw new UIPullException('التحميل ده خلص خلاص.', 'not_active', 409);
+            throw new UIPullException('اكتمل هذا التحميل بالفعل.', 'not_active', 409);
         }
         // الـ downloader بيسأل الـ DB كل ثانية ويقتل yt-dlp لما يلاقي canceled.
         UIPullJob::whereKey($job->id)->whereIn('status', UIPullJob::ACTIVE)->update(['status' => 'canceled', 'finished_at' => now()]);
@@ -424,7 +424,7 @@ class UIPullJobService
     {
         $old = $this->find($uid, $id);
         if (!in_array($old->status, ['failed', 'canceled'], true)) {
-            throw new UIPullException('تقدر تعيد المحاولة للتحميلات الفاشلة أو الملغية بس.', 'not_retryable', 409);
+            throw new UIPullException('يمكنك إعادة المحاولة للتحميلات الفاشلة أو الملغاة فقط.', 'not_retryable', 409);
         }
 
         $new = $this->create($uid, [
@@ -448,7 +448,7 @@ class UIPullJobService
     {
         $job = $this->find($uid, $id);
         if (in_array($job->status, UIPullJob::ACTIVE, true)) {
-            throw new UIPullException('الغي التحميل الأول وبعدين امسحه من السجل.', 'still_active', 409);
+            throw new UIPullException('ألغِ التحميل أولًا ثم احذفه من السجل.', 'still_active', 409);
         }
         $job->delete();
         Realtime::toUsers([$uid], 'uipull', ['job_id' => $id, 'status' => 'removed']);
@@ -471,7 +471,7 @@ class UIPullJobService
     {
         $job = UIPullJob::where('user_id', $uid)->whereKey($id)->first();
         if (!$job) {
-            throw new UIPullException('التحميل ده مش موجود.', 'not_found', 404);
+            throw new UIPullException('هذا التحميل غير موجود.', 'not_found', 404);
         }
 
         return $job;
@@ -519,12 +519,12 @@ class UIPullJobService
         $grace = (int) config('uipull.download_timeout', 700) + 300;
         $stuck = 0;
         foreach (UIPullJob::where('status', 'running')->where('started_at', '<', now()->subSeconds($grace))->limit(100)->get() as $j) {
-            $this->failJob($j, 'التحميل وقف قبل ما يخلص. جرّب تاني.', 'worker_stopped');
+            $this->failJob($j, 'توقف التحميل قبل اكتماله. حاول مرة أخرى.', 'worker_stopped');
             $stuck++;
         }
         // queued من ساعة: الطابور غالبًا مش شغّال.
         foreach (UIPullJob::where('status', 'queued')->where('created_at', '<', now()->subHour())->limit(100)->get() as $j) {
-            $this->failJob($j, 'التحميل ماتنفّذش في الوقت المناسب (الطابور مش شغّال). جرّب تاني.', 'queue_stalled');
+            $this->failJob($j, 'لم يُنفَّذ التحميل في الوقت المناسب (قائمة الانتظار لا تعمل). حاول مرة أخرى.', 'queue_stalled');
             $stuck++;
         }
 
@@ -591,7 +591,7 @@ class UIPullJobService
                 (int) $job->user_id,
                 $ok ? 'uipull_done' : 'uipull_failed',
                 $ok ? 'تم التحميل: ' . $title : 'فشل التحميل: ' . $title,
-                $ok ? 'الملف اتحفظ في جهازي › ' . config('uipull.folder', 'UIPE Pull') . '.' : (string) $job->error,
+                $ok ? 'حُفظ الملف في جهازي › ' . config('uipull.folder', 'UIPE Pull') . '.' : (string) $job->error,
                 '/uipull'
             );
         } catch (\Throwable $e) {

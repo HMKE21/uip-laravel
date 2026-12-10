@@ -153,7 +153,7 @@ class UIPullApiController extends Controller
         return $this->apiSuccess([
             'job'   => $this->jobs->present($job),
             'quota' => $this->svc->quota($uid),
-        ], 'اتحط في الطابور.', 202);
+        ], 'أُضيف إلى قائمة الانتظار.', 202);
     }
 
     public function cancel(Request $request, int $id)
@@ -163,7 +163,7 @@ class UIPullApiController extends Controller
         }
         $uid = (int) $request->attributes->get('uip_user_id');
         try {
-            return $this->apiSuccess($this->jobs->present($this->jobs->cancel($uid, $id)), 'اتلغى التحميل.');
+            return $this->apiSuccess($this->jobs->present($this->jobs->cancel($uid, $id)), 'أُلغي التحميل.');
         } catch (UIPullException $e) {
             return $this->fail($e);
         }
@@ -183,7 +183,7 @@ class UIPullApiController extends Controller
             return $this->apiError($e->getMessage(), ['code' => 'drive'], $e->getCode() ?: 422);
         }
 
-        return $this->apiSuccess(['job' => $this->jobs->present($job), 'quota' => $this->svc->quota($uid)], 'اتحط في الطابور.', 202);
+        return $this->apiSuccess(['job' => $this->jobs->present($job), 'quota' => $this->svc->quota($uid)], 'أُضيف إلى قائمة الانتظار.', 202);
     }
 
     public function destroy(Request $request, int $id)
@@ -198,7 +198,7 @@ class UIPullApiController extends Controller
             return $this->fail($e);
         }
 
-        return $this->apiSuccess(null, 'اتمسح من السجل.');
+        return $this->apiSuccess(null, 'حُذف من السجل.');
     }
 
     public function clear(Request $request)
@@ -208,7 +208,7 @@ class UIPullApiController extends Controller
         }
         $uid = (int) $request->attributes->get('uip_user_id');
 
-        return $this->apiSuccess(['removed' => $this->jobs->clearFinished($uid)], 'اتمسح السجل.');
+        return $this->apiSuccess(['removed' => $this->jobs->clearFinished($uid)], 'حُذف السجل.');
     }
 
     private function fail(UIPullException $e)
