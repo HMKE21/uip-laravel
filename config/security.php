@@ -146,6 +146,7 @@ return [
             'api/v1/mail/webhooks/*',
             'api/v1/bot/telegram/webhook',       // Telegram -> سيرفرنا (من داتا سنتر)، محمي بسر الـ webhook
             'api/v1/bot/telegram/chat-webhook',
+            'api/v1/billing/paymob/webhook',   // Paymob -> سيرفرنا (من داتا سنتر)، محمي بتوقيع HMAC
             'api/dev/*',
             'api/oauth/*',
         ],

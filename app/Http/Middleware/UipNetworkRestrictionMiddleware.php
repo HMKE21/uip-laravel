@@ -28,7 +28,7 @@ class UipNetworkRestrictionMiddleware
 
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->isMethod('OPTIONS') || $request->is('api/v1/device-status', 'api/v1/mail/webhooks/*', 'api/v1/bot/telegram/webhook', 'api/v1/bot/telegram/chat-webhook')) { // webhooks: سيرفر مش متصفح، ومحمي بتوكن
+        if ($request->isMethod('OPTIONS') || $request->is('api/v1/device-status', 'api/v1/mail/webhooks/*', 'api/v1/bot/telegram/webhook', 'api/v1/bot/telegram/chat-webhook', 'api/v1/billing/paymob/webhook')) { // webhooks: سيرفر مش متصفح، ومحمي بتوكن
             return $next($request);
         }
 

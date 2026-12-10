@@ -84,6 +84,9 @@ Schedule::command('calls:prune')->dailyAt('04:30')->withoutOverlapping();
 Schedule::command('posts:publish-due')->everyMinute()->withoutOverlapping();
 Schedule::command('posts:prune')->dailyAt('04:45')->withoutOverlapping();
 
+// العضو العام: قفل الاشتراكات المنتهية + تذكير قبل الانتهاء. الوصول نفسه بيتقفل لحظيًا في MemberAccess حتى لو الأمر ده اتأخر.
+Schedule::command('member:expire-subscriptions')->hourly()->withoutOverlapping();
+
 // Per-user activity timeline: keep ACTIVITY_LOG_RETENTION_DAYS (90) days.
 Schedule::command('activity:prune')->dailyAt('04:30')->withoutOverlapping();
 

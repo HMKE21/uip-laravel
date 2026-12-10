@@ -21,7 +21,9 @@ class MemberAccess
         };
         if ($service) {
             return !\Illuminate\Support\Facades\DB::table('member_service_requests')
-                ->where(['user_id' => $uid, 'service' => $service, 'status' => 'approved'])->exists();
+                ->where(['user_id' => $uid, 'service' => $service, 'status' => 'approved'])
+                ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now())) // الاشتراك المنتهي مقفول فورًا حتى قبل ما الأمر الدوري يحدّث الحالة
+                ->exists();
         }
         $allowed = implode('|', array_map(fn ($p) => preg_quote($p, '#'), config('member.free_sections', [])));
         return $allowed === '' || !preg_match("#^api/(v1/)?($allowed)(/|$)#", $request->path());

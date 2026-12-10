@@ -1425,6 +1425,34 @@ Route::prefix('v1')->group(function () {
         Route::get('/', [\App\Http\Controllers\Api\MemberServicesApiController::class, 'mine']);
         Route::post('/', [\App\Http\Controllers\Api\MemberServicesApiController::class, 'request'])->middleware('throttle:10,1');
     });
+    // الخطوة 4: دفع العضو العام (خطط، دفع يدوي بإيصال، Paymob، سجل، إيصالات).
+    Route::prefix('account/billing')->middleware('uip.auth')->group(function () {
+        $c = \App\Http\Controllers\Api\MemberBillingApiController::class;
+        Route::get('/catalog', [$c, 'catalog']);
+        Route::get('/payments', [$c, 'payments']);
+        Route::post('/pay', [$c, 'pay'])->middleware('throttle:10,1');
+        Route::get('/payments/{id}', [$c, 'show'])->whereNumber('id');
+        Route::post('/payments/{id}/cancel', [$c, 'cancel'])->whereNumber('id')->middleware('throttle:20,1');
+        Route::get('/payments/{id}/receipt', [$c, 'receipt'])->whereNumber('id');
+        Route::get('/payments/{id}/proof', [$c, 'proof'])->whereNumber('id');
+    });
+    // Paymob callback: من غير تسجيل دخول، الحماية بتوقيع HMAC (والمسار مستثنى من حظر الشبكة في config/security.php).
+    Route::post('/billing/paymob/webhook', [\App\Http\Controllers\Api\MemberBillingApiController::class, 'paymobWebhook'])->middleware('throttle:120,1');
+    Route::prefix('admin/member-billing')->middleware(['uip.auth', 'uip.admin'])->group(function () {
+        $c = \App\Http\Controllers\Api\AdminMemberBillingApiController::class;
+        Route::get('/plans', [$c, 'plans']);
+        Route::post('/plans', [$c, 'storePlan'])->middleware('throttle:30,1');
+        Route::put('/plans/{id}', [$c, 'updatePlan'])->whereNumber('id');
+        Route::delete('/plans/{id}', [$c, 'deletePlan'])->whereNumber('id');
+        Route::get('/methods', [$c, 'methods']);
+        Route::post('/methods', [$c, 'storeMethod'])->middleware('throttle:30,1');
+        Route::put('/methods/{id}', [$c, 'updateMethod'])->whereNumber('id');
+        Route::delete('/methods/{id}', [$c, 'deleteMethod'])->whereNumber('id');
+        Route::get('/payments', [$c, 'payments']);
+        Route::get('/payments/{id}/proof', [$c, 'proof'])->whereNumber('id');
+        Route::post('/payments/{id}/confirm', [$c, 'confirm'])->whereNumber('id')->middleware('throttle:60,1');
+        Route::post('/payments/{id}/reject', [$c, 'reject'])->whereNumber('id')->middleware('throttle:60,1');
+    });
     Route::prefix('admin/member-requests')->middleware(['uip.auth', 'uip.admin'])->group(function () {
         Route::get('/', [\App\Http\Controllers\Api\MemberServicesApiController::class, 'index']);
         Route::post('/{id}', [\App\Http\Controllers\Api\MemberServicesApiController::class, 'decide'])->whereNumber('id');
