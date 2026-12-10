@@ -323,6 +323,49 @@ class NetworkService
     }
 
     /** "أشخاص قد تعرفهم": أصدقاء الأصدقاء (بعدد المشترَكين) ثم نفس الجامعة. */
+    /**
+     * اقتراحات مبنية على المتابعة (مش محتاجة جامعة): 1) ناس بيتابعوني وأنا مش متابعهم (رد المتابعة)،
+     * 2) ناس بيتابعهم اللي بتابعهم، 3) الأكتر متابَعة من الناس الظاهرين في البحث. كلهم مستبعد منهم أنا وأصحابي والمحظورين ومن أتابعهم.
+     *
+     * @param int[] $skip ids ممنوعة (أنا + الاتصالات + المعلّقين + المحظورين)
+     * @param int[] $ids  اللي اتجمع قبل كده
+     * @return int[]
+     */
+    private function followBasedSuggestions(int $uid, int $limit, array $skip, array $ids): array
+    {
+        $following = array_map('intval', DB::table('post_follows')->where('follower_id', $uid)->pluck('followee_id')->all());
+        $exclude = array_map('intval', array_merge($skip, $following, $ids));
+        $take = function (iterable $candidates) use (&$ids, &$exclude, $limit): void {
+            foreach ($candidates as $id) {
+                $id = (int) $id;
+                if (count($ids) >= $limit) {
+                    return;
+                }
+                if ($id <= 0 || in_array($id, $exclude, true) || !$this->chat->discoverable($id)) {
+                    continue;
+                }
+                $ids[] = $id;
+                $exclude[] = $id;
+            }
+        };
+
+        // 1) ناس بيتابعوني (رد المتابعة)
+        $take(DB::table('post_follows as f')->where('f.followee_id', $uid)->orderByDesc('f.created_at')->limit($limit * 3)->pluck('f.follower_id')->all());
+
+        // 2) ناس بيتابعهم اللي بتابعهم
+        if ($following && count($ids) < $limit) {
+            $take(DB::table('post_follows as f')->whereIn('f.follower_id', array_slice($following, 0, 200))
+                ->selectRaw('f.followee_id as id, COUNT(*) as c')->groupBy('f.followee_id')->orderByDesc('c')->limit($limit * 4)->pluck('id')->all());
+        }
+
+        // 3) الأكتر متابَعة
+        if (count($ids) < $limit) {
+            $take(DB::table('post_follows as f')->selectRaw('f.followee_id as id, COUNT(*) as c')->groupBy('f.followee_id')->orderByDesc('c')->limit($limit * 6)->pluck('id')->all());
+        }
+
+        return $ids;
+    }
+
     public function suggestions(int $uid, int $limit = 12): array
     {
         $limit = max(1, min(30, $limit));
@@ -357,6 +400,10 @@ class NetworkService
                     }
                 }
             }
+        }
+        // العضو العام (أو أي حد من غير جامعة): اقتراحات من المتابعة نفسها، عشان "اكتشف" ماتفضلش فاضية.
+        if (count($ids) < $limit) {
+            $ids = $this->followBasedSuggestions($uid, $limit, $skip, $ids);
         }
         if (!$ids) {
             return [];
