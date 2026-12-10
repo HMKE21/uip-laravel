@@ -3,3 +3,5 @@ fastapi>=0.110,<1
 uvicorn>=0.29,<1
 python-multipart>=0.0.9
 requests>=2.31
+# faster-whisper 1.1.1 calls av.open(..., metadata_errors=...): newer PyAV majors dropped it, so keep PyAV in the range it was built for.
+av>=13,<15
