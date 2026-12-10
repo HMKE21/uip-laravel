@@ -1497,6 +1497,8 @@ Route::prefix('v1')->group(function () {
         Route::delete('/{id}/activity', [\App\Http\Controllers\Api\AdminUserActivityApiController::class, 'destroy']);
         Route::get('/{id}/safety-events', [AdminUsersApiController::class, 'safetyEvents']);
         Route::post('/{id}/warn', [AdminUsersApiController::class, 'warn'])->middleware('throttle:20,1');
+        Route::get('/{id}/profile', [AdminUsersApiController::class, 'profile']);
+        Route::patch('/{id}/profile', [AdminUsersApiController::class, 'updateProfile'])->middleware('throttle:60,1');
         Route::get('/{id}', [AdminUsersApiController::class, 'show']);
         Route::patch('/{id}', [AdminUsersApiController::class, 'update']);
         Route::delete('/{id}', [AdminUsersApiController::class, 'destroy']);

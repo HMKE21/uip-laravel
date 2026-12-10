@@ -403,6 +403,44 @@ class AdminUsersApiController extends Controller
             : $this->apiError('Could not update this user.', null, 422);
     }
 
+    /** GET /api/v1/admin/users/{id}/profile — حقول الدور (schema + القيم) علشان نافذة التعديل تتبني منها. */
+    public function profile(Request $request, $id)
+    {
+        if ($err = $this->requireAdmin($request)) {
+            return $err;
+        }
+        $target = $this->users->findWithRoleByUuid((string) $id);
+        if (!$target) {
+            return $this->apiError('User not found.', null, 404);
+        }
+
+        return $this->apiSuccess(app(\App\Services\AdminUserProfileService::class)->get((int) $target['id']), 'Profile retrieved successfully.');
+    }
+
+    /** PATCH /api/v1/admin/users/{id}/profile — حفظ حقول الدور. الحقول اللي مش مبعوتة مبتتغيّرش. */
+    public function updateProfile(Request $request, $id)
+    {
+        if ($err = $this->requireAdmin($request)) {
+            return $err;
+        }
+        $target = $this->users->findWithRoleByUuid((string) $id);
+        if (!$target) {
+            return $this->apiError('User not found.', null, 404);
+        }
+
+        $res = app(\App\Services\AdminUserProfileService::class)->save(
+            (int) $target['id'],
+            (array) $request->input('profile', []),
+            (int) $request->attributes->get('uip_user_id'),
+            \App\Support\BilingualName::localeOf($request)
+        );
+        if (!$res['ok']) {
+            return $this->apiError($res['message'] ?? 'Validation failed.', $res['errors'] ?? null, 422);
+        }
+
+        return $this->apiSuccess(['changed' => $res['changed'] ?? []], 'Profile updated successfully.');
+    }
+
     /** DELETE /api/v1/admin/users/{id} — soft delete; an admin cannot delete their own account. */
     public function destroy(Request $request, $id)
     {
