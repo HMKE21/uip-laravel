@@ -26,3 +26,8 @@
 6. حجم المجلد المؤقت بيتراقب (حد أقصى ضعف الحد لأن الصوت والفيديو بيتدمجوا) مش بس --max-filesize.
 7. الجودة بتتطبّع جوه الـ Downloader كمان (مش بس وقت إنشاء الـ job).
 8. اختبارات: tests/Unit/UIPullDownloaderHelpersTest.php (php artisan test --filter=UIPullDownloaderHelpers). اختبار "تحميل بيقف من غير progress" محتاج yt-dlp وهمي فمش مضاف.
+
+## بعد الرفع (مهم)
+- php artisan optimize:clear && php artisan queue:restart ، وأعد تشغيل php-fpm (opcache) وإلا السيرفر يفضل يشغّل الكود القديم.
+- نتايج التحليل القديمة كانت متخزّنة 30 دقيقة، ومفتاح الكاش اتغيّر لـ v2 فبتتجاهل أوتوماتيك.
+- لينك PDF سليم لازم يظهر مصدره "DirectFile" وفيه تبويب "ملف". لو لسه ظاهر "Generic" فالكود القديم هو اللي شغّال.

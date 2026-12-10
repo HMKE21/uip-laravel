@@ -56,9 +56,10 @@ class UIPullService
         $url  = $chk['url'];
         $host = $chk['host'];
 
+        // v2: نتايج التحليل القديمة (قبل دعم الملفات وروابط المشاركة) كانت بتتخزّن 30 دقيقة، فرفع نسخة المفتاح بيتجاهلها فورًا.
         // مفتاح الكاش بيشيل باراميترات التتبع (si / utm_* / fbclid ...) عشان نفس الفيديو من لينكين مختلفين يتحلل مرة واحدة.
         // لو المستخدم ربط حسابه الشخصي للمنصة دي، النتيجة خاصة بيه (ممكن تكون فيديو خاص / بعمر محدد) فمبتتشاركش مع غيره ولا بتتشارك له من غيره.
-        $key = 'uipull:analyze:' . sha1($this->cacheUrl($url)) . UIPullLogins::scopeFor($host);
+        $key = 'uipull:analyze:v2:' . sha1($this->cacheUrl($url)) . UIPullLogins::scopeFor($host);
         $hit = Cache::get($key);
         if (is_array($hit)) {
             return $hit;
