@@ -636,7 +636,10 @@ class ReelService
             $q->whereRaw('EXISTS (SELECT 1 FROM reel_hashtags h WHERE h.reel_id = r.id AND h.tag = ?)', [$tag]);
         }
 
-        if ($cur = $this->decodeCursor($opts['cursor'] ?? null)) {
+        $ranked = $tab === 'for_you' && $userId <= 0 && $tag === '';
+        $cursor = (string) ($opts['cursor'] ?? '');
+        $offset = str_starts_with($cursor, 'r:') ? max(0, (int) substr($cursor, 2)) : 0;
+        if (!$ranked && $cur = $this->decodeCursor($opts['cursor'] ?? null)) {
             [$ts, $cid] = $cur;
             if ($tab === 'reposts') {
                 $q->where(function ($w) use ($ts, $cid) {
@@ -660,7 +663,21 @@ class ReelService
             $q->orderByDesc('r.published_at')->orderByDesc('r.id');
         }
 
-        $rows = ($cols ? $q->limit($limit + 1)->get($cols) : $q->limit($limit + 1)->get());
+        if ($ranked) {
+            // Rank once, keep the order while the person scrolls, so pages never repeat or skip.
+            $key = "reels:rank:$uid";
+            $order = $offset ? \Illuminate\Support\Facades\Cache::get($key) : null;
+            if ($order === null) {
+                $all = (clone $q)->limit(400)->get($cols ?: ['r.*'])->map(fn ($r) => (array) $r)->all();
+                $order = array_column(SmartRank::reels($uid, $all), 'id');
+                \Illuminate\Support\Facades\Cache::put($key, $order, now()->addMinutes(30));
+            }
+            $slice = array_slice($order, $offset, $limit + 1);
+            $found = (clone $q)->whereIn('r.id', $slice)->limit($limit + 1)->get($cols ?: ['r.*'])->keyBy('id');
+            $rows = collect($slice)->map(fn ($id) => $found[$id] ?? null)->filter()->values();
+        } else {
+            $rows = ($cols ? $q->limit($limit + 1)->get($cols) : $q->limit($limit + 1)->get());
+        }
         $hasMore = $rows->count() > $limit;
         $rows = $rows->take($limit)->map(fn ($r) => (array) $r)->all();
         $last = $rows ? end($rows) : null;
@@ -701,7 +718,7 @@ class ReelService
 
         return [
             'items'       => $this->shapeMany($uid, $rows, $repostBy),
-            'next_cursor' => $hasMore && $last ? $this->encodeCursor($cursorTs, (int) $last['id']) : null,
+            'next_cursor' => $ranked ? ($hasMore ? 'r:' . ($offset + $limit) : null) : ($hasMore && $last ? $this->encodeCursor($cursorTs, (int) $last['id']) : null),
             'has_more'    => $hasMore,
         ];
     }

@@ -261,7 +261,7 @@ class PostFeedService
                 + (isset($contact[$author]) ? 0.15 : 0.0));
 
             $eng = (int) $r->reactions_count + 3 * (int) $r->comments_count + 4 * (int) $r->reposts_count + 3 * (int) $r->saves_count + 2 * (int) $r->shares_count;
-            $rate = $eng / max(20, (int) $r->views_count);
+            $rate = SmartRank::wilson($eng, max(20, (int) $r->views_count));
             $velocity = $eng / pow($ageH + 2, 0.8); // تفاعل لكل ساعة (بيخصم العمر) => منشور جديد بيطلع بسرعة يعلى على قديم كبير
             $engagement = 0.4 * min(1.0, log(1 + $eng) / log(61)) + 0.3 * min(1.0, $rate / 0.15) + 0.3 * min(1.0, log(1 + $velocity) / log(9));
 
@@ -292,7 +292,8 @@ class PostFeedService
                 + $w['w_interest'] * $interest
                 + $w['w_network'] * $network
                 + $w['w_media'] * (self::MEDIA_BOOST[$r->kind] ?? 0.0)
-                + ($isOwn ? $w['own_post_boost'] * $recency : 0.0);
+                + ($isOwn ? $w['own_post_boost'] * $recency : 0.0)
+                + SmartRank::explore((int) $r->views_count, $ageH);
             if (isset($seen[$id])) {
                 $score *= (1 - $w['seen_penalty']);
             }
