@@ -34,6 +34,7 @@ use Illuminate\Support\Facades\URL;
  *   GET    /reels/{id}/comments?sort=top|new&page=&per_page=   كومنتات المستوى الأول (meta: has_more, can_comment, comments_mode, total)
  *   POST   /reels/{id}/comments       كومنت جديد { body, parent_id? } (parent_id = رد) — بيبعت إشعار لصاحب الريل
  *   GET    /reels/comments/{cid}/replies?page=&per_page=       ردود كومنت
+ *   PATCH  /reels/comments/{cid}      تعديل كومنت (صاحبه بس) { body }
  *   DELETE /reels/comments/{cid}      حذف كومنت (صاحبه / صاحب الريل / مودريتور) — بيحذف ردوده معاه
  *   POST|DELETE /reels/comments/{cid}/like   لايك / شيل اللايك على كومنت (idempotent)
  *   POST   /reels/{id}/report         إبلاغ { reason, details? } (مش على ريل بتاعك) — idempotent
@@ -356,6 +357,23 @@ class ReelsApiController extends Controller
         }
 
         return $this->apiSuccess($data['items'], 'Replies retrieved successfully.', 200, ['has_more' => $data['has_more']]);
+    }
+
+    /** PATCH /reels/comments/{cid} { body } — تعديل كومنت صاحبه */
+    public function editComment(Request $request, $cid)
+    {
+        $uid = $this->uid($request);
+        try {
+            $data = $request->validate(['body' => 'required|string|max:5000']);
+
+            return $this->apiSuccess($this->commentService->edit($uid, (int) $cid, $data['body'], $this->isModerator($uid)), 'Comment updated successfully.');
+        } catch (\RuntimeException $e) {
+            return $this->fail($e);
+        } catch (\Illuminate\Database\QueryException $e) {
+            Log::error('Reel comment edit DB error: ' . $e->getMessage());
+
+            return $this->apiError('Server Error', null, 500);
+        }
     }
 
     /** DELETE /reels/comments/{cid} */

@@ -137,6 +137,38 @@ class ReelCommentService
     }
 
     /**
+     * تعديل الكومنت: صاحبه بس (حتى المودريتور وصاحب الريل مبيعدّلوش كلام غيرهم)، بنفس قواعد الإضافة، وبيتعلّم edited_at.
+     *
+     * @return array<string,mixed> الكومنت بعد التعديل
+     * @throws \RuntimeException
+     */
+    public function edit(int $uid, int $commentId, string $body, bool $isModerator = false): array
+    {
+        $c = $this->comment($commentId);
+        if ((int) $c->user_id !== $uid) {
+            throw new \RuntimeException('You can only edit your own comment.');
+        }
+        $reel = $this->target($uid, (int) $c->reel_id, $isModerator);
+        $body = trim((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $body));
+        if ($body === '') {
+            throw new \RuntimeException('Comment cannot be empty.');
+        }
+        if (mb_strlen($body) > $this->maxLength()) {
+            throw new \RuntimeException('The comment is too long.');
+        }
+        if ($body !== $c->body) {
+            DB::table('reel_comments')->where('id', $commentId)->update(['body' => $body, 'edited_at' => now()]);
+        }
+
+        $row = $this->query($uid)->where('c.id', $commentId)->first(['c.*', 'u.full_name', 'u.avatar_path']);
+        if (!$row) {
+            throw new \RuntimeException('Comment not found.');
+        }
+
+        return $this->shape($row, $uid, $this->context($uid, $reel, [$row], $isModerator));
+    }
+
+    /**
      * حذف: صاحب الكومنت، أو صاحب الريل، أو مودريتور.
      *
      * @return array{removed:int,comments_count:int} removed = عدد اللي اتحذف فعلًا (الكومنت + ردوده)
@@ -280,6 +312,7 @@ class ReelCommentService
                 'is_me'       => $mine,
             ],
             'can' => [
+                'edit'   => $mine,
                 'delete' => $mine || $uid === $ctx['reel_owner'] || $ctx['mod'],
             ],
         ];
