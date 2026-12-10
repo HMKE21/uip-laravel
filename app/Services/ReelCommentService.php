@@ -368,11 +368,18 @@ class ReelCommentService
     {
         $ids = array_map(fn ($r) => (int) $r->id, $rows);
 
+        // حالة المتابعة لأصحاب الكومنتات (زر "متابعة" جنب الاسم): نفس جداول المتابعة بتاعة المنشورات والريلز
+        $authors = array_values(array_unique(array_filter(array_map(fn ($r) => (int) $r->user_id, $rows), fn ($x) => $x > 0 && $x !== $uid)));
+        $following = $authors ? array_flip(DB::table('post_follows')->where('follower_id', $uid)->whereIn('followee_id', $authors)->pluck('followee_id')->all()) : [];
+        $requested = $authors ? array_flip(DB::table('post_follow_requests')->where('follower_id', $uid)->whereIn('followee_id', $authors)->pluck('followee_id')->all()) : [];
+
         return [
             'mine'       => $ids ? DB::table('reel_comment_likes')->where('user_id', $uid)->whereIn('comment_id', $ids)->pluck('type', 'comment_id')->all() : [],
             'breakdown'  => $this->breakdown($ids),
             'reel_owner' => (int) $reel->user_id,
             'mod'        => $isModerator,
+            'following'  => $following,
+            'requested'  => $requested,
         ];
     }
 
@@ -414,6 +421,8 @@ class ReelCommentService
                 'avatar_path' => $this->messaging->isAvatarHidden((int) $r->user_id, $uid) ? null : $r->avatar_path,
                 'is_author'   => (int) $r->user_id === $ctx['reel_owner'],
                 'is_me'       => $mine,
+                'is_following'     => !$mine && isset($ctx['following'][(int) $r->user_id]),
+                'follow_requested' => !$mine && !isset($ctx['following'][(int) $r->user_id]) && isset($ctx['requested'][(int) $r->user_id]),
             ],
             'can' => [
                 'edit'   => $mine,
