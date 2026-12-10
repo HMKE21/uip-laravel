@@ -105,15 +105,22 @@ class GoogleAuthController extends Controller
             return $this->fail(\App\Support\PlatformPolicy::registrationClosedMessage($locale), 403, ['code' => 'registration_closed']);
         }
 
-        // إنشاء ذاتي للطالب بس، ومن جهاز مسموح.
-        if (!$this->deviceRestriction->isAllowed($request->userAgent(), 'student')) {
-            return $this->deviceBlocked($request, $locale, 'student');
+        // الحساب الجديد يكون "عضو عام" لو الطلب جاء من صفحة العضو (role=member)، وإلا "طالب" كما كان.
+        $signupRole = $request->input('role') === 'member' ? 'member' : 'student';
+        if ($signupRole === 'member' && ($closed = \App\Services\MemberSignupGuard::socialClosed($locale))) {
+            return $this->fail($closed, 403, ['code' => 'registration_closed']);
+        }
+
+        // إنشاء ذاتي (طالب أو عضو عام فقط)، ومن جهاز مسموح.
+        if (!$this->deviceRestriction->isAllowed($request->userAgent(), $signupRole)) {
+            return $this->deviceBlocked($request, $locale, $signupRole);
         }
 
         $deletedState = app(\App\Services\AccountRecoveryService::class)->state($g['email']);
         $suggest = $this->suggestNames($g);
         $token = UipJwtService::encode([
             'typ'     => self::SIGNUP_TYP,
+            'role'    => $signupRole,
             'prov'    => $g['provider'],
             'gsub'    => $g['sub'],
             'email'   => $g['email'],
@@ -141,8 +148,10 @@ class GoogleAuthController extends Controller
                     'name_en' => $suggest['name_en'],
                 ],
                 // الحقول الإجبارية اللي جوجل مقدرش يديها — الفرونت يطلبها من الطالب.
+                'role'               => $signupRole,
+                // العضو العام يلزمه رقم هاتف أيضًا (نفس شرط التسجيل بالبريد).
                 'missing'            => array_keys(array_filter(
-                    ['name_ar' => $suggest['name_ar'] === '', 'name_en' => $suggest['name_en'] === '']
+                    ['name_ar' => $suggest['name_ar'] === '', 'name_en' => $suggest['name_en'] === ''] + ($signupRole === 'member' ? ['phone' => true] : [])
                 )),
             ],
             'errors'  => null,
@@ -169,6 +178,9 @@ class GoogleAuthController extends Controller
             'given_name' => '', 'family_name' => '', 'locale' => null,
         ];
 
+        // الدور يؤخذ من التوكن الموقَّع فقط (لا من جسم الطلب) حتى لا يغيّره أحد بعد التحقق من هويته.
+        $role = ($claims['role'] ?? 'student') === 'member' ? 'member' : 'student';
+
         // اتسجّل قبل كده (ضغط مرتين مثلًا) -> ندخّله بس.
         if ($existing = $this->findUser($g)) {
             return $this->signIn($request, $existing, $g, $locale);
@@ -178,8 +190,11 @@ class GoogleAuthController extends Controller
             return $this->fail(\App\Support\PlatformPolicy::registrationClosedMessage($locale), 403, ['code' => 'registration_closed']);
         }
 
-        if (!$this->deviceRestriction->isAllowed($request->userAgent(), 'student')) {
-            return $this->deviceBlocked($request, $locale, 'student');
+        if (!$this->deviceRestriction->isAllowed($request->userAgent(), $role)) {
+            return $this->deviceBlocked($request, $locale, $role);
+        }
+        if ($role === 'member' && ($blocked = \App\Services\MemberSignupGuard::rejectSocial($request, $locale))) {
+            return $this->fail($blocked, 422);
         }
 
         // Legal Center: التسجيل عبر Google / Microsoft / GitHub بيحتاج نفس الموافقات الإلزامية قبل ما الحساب يتعمل.
@@ -213,14 +228,14 @@ class GoogleAuthController extends Controller
         }
 
         $avatarUrl = $g['picture'];
-        $user = DB::transaction(function () use ($request, $g, $names) {
+        $user = DB::transaction(function () use ($request, $g, $names, $role) {
             $user = User::create([
                 'uuid'               => (string) Str::uuid(),
                 'full_name'          => $names['full_name'],
                 'name_ar'            => $names['name_ar'],
                 'name_en'            => $names['name_en'],
                 'email'              => $g['email'],
-                'phone'              => $request->input('phone') ?: null,
+                'phone'              => ($role === 'member' ? trim((string) $request->input('phone')) : $request->input('phone')) ?: null,
                 // مفيش باسورد: العمود إجباري فبنحط هاش عشوائي ملهوش حد يعرفه. الطالب يقدر يعمل لنفسه
                 // باسورد من "نسيت كلمة السر" لو حب يدخل بالإيميل كمان.
                 'password_hash'      => password_hash(Str::random(64), PASSWORD_BCRYPT),
@@ -229,15 +244,18 @@ class GoogleAuthController extends Controller
                 'email_verified_at'  => now(),
             ]);
 
-            $roleId = DB::table('roles')->where('slug', 'student')->value('id');
+            $roleId = DB::table('roles')->where('slug', $role)->value('id');
             if ($roleId) {
                 DB::table('user_roles')->insert(['user_id' => $user->id, 'role_id' => $roleId]);
             }
-            DB::table('students')->insert(['user_id' => $user->id]);
+            if ($role === 'student') {
+                DB::table('students')->insert(['user_id' => $user->id]);
+            }
             $this->link($user, $g);
             \App\Support\LegalConsent::record((int) $user->id, $request, 'social');
 
-            if ($uid = $request->input('university_id')) {
+            // العضو العام لا ينتمي إلى جامعة مهما أُرسل في الطلب.
+            if ($role === 'student' && ($uid = $request->input('university_id'))) {
                 try {
                     $this->joinRequests->submitRequest(
                         $user->id, (int) $uid,
@@ -252,9 +270,9 @@ class GoogleAuthController extends Controller
         });
 
         $this->importAvatar($user, $avatarUrl);
-        SecurityLog::write('User registered with Google', ['user_id' => $user->id, 'email' => $user->email, 'role' => 'student']);
+        SecurityLog::write('User registered with Google', ['user_id' => $user->id, 'email' => $user->email, 'role' => $role]);
 
-        return $this->login->finishLogin($request, $user->fresh(), 'student', $locale);
+        return $this->login->finishLogin($request, $user->fresh(), $role, $locale);
     }
 
     /**
