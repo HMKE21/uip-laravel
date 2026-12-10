@@ -22,8 +22,8 @@ class NormalizeVideos extends Command
 {
     protected $signature = 'videos:normalize
         {--only= : stories | posts | messages (الافتراضي: الكل)}
-        {--limit=0 : أقصى عدد فيديوهات في التشغيلة (0 = من غير حد)}
-        {--dry-run : يعرض اللي هيتحوّل من غير ما يغيّر حاجة}';
+        {--limit=0 : أقصى عدد فيديوهات في التشغيلة (0 = دون حد)}
+        {--dry-run : يعرض ما سيُحوَّل دون تغيير أي شيء}';
 
     protected $description = 'Convert existing uploaded videos (stories, posts, chat) to web-playable MP4 (H.264/AAC).';
 

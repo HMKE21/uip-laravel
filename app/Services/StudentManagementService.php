@@ -428,7 +428,7 @@ class StudentManagementService
 
         if ($scopeFacultyId !== null && $facultyId !== null && (int) $facultyId !== (int) $scopeFacultyId) {
             return ['success' => false, 'message' => $locale === 'ar'
-                ? 'حساب الكلية لا يقدر ينقل طالب لكلية تانية — ده متاح للجامعة بس.'
+                ? 'لا يستطيع حساب الكلية نقل طالب إلى كلية أخرى — هذا متاح للجامعة فقط.'
                 : 'A faculty account cannot move a student to a different faculty — only the university can.'];
         }
 
@@ -684,7 +684,7 @@ class StudentManagementService
         }
 
         if (!$changes) {
-            return ['success' => false, 'message' => $locale === 'ar' ? 'مفيش حاجة اتغيرت.' : 'Nothing to update.'];
+            return ['success' => false, 'message' => $locale === 'ar' ? 'لم يتغير شيء.' : 'Nothing to update.'];
         }
         $dirty = array_filter($changes, fn ($v, $k) => (string) $user->{$k} !== (string) $v, ARRAY_FILTER_USE_BOTH);
         if (!$dirty) {

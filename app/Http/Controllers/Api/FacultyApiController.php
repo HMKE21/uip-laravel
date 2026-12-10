@@ -879,7 +879,7 @@ class FacultyApiController extends Controller
             (int) $department->id,
             'department_deleted',
             'Your department was removed — تم حذف قسمك',
-            sprintf('The department "%s" was deleted by your university. Your data is kept, and you will be notified if it is restored. / تم حذف قسم "%s" من الجامعة، بياناتك محفوظة وهيجيلك إشعار لو اتسترجع القسم.', $department->name_en, $department->name_ar)
+            sprintf('The department "%s" was deleted by your university. Your data is kept, and you will be notified if it is restored. / تم حذف قسم "%s" من الجامعة، بياناتك محفوظة وسيصلك إشعار إذا استُرجع القسم.', $department->name_en, $department->name_ar)
         );
 
         $this->auditLog->record($userId, 'department.delete', 'Department', $department->id, $before, ['deleted' => true, 'students_notified' => $notified]);
@@ -910,7 +910,7 @@ class FacultyApiController extends Controller
             (int) $department->id,
             'department_restored',
             'Your department was restored — تم استرجاع قسمك',
-            sprintf('The department "%s" is active again. / تم استرجاع قسم "%s" وبقى شغال تاني.', $department->name_en, $department->name_ar)
+            sprintf('The department "%s" is active again. / تم استرجاع قسم "%s" وأصبح نشطًا مرة أخرى.', $department->name_en, $department->name_ar)
         );
 
         $this->auditLog->record($userId, 'department.restore', 'Department', $department->id, ['deleted' => true], array_merge($department->toArray(), ['students_notified' => $notified]));

@@ -198,10 +198,10 @@ class ResearchProjectService
         $hasCode = $files->contains(fn ($f) => $f->file_type === 'source_code')
             || $db::table('project_links')->where('project_id', $project->id)->whereIn('type', ['github', 'gitlab', 'repository'])->exists();
         if (!$hasCode) {
-            $warnings[] = 'مفيش كود المشروع (ملف zip أو رابط GitHub).';
+            $warnings[] = 'لا يوجد كود المشروع (ملف zip أو رابط GitHub).';
         }
         if (!$files->contains(fn ($f) => in_array($ext($f), ['ppt', 'pptx'], true))) {
-            $warnings[] = 'مفيش عرض تقديمي للمشروع.';
+            $warnings[] = 'لا يوجد عرض تقديمي للمشروع.';
         }
 
         $deadline = $this->deadlines->forProject($project);
@@ -209,7 +209,7 @@ class ResearchProjectService
             $ts = strtotime((string) $deadline['submission_deadline']);
             $label = date('Y-m-d H:i', $ts);
             if ($ts < time()) {
-                $blocking[] = "انتهى موعد تسليم المشروع ({$label}). تواصل مع الكلية لو محتاج مهلة.";
+                $blocking[] = "انتهى موعد تسليم المشروع ({$label}). تواصل مع الكلية إذا احتجت إلى مهلة.";
             } elseif ($ts - time() < 3 * 86400) {
                 $warnings[] = "فاضل أقل من 3 أيام على موعد التسليم ({$label}).";
             }

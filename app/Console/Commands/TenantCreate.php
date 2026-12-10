@@ -12,11 +12,11 @@ class TenantCreate extends Command
         {name : اسم العميل}
         {--domain= : النطاق الذي سيدخل منه العميل (مطلوب)}
         {--admin-email= : بريد أول مسؤول لدى العميل (مطلوب)}
-        {--admin-name=Admin : اسم الأدمن}
+        {--admin-name=Admin : اسم المسؤول}
         {--admin-password= : يُولَّد تلقائيًا إذا تُرك فارغًا ويتطبع مرة واحدة}
         {--slug= : اختياري}
         {--kind=company : company|university|developer}
-        {--features= : ميزات تتفعّل من البداية، مفصولة بفاصلة (الافتراضي: ولا واحدة — الأساسيات بس)}';
+        {--features= : ميزات تُفعَّل من البداية، مفصولة بفاصلة (الافتراضي: لا شيء — الأساسيات فقط)}';
 
     protected $description = 'ينشئ عميل معزول: قاعدة بيانات + migrations + أدوار وصلاحيات + أول أدمن + الدومين.';
 

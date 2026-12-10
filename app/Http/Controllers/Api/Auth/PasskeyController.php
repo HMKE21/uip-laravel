@@ -60,7 +60,7 @@ class PasskeyController extends Controller
     public function loginSubmit(Request $request)
     {
         $locale = $request->header('X-Locale', 'en') === 'ar' ? 'ar' : 'en';
-        $generic = $locale === 'ar' ? 'فشل الدخول بمفتاح المرور. جرّب تاني أو ادخل بكلمة السر.' : 'Passkey sign-in failed. Try again or use your password.';
+        $generic = $locale === 'ar' ? 'فشل الدخول بمفتاح المرور. حاول مرة أخرى أو ادخل بكلمة السر.' : 'Passkey sign-in failed. Try again or use your password.';
         $cred = $request->input('credential');
         if (!is_array($cred)) {
             return $this->apiError($generic, null, 422);

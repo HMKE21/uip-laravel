@@ -15,7 +15,7 @@ use Illuminate\Console\Command;
  */
 class UploadsMirrorSync extends Command
 {
-    protected $signature = 'uploads:mirror-sync {--dry-run : اعرض اللي هيترفع من غير ما ترفع} {--force : ارفع حتى لو الملف موجود على S3}';
+    protected $signature = 'uploads:mirror-sync {--dry-run : اعرض ما سيُرفع دون رفعه} {--force : ارفع حتى لو كان الملف موجودًا على S3}';
     protected $description = 'Copy existing uploaded files (private + public uploads) to the durable S3 mirror.';
 
     public function handle(): int

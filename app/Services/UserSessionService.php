@@ -105,7 +105,7 @@ class UserSessionService
                         $userId,
                         'security_new_device',
                         'New device signed in to your account / دخول من جهاز جديد',
-                        $what . '. If this was not you, open Settings > Security & devices on your desktop and sign it out. / لو مش أنت، افتح الإعدادات > الأمان والأجهزة وسجّل خروجه.',
+                        $what . '. If this was not you, open Settings > Security & devices on your desktop and sign it out. / إذا لم تكن أنت، فافتح الإعدادات > الأمان والأجهزة وسجّل خروجه.',
                         null,
                         'high'
                     );
@@ -277,7 +277,7 @@ class UserSessionService
         }
 
         $message = $locale === 'ar'
-            ? "الحساب ده وصل للحد الأقصى من الأجهزة ({$limit}). سجّل خروج من أحد الأجهزة المفتوحة الأول وبعدين جرّب تاني."
+            ? "وصل هذا الحساب إلى الحد الأقصى من الأجهزة ({$limit}). سجّل الخروج من أحد الأجهزة المفتوحة أولًا ثم حاول مرة أخرى."
             : "This account has reached its device limit ({$limit}). Sign out of one of the open devices first, then try again.";
 
         // takeover_token: يثبت إن كلمة السر اتكتبت صح، وبيفتح مسار "مش أنا" (OTP) ومسار "سجّل خروج من جهاز".

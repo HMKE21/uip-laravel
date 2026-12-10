@@ -143,7 +143,7 @@ class TenantSamlController extends Controller
         $d = Cache::pull('saml:code:' . hash('sha256', (string) $request->input('code')));
         if (!is_array($d) || !is_array($d['k'] ?? null) || !hash_equals((string) ($d['state'] ?? ''), hash('sha256', (string) $request->input('state')))) {
             SecurityLog::write('Tenant SAML exchange rejected', ['ip' => $request->ip()]);
-            return $this->fail($ar ? 'انتهت صلاحية محاولة الدخول. جرّب تاني.' : 'This sign-in attempt expired. Please try again.', 401, ['code' => 'expired']);
+            return $this->fail($ar ? 'انتهت صلاحية محاولة الدخول. حاول مرة أخرى.' : 'This sign-in attempt expired. Please try again.', 401, ['code' => 'expired']);
         }
         $k = $d['k'];
         $k['provider'] = 'saml';

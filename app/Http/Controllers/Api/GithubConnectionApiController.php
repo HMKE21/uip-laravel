@@ -67,7 +67,7 @@ class GithubConnectionApiController extends Controller
             );
             $html = '<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>GitHub</title></head>'
                 . '<body style="font:15px system-ui;padding:32px;text-align:center"><p>'
-                . ($ok ? 'تمام ✔ — ارجع لتبويب المنصة. / Done — you can return to the platform tab.' : 'ارجع لتبويب المنصة. / Please return to the platform tab.')
+                . ($ok ? 'تم ✔ — عُد إلى تبويب المنصة. / Done — you can return to the platform tab.' : 'ارجع لتبويب المنصة. / Please return to the platform tab.')
                 . '</p><script>setTimeout(function(){window.close()},600)</script></body></html>';
             return response($html, 200)->header('Content-Type', 'text/html; charset=utf-8');
         }

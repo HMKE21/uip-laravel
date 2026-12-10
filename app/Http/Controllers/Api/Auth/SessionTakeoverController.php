@@ -63,7 +63,7 @@ class SessionTakeoverController extends Controller
         $sid = (int) $request->input('session_id', 0);
         $owned = $sid > 0 && DB::table('user_sessions')->where('id', $sid)->where('user_id', $user->id)->where('is_active', 1)->exists();
         if (!$owned) {
-            return $this->apiError($this->t($request, 'الجهاز ده مش موجود أو اتسجّل منه خروج بالفعل.', 'That device was not found or is already signed out.'), null, 404);
+            return $this->apiError($this->t($request, 'هذا الجهاز غير موجود أو سُجّل منه الخروج بالفعل.', 'That device was not found or is already signed out.'), null, 404);
         }
         $this->sessions->end($sid, 'released_at_login', (int) $user->id);
         SecurityLog::write('Device signed out from the device-limit screen', ['user_id' => $user->id, 'session_id' => $sid, 'ip' => $request->ip()]);
@@ -109,7 +109,7 @@ class SessionTakeoverController extends Controller
         )->ok;
         if (!$sent) {
             Cache::forget($key);
-            return $this->apiError($this->t($request, 'تعذّر إرسال الرمز حاليًا. حاول بعد شوية.', 'We could not send the code right now. Please try again shortly.'), null, 502);
+            return $this->apiError($this->t($request, 'تعذّر إرسال الرمز حاليًا. حاول بعد قليل.', 'We could not send the code right now. Please try again shortly.'), null, 502);
         }
 
         SecurityLog::write('Session takeover OTP sent', ['user_id' => $user->id, 'ip' => $request->ip()]);
@@ -149,7 +149,7 @@ class SessionTakeoverController extends Controller
         }
         if ((int) ($state['attempts'] ?? 0) >= self::MAX_ATTEMPTS) {
             Cache::forget($key);
-            return $this->apiError($this->t($request, 'محاولات كتير غلط. اطلب رمز جديد.', 'Too many wrong attempts. Request a new code.'), ['code' => 'otp_locked'], 429);
+            return $this->apiError($this->t($request, 'محاولات خاطئة كثيرة. اطلب رمزًا جديدًا.', 'Too many wrong attempts. Request a new code.'), ['code' => 'otp_locked'], 429);
         }
 
         $given = preg_replace('/\D+/', '', (string) $request->input('otp'));

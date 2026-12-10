@@ -50,7 +50,7 @@ class NetworkAccessService
                 'code'       => 'ip_blocked',
                 'data'       => ['ip_blocked' => true],
                 'message_en' => 'Access to the platform from this IP address is not allowed.',
-                'message_ar' => 'الدخول للمنصة من عنوان الـ IP ده غير مسموح.',
+                'message_ar' => 'الدخول إلى المنصة من عنوان IP هذا غير مسموح.',
             ];
         }
 
@@ -62,7 +62,7 @@ class NetworkAccessService
                         'code'       => 'ip_blocked',
                         'data'       => ['ip_blocked' => true],
                         'message_en' => 'This IP address is blocked because of suspicious activity.',
-                        'message_ar' => 'تم حظر عنوان الـ IP ده مؤقتًا بسبب نشاط مشبوه.',
+                        'message_ar' => 'تم حظر عنوان IP هذا مؤقتًا بسبب نشاط مشبوه.',
                     ];
                 }
             } catch (\Throwable $e) {

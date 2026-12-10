@@ -32,9 +32,9 @@ class DeenImportMp3Quran extends Command
 
     protected $signature = 'deen:import-mp3quran
         {--shelf=radio,audio : radio و/أو audio (مفصولة بفاصلة)}
-        {--no-build : يكتب ملفات المصدر بس من غير بناء}
+        {--no-build : يكتب ملفات المصدر فقط دون بناء}
         {--approve : بعد البناء يقدّم الرفوف للمراجعة ويعتمدها (استخدمه بعد ما تراجع الروابط)}
-        {--user= : رقم المستخدم اللي بيتسجّل باسمه الاعتماد}
+        {--user= : رقم المستخدم الذي يُسجَّل الاعتماد باسمه}
         {--note= : ملاحظة الاعتماد}';
     protected $description = 'Deen library: import live Quran radios and tafsir audio series from the MP3Quran.net open API, build the shelves.';
 

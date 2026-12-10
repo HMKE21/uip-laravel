@@ -48,7 +48,7 @@ class ProfilePhotoService
         $ratio = $w / $h;
         if ($ratio < self::RATIO_MIN || $ratio > self::RATIO_MAX) {
             throw new \App\Exceptions\InvalidIdPhotoException(sprintf(
-                'الصورة الشخصية لازم تكون 4×6 (طولية بنسبة 2:3) — صورتك %d×%d. اقتصّها بالمقاس ده قبل الرفع. / The profile photo must be portrait 4×6 (2:3 ratio); yours is %d×%d px.',
+                'يجب أن تكون الصورة الشخصية 4×6 (طولية بنسبة 2:3) — صورتك %d×%d. اقتصّها بهذا المقاس قبل الرفع. / The profile photo must be portrait 4×6 (2:3 ratio); yours is %d×%d px.',
                 $w,
                 $h,
                 $w,
@@ -57,7 +57,7 @@ class ProfilePhotoService
         }
         if ($w < self::MIN_W || $h < self::MIN_H) {
             throw new \App\Exceptions\InvalidIdPhotoException(sprintf(
-                'الصورة صغيرة (%d×%d) — الحد الأدنى %d×%d بكسل عشان تطلع واضحة على الكارت. / Photo too small; minimum %d×%d px.',
+                'الصورة صغيرة (%d×%d) — الحد الأدنى %d×%d بكسل لتظهر واضحة على البطاقة. / Photo too small; minimum %d×%d px.',
                 $w,
                 $h,
                 self::MIN_W,

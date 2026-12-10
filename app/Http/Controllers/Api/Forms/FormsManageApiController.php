@@ -49,7 +49,7 @@ class FormsManageApiController extends Controller
         if (config('app.debug') || request()->attributes->get('uip_role') === 'admin') {
             $extra['reason'] = class_basename($e) . ': ' . mb_substr($e->getMessage(), 0, 300);
         }
-        return $this->apiError('تعذّر الحفظ مؤقتاً، هنحاول تاني تلقائياً.', $extra, 500);
+        return $this->apiError('تعذّر الحفظ مؤقتًا، وسنحاول مرة أخرى تلقائيًا.', $extra, 500);
     }
 
     /** @return Form|JsonResponse */

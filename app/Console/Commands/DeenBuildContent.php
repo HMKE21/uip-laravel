@@ -13,7 +13,7 @@ use Illuminate\Console\Command;
  */
 class DeenBuildContent extends Command
 {
-    protected $signature = 'deen:build-content {--only= : tools أو audio بس}';
+    protected $signature = 'deen:build-content {--only= : tools أو audio فقط}';
     protected $description = 'Deen: build static tools/audio content (tasbih, prayer methods, occasions, reciters) and register it for review.';
 
     public function handle(): int

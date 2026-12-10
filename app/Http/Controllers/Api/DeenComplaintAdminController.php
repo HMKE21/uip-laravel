@@ -105,7 +105,7 @@ class DeenComplaintAdminController extends Controller
     {
         $a = $this->complaints->attachment($id, $aid);
         if (!$a) {
-            return $this->apiError('المرفق مش موجود.', ['code' => 'not_found'], 404);
+            return $this->apiError('المرفق غير موجود.', ['code' => 'not_found'], 404);
         }
         $path = Storage::disk('local')->path($a->path);
         $headers = [

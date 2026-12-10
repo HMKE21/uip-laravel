@@ -141,7 +141,7 @@ class CommsApiController extends Controller
         $text = app(CommTemplateService::class)->smsFor($event, $locale, $vars, $s[0]);
         if ($text === null) {
             $text = $locale === 'ar'
-                ? 'UIPE: رسالة تجريبية من بوابة الاتصالات. لو وصلتك يبقى الإعداد شغال.'
+                ? 'UIPE: رسالة تجريبية من بوابة الاتصالات. إذا وصلتك فالإعداد يعمل.'
                 : 'UIPE: test message from the communication gateway. If you got this, setup works.';
         }
         $res = $this->gateway->send(new CommRequest(

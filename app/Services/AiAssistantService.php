@@ -1023,7 +1023,7 @@ SYS;
         }
         if (count($files) > self::MAX_FILES_PER_REPLY) {
             $clean .= "\n\n" . ($ar
-                ? '⚠️ بجهّز ' . self::MAX_FILES_PER_REPLY . ' ملفات كحد أقصى في الرد الواحد — اطلب الباقي في رسالة تانية.'
+                ? '⚠️ بجهّز ' . self::MAX_FILES_PER_REPLY . ' ملفات كحد أقصى في الرد الواحد — اطلب الباقي في رسالة أخرى.'
                 : '⚠️ At most ' . self::MAX_FILES_PER_REPLY . ' files per reply — ask for the rest in a new message.');
         }
         if ($truncated) {

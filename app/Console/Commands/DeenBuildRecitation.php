@@ -16,7 +16,7 @@ class DeenBuildRecitation extends Command
 {
     protected $signature = 'deen:build-recitation
         {--model= : أكواد موديلات معيّنة مفصولة بفاصلة}
-        {--dir= : مجلد استلام بديل (مع موديل واحد بس)}';
+        {--dir= : مجلد استلام بديل (مع موديل واحد فقط)}';
     protected $description = 'Deen: register on-device recitation-recognition models (license, attribution, fingerprint) for Sharia/technical review and offline packs.';
 
     public function handle(): int

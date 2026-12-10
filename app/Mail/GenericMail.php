@@ -241,7 +241,7 @@ class GenericMail extends Mailable
                     'arrow'    => $ar ? '←' : '→',
                     'view'     => $ar ? 'عرض' : 'View',
                     'download' => $ar ? 'تحميل' : 'Download',
-                    'copyLink' => $ar ? 'لو الزرار مش شغال، انسخ الرابط ده وافتحه في المتصفح:' : 'If the button doesn\'t work, copy and paste this link into your browser:',
+                    'copyLink' => $ar ? 'إذا لم يعمل الزر، فانسخ هذا الرابط وافتحه في المتصفح:' : 'If the button doesn\'t work, copy and paste this link into your browser:',
                     'auto'     => $ar ? 'هذه رسالة تلقائية، من فضلك لا ترد عليها.' : 'This is an automated message — please do not reply to it.',
                     'rights'   => $ar ? 'جميع الحقوق محفوظة.' : 'All rights reserved.',
                 ],

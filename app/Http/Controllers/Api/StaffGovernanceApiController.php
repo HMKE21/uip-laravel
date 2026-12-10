@@ -41,7 +41,7 @@ class StaffGovernanceApiController extends Controller
 
     private function denied(Request $r)
     {
-        return $this->apiError($this->locale($r) === 'ar' ? 'حسابك مش مسموح له بالرقابة على الموظفين.' : 'Your account cannot oversee staff.', ['code' => 'staff_actor_denied'], 403);
+        return $this->apiError($this->locale($r) === 'ar' ? 'حسابك غير مسموح له بالرقابة على الموظفين.' : 'Your account cannot oversee staff.', ['code' => 'staff_actor_denied'], 403);
     }
 
     private function respond(array $res, int $okStatus = 200)

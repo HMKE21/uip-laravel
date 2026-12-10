@@ -109,7 +109,7 @@ class RequestEmailChangeController extends Controller
             $mail->sendNotificationEmail(
                 (string) $user->email, (string) ($user->full_name ?? ''),
                 $ar ? 'طلب تغيير البريد الإلكتروني' : 'Email change requested',
-                $ar ? "تم طلب تغيير بريد حسابك إلى {$new}. لو مش أنت، غيّر كلمة السر فورًا." : "A request was made to change your account email to {$new}. If this wasn't you, change your password right away.",
+                $ar ? "تم طلب تغيير بريد حسابك إلى {$new}. إذا لم تكن أنت، فغيّر كلمة السر فورًا." : "A request was made to change your account email to {$new}. If this wasn't you, change your password right away.",
                 null, $ar ? 'ar' : 'en'
             );
         } catch (\Throwable $e) {

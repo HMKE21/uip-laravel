@@ -17,8 +17,8 @@ class DeenImportHadith extends Command
     protected $signature = 'deen:import-hadith
         {--code= : الكتاب (مفتاحه في config/deen.php → hadith.collections)}
         {--all : استيراد كل الكتب المعرّفة}
-        {--file= : ملف JSON محلي بدل التحميل (مع --code بس)}
-        {--edition= : اسم نسخة مختلفة في مصدر التحميل (مع --code بس)}
+        {--file= : ملف JSON محلي بدل التحميل (مع --code فقط)}
+        {--edition= : اسم نسخة مختلفة في مصدر التحميل (مع --code فقط)}
         {--min-hadith= : أقل عدد أحاديث مقبول (للاختبار بملف صغير)}';
     protected $description = 'Deen: import a hadith collection into static JSON files and register it for Sharia review.';
 

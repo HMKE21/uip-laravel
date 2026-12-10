@@ -16,7 +16,7 @@ use Illuminate\Console\Command;
  */
 class MessagesPrivatizeAttachments extends Command
 {
-    protected $signature = 'messages:privatize-attachments {--dry-run : اعرض اللي هيتنقل من غير ما تنقل}';
+    protected $signature = 'messages:privatize-attachments {--dry-run : اعرض ما سيُنقل دون نقله}';
     protected $description = 'Move legacy public chat attachments (public/uploads/messages) into private storage.';
 
     public function handle(): int

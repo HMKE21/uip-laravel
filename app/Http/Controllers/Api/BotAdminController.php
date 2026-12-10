@@ -275,7 +275,7 @@ class BotAdminController extends Controller
     public static function registerSecurityProfile(TelegramApi $api): void
     {
         $en = ['d' => "UIPE Security Alerts Bot — security notifications and reports from the UIPE protection system, for the security team and authorized admins: instant threat alerts, intrusion attempts, IP blocks, incidents that need intervention, and daily/weekly summaries. This is not a chat bot.", 's' => 'UIPE security alerts & reports (notifications only)'];
-        $ar = ['d' => 'UIPE Security Alerts Bot — إشعارات وتقارير أمنية من نظام الحماية في UIPE لفريق الأمان والأدمن المصرّح لهم: تنبيهات فورية بالتهديدات، محاولات الاختراق، حظر عناوين IP، الحوادث اللي تحتاج تدخل، وملخصات يومية وأسبوعية. ده مش بوت محادثة.', 's' => 'تنبيهات وتقارير UIPE الأمنية (إشعارات فقط)'];
+        $ar = ['d' => 'UIPE Security Alerts Bot — إشعارات وتقارير أمنية من نظام الحماية في UIPE لفريق الأمان والمسؤولين المصرّح لهم: تنبيهات فورية بالتهديدات، محاولات الاختراق، حظر عناوين IP، الحوادث التي تحتاج إلى تدخل، وملخصات يومية وأسبوعية. هذا ليس بوت محادثة.', 's' => 'تنبيهات وتقارير UIPE الأمنية (إشعارات فقط)'];
         $api->call('setMyDescription', ['description' => mb_substr($en['d'], 0, 512)]);
         $api->call('setMyShortDescription', ['short_description' => mb_substr($en['s'], 0, 120)]);
         $api->call('setMyDescription', ['description' => mb_substr($ar['d'], 0, 512), 'language_code' => 'ar']);
@@ -286,7 +286,7 @@ class BotAdminController extends Controller
     public static function registerChatProfile(TelegramApi $api): void
     {
         $en = ['d' => "UIPE Assistant — ask anything about the UIPE platform in Arabic or English: projects, exams, your account, meetings, graduation and more. Link your account for answers tailored to your portal.", 's' => 'Your smart UIPE assistant (Arabic / English)'];
-        $ar = ['d' => 'مساعد UIPE — اسأل أي سؤال عن منصة UIPE بالعربي أو الإنجليزي: المشاريع، الامتحانات، الحساب، الاجتماعات، التخرج وأكتر. اربط حسابك عشان أرد عليك حسب بوابتك.', 's' => 'مساعد UIPE الذكي (عربي / English)'];
+        $ar = ['d' => 'مساعد UIPE — اسأل أي سؤال عن منصة UIPE بالعربية أو الإنجليزية: المشاريع، الامتحانات، الحساب، الاجتماعات، التخرج وغيرها. اربط حسابك لأرد عليك حسب بوابتك.', 's' => 'مساعد UIPE الذكي (عربي / English)'];
         $api->call('setMyDescription', ['description' => mb_substr($en['d'], 0, 512)]);
         $api->call('setMyShortDescription', ['short_description' => mb_substr($en['s'], 0, 120)]);
         $api->call('setMyDescription', ['description' => mb_substr($ar['d'], 0, 512), 'language_code' => 'ar']);

@@ -40,7 +40,7 @@ class StaffAccountApiController extends Controller
 
     private function denied(Request $r)
     {
-        return $this->apiError($this->locale($r) === 'ar' ? 'حسابك مش مسموح له بإدارة حسابات الموظفين.' : 'Your account cannot manage staff accounts.', ['code' => 'staff_actor_denied'], 403);
+        return $this->apiError($this->locale($r) === 'ar' ? 'حسابك غير مسموح له بإدارة حسابات الموظفين.' : 'Your account cannot manage staff accounts.', ['code' => 'staff_actor_denied'], 403);
     }
 
     private function respond(array $res, int $okStatus = 200)

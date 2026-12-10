@@ -215,7 +215,7 @@ class FormAnswerValidator
                 $min = $f->type === 'scale' ? (int) ($cfg['min'] ?? 1) : 1;
                 $max = (int) ($cfg['max'] ?? 5);
                 if (!is_numeric($raw) || (int) $raw < $min || (int) $raw > $max) {
-                    $this->fail($ar, "القيمة لازم تكون بين {$min} و {$max}.", "Value must be between {$min} and {$max}.");
+                    $this->fail($ar, "يجب أن تكون القيمة بين {$min} و {$max}.", "Value must be between {$min} and {$max}.");
                 }
                 return (int) $raw;
 
@@ -283,7 +283,7 @@ class FormAnswerValidator
         }
         $rows = FormFile::where('form_id', $form->id)->where('field_id', $f->id)->whereIn('upload_token', $tokens)->get();
         if ($rows->count() !== count($tokens)) {
-            $this->fail($ar, 'ملف غير موجود أو انتهت صلاحية رفعه، ارفعه مرة تانية.', 'A file is missing or its upload expired; please upload it again.');
+            $this->fail($ar, 'ملف غير موجود أو انتهت صلاحية رفعه، ارفعه مرة أخرى.', 'A file is missing or its upload expired; please upload it again.');
         }
         foreach ($rows as $r) {
             if ($r->response_id && (!$response || (int) $r->response_id !== (int) $response->id)) {

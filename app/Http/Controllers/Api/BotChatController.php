@@ -134,7 +134,7 @@ class BotChatController extends Controller
             'name'        => $name,
             'language'    => $lang,
             'greeting'    => $lang === 'ar'
-                ? "أهلاً بيك! 👋 أنا {$name}. اسألني عن المنصة، المشاريع، الامتحانات، حسابك، أو أي حاجة — بالعربي أو الإنجليزي."
+                ? "أهلًا بك! 👋 أنا {$name}. اسألني عن المنصة أو المشاريع أو الامتحانات أو حسابك أو أي شيء آخر — بالعربية أو الإنجليزية."
                 : "Hi! 👋 I'm {$name}. Ask me about the platform, projects, exams, your account — anything, in Arabic or English.",
             'suggestions' => $this->brain->defaultSuggestions($lang),
             'enabled'     => (bool) config('bot.enabled', true),

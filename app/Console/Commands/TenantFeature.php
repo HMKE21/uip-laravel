@@ -25,7 +25,7 @@ class TenantFeature extends Command
         $t = DB::connection(TenantContext::centralConnection())->table('tenants')->where('mode', 'isolated')
             ->where(fn ($w) => $w->where('id', $key)->orWhere('slug', $key))->first();
         if (!$t) {
-            $this->error('العميل مش موجود (أو مش معزول).');
+            $this->error('العميل غير موجود (أو غير معزول).');
             return self::FAILURE;
         }
         $action = (string) $this->argument('action');
@@ -35,7 +35,7 @@ class TenantFeature extends Command
         }
         $status = ['enable' => 'enabled', 'disable' => 'disabled', 'reject' => 'rejected'][$action] ?? null;
         if (!$status) {
-            $this->error('action لازم يكون list|enable|disable|reject.');
+            $this->error('يجب أن تكون قيمة action هي list|enable|disable|reject.');
             return self::INVALID;
         }
         $features = (array) $this->argument('features');
@@ -48,7 +48,7 @@ class TenantFeature extends Command
         }
         $bad = array_diff($features, array_keys(TenantFeatures::catalog()));
         if ($bad) {
-            $this->error('ميزات مش معروفة: ' . implode(', ', $bad) . ' — المتاح: ' . implode(', ', array_keys(TenantFeatures::catalog())));
+            $this->error('ميزات غير معروفة: ' . implode(', ', $bad) . ' — المتاح: ' . implode(', ', array_keys(TenantFeatures::catalog())));
             return self::INVALID;
         }
         foreach ($features as $f) {

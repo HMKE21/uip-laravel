@@ -40,7 +40,7 @@ class RegisterController extends Controller
     public function submit(Request $request)
     {
         if (\App\Services\Tenancy\TenantContext::active()) { // منصة معزولة: الأدمن بس هو اللي بيضيف الناس
-            return response()->json(['success' => false, 'message' => $request->header('X-Locale', 'en') === 'ar' ? 'التسجيل مقفول على المنصة دي.' : 'Sign-up is closed on this platform.',
+            return response()->json(['success' => false, 'message' => $request->header('X-Locale', 'en') === 'ar' ? 'التسجيل مغلق على هذه المنصة.' : 'Sign-up is closed on this platform.',
                 'data' => ['registration_closed' => true], 'errors' => ['code' => 'registration_closed'], 'meta' => (object) []], 403);
         }
         // Admin → Platform Policy: public sign-up can be closed without a deploy (existing users are unaffected).
@@ -159,7 +159,7 @@ class RegisterController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => $request->header('X-Locale', 'en') === 'ar'
-                        ? 'الإيميل ده كان عليه حساب اتحذف. تقدر تسترجعه، أو تكمّل وتعمل حساب جديد.'
+                        ? 'كان هذا البريد مرتبطًا بحساب محذوف. يمكنك استرجاعه، أو المتابعة وإنشاء حساب جديد.'
                         : 'This email belonged to a deleted account. You can restore it, or continue and create a new account.',
                     'data'    => [
                         'deleted_account'  => true,
@@ -272,7 +272,7 @@ class RegisterController extends Controller
         return response()->json([
             'success' => true,
             'message' => $ar
-                ? 'تم إنشاء الحساب. بعتنالك رمز تأكيد على بريدك — اكتبه عشان تفعّل حسابك وتقدر تدخل.'
+                ? 'تم إنشاء الحساب. أرسلنا إليك رمز تأكيد على بريدك — اكتبه لتفعيل حسابك وتتمكن من الدخول.'
                 : 'Account created. We emailed you a confirmation code — enter it to activate your account.',
             'data'    => ['user_id' => $user->id, 'requires_verification' => true, 'email_sent' => $emailSent, 'email' => $user->email],
             'errors'  => null,

@@ -49,7 +49,7 @@ class ResendVerificationController extends Controller
             'retry_after' => $retryAfter,
             'data' => ['retry_after' => $retryAfter],
             'message' => $ar
-                ? 'لو فيه حساب بهذا البريد محتاج تأكيد، بعتنا له رسالة جديدة.'
+                ? 'إذا وُجد حساب بهذا البريد يحتاج إلى تأكيد، فقد أرسلنا إليه رسالة جديدة.'
                 : 'If an account with that email needs confirmation, we sent a new message.',
         ]);
     }

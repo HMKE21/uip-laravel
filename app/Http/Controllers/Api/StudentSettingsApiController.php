@@ -331,7 +331,7 @@ class StudentSettingsApiController extends Controller
         )->ok;
         if (!$sent) {
             $this->otp->consume('self-delete:' . $userId);
-            return $this->apiError($ar ? 'تعذّر إرسال الكود. حاول بعد شوية.' : 'Could not send the code. Try again shortly.', null, 502);
+            return $this->apiError($ar ? 'تعذّر إرسال الكود. حاول بعد قليل.' : 'Could not send the code. Try again shortly.', null, 502);
         }
 
         return $this->apiSuccess([
@@ -365,7 +365,7 @@ class StudentSettingsApiController extends Controller
         if ($res !== AccountRecoveryOtp::OK) {
             $msg = [
                 AccountRecoveryOtp::EXPIRED => $ar ? 'انتهت صلاحية الكود. اطلب كود جديد.' : 'The code has expired. Request a new one.',
-                AccountRecoveryOtp::LOCKED  => $ar ? 'محاولات كتير. اطلب كود جديد بعد شوية.' : 'Too many attempts. Request a new code in a moment.',
+                AccountRecoveryOtp::LOCKED  => $ar ? 'محاولات كثيرة. اطلب رمزًا جديدًا بعد قليل.' : 'Too many attempts. Request a new code in a moment.',
                 AccountRecoveryOtp::INVALID => $ar ? 'الكود غير صحيح.' : 'The code is incorrect.',
             ][$res] ?? 'Invalid code.';
             return $this->apiError($msg, null, $res === AccountRecoveryOtp::LOCKED ? 429 : 422);

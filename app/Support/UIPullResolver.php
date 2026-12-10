@@ -62,7 +62,7 @@ final class UIPullResolver
                 $base === 'mediafire.com'         => $this->mediafire($url, $path),
                 $base === 'pastebin.com'          => $this->pastebin($path),
                 $host === 'commons.wikimedia.org' => $this->wikimedia($path),
-                $this->isDrmHost($host, $base)   => ['error' => ['المنصة دي محمية بنظام DRM وتحميل محتواها مش ممكن. لو المحتوى متاح على يوتيوب أو موقع عام تاني الصق رابطه.', 'drm']],
+                $this->isDrmHost($host, $base)   => ['error' => ['هذه المنصة محمية بنظام DRM ولا يمكن تحميل محتواها. إذا كان المحتوى متاحًا على يوتيوب أو موقع عام آخر فالصق رابطه.', 'drm']],
                 $base === 'mega.nz', $base === 'mega.io' => ['error' => ['روابط MEGA مشفّرة من طرف المتصفح ولا يمكن تحميلها من الخادم. حمّل الملف من MEGA نفسه.', 'unsupported_host']],
                 default                           => null,
             };
@@ -547,7 +547,7 @@ final class UIPullResolver
             }
         }
         if ($items === []) {
-            return ['error' => ['مفيش ملفات ظاهرة في مجلد Drive ده (فاضي، أو فيه مجلدات فرعية بس، أو مش مشارَك للعامة).', 'unsupported_host']];
+            return ['error' => ['لا توجد ملفات ظاهرة في مجلد Drive هذا (فارغ، أو يحتوي على مجلدات فرعية فقط، أو غير مشارَك للعامة).', 'unsupported_host']];
         }
 
         return ['items' => $items, 'title' => 'Google Drive folder', 'source' => 'GoogleDrive', 'hint' => 'private'];

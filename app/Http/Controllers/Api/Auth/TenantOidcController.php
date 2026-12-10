@@ -80,12 +80,12 @@ class TenantOidcController extends Controller
             $why = $this->verifier->lastError;
             SecurityLog::write('Tenant SSO sign-in rejected', ['ip' => $request->ip(), 'reason' => $why]);
             if ($why === 'email_unverified') {
-                return $this->fail($ar ? 'إيميل حساب الشركة ده لسه متأكدش عند مزوّد الدخول.' : 'The email on this account is not verified at your identity provider.', 422, ['code' => 'email_unverified']);
+                return $this->fail($ar ? 'لم يتم تأكيد بريد حساب الشركة هذا بعد لدى مزوّد الدخول.' : 'The email on this account is not verified at your identity provider.', 422, ['code' => 'email_unverified']);
             }
             if ($why === 'no_email') {
-                return $this->fail($ar ? 'حساب الشركة ده مفيهوش إيميل. اطلب من مسؤول الـ IdP يضيف claim الإيميل.' : 'This account has no email. Ask your identity-provider admin to include the email claim.', 422, ['code' => 'no_email']);
+                return $this->fail($ar ? 'لا يحتوي حساب الشركة هذا على بريد. اطلب من مسؤول الـ IdP إضافة claim البريد.' : 'This account has no email. Ask your identity-provider admin to include the email claim.', 422, ['code' => 'no_email']);
             }
-            return $this->fail($ar ? 'مقدرناش نتأكد من حساب الدخول الموحّد. جرّب تاني.' : "We couldn't verify your single sign-on account. Please try again.", 401);
+            return $this->fail($ar ? 'تعذّر التحقق من حساب الدخول الموحّد. حاول مرة أخرى.' : "We couldn't verify your single sign-on account. Please try again.", 401);
         }
 
         $k['provider'] = 'oidc';

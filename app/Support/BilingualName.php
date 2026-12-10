@@ -42,7 +42,7 @@ final class BilingualName
         if ($ar === '') {
             $errors['name_ar'] = $isAr ? 'الاسم بالعربي مطلوب.' : 'The Arabic name is required.';
         } elseif (mb_strlen($ar) < 2 || mb_strlen($ar) > self::MAX) {
-            $errors['name_ar'] = $isAr ? 'الاسم بالعربي لازم يكون من 2 إلى 150 حرف.' : 'The Arabic name must be 2–150 characters.';
+            $errors['name_ar'] = $isAr ? 'يجب أن يتكون الاسم بالعربية من 2 إلى 150 حرفًا.' : 'The Arabic name must be 2–150 characters.';
         } elseif (!self::hasArabic($ar)) {
             $errors['name_ar'] = $isAr ? 'اكتب الاسم بالحروف العربية.' : 'Write the Arabic name using Arabic letters.';
         }
@@ -50,7 +50,7 @@ final class BilingualName
         if ($en === '') {
             $errors['name_en'] = $isAr ? 'الاسم بالإنجليزي مطلوب.' : 'The English name is required.';
         } elseif (mb_strlen($en) < 2 || mb_strlen($en) > self::MAX) {
-            $errors['name_en'] = $isAr ? 'الاسم بالإنجليزي لازم يكون من 2 إلى 150 حرف.' : 'The English name must be 2–150 characters.';
+            $errors['name_en'] = $isAr ? 'يجب أن يتكون الاسم بالإنجليزية من 2 إلى 150 حرفًا.' : 'The English name must be 2–150 characters.';
         } elseif (self::hasArabic($en) || !self::hasLatin($en)) {
             $errors['name_en'] = $isAr ? 'اكتب الاسم بالحروف الإنجليزية.' : 'Write the English name using English letters.';
         }

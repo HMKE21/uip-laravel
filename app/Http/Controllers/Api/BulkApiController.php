@@ -220,7 +220,7 @@ class BulkApiController extends Controller
             return $this->apiError($e->getMessage(), null, 422);
         }
         if ($count === 0) {
-            return $this->apiError($l === 'ar' ? 'مفيش طلاب مطابقين للتصدير.' : 'No students match the export.', null, 404);
+            return $this->apiError($l === 'ar' ? 'لا يوجد طلاب مطابقون للتصدير.' : 'No students match the export.', null, 404);
         }
 
         app()->setLocale($l);

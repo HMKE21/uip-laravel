@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 /** يعدّي على كل routes الـ API ويعرض أي مسار لسه مش متصنّف في config/tenant_features.php (هيترفض عند العملاء). */
 class TenantFeaturesAudit extends Command
 {
-    protected $signature = 'tenant:features-audit {--strict : يرجّع فشل (للـ CI) لو فيه مسارات مش متصنّفة} {--summary : عدد المسارات لكل ميزة}';
+    protected $signature = 'tenant:features-audit {--strict : يُرجع فشلًا (للـ CI) إذا وُجدت مسارات غير مصنّفة} {--summary : عدد المسارات لكل ميزة}';
     protected $description = 'يفحص تغطية config/tenant_features.php لكل مسارات الـ API.';
 
     public function handle(): int
@@ -41,7 +41,7 @@ class TenantFeaturesAudit extends Command
             return self::SUCCESS;
         }
         ksort($unmapped);
-        $this->warn('مسارات مش متصنّفة (بتترفض عند العملاء لحد ما تضيفها في config/tenant_features.php):');
+        $this->warn('مسارات غير مصنّفة (تُرفض عند العملاء حتى تضيفها في config/tenant_features.php):');
         $this->table(['Prefix', 'Routes'], array_map(fn ($k, $v) => [$k, $v], array_keys($unmapped), $unmapped));
         return $this->option('strict') ? self::FAILURE : self::SUCCESS;
     }

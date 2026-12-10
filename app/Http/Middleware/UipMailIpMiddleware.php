@@ -46,7 +46,7 @@ class UipMailIpMiddleware
         $ar = $request->header('X-Locale', 'en') === 'ar';
         $msg = $reason === 'not_allowed'
             ? ($ar ? 'البريد متاح من عناوين IP معتمدة فقط، وعنوانك غير مسموح.' : 'Mail is only available from approved IP addresses, and yours is not allowed.')
-            : ($ar ? 'تم حظر الوصول للبريد من عنوان الـ IP ده.' : 'Mail access from this IP address is blocked.');
+            : ($ar ? 'تم حظر الوصول إلى البريد من عنوان IP هذا.' : 'Mail access from this IP address is blocked.');
 
         return response()->json([
             'success' => false, 'message' => $msg, 'data' => ['mail_ip_blocked' => true, 'reason' => $reason],

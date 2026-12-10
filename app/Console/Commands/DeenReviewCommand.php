@@ -19,7 +19,7 @@ class DeenReviewCommand extends Command
     protected $signature = 'deen:review
         {action : list | sync | submit | approve | reject | suspend | reopen | approve-all}
         {key? : مفتاح المصدر (مثال: quran-text-uthmani)}
-        {--user= : رقم المستخدم اللي بيتسجّل باسمه الإجراء}
+        {--user= : رقم المستخدم الذي يُسجَّل الإجراء باسمه}
         {--note= : ملاحظة / سبب}';
     protected $description = 'Deen: Sharia review workflow for content sources (list, sync, submit, approve, reject, suspend, reopen).';
 

@@ -53,10 +53,10 @@ class TenantSignInController extends Controller
             if ($user) {
                 app(\App\Services\AccountLockoutService::class)->registerFailedAttempt($user, $request->ip(), $locale);
             }
-            return $this->err($locale === 'ar' ? 'الإيميل أو كلمة المرور الحالية غلط.' : 'Invalid email or current password.');
+            return $this->err($locale === 'ar' ? 'البريد الإلكتروني أو كلمة المرور الحالية غير صحيحة.' : 'Invalid email or current password.');
         }
         if (!app(\App\Services\PasswordPolicyService::class)->expiryStatus($user->id)['expired']) {
-            return $this->err($locale === 'ar' ? 'مفيش حاجة محتاجة تغيير.' : 'Nothing to change.');
+            return $this->err($locale === 'ar' ? 'لا يوجد ما يحتاج إلى تغيير.' : 'Nothing to change.');
         }
         if ($bad = $this->applyPassword($user, (string) $request->input('password'), $locale)) {
             return $bad;
@@ -69,7 +69,7 @@ class TenantSignInController extends Controller
     {
         $u = TenantContext::active() ? PlatformUsers::userFromInvite((string) $request->query('token', '')) : null;
         if (!$u) {
-            return $this->err($request->header('X-Locale', 'en') === 'ar' ? 'اللينك ده مش شغّال أو اتستخدم قبل كده. اطلب دعوة جديدة.' : 'This link is invalid or was already used. Ask for a new invitation.', 410, 'invite_invalid');
+            return $this->err($request->header('X-Locale', 'en') === 'ar' ? 'هذا الرابط لا يعمل أو سبق استخدامه. اطلب دعوة جديدة.' : 'This link is invalid or was already used. Ask for a new invitation.', 410, 'invite_invalid');
         }
         return response()->json(['success' => true, 'message' => 'OK', 'data' => ['email' => $u->email, 'name' => $u->full_name], 'errors' => null, 'meta' => (object) []]);
     }
@@ -84,7 +84,7 @@ class TenantSignInController extends Controller
         }
         $u = TenantContext::active() ? PlatformUsers::userFromInvite((string) $request->input('token')) : null;
         if (!$u) {
-            return $this->err($locale === 'ar' ? 'اللينك ده مش شغّال أو اتستخدم قبل كده.' : 'This link is invalid or was already used.', 410, 'invite_invalid');
+            return $this->err($locale === 'ar' ? 'هذا الرابط لا يعمل أو سبق استخدامه.' : 'This link is invalid or was already used.', 410, 'invite_invalid');
         }
         if ($bad = $this->applyPassword($u, (string) $request->input('password'), $locale)) {
             return $bad;

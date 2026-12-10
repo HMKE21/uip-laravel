@@ -313,7 +313,7 @@ class CourseRequestService
                 $payPolicy = $this->registration->effectivePolicy($student->faculty_id ? (int) $student->faculty_id : null, $student->university_id ? (int) $student->university_id : null);
                 $gate = app(AcademicCycleService::class)->paymentGate((int) $student->id, !empty($payPolicy['enforce_payment']), $l);
                 if ($gate['required'] && !$gate['satisfied']) {
-                    return $this->fail($l, 'مينفعش الموافقة: الطالب لسه ماسدّدش الدفعة الأولى من المصروفات. ' . $gate['message'], 'Cannot approve: the student has not paid the first installment. ' . $gate['message'], 409);
+                    return $this->fail($l, 'لا يمكن الموافقة: لم يسدّد الطالب الدفعة الأولى من المصروفات بعد. ' . $gate['message'], 'Cannot approve: the student has not paid the first installment. ' . $gate['message'], 409);
                 }
             }
 
@@ -333,7 +333,7 @@ class CourseRequestService
                         if ($g) {
                             $taken = (int) DB::table('course_enrollments')->where('course_id', $req->course_id)->where('group_id', $g->id)->count();
                             if ($g->capacity !== null && $taken >= (int) $g->capacity) {
-                                return $this->fail($l, 'المجموعة المطلوبة اكتملت — ارفع سعتها أو اطلب من الطالب مجموعة تانية.', 'The requested group is full — raise its capacity or ask the student to pick another group.', 409);
+                                return $this->fail($l, 'اكتملت المجموعة المطلوبة — ارفع سعتها أو اطلب من الطالب اختيار مجموعة أخرى.', 'The requested group is full — raise its capacity or ask the student to pick another group.', 409);
                             }
                             $groupId = (int) $g->id;
                         }

@@ -184,15 +184,15 @@ class AccountLifecycleService
         $ar = ($user->preferred_language ?? 'ar') === 'ar';
         if ($event === 'deleted' && $self) {
             $title = $ar ? 'تم حذف حسابك' : 'Your account was deleted';
-            $body  = $ar ? 'حذفت حسابك من إعدادات الحساب. لو ده كان بالغلط تقدر تسترجعه بتسجيل حساب بنفس الإيميل وتأكيد الكود، خلال فترة الاحتفاظ.'
+            $body  = $ar ? 'حذفت حسابك من إعدادات الحساب. إذا كان ذلك بالخطأ فيمكنك استرجاعه بتسجيل حساب بالبريد نفسه وتأكيد الرمز، خلال فترة الاحتفاظ.'
                          : 'You deleted your account from the account settings. If this was a mistake you can restore it by signing up with the same email and confirming the code, within the retention period.';
         } elseif ($event === 'deleted') {
             $title = $ar ? 'تم حذف حسابك من المنصة' : 'Your account was removed from the platform';
-            $body  = $ar ? 'تم حذف حسابك بواسطة إدارة المنصة. تواصل مع الدعم لو محتاج مساعدة أو لاسترجاعه.'
+            $body  = $ar ? 'تم حذف حسابك بواسطة إدارة المنصة. تواصل مع الدعم إذا احتجت إلى مساعدة أو لاسترجاعه.'
                          : 'Your account was removed by the platform administrators. Contact support if you need help or want it restored.';
         } else {
             $title = $ar ? 'تم استرجاع حسابك' : 'Your account was restored';
-            $body  = $ar ? 'تم استرجاع حسابك على المنصة. تقدر تسجّل الدخول دلوقتي.'
+            $body  = $ar ? 'تم استرجاع حسابك على المنصة. يمكنك تسجيل الدخول الآن.'
                          : 'Your account has been restored. You can sign in again.';
         }
         try { app(NotificationService::class)->notify((int) $user->id, 'account_status', $title, $body, null, 'high'); } catch (\Throwable $e) { report($e); }

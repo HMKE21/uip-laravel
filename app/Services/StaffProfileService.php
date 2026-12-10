@@ -58,10 +58,10 @@ class StaffProfileService
     {
         $ar = $locale === 'ar';
         if (!self::ready()) {
-            return $this->fail($ar ? 'البروفايل مش جاهز لسه (شغّل php artisan migrate).' : 'Profile is not ready yet (run php artisan migrate).', 503);
+            return $this->fail($ar ? 'الملف الشخصي غير جاهز بعد (شغّل php artisan migrate).' : 'Profile is not ready yet (run php artisan migrate).', 503);
         }
         if (!DB::table('staff_accounts')->where('user_id', $userId)->exists()) {
-            return $this->fail($ar ? 'الحساب ده مش حساب موظف.' : 'This is not a staff account.', 404);
+            return $this->fail($ar ? 'هذا الحساب ليس حساب موظف.' : 'This is not a staff account.', 404);
         }
         $clean = fn ($v, int $max) => ($v = trim((string) $v)) === '' ? null : mb_substr($v, 0, $max);
         $new = [];

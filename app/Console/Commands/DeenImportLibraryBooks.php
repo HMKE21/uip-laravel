@@ -29,9 +29,9 @@ class DeenImportLibraryBooks extends Command
 
     protected $signature = 'deen:import-library-books
         {--only= : أكواد مجموعات معيّنة مفصولة بفاصلة (bukhari,muslim,nawawi,…)}
-        {--no-build : يكتب ملف المصدر بس من غير بناء}
+        {--no-build : يكتب ملف المصدر فقط دون بناء}
         {--approve : بعد البناء يقدّم رف الكتب للمراجعة ويعتمده}
-        {--user= : رقم المستخدم اللي بيتسجّل باسمه الاعتماد}
+        {--user= : رقم المستخدم الذي يُسجَّل الاعتماد باسمه}
         {--note= : ملاحظة الاعتماد}';
     protected $description = 'Deen library: turn the installed hadith collections into text books readable inside the app, then build the books shelf.';
 

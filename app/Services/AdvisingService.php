@@ -110,7 +110,7 @@ class AdvisingService
     public function candidates(array $scope, string $q, string $l): array
     {
         if (!$this->canManage($scope)) {
-            return $this->fail($l, 'للإدارة بس.', 'Management only.', 403);
+            return $this->fail($l, 'للإدارة فقط.', 'Management only.', 403);
         }
         $q = trim($q);
         $rows = DB::table('students as s')->join('users as u', 'u.id', '=', 's.user_id')
@@ -142,7 +142,7 @@ class AdvisingService
     public function save(array $scope, ?int $id, array $d, string $l): array
     {
         if (!$this->canManage($scope)) {
-            return $this->fail($l, 'للجامعة والكلية بس.', 'University and faculty only.', 403);
+            return $this->fail($l, 'للجامعة والكلية فقط.', 'University and faculty only.', 403);
         }
         $name = trim((string) ($d['name'] ?? ''));
         if ($name === '') {
@@ -205,7 +205,7 @@ class AdvisingService
             ->when($scope['role'] === 'faculty', fn ($q) => $q->where('faculty_id', $scope['facultyId']))
             ->pluck('id')->map(fn ($v) => (int) $v)->all();
         if (!$ids) {
-            return $this->fail($l, 'مفيش طلاب صالحين للإضافة.', 'No valid students to add.');
+            return $this->fail($l, 'لا يوجد طلاب صالحون للإضافة.', 'No valid students to add.');
         }
         DB::transaction(function () use ($ids, $g) {
             DB::table('advising_group_students')->whereIn('student_id', $ids)->delete();

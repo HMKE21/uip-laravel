@@ -215,11 +215,11 @@ class AccountLockoutService
 
             $lang = (string) ($user->preferred_language ?? $locale);
             $ar = $lang !== 'en';
-            $until = $lockedUntil ? ($ar ? " لحد {$lockedUntil}" : " until {$lockedUntil}") : '';
+            $until = $lockedUntil ? ($ar ? " حتى {$lockedUntil}" : " until {$lockedUntil}") : '';
             $support = trim((string) ($policy['support_phone'] ?? ''));
             $smsText = $permanent
-                ? ($ar ? 'UIPE: تم قفل حسابك قفلًا دائمًا بعد محاولات دخول فاشلة. لو مش إنت تواصل مع الدعم' : 'UIPE: Your account was permanently locked after failed sign-in attempts. If this was not you, contact support')
-                : ($ar ? "UIPE: تم قفل حسابك مؤقتًا{$until} بعد محاولات دخول فاشلة. لو مش إنت غيّر كلمة السر فورًا" : "UIPE: Your account was temporarily locked{$until} after failed sign-in attempts. If this was not you, change your password now");
+                ? ($ar ? 'UIPE: تم قفل حسابك قفلًا دائمًا بعد محاولات دخول فاشلة. إذا لم تكن أنت فتواصل مع الدعم' : 'UIPE: Your account was permanently locked after failed sign-in attempts. If this was not you, contact support')
+                : ($ar ? "UIPE: تم قفل حسابك مؤقتًا{$until} بعد محاولات دخول فاشلة. إذا لم تكن أنت فغيّر كلمة السر فورًا" : "UIPE: Your account was temporarily locked{$until} after failed sign-in attempts. If this was not you, change your password now");
             $smsText .= $support !== '' ? ($ar ? " ({$support})." : " ({$support}).") : '.';
 
             // البند 4: قالب SMS قابل للتخصيص (account_lock.temporary / permanent). لو مش متاح بنكمّل بالنص فوق.

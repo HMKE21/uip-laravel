@@ -58,13 +58,13 @@ class MicrosoftAuthController extends Controller
             SecurityLog::write('Microsoft sign-in rejected', ['ip' => $request->ip(), 'reason' => $why]);
             if ($why === 'email_unverified') {
                 return $this->fail($ar
-                    ? 'مقدرناش نتأكد إن الإيميل ده بتاعك. ادخل بحساب مايكروسوفت شخصي، أو اطلب من الأدمن يفعّل التأكيد لحسابات الجامعة.'
+                    ? 'تعذّر التحقق من أن هذا البريد يخصك. ادخل بحساب مايكروسوفت شخصي، أو اطلب من المسؤول تفعيل التأكيد لحسابات الجامعة.'
                     : "We couldn't confirm that you own this email. Sign in with a personal Microsoft account, or ask the admin to enable email verification for work/school accounts.", 422, ['code' => 'email_unverified']);
             }
             if ($why === 'no_email') {
-                return $this->fail($ar ? 'حساب مايكروسوفت ده مفيهوش إيميل. جرّب حساب تاني.' : 'This Microsoft account has no email address. Try another account.', 422, ['code' => 'no_email']);
+                return $this->fail($ar ? 'لا يحتوي حساب مايكروسوفت هذا على بريد. جرّب حسابًا آخر.' : 'This Microsoft account has no email address. Try another account.', 422, ['code' => 'no_email']);
             }
-            return $this->fail($ar ? 'مقدرناش نتأكد من حساب مايكروسوفت. جرّب تاني.' : "We couldn't verify your Microsoft account. Please try again.", 401);
+            return $this->fail($ar ? 'تعذّر التحقق من حساب مايكروسوفت. حاول مرة أخرى.' : "We couldn't verify your Microsoft account. Please try again.", 401);
         }
 
         $m['provider'] = 'microsoft';

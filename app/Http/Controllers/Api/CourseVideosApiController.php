@@ -89,7 +89,7 @@ class CourseVideosApiController extends Controller
     {
         $scope = $this->scope($request);
         if (!$scope) {
-            return $this->apiError($this->locale($request) === 'ar' ? 'مش مسموحلك.' : 'Not allowed.', null, 403);
+            return $this->apiError($this->locale($request) === 'ar' ? 'غير مسموح لك.' : 'Not allowed.', null, 403);
         }
         return $fn($scope, $this->locale($request));
     }

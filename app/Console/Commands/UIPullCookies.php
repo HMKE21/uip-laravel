@@ -38,7 +38,7 @@ class UIPullCookies extends Command
                 if (is_file($stored)) {
                     @unlink($stored);
                 }
-                $this->info('اتمسح ملف الـ cookies المحفوظ.');
+                $this->info('تم مسح ملف الـ cookies المحفوظ.');
                 if ((string) config('uipull.cookies_file', '') !== '') {
                     $this->warn('ما زال UIPULL_COOKIES_FILE مضبوطًا في .env ويُستخدم.');
                 }
@@ -103,7 +103,7 @@ class UIPullCookies extends Command
         if (count($keep) <= 1) {
             $this->error('لا توجد cookies صالحة في الملف (يجب أن تكون بصيغة Netscape ولنطاق youtube.com وغير منتهية).');
             if ($expired > 0) {
-                $this->line("اتجاهلت {$expired} cookie منتهية.");
+                $this->line("تم تجاهل {$expired} cookie منتهية.");
             }
 
             return self::FAILURE;
@@ -129,7 +129,7 @@ class UIPullCookies extends Command
         }
         @chmod($stored, 0600);
 
-        $this->info('اتحفظ: ' . (count($keep) - 1) . ' cookie (' . implode(', ', array_keys($domains)) . ')' . ($expired ? " · اتجاهلت {$expired} منتهية" : ''));
+        $this->info('تم الحفظ: ' . (count($keep) - 1) . ' cookie (' . implode(', ', array_keys($domains)) . ')' . ($expired ? " · تم تجاهل {$expired} منتهية" : ''));
         $this->line('جرّب الآن: php artisan uipull:probe');
         $this->line('امسح الملف الأصلي من السيرفر: shred -u ' . escapeshellarg($path) . ' (أو rm)');
 

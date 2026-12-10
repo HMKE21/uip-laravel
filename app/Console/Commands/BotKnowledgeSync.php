@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 
 class BotKnowledgeSync extends Command
 {
-    protected $signature = 'bot:kb-sync {--only-new : ضيف الجديد بس ومتلمسش الموجود (يحافظ على تعديلات الأدمن)} {--no-guides : من غير أدلة البوابات} {--prune : امسح مواضيع الأدلة (guide-*) اللي اتشالت من الملفات}';
+    protected $signature = 'bot:kb-sync {--only-new : أضف الجديد فقط دون المساس بالموجود (يحافظ على تعديلات المسؤول)} {--no-guides : دون أدلة البوابات} {--prune : امسح مواضيع الأدلة (guide-*) التي حُذفت من الملفات}';
 
     protected $description = 'Import/refresh the UIPE bot knowledge base (curated JSON + portal guides).';
 
@@ -19,7 +19,7 @@ class BotKnowledgeSync extends Command
             $s['curated'], $s['guides'], $s['created'], $s['updated'], $s['skipped'], $s['invalid'], $s['pruned']
         ));
         if ($s['invalid'] > 0) {
-            $this->warn('بعض المواضيع/الملفات ناقصة (عنوان أو إجابة بالعربي/الإنجليزي) — شوف storage/logs.');
+            $this->warn('بعض المواضيع/الملفات ناقصة (عنوان أو إجابة بالعربي/الإنجليزي) — راجع storage/logs.');
         }
 
         return self::SUCCESS;

@@ -285,7 +285,7 @@ class GraduationService
             }
             if (trim((string) $overrideReason) === '') {
                 return ['success' => false, 'message' => $locale === 'ar'
-                    ? 'لازم تكتب سبب الاعتماد اليدوي.'
+                    ? 'يجب كتابة سبب الاعتماد اليدوي.'
                     : 'A reason is required for a manual override approval.'];
             }
         }
@@ -299,7 +299,7 @@ class GraduationService
         $gpaInput = $fields['final_gpa'] ?? null;
         $hasGpa = $gpaInput !== null && trim((string) $gpaInput) !== '';
         if ($hasGpa && (!is_numeric($gpaInput) || (float) $gpaInput < 0 || (float) $gpaInput > 4)) {
-            return ['success' => false, 'message' => $locale === 'ar' ? 'المعدل التراكمي لازم يكون رقم بين 0 و 4.' : 'Final GPA must be a number between 0 and 4.'];
+            return ['success' => false, 'message' => $locale === 'ar' ? 'يجب أن يكون المعدل التراكمي رقمًا بين 0 و 4.' : 'Final GPA must be a number between 0 and 4.'];
         }
         $pick = fn (string $key, $default) => $this->blankToNull($fields[$key] ?? null) ?? $default;
 
@@ -539,7 +539,7 @@ class GraduationService
         $finalGpa = $fields['final_gpa'] ?? null;
         if ($finalGpa !== null && $finalGpa !== '') {
             if (!is_numeric($finalGpa) || (float) $finalGpa < 0 || (float) $finalGpa > 4) {
-                return ['success' => false, 'message' => $locale === 'ar' ? 'المعدل التراكمي لازم يكون رقم بين 0 و 4.' : 'Final GPA must be a number between 0 and 4.'];
+                return ['success' => false, 'message' => $locale === 'ar' ? 'يجب أن يكون المعدل التراكمي رقمًا بين 0 و 4.' : 'Final GPA must be a number between 0 and 4.'];
             }
         }
 

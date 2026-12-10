@@ -103,7 +103,7 @@ class MagicLinkController extends Controller
                 (string) $user->email,
                 (string) $user->full_name,
                 $ar ? 'رابط الدخول' : 'Your sign-in link',
-                $ar ? 'اضغط على الزرار عشان تدخل. اللينك شغّال 15 دقيقة ومرة واحدة بس. لو ماطلبتش ده، تجاهل الرسالة.'
+                $ar ? 'اضغط على الزر للدخول. الرابط صالح لمدة 15 دقيقة ولمرة واحدة فقط. إذا لم تطلب ذلك فتجاهل الرسالة.'
                     : 'Use the button to sign in. The link works once and expires in 15 minutes. If you did not ask for it, ignore this email.',
                 $link,
                 $locale
@@ -126,7 +126,7 @@ class MagicLinkController extends Controller
         if ($v->fails()) {
             return $this->err($v->errors()->first(), 422, 'invalid');
         }
-        $bad = $this->err($ar ? 'اللينك ده مش شغّال أو اتستخدم قبل كده. اطلب لينك جديد.' : 'This link is invalid or was already used. Request a new one.', 410, 'magic_link_invalid');
+        $bad = $this->err($ar ? 'هذا الرابط لا يعمل أو سبق استخدامه. اطلب رابطًا جديدًا.' : 'This link is invalid or was already used. Request a new one.', 410, 'magic_link_invalid');
 
         $hit = Cache::pull('ml:' . hash('sha256', (string) $request->input('token'))); // مرة واحدة
         if (!is_array($hit) || empty($hit['uid'])) {

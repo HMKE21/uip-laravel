@@ -16,7 +16,7 @@ class DeenBuildLibrary extends Command
 {
     protected $signature = 'deen:build-library
         {--shelf= : رفوف معيّنة مفصولة بفاصلة (books,audio,radio)}
-        {--file= : ملفات بديلة مفصولة بفاصلة (مع رف واحد بس)}';
+        {--file= : ملفات بديلة مفصولة بفاصلة (مع رف واحد فقط)}';
     protected $description = 'Deen: build the Islamic library shelves (books, audio, radio) and register each shelf for Sharia review.';
 
     public function handle(): int

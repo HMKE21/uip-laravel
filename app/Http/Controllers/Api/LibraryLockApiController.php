@@ -157,10 +157,10 @@ class LibraryLockApiController extends Controller
         if ($mode === 'own') {
             $pw = $request->input('password');
             if (!is_string($pw) || mb_strlen($pw) < 4) {
-                return $this->apiError($ar ? 'الباسورد لازم يكون 4 حروف/أرقام على الأقل.' : 'The password must be at least 4 characters.', ['password' => ['too_short']], 422);
+                return $this->apiError($ar ? 'يجب أن تتكون كلمة السر من 4 أحرف أو أرقام على الأقل.' : 'The password must be at least 4 characters.', ['password' => ['too_short']], 422);
             }
             if (strlen($pw) > 72) {
-                return $this->apiError($ar ? 'الباسورد طويل جدًا (الحد 72 حرف).' : 'The password is too long (72 characters max).', ['password' => ['too_long']], 422);
+                return $this->apiError($ar ? 'كلمة السر طويلة جدًا (الحد الأقصى 72 حرفًا).' : 'The password is too long (72 characters max).', ['password' => ['too_long']], 422);
             }
             $hash = Hash::make($pw);
         } elseif ($mode === 'account' && !$this->hasAccountPassword($user)) {
@@ -199,7 +199,7 @@ class LibraryLockApiController extends Controller
         $given = (string) $request->input('password', '');
         // فاضي = مجرد سؤال "هل متقفلة؟" مش تخمين غلط، فمش بيتعدّ.
         if ($given === '') {
-            return $this->apiError($ar ? 'اكتب الباسورد.' : 'Enter the password.', ['password' => ['required']], 422);
+            return $this->apiError($ar ? 'اكتب كلمة السر.' : 'Enter the password.', ['password' => ['required']], 422);
         }
         if ($b = $this->blocked($uid, $ar)) {
             return $b;
@@ -211,7 +211,7 @@ class LibraryLockApiController extends Controller
         if (!$ok) {
             return $this->wrong($uid, $ar, $useAccount || $row->mode === 'account'
                 ? ($ar ? 'باسورد الحساب غير صحيح.' : 'Incorrect account password.')
-                : ($ar ? 'الباسورد غير صحيح.' : 'Incorrect password.'));
+                : ($ar ? 'كلمة السر غير صحيحة.' : 'Incorrect password.'));
         }
         OtpGuard::recordSuccess($this->scope($uid));
 
@@ -232,7 +232,7 @@ class LibraryLockApiController extends Controller
             $ok = $this->secretOk($row, $uid, $given)
                 || ($this->hasAccountPassword($user) && $given !== '' && password_verify($given, $user->password_hash));
             if (!$ok) {
-                return $this->wrong($uid, $ar, $ar ? 'الباسورد غير صحيح.' : 'Incorrect password.');
+                return $this->wrong($uid, $ar, $ar ? 'كلمة السر غير صحيحة.' : 'Incorrect password.');
             }
             DB::table('library_locks')->where('user_id', $uid)->delete();
         }

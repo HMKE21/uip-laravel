@@ -49,12 +49,12 @@ class KeycloakAuthController extends Controller
             $why = $this->keycloak->lastError;
             SecurityLog::write('Keycloak sign-in rejected', ['ip' => $request->ip(), 'reason' => $why]);
             if ($why === 'email_unverified') {
-                return $this->fail($ar ? 'إيميل حساب UIPE Identity ده لسه متأكدش. أكّده الأول وجرّب تاني.' : 'The email on this UIPE Identity account is not verified yet. Verify it first, then try again.', 422, ['code' => 'email_unverified']);
+                return $this->fail($ar ? 'لم يتم تأكيد بريد حساب UIPE Identity هذا بعد. أكّده أولًا ثم حاول مرة أخرى.' : 'The email on this UIPE Identity account is not verified yet. Verify it first, then try again.', 422, ['code' => 'email_unverified']);
             }
             if ($why === 'no_email') {
-                return $this->fail($ar ? 'حساب UIPE Identity ده مفيهوش إيميل.' : 'This UIPE Identity account has no email address.', 422, ['code' => 'no_email']);
+                return $this->fail($ar ? 'لا يحتوي حساب UIPE Identity هذا على بريد.' : 'This UIPE Identity account has no email address.', 422, ['code' => 'no_email']);
             }
-            return $this->fail($ar ? 'مقدرناش نتأكد من حساب UIPE Identity. جرّب تاني.' : "We couldn't verify your UIPE Identity account. Please try again.", 401);
+            return $this->fail($ar ? 'تعذّر التحقق من حساب UIPE Identity. حاول مرة أخرى.' : "We couldn't verify your UIPE Identity account. Please try again.", 401);
         }
 
         $k['provider'] = 'keycloak';

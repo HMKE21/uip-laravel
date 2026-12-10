@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  */
 class TenantsRun extends Command
 {
-    protected $signature = 'tenants:run {line : أمر artisan كامل بين علامتي تنصيص، مثال "mail:process --purge"} {--feature= : شغّل بس على العملاء اللي الميزة دي مفعّلة عندهم} {--tenant= : id أو slug}';
+    protected $signature = 'tenants:run {line : أمر artisan كامل بين علامتي تنصيص، مثال "mail:process --purge"} {--feature= : شغّل فقط على العملاء الذين فُعِّلت لديهم هذه الميزة} {--tenant= : id أو slug}';
     protected $description = 'يشغّل أمر artisan على كل عميل معزول جاهز (بيفعّل قاعدة كل عميل لوحده).';
 
     public function handle(): int

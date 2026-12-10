@@ -80,7 +80,7 @@ class GithubAuthController extends Controller
         if (isset($r['error'])) {
             SecurityLog::write('GitHub sign-in rejected', ['ip' => $request->ip(), 'reason' => $r['error']]);
             return match ($r['error']) {
-                'denied' => $this->fail($ar ? 'اتلغى الدخول بـ GitHub.' : 'GitHub sign-in was cancelled.', 422, ['code' => 'denied']),
+                'denied' => $this->fail($ar ? 'تم إلغاء الدخول بـ GitHub.' : 'GitHub sign-in was cancelled.', 422, ['code' => 'denied']),
                 'no_verified_email' => $this->fail($ar
                     ? 'لا يوجد بريد مؤكَّد على حساب GitHub هذا. أكّد بريدك من إعدادات GitHub وحاول مرة أخرى.'
                     : 'This GitHub account has no verified email. Verify an email in your GitHub settings and try again.', 422, ['code' => 'no_verified_email']),

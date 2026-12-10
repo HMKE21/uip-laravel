@@ -100,7 +100,7 @@ class AppFailureAlertService
         $this->notifications->notify(
             $userId, self::TYPE,
             $ar ? '✅ تجربة تنبيهات الأعطال' : '✅ Failure alerts test',
-            $ar ? 'لو وصلك الإشعار ده على الموبايل يبقى التنبيهات شغّالة. هتوصلك كده أي مشكلة من التطبيق فورًا.' : 'If you can read this on your phone, alerts are working. Any app problem will reach you like this, instantly.',
+            $ar ? 'إذا وصلك هذا الإشعار على الهاتف فالتنبيهات تعمل. وستصلك بهذه الطريقة أي مشكلة في التطبيق فورًا.' : 'If you can read this on your phone, alerts are working. Any app problem will reach you like this, instantly.',
             "/admin/mobile/{$tokenId}?tab=log&status=error", 'high'
         );
     }
@@ -166,7 +166,7 @@ class AppFailureAlertService
             $body .= "\n" . mb_substr((string) $c['message'], 0, 160);
         }
         if ($more > 0) {
-            $body .= "\n" . ($ar ? "(+{$more} مرة كمان منذ آخر تنبيه)" : "(+{$more} more since the last alert)");
+            $body .= "\n" . ($ar ? "(+{$more} مرة إضافية منذ آخر تنبيه)" : "(+{$more} more since the last alert)");
         }
         return [$title, $body];
     }

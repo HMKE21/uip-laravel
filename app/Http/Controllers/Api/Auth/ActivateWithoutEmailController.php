@@ -46,7 +46,7 @@ class ActivateWithoutEmailController extends Controller
         $msg = fn (string $ar, string $en) => $locale === 'ar' ? $ar : $en;
 
         if (self::mode() === 'off') {
-            return response()->json(['success' => false, 'message' => $msg('تفعيل الحساب بدون إيميل غير متاح حاليًا.', 'Activating without email is not available.')], 403);
+            return response()->json(['success' => false, 'message' => $msg('تفعيل الحساب دون بريد إلكتروني غير متاح حاليًا.', 'Activating without email is not available.')], 403);
         }
 
         $v = Validator::make($request->all(), ['email' => 'required|email', 'password' => 'required']);
@@ -76,7 +76,7 @@ class ActivateWithoutEmailController extends Controller
         }
 
         if (!EmailVerificationService::blocksLogin($user)) {
-            return response()->json(['success' => false, 'message' => $msg('الحساب ده مش محتاج تفعيل.', 'This account does not need activation.')], 422);
+            return response()->json(['success' => false, 'message' => $msg('هذا الحساب لا يحتاج إلى تفعيل.', 'This account does not need activation.')], 422);
         }
 
         if (self::mode() === 'outage') {
@@ -84,7 +84,7 @@ class ActivateWithoutEmailController extends Controller
             if ($this->verification->issueAndSend($user)) {
                 return response()->json([
                     'success' => true,
-                    'message' => $msg('بعتنا لك رمز التأكيد على بريدك. شوف الوارد والرسائل غير المرغوبة.', 'We sent the confirmation code. Check your inbox and spam.'),
+                    'message' => $msg('أرسلنا إليك رمز التأكيد على بريدك. تحقّق من صندوق الوارد والرسائل غير المرغوبة.', 'We sent the confirmation code. Check your inbox and spam.'),
                     'data'    => ['activated' => false, 'email_sent' => true],
                 ]);
             }
@@ -100,7 +100,7 @@ class ActivateWithoutEmailController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => $msg('تم تفعيل حسابك. تقدر تسجّل الدخول دلوقتي.', 'Your account is activated. You can sign in now.'),
+            'message' => $msg('تم تفعيل حسابك. يمكنك تسجيل الدخول الآن.', 'Your account is activated. You can sign in now.'),
             'data'    => ['activated' => true, 'email_sent' => false],
         ]);
     }

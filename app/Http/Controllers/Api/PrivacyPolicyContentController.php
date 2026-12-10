@@ -66,11 +66,11 @@ class PrivacyPolicyContentController extends Controller
         }
         $clean = $this->cleanContent($in);
         if (!$clean['sections']) {
-            return $this->apiError('لازم يفضل قسم واحد على الأقل.', ['sections' => ['required']], 422);
+            return $this->apiError('يجب أن يبقى قسم واحد على الأقل.', ['sections' => ['required']], 422);
         }
         $json = json_encode($clean, JSON_UNESCAPED_UNICODE);
         if ($json === false || strlen($json) > self::MAX_BYTES) {
-            return $this->apiError('المحتوى كبير أوي.', ['content' => ['too_large']], 422);
+            return $this->apiError('المحتوى كبير جدًا.', ['content' => ['too_large']], 422);
         }
         $old = Setting::where('scope', 'global')->whereNull('user_id')->where('key', self::KEY)->first();
         Setting::updateOrCreate(['scope' => 'global', 'user_id' => null, 'key' => self::KEY], ['value' => $json]);

@@ -76,7 +76,7 @@ class TwoFactorChallengeController extends Controller
 
             return $this->apiError(
                 $locale === 'ar'
-                    ? 'محاولات كتير غلط. حاول تاني بعد ' . (int) ceil($wait / 60) . ' دقيقة.'
+                    ? 'محاولات خاطئة كثيرة. حاول مرة أخرى بعد ' . (int) ceil($wait / 60) . ' دقيقة.'
                     : 'Too many wrong codes. Try again in ' . (int) ceil($wait / 60) . ' minute(s).',
                 ['code' => ['two_factor_locked'], 'retry_after' => $wait],
                 429

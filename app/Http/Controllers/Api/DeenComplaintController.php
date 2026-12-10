@@ -84,7 +84,7 @@ class DeenComplaintController extends Controller
         $started = (int) $request->input('started_at', 0);
         $minFill = (int) config('deen_complaints.limits.min_fill_seconds', 4);
         if ($started > 0 && (time() - intdiv($started, 1000)) < $minFill) {
-            return $this->apiError('استنّى ثواني وإنت بتكتب الشكوى وبعدين ابعتها.', ['code' => 'too_fast'], 429);
+            return $this->apiError('انتظر بضع ثوانٍ أثناء كتابة الشكوى ثم أرسلها.', ['code' => 'too_fast'], 429);
         }
 
         $in = $request->only(['template', 'priority', 'title', 'description', 'fields', 'links', 'page_url', 'locale', 'reporter_name', 'reporter_email', 'reporter_contact']);

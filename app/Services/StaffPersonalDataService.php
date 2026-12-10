@@ -153,7 +153,7 @@ class StaffPersonalDataService
             } else {
                 $n = EgyptianNationalId::normalize($raw);
                 if (!$n) {
-                    return $fail('الرقم القومي غير صحيح — لازم 14 رقم صحيح (تاريخ ميلاد وكود محافظة سليمين).', 'Invalid national ID — it must be a valid 14-digit Egyptian ID.');
+                    return $fail('الرقم القومي غير صحيح — يجب أن يتكون من 14 رقمًا صحيحًا (تاريخ ميلاد ورمز محافظة صالحَين).', 'Invalid national ID — it must be a valid 14-digit Egyptian ID.');
                 }
                 $row['national_id'] = $n;
             }
@@ -165,7 +165,7 @@ class StaffPersonalDataService
                 ->first(['s2.staff_number', 'u2.full_name']);
             if ($dup) {
                 return $fail(
-                    "الرقم القومي ده مسجّل لعضو تاني: {$dup->full_name} ({$dup->staff_number}).",
+                    "هذا الرقم القومي مسجّل لعضو آخر: {$dup->full_name} ({$dup->staff_number}).",
                     "This national ID already belongs to another staff member: {$dup->full_name} ({$dup->staff_number}).",
                     409
                 );
@@ -210,7 +210,7 @@ class StaffPersonalDataService
         $mergedHire = $row['hire_date'] ?? ($before['hire_date'] ?? null);
         $mergedEnd = $row['contract_end_date'] ?? ($before['contract_end_date'] ?? null);
         if ($mergedHire && $mergedEnd && $mergedEnd < $mergedHire) {
-            return $fail('نهاية العقد لازم تكون بعد تاريخ التعيين.', 'Contract end must be after the hire date.');
+            return $fail('يجب أن تكون نهاية العقد بعد تاريخ التعيين.', 'Contract end must be after the hire date.');
         }
 
         DB::transaction(function () use ($id, $row, $actingUserId) {

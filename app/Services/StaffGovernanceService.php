@@ -70,7 +70,7 @@ class StaffGovernanceService
     {
         $t = $this->target($actor, $universityId);
         if ($t === false) {
-            return $this->fail($locale === 'ar' ? 'الإعدادات دي للجامعة والأدمن بس.' : 'These settings are for the university and admin only.', 403);
+            return $this->fail($locale === 'ar' ? 'هذه الإعدادات للجامعة والمسؤول فقط.' : 'These settings are for the university and admin only.', 403);
         }
         return ['success' => true, 'data' => ['university_id' => $t, 'settings' => self::settingsFor($t), 'defaults' => self::DEFAULTS]];
     }
@@ -80,10 +80,10 @@ class StaffGovernanceService
         $ar = $locale === 'ar';
         $t = $this->target($actor, $universityId);
         if ($t === false) {
-            return $this->fail($ar ? 'الإعدادات دي للجامعة والأدمن بس.' : 'These settings are for the university and admin only.', 403);
+            return $this->fail($ar ? 'هذه الإعدادات للجامعة والمسؤول فقط.' : 'These settings are for the university and admin only.', 403);
         }
         if ($t && !DB::table('universities')->where('id', $t)->exists()) {
-            return $this->fail($ar ? 'الجامعة مش موجودة.' : 'University not found.', 404);
+            return $this->fail($ar ? 'الجامعة غير موجودة.' : 'University not found.', 404);
         }
         $cur = self::settingsFor($t);
         $days = array_key_exists('password_max_age_days', $in) ? (int) $in['password_max_age_days'] : $cur['password_max_age_days'];

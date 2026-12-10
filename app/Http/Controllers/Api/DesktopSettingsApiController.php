@@ -148,7 +148,7 @@ class DesktopSettingsApiController extends Controller
             return $this->apiError($ar ? 'يجب ألا تقل كلمة المرور عن 4 أحرف/أرقام.' : 'The password must be at least 4 characters.', ['password' => ['too_short']], 422);
         }
         if (strlen($pw) > 72) {
-            return $this->apiError($ar ? 'الباسورد طويل جدًا (الحد 72 حرف).' : 'The password is too long (72 characters max).', ['password' => ['too_long']], 422);
+            return $this->apiError($ar ? 'كلمة السر طويلة جدًا (الحد الأقصى 72 حرفًا).' : 'The password is too long (72 characters max).', ['password' => ['too_long']], 422);
         }
 
         return null;
@@ -428,7 +428,7 @@ class DesktopSettingsApiController extends Controller
             return $b;
         }
         if (!$this->lockOk($row, (string) $request->input('password', ''))) {
-            return $this->wrong($uid, $ar, $ar ? 'الباسورد غير صحيح.' : 'Incorrect password.');
+            return $this->wrong($uid, $ar, $ar ? 'كلمة السر غير صحيحة.' : 'Incorrect password.');
         }
         OtpGuard::recordSuccess($this->lockScope($uid));
 
@@ -446,7 +446,7 @@ class DesktopSettingsApiController extends Controller
         $row = $this->row($uid);
         $given = (string) $request->input('password', '');
         if (!empty($row->lock_hash) && !$this->lockOk($row, $given) && !($given !== '' && !empty($user->password_hash) && password_verify($given, (string) $user->password_hash))) {
-            return $this->wrong($uid, $ar, $ar ? 'الباسورد غير صحيح.' : 'Incorrect password.');
+            return $this->wrong($uid, $ar, $ar ? 'كلمة السر غير صحيحة.' : 'Incorrect password.');
         }
         DB::table('desktop_settings')->where('user_id', $uid)->update(['lock_hash' => null, 'lock_changed_at' => now(), 'updated_at' => now()]);
         OtpGuard::recordSuccess($this->lockScope($uid));
@@ -461,7 +461,7 @@ class DesktopSettingsApiController extends Controller
         $user = $this->user($uid);
         $ar = $this->ar($user);
         if (!$user || !$user->email) {
-            return $this->apiError($ar ? 'الحساب مفيهوش إيميل.' : 'This account has no email address.', null, 422);
+            return $this->apiError($ar ? 'لا يحتوي الحساب على بريد إلكتروني.' : 'This account has no email address.', null, 422);
         }
         if (empty($this->row($uid)->lock_hash)) {
             return $this->apiError($ar ? 'لا توجد كلمة مرور قفل مفعّلة.' : 'No lock password is set.', null, 422);

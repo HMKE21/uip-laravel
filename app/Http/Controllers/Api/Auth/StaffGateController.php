@@ -65,7 +65,7 @@ class StaffGateController extends Controller
             SecurityLog::write('Staff gate - missing or invalid proof of work', ['ip' => $ip]);
 
             return $this->withDevice($this->gateError(
-                $ar ? 'حصل خطأ في التحقق الأمني. جرّب تاني.' : 'Security check failed. Try again.',
+                $ar ? 'حدث خطأ في التحقق الأمني. حاول مرة أخرى.' : 'Security check failed. Try again.',
                 'staff_gate_pow', ['pow' => StaffGate::powChallenge($keys, $ip)], 422
             ), $request);
         }
@@ -90,7 +90,7 @@ class StaffGateController extends Controller
         });
 
         if ($outcome === null) {
-            return $this->withDevice($this->gateError($ar ? 'الخدمة مشغولة. حاول تاني بعد ثواني.' : 'Busy. Try again in a few seconds.', 'staff_gate_busy', ['retry_after' => 5], 429)->header('Retry-After', '5'), $request);
+            return $this->withDevice($this->gateError($ar ? 'الخدمة مشغولة. حاول مرة أخرى بعد ثوانٍ.' : 'Busy. Try again in a few seconds.', 'staff_gate_busy', ['retry_after' => 5], 429)->header('Retry-After', '5'), $request);
         }
 
         if ($outcome[0] === 'locked') {
@@ -122,7 +122,7 @@ class StaffGateController extends Controller
 
     private function lockedResponse(bool $ar, int $wait)
     {
-        return $this->gateError($ar ? 'محاولات كتيرة. حاول تاني بعد شوية.' : 'Too many attempts. Try again later.', 'staff_gate_locked', ['retry_after' => $wait], 429)
+        return $this->gateError($ar ? 'محاولات كثيرة. حاول مرة أخرى بعد قليل.' : 'Too many attempts. Try again later.', 'staff_gate_locked', ['retry_after' => $wait], 429)
             ->header('Retry-After', (string) $wait);
     }
 

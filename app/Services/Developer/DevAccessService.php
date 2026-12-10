@@ -29,12 +29,12 @@ class DevAccessService
         'platform_disabled' => ['Developer access is turned off for the whole platform.', 'وصول المطورين مقفول على مستوى المنصة.'],
         'tenant_disabled'   => ['Developer access is turned off by your university.', 'الجامعة قافلة وصول المطورين.'],
         'user_blocked'      => ['Your developer access was blocked by an administrator.', 'وصولك كمطوّر اتحظر من الإدارة.'],
-        'request_rejected'  => ['Your developer access request was declined.', 'طلب وصولك كمطوّر اترفض.'],
+        'request_rejected'  => ['Your developer access request was declined.', 'رُفض طلب وصولك كمطوّر.'],
         'pending_approval'  => ['Your developer access request is waiting for approval.', 'طلب وصولك كمطوّر مستني الموافقة.'],
-        'approval_required' => ['Developer access needs approval from your university.', 'وصول المطورين محتاج موافقة من الجامعة.'],
-        'role_not_allowed'  => ['Your account role is not allowed to use developer tools.', 'دور حسابك مش مسموح له يستخدم أدوات المطورين.'],
+        'approval_required' => ['Developer access needs approval from your university.', 'يتطلب وصول المطورين موافقة من الجامعة.'],
+        'role_not_allowed'  => ['Your account role is not allowed to use developer tools.', 'دور حسابك غير مسموح له باستخدام أدوات المطورين.'],
         'rule_denied'       => ['Your email or role is blocked from developer tools.', 'إيميلك أو دورك ممنوع من أدوات المطورين.'],
-        'not_allowlisted'   => ['Developer access is limited to approved emails and roles.', 'وصول المطورين متاح للإيميلات والأدوار المعتمدة بس.'],
+        'not_allowlisted'   => ['Developer access is limited to approved emails and roles.', 'وصول المطورين متاح لعناوين البريد والأدوار المعتمدة فقط.'],
     ];
 
     private function fail(string $msg, int $code = 422): never

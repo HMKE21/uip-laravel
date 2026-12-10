@@ -13,7 +13,7 @@ use Illuminate\Console\Command;
  */
 class LexiconSync extends Command
 {
-    protected $signature = 'lexicon:sync {--force : نزّل كل الملفات من جديد حتى لو الإصدار نفسه} {--status : اعرض النسخة المثبّتة بس}';
+    protected $signature = 'lexicon:sync {--force : نزّل كل الملفات من جديد حتى لو كان الإصدار نفسه} {--status : اعرض النسخة المثبّتة فقط}';
     protected $description = 'Sync the Lexicon Hub block lists (hashed domains + terms) into local storage';
 
     public function handle(): int
