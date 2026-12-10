@@ -6,6 +6,8 @@ use App\Models\UIPullJob;
 use App\Support\Cmd;
 use App\Support\SafeUrl;
 use App\Support\UIPullException;
+use App\Support\UIPullPlatforms;
+use App\Support\UIPullResolver;
 use App\Support\UIPullUrl;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -29,7 +31,7 @@ class UIPullService
     /** الأكواد اللي بعدها بنجرّب المحلّل الاحتياطي (yt-dlp مقدرش، لكن الرابط ممكن يبقى ملف أو صفحة فيها ميديا). */
     private const FALLBACK_CODES = ['unsupported', 'login_required', 'analyze_failed'];
 
-    public function __construct(private UIPullBinary $binary, private UIPullLogins $logins, private UIPullPageScraper $scraper)
+    public function __construct(private UIPullBinary $binary, private UIPullLogins $logins, private UIPullPageScraper $scraper, private UIPullResolver $resolver)
     {
         UIPullAdminSettings::applyToConfig(); // قيم الأدمن (Admin → UIPull Control) فوق .env
     }
@@ -43,6 +45,9 @@ class UIPullService
     {
         if (!config('uipull.enabled')) {
             throw new UIPullException('UIPE Pull متوقف حاليًا من الإدارة.', 'disabled', 503);
+        }
+        if (preg_match('#^\s*magnet:#i', $rawUrl) === 1) {
+            throw new UIPullException('روابط التورنت (magnet) غير مدعومة على المنصة. استخدم رابط الملف نفسه.', 'unsupported_host', 422);
         }
         $chk = UIPullUrl::check($rawUrl);
         if (!$chk['ok']) {
@@ -78,7 +83,19 @@ class UIPullService
             $t0 = microtime(true);
             $result = null;
             $ext = strtolower(pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
-            if (in_array($ext, self::IMAGE_EXT, true)) {
+            if ($ext === 'torrent') {
+                throw new UIPullException('ملفات التورنت غير مدعومة على المنصة. استخدم رابط الملف نفسه.', 'unsupported_host', 422);
+            }
+            // روابط المشاركة (Drive / Docs / Dropbox / OneDrive / GitHub ...) بتتحوّل لرابط التحميل الحقيقي الأول.
+            $res = $this->resolver->resolve($url, $host);
+            if ($res !== null) {
+                $result = $this->resolvedResult($res, $host);
+            }
+            // قوائم التشغيل والقنوات: نعرض الفيديوهات ونسيب الطالب يختار منها (تحميل جماعي).
+            if ($result === null && $this->playlistHint($url) === 'pure') {
+                $result = $this->playlistResult($url, $host);
+            }
+            if ($result === null && in_array($ext, self::IMAGE_EXT, true)) {
                 $result = $this->imageResult($url, $host);
             }
             if ($result === null && in_array($ext, self::FILE_EXT, true)) {
@@ -155,7 +172,7 @@ class UIPullService
      * الخيارات المشتركة لكل أوامر yt-dlp (التحليل والتحميل).
      * $url بيتبعت عشان نقرر هل الـ proxy ينطبق على الدومين ده (UIPULL_PROXY_HOSTS).
      */
-    public function commonArgs(?string $url = null): array
+    public function commonArgs(?string $url = null, bool $playlist = false): array
     {
         $cache = rtrim((string) config('uipull.tmp_dir'), '/') . '/.cache';
         if (!is_dir($cache)) {
@@ -184,6 +201,9 @@ class UIPullService
         $js = $this->jsRuntime();
         if ($js !== '') {
             array_push($args, '--js-runtimes', $js);
+        }
+        if ($playlist) { // عرض القايمة: بدل --no-playlist
+            $args = array_map(static fn ($a) => $a === '--no-playlist' ? '--yes-playlist' : $a, $args);
         }
 
         return $args;
@@ -360,6 +380,7 @@ class UIPullService
             'used_today'  => $used,
             'remaining'   => $limit > 0 ? max(0, $limit - $used) : null,
             'max_active'  => (int) config('uipull.max_active', 2),
+            'max_queued'  => (int) config('uipull.max_queued', 60),
             'active'      => $this->activeCount($uid),
             'max_mb'      => (int) config('uipull.max_mb', 500),
             'max_minutes' => (int) config('uipull.max_minutes', 180),
@@ -412,12 +433,14 @@ class UIPullService
         [$videoOpts, $hasAudio] = $this->buildOptions((array) ($info['formats'] ?? []), $info);
         $thumb = isset($info['thumbnail']) && is_string($info['thumbnail']) ? $info['thumbnail'] : null;
 
-        $audioOpts = [];
-        if ($hasAudio) {
-            foreach ((array) config('uipull.audio_formats', ['mp3', 'm4a']) as $fmt) {
-                $audioOpts[] = ['format' => $fmt, 'bitrates' => array_values((array) config('uipull.audio_bitrates', [320, 192, 128, 64]))];
-            }
+        // لا فيديو ولا صوت (رابط ملف مباشر بدون امتداد معروف مثلًا، أو صفحة عادية): yt-dlp "نجح" لكن مفيش حاجة تتحمّل.
+        // نرفع unsupported عشان المحلّل الاحتياطي يفتح الرابط ويعرف هو ملف إيه (بدل ما الطالب يشوف معاينة فاضية).
+        $generic = stripos((string) ($info['extractor_key'] ?? $info['extractor'] ?? ''), 'generic') !== false;
+        if ($videoOpts === [] && !$hasAudio && ($generic || $thumb === null)) {
+            throw new UIPullException('هذا الرابط غير مدعوم أو لا يحتوي على وسائط قابلة للتحميل.', 'unsupported', 422);
         }
+        $audioOpts = $this->audioOptions($hasAudio);
+        $subs = $this->subtitleOptions($info);
 
         return [
             'url'          => $url,
@@ -427,6 +450,7 @@ class UIPullService
             'uploader'     => $this->clean($info['uploader'] ?? $info['channel'] ?? '', 150),
             'thumbnail'    => $thumb,
             'duration_sec' => $duration,
+            'playlist_url' => $this->playlistUrlFor($url), // الفيديو ده ضمن قايمة تشغيل؟ الواجهة تعرض زرار "اعرض القايمة"
             'allowed'      => !$tooLong,
             'blocked_reason' => $tooLong ? 'too_long' : null,
             'blocked_message' => $tooLong ? 'الفيديو أطول من الحد المسموح (' . $maxMin . ' دقيقة).' : null,
@@ -435,6 +459,7 @@ class UIPullService
                 'audio' => ['available' => $hasAudio, 'options' => $audioOpts],
                 'image' => ['available' => $thumb !== null, 'kind' => $thumb !== null ? 'thumbnail' : null],
                 'file'  => ['available' => false, 'kind' => null, 'items' => []],
+                'subtitle' => ['available' => $subs !== [], 'options' => $subs],
             ],
             'limits'       => ['max_mb' => (int) config('uipull.max_mb', 500), 'max_minutes' => $maxMin],
         ];
@@ -621,6 +646,320 @@ class UIPullService
             ],
             'limits'       => ['max_mb' => (int) config('uipull.max_mb', 500), 'max_minutes' => (int) config('uipull.max_minutes', 180)],
         ];
+    }
+
+    // ───────────────────────── روابط المشاركة (Drive / Docs / Dropbox ...) ─────────────────────────
+
+    /**
+     * @param  array<string,mixed> $res نتيجة UIPullResolver
+     * @return array<string,mixed>|null null = نكمّل التحليل العادي
+     *
+     * @throws UIPullException
+     */
+    private function resolvedResult(array $res, string $host): ?array
+    {
+        if (isset($res['error'])) {
+            throw new UIPullException((string) $res['error'][0], (string) $res['error'][1], 422);
+        }
+        $private = ($res['hint'] ?? '') === 'private';
+        if (isset($res['items'])) {
+            $r = $this->itemsResult($res, $host);
+            if ($private) {
+                $r['notice'] = 'لازم يكون المستند مشارَكًا ("أي شخص لديه الرابط") عشان يتحمّل.';
+            }
+
+            return $r;
+        }
+        if (isset($res['probe'])) {
+            $r = $this->genericResult((string) $res['probe'], $host);
+            if ($r === null || ($r['types']['file']['kind'] ?? '') !== 'direct' || empty($r['types']['file']['items'][0])) {
+                if ($private) {
+                    throw new UIPullException('تعذّر الوصول للملف. غالبًا هو غير مشارَك للعامة (خلّيه "أي شخص لديه الرابط") أو انتهت صلاحية الرابط.', 'private', 422);
+                }
+
+                return null;
+            }
+            // الرابط اللي بنحمّل منه هو رابط المشاركة المحوّل نفسه، مش آخر redirect (ممكن يبقى موقّع ومؤقت).
+            $r['url'] = (string) $res['probe'];
+            $r['types']['file']['items'][0]['url'] = (string) $res['probe'];
+            $r['source'] = (string) ($res['source'] ?? $r['source']);
+
+            return $r;
+        }
+
+        return null;
+    }
+
+    /**
+     * عدة صيغ جاهزة لنفس المستند (Docs: PDF/Word/TXT ...) — الطالب يختار منها.
+     *
+     * @param  array<string,mixed> $res
+     * @return array<string,mixed>
+     */
+    private function itemsResult(array $res, string $host): array
+    {
+        $items = [];
+        foreach ((array) $res['items'] as $it) {
+            if (!is_array($it) || empty($it['url']) || in_array((string) ($it['ext'] ?? ''), UIPullPageScraper::BLOCKED_EXT, true)) {
+                continue;
+            }
+            $items[] = $it;
+        }
+        if ($items === []) {
+            throw new UIPullException('لا توجد صيغ متاحة للتحميل لهذا الرابط.', 'unsupported', 422);
+        }
+
+        return [
+            'url'          => (string) $items[0]['url'],
+            'host'         => $host,
+            'source'       => (string) ($res['source'] ?? 'Share'),
+            'title'        => $this->clean($res['title'] ?? $host, 300),
+            'uploader'     => '',
+            'thumbnail'    => null,
+            'duration_sec' => null,
+            'allowed'      => true,
+            'blocked_reason' => null,
+            'blocked_message' => null,
+            'types'        => [
+                'video' => ['available' => false, 'options' => []],
+                'audio' => ['available' => false, 'options' => []],
+                'image' => ['available' => false, 'kind' => null],
+                'file'  => ['available' => true, 'kind' => 'direct', 'items' => $items],
+            ],
+            'limits'       => ['max_mb' => (int) config('uipull.max_mb', 500), 'max_minutes' => (int) config('uipull.max_minutes', 180)],
+        ];
+    }
+
+    // ───────────────────────── قوائم التشغيل والقنوات ─────────────────────────
+
+    /** 'pure' = الرابط قايمة/قناة، 'with_video' = فيديو جوه قايمة، null = مش قايمة. */
+    private function playlistHint(string $url): ?string
+    {
+        if (!config('uipull.playlists', true)) {
+            return null;
+        }
+        $p = parse_url($url);
+        if (!is_array($p)) {
+            return null;
+        }
+        $host = strtolower((string) ($p['host'] ?? ''));
+        $path = (string) ($p['path'] ?? '/');
+        parse_str((string) ($p['query'] ?? ''), $q);
+        $base = UIPullPlatforms::baseDomain($host);
+
+        if ($base === 'youtube.com' || $host === 'youtu.be') {
+            $list = isset($q['list']) && is_string($q['list']) && preg_match('/\A[A-Za-z0-9_-]{10,80}\z/', $q['list']) === 1;
+            if ($path === '/playlist' && $list) {
+                return 'pure';
+            }
+            if ($base === 'youtube.com' && preg_match('#^/(channel/[^/]+|c/[^/]+|user/[^/]+|@[^/]+)(/(videos|shorts))?/?$#', $path) === 1) {
+                return 'pure';
+            }
+            if ($list && (isset($q['v']) || $host === 'youtu.be')) {
+                return 'with_video';
+            }
+
+            return null;
+        }
+        if ($base === 'soundcloud.com' && preg_match('#^/[^/]+/sets/[^/]+#', $path) === 1) {
+            return 'pure';
+        }
+        if ($base === 'vimeo.com' && preg_match('#^/(album|showcase|channels)/#', $path) === 1) {
+            return 'pure';
+        }
+        if ($base === 'dailymotion.com' && str_starts_with($path, '/playlist/')) {
+            return 'pure';
+        }
+        if ($base === 'tiktok.com' && preg_match('#^/@[^/]+/?$#', $path) === 1) {
+            return 'pure';
+        }
+
+        return null;
+    }
+
+    /** رابط القايمة اللي الفيديو ده جزء منها (يوتيوب بس حاليًا) أو null. */
+    private function playlistUrlFor(string $url): ?string
+    {
+        if ($this->playlistHint($url) !== 'with_video') {
+            return null;
+        }
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+
+        return 'https://www.youtube.com/playlist?list=' . rawurlencode((string) ($q['list'] ?? ''));
+    }
+
+    /**
+     * فيديوهات قايمة/قناة (بدون تحميل أي حاجة، --flat-playlist). كل عنصر بيتحلل ويتحمّل لوحده بعد ما الطالب يختار.
+     *
+     * @return array<string,mixed>|null null = الرابط طلع فيديو عادي مش قايمة
+     *
+     * @throws UIPullException
+     */
+    private function playlistResult(string $url, string $host): ?array
+    {
+        $bin = $this->binary->path();
+        if ($bin === null) {
+            throw new UIPullException('أداة التحميل غير جاهزة على الخادم حاليًا. أبلغ الإدارة.', 'tool_missing', 503);
+        }
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        $target = $url;
+        // صفحة قناة يوتيوب من غير تبويب بترجّع التبويبات (فيديوهات / شورتس ...) مش الفيديوهات: ندخل على تبويب الفيديوهات مباشرة.
+        if (UIPullPlatforms::baseDomain($host) === 'youtube.com' && preg_match('#^/(channel/[^/]+|c/[^/]+|user/[^/]+|@[^/]+)/?$#', $path) === 1) {
+            $target = 'https://www.youtube.com' . rtrim($path, '/') . '/videos';
+        }
+        $max = (int) config('uipull.playlist_max', 50);
+        $argv = array_merge(
+            [$bin, '--dump-single-json', '--flat-playlist', '--playlist-end', (string) $max],
+            $this->commonArgs($target, true),
+            ['--', $target]
+        );
+        $r = Cmd::run($argv, max(30, (int) config('uipull.analyze_timeout', 60)) * 2);
+        UIPullLogins::wipe($argv);
+        if ($r['timeout']) {
+            throw $this->mapError('', true);
+        }
+        if ($r['code'] !== 0 || trim($r['out']) === '') {
+            $ex = $this->mapError($r['err']);
+            if (in_array($ex->errorCode(), ['login_required', 'age_restricted'], true)) {
+                UIPullLogins::markFail($host, $ex->raw());
+            }
+            throw $ex;
+        }
+        UIPullLogins::markOk($host);
+        $info = json_decode($r['out'], true);
+        if (!is_array($info) || ($info['_type'] ?? '') !== 'playlist') {
+            return null;
+        }
+
+        $entries = [];
+        foreach ((array) ($info['entries'] ?? []) as $e) {
+            if (!is_array($e) || stripos((string) ($e['ie_key'] ?? ''), 'Tab') !== false) { // عنصر متداخل (تبويب/قايمة جوه قايمة)
+                continue;
+            }
+            $u = $e['webpage_url'] ?? $e['url'] ?? null;
+            if ((!is_string($u) || preg_match('#^https?://#i', $u) !== 1) && !empty($e['id']) && stripos((string) ($e['ie_key'] ?? ''), 'youtube') !== false) {
+                $u = 'https://www.youtube.com/watch?v=' . $e['id'];
+            }
+            if (!is_string($u) || preg_match('#^https?://#i', $u) !== 1 || strlen($u) > 2000) {
+                continue;
+            }
+            $thumb = isset($e['thumbnail']) && is_string($e['thumbnail']) ? $e['thumbnail'] : null;
+            if ($thumb === null && !empty($e['thumbnails']) && is_array($e['thumbnails'])) {
+                $last = end($e['thumbnails']);
+                $thumb = is_array($last) && isset($last['url']) && is_string($last['url']) ? $last['url'] : null;
+            }
+            $entries[] = [
+                'url'          => $u,
+                'title'        => $this->clean($e['title'] ?? $u, 200),
+                'duration_sec' => isset($e['duration']) && is_numeric($e['duration']) ? (int) round((float) $e['duration']) : null,
+                'thumbnail'    => $thumb !== null && strlen($thumb) <= 2000 ? $thumb : null,
+            ];
+            if (count($entries) >= $max) {
+                break;
+            }
+        }
+        if ($entries === []) {
+            throw new UIPullException('هذه القائمة فارغة أو لا يمكن عرض فيديوهاتها.', 'unsupported', 422);
+        }
+        $total = isset($info['playlist_count']) && is_numeric($info['playlist_count']) ? (int) $info['playlist_count'] : null;
+
+        return [
+            'url'          => $url,
+            'host'         => $host,
+            'source'       => (string) ($info['extractor_key'] ?? $info['extractor'] ?? $host),
+            'title'        => $this->clean($info['title'] ?? $host, 300),
+            'uploader'     => $this->clean($info['uploader'] ?? $info['channel'] ?? '', 150),
+            'thumbnail'    => $entries[0]['thumbnail'],
+            'duration_sec' => null,
+            'allowed'      => true,
+            'blocked_reason' => null,
+            'blocked_message' => null,
+            'types'        => [
+                'video' => ['available' => false, 'options' => []],
+                'audio' => ['available' => false, 'options' => []],
+                'image' => ['available' => false, 'kind' => null],
+                'file'  => ['available' => false, 'kind' => null, 'items' => []],
+            ],
+            'playlist'     => [
+                'count'     => count($entries),
+                'total'     => $total,
+                'truncated' => ($total !== null && $total > count($entries)) || count($entries) >= $max,
+                'entries'   => $entries,
+            ],
+            'limits'       => ['max_mb' => (int) config('uipull.max_mb', 500), 'max_minutes' => (int) config('uipull.max_minutes', 180)],
+        ];
+    }
+
+    // ───────────────────────── صوت وترجمات ─────────────────────────
+
+    /** @return list<array<string,mixed>> */
+    private function audioOptions(bool $hasAudio): array
+    {
+        if (!$hasAudio) {
+            return [];
+        }
+        $lossless = (array) config('uipull.audio_lossless', ['flac', 'wav']);
+        $rates = array_values((array) config('uipull.audio_bitrates', [320, 192, 128, 64]));
+        $out = [];
+        foreach ((array) config('uipull.audio_formats', ['mp3', 'm4a']) as $fmt) {
+            $ll = in_array($fmt, $lossless, true);
+            $out[] = ['format' => $fmt, 'lossless' => $ll, 'bitrates' => $ll ? [] : $rates];
+        }
+
+        return $out;
+    }
+
+    /**
+     * لغات الترجمة المتاحة: كل الترجمات اليدوية، والتلقائية بلغة الفيديو الأصلية بس (الترجمة الآلية لغات تانية بيحجبها يوتيوب).
+     *
+     * @param  array<string,mixed> $info
+     * @return list<array{lang:string,name:string,auto:bool}>
+     */
+    private function subtitleOptions(array $info): array
+    {
+        if (!config('uipull.subtitles', true)) {
+            return [];
+        }
+        $valid = static fn (string $l) => strlen($l) <= 8 && preg_match('/\A[A-Za-z]{2,3}(-[A-Za-z0-9]{2,5})?(-orig)?\z/', $l) === 1;
+        $nameOf = fn ($tracks, string $fallback) => $this->clean(is_array($tracks) && isset($tracks[0]['name']) && is_string($tracks[0]['name']) ? $tracks[0]['name'] : $fallback, 60);
+
+        $out = [];
+        $seen = [];
+        foreach ((array) ($info['subtitles'] ?? []) as $lang => $tracks) {
+            $lang = (string) $lang;
+            if ($lang === 'live_chat' || !$valid($lang) || isset($seen[$lang])) {
+                continue;
+            }
+            $seen[$lang] = true;
+            $out[] = ['lang' => $lang, 'name' => $nameOf($tracks, $lang), 'auto' => false];
+            if (count($out) >= 30) {
+                break;
+            }
+        }
+
+        $vl = strtolower(explode('-', (string) ($info['language'] ?? ''))[0]);
+        $origBases = [];
+        $auto = (array) ($info['automatic_captions'] ?? []);
+        foreach ($auto as $lang => $tracks) { // الأصلية (…-orig) الأول
+            $lang = (string) $lang;
+            if (!str_ends_with($lang, '-orig') || !$valid($lang) || isset($seen[$lang]) || count($out) >= 40) {
+                continue;
+            }
+            $seen[$lang] = true;
+            $origBases[strtolower(explode('-', $lang)[0])] = true;
+            $out[] = ['lang' => $lang, 'name' => $nameOf($tracks, $lang), 'auto' => true];
+        }
+        foreach ($auto as $lang => $tracks) { // وبعدها اللغة نفسها لو مفيش نسخة -orig
+            $lang = (string) $lang;
+            $b = strtolower(explode('-', $lang)[0]);
+            if (str_ends_with($lang, '-orig') || !$valid($lang) || isset($seen[$lang]) || $vl === '' || $b !== $vl || isset($origBases[$b]) || count($out) >= 40) {
+                continue;
+            }
+            $seen[$lang] = true;
+            $out[] = ['lang' => $lang, 'name' => $nameOf($tracks, $lang), 'auto' => true];
+        }
+
+        return $out;
     }
 
     // ───────────────────────── صورة مباشرة ─────────────────────────

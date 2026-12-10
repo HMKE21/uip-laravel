@@ -49,7 +49,7 @@ class UIPullJobService
         DriveAdminSettings::assertUploadsAllowed($uid);
 
         $kind = (string) ($in['kind'] ?? '');
-        if (!in_array($kind, ['video', 'audio', 'image', 'file'], true)) {
+        if (!in_array($kind, ['video', 'audio', 'image', 'file', 'subtitle'], true)) {
             throw new UIPullException('نوع التحميل غير صحيح.', 'invalid_kind', 422);
         }
 
@@ -97,10 +97,11 @@ class UIPullJobService
                 $this->auditEvent($uid, 'uipull.limit_hit', ['code' => 'daily_limit', 'limit' => $limit, 'host' => (string) ($info['host'] ?? '')]);
                 throw new UIPullException('استنفدت حصتك اليومية (' . $limit . ' تحميل). حاول غدًا.', 'daily_limit', 429);
             }
-            $maxActive = (int) config('uipull.max_active', 2);
-            if ($this->svc->activeCount($uid) >= $maxActive) {
-                $this->auditEvent($uid, 'uipull.limit_hit', ['code' => 'too_many_active', 'limit' => $maxActive, 'host' => (string) ($info['host'] ?? '')]);
-                throw new UIPullException('لديك ' . $maxActive . ' تحميلات جارية. انتظر حتى ينتهي أحدها أو ألغِ أحدها.', 'too_many_active', 429);
+            // اللي بيشتغل فعلًا في نفس الوقت محكوم بـ max_active وقت التشغيل (run)، والمنتظر محكوم بـ max_queued.
+            $maxQueued = (int) config('uipull.max_queued', 60);
+            if ($this->svc->activeCount($uid) >= $maxQueued) {
+                $this->auditEvent($uid, 'uipull.limit_hit', ['code' => 'too_many_active', 'limit' => $maxQueued, 'host' => (string) ($info['host'] ?? '')]);
+                throw new UIPullException('لديك ' . $maxQueued . ' تحميلات منتظرة أو جارية. انتظر حتى ينتهي أحدها أو ألغِ أحدها.', 'too_many_active', 429);
             }
 
             $thumbSrc = $info['thumbnail'] ?? null;
@@ -146,6 +147,173 @@ class UIPullJobService
     }
 
     /**
+     * تحميل جماعي (فيديوهات قايمة تشغيل، أو عدة روابط ملصوقة): بيسجّل كل الطلبات فورًا من غير تحليل (التحليل بيحصل وقت التحميل نفسه)
+     * عشان الرد يرجع في ثانية حتى لو 50 رابط. الحصة اليومية بتتحسب لكل رابط، واللي يزيد عنها بيتتخطّى.
+     *
+     * @param  list<array<string,mixed>> $items [{url, title?, thumbnail?, duration_sec?}]
+     * @return array{jobs:list<array<string,mixed>>,skipped:int,failed:list<array{url:string,reason:string}>}
+     *
+     * @throws UIPullException|DriveException
+     */
+    public function createBatch(int $uid, array $items, string $kind, ?int $quality, ?string $format): array
+    {
+        if (!config('uipull.enabled')) {
+            throw new UIPullException('UIPE Pull متوقف حاليًا من الإدارة.', 'disabled', 503);
+        }
+        DriveAdminSettings::assertUploadsAllowed($uid);
+        if (!in_array($kind, ['auto', 'video', 'audio', 'image', 'file'], true)) {
+            throw new UIPullException('نوع التحميل غير صحيح.', 'invalid_kind', 422);
+        }
+        $items = array_slice(array_values(array_filter($items, 'is_array')), 0, (int) config('uipull.batch_max', 50));
+        if ($items === []) {
+            throw new UIPullException('لا توجد روابط للتحميل.', 'empty', 422);
+        }
+
+        // فحص الروابط (SSRF) برّه القفل: الـ DNS ممكن يبطّأ.
+        $ok = [];
+        $failed = [];
+        $seen = [];
+        foreach ($items as $it) {
+            $raw = trim((string) ($it['url'] ?? ''));
+            $chk = UIPullUrl::check($raw);
+            if (!$chk['ok']) {
+                $failed[] = ['url' => mb_substr($raw, 0, 200), 'reason' => UIPullUrl::message($chk['code'])];
+                continue;
+            }
+            if (isset($seen[$chk['url']])) {
+                continue;
+            }
+            $seen[$chk['url']] = true;
+            $ok[] = ['chk' => $chk, 'it' => $it];
+        }
+        if ($ok === []) {
+            return ['jobs' => [], 'skipped' => 0, 'failed' => $failed];
+        }
+
+        $lock = Cache::lock('uipull:create:' . $uid, 10);
+        try {
+            $lock->block(5);
+        } catch (\Throwable $e) {
+            throw new UIPullException('هناك طلب آخر قيد التسجيل. حاول مرة أخرى بعد ثانية.', 'busy', 429);
+        }
+
+        $created = [];
+        $skipped = 0;
+        try {
+            $limit = UIPullAdminSettings::dailyLimitFor($uid);
+            $room = PHP_INT_MAX;
+            if ($limit > 0) {
+                $room = max(0, $limit - $this->svc->usedToday($uid));
+                if ($room <= 0) {
+                    $this->auditEvent($uid, 'uipull.limit_hit', ['code' => 'daily_limit', 'limit' => $limit, 'batch' => count($ok)]);
+                    throw new UIPullException('استنفدت حصتك اليومية (' . $limit . ' تحميل). حاول غدًا.', 'daily_limit', 429);
+                }
+            }
+            $maxQueued = (int) config('uipull.max_queued', 60);
+            $queuedRoom = max(0, $maxQueued - $this->svc->activeCount($uid));
+            if ($queuedRoom <= 0) {
+                throw new UIPullException('لديك ' . $maxQueued . ' تحميلات منتظرة أو جارية. انتظر حتى ينتهي أحدها أو ألغِ أحدها.', 'too_many_active', 429);
+            }
+            $room = min($room, $queuedRoom);
+
+            foreach ($ok as $row) {
+                $url = (string) $row['chk']['url'];
+                $it = $row['it'];
+                if (count($created) >= $room) {
+                    $skipped++;
+                    continue;
+                }
+                [$k, $q, $f] = $this->batchChoice($kind, $url, $quality, $format);
+                $dup = UIPullJob::where('user_id', $uid)->where('url', $url)->where('kind', $k)
+                    ->where('quality', $q)->where('format', $f)->whereIn('status', UIPullJob::ACTIVE)->exists();
+                if ($dup) {
+                    $skipped++;
+                    continue;
+                }
+                $thumb = isset($it['thumbnail']) && is_string($it['thumbnail']) && strlen($it['thumbnail']) <= 2000 ? $it['thumbnail'] : null;
+                $title = trim((string) preg_replace('/[\x00-\x1f\x7f]+/u', ' ', (string) ($it['title'] ?? '')));
+                $dur = isset($it['duration_sec']) && is_numeric($it['duration_sec']) && $it['duration_sec'] > 0 ? (int) $it['duration_sec'] : null;
+                $created[] = UIPullJob::create([
+                    'user_id'      => $uid,
+                    'url'          => $url,
+                    'host'         => mb_substr((string) $row['chk']['host'], 0, 190),
+                    'title'        => $title !== '' ? mb_substr($title, 0, 300) : null,
+                    'thumbnail'    => $thumb !== null && $k !== 'file' ? $thumb : ($k === 'image' && $f === 'direct' ? $url : null),
+                    'kind'         => $k,
+                    'quality'      => $q,
+                    'format'       => $f,
+                    'status'       => 'queued',
+                    'progress'     => 0,
+                    'duration_sec' => $dur,
+                ]);
+            }
+        } finally {
+            $lock->release();
+        }
+
+        $out = [];
+        foreach ($created as $job) {
+            $this->audit($uid, 'uipull.queue', $job, ['kind' => $job->kind, 'host' => $job->host, 'batch' => true, 'url' => mb_substr((string) $job->url, 0, 300)]);
+            try {
+                UIPullDownloadJob::dispatch($job->id);
+            } catch (\Throwable $e) {
+                Log::error('uipull batch dispatch failed: ' . $e->getMessage());
+                $this->failJob($job, 'تعذّر بدء التحميل (قائمة الانتظار لا تعمل). أبلغ الإدارة.', 'queue_failed', false);
+                $out[] = $this->present($job->refresh());
+                continue;
+            }
+            $this->push($job);
+            $out[] = $this->present($job->refresh());
+        }
+
+        return ['jobs' => $out, 'skipped' => $skipped, 'failed' => $failed];
+    }
+
+    /**
+     * النوع والجودة والصيغة الفعلية لرابط في تحميل جماعي من غير تحليل. "auto": الامتداد بيحدد (صورة / ملف مباشر)، وغير كده فيديو.
+     *
+     * @return array{0:string,1:?int,2:string} [kind, quality, format]
+     */
+    private function batchChoice(string $kind, string $url, ?int $quality, ?string $format): array
+    {
+        $ext = strtolower((string) pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
+        $directImg = in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif'], true);
+        $known = in_array($ext, array_merge(UIPullPageScraper::IMG_EXT, UIPullPageScraper::VID_EXT, UIPullPageScraper::AUD_EXT, UIPullPageScraper::DOC_EXT), true)
+            && !in_array($ext, UIPullPageScraper::BLOCKED_EXT, true);
+
+        if ($kind === 'auto') {
+            if ($directImg) {
+                return ['image', null, 'direct'];
+            }
+            if ($known) {
+                return ['file', null, $ext];
+            }
+            $kind = 'video';
+        }
+        if ($kind === 'image') {
+            return ['image', null, $directImg ? 'direct' : 'jpg'];
+        }
+        if ($kind === 'file') {
+            return ['file', null, preg_match('/\A[a-z0-9]{1,5}\z/', $ext) === 1 && !in_array($ext, UIPullPageScraper::BLOCKED_EXT, true) ? $ext : 'bin'];
+        }
+        if ($kind === 'audio') {
+            $formats = array_values((array) config('uipull.audio_formats', ['mp3', 'm4a']));
+            $rates = array_map('intval', (array) config('uipull.audio_bitrates', [320, 192, 128, 64]));
+            $fmt = in_array((string) $format, $formats, true) ? (string) $format : ($formats[0] ?? 'mp3');
+            if (in_array($fmt, (array) config('uipull.audio_lossless', ['flac', 'wav']), true)) {
+                return ['audio', null, $fmt];
+            }
+            $br = (int) $quality;
+
+            return ['audio', in_array($br, $rates, true) ? $br : (in_array(192, $rates, true) ? 192 : ($rates[0] ?? 192)), $fmt];
+        }
+        $q = $quality !== null && $quality > 0 ? max(100, min(4320, $quality)) : 720;
+        $cont = in_array((string) $format, (array) config('uipull.video_containers', ['mp4']), true) ? (string) $format : 'mp4';
+
+        return ['video', $q, $cont];
+    }
+
+    /**
      * يحوّل اختيار الطالب لقيم صالحة فعلًا للرابط ده (لو الجودة المطلوبة مش موجودة ناخد أقرب أقل منها).
      *
      * @param  array<string,mixed> $info
@@ -178,15 +346,33 @@ class UIPullJobService
                 }
             }
 
-            return [$pick ?? end($heights), 'mp4'];
+            $cont = in_array((string) ($in['format'] ?? ''), (array) config('uipull.video_containers', ['mp4']), true) ? (string) $in['format'] : 'mp4';
+
+            return [$pick ?? end($heights), $cont];
         }
         if ($kind === 'audio') {
             $formats = array_values((array) config('uipull.audio_formats', ['mp3', 'm4a']));
             $rates = array_map('intval', (array) config('uipull.audio_bitrates', [320, 192, 128, 64]));
             $fmt = in_array((string) ($in['format'] ?? ''), $formats, true) ? (string) $in['format'] : ($formats[0] ?? 'mp3');
             $br = (int) ($in['quality'] ?? 0);
+            if (in_array($fmt, (array) config('uipull.audio_lossless', ['flac', 'wav']), true)) {
+                return [null, $fmt]; // بدون ضغط: مفيش bitrate
+            }
 
             return [in_array($br, $rates, true) ? $br : (in_array(192, $rates, true) ? 192 : ($rates[0] ?? 192)), $fmt];
+        }
+
+        if ($kind === 'subtitle') {
+            $langs = array_map('strval', array_column((array) ($info['types']['subtitle']['options'] ?? []), 'lang'));
+            $want = trim((string) ($in['format'] ?? ''));
+            if ($want === '' && count($langs) === 1) {
+                $want = $langs[0];
+            }
+            if (!in_array($want, $langs, true)) {
+                throw new UIPullException('اختر لغة الترجمة أولًا.', 'item_required', 422);
+            }
+
+            return [null, $want];
         }
 
         if ($kind === 'file') {
@@ -260,6 +446,22 @@ class UIPullJobService
 
     public function run(int $jobId): void
     {
+        // التشغيل المتزامن لكل مستخدم محكوم بـ max_active: لو وصل للحد (تحميل جماعي مثلًا) نأجّل الطلب ده ونرجّع نسأل بعد شوية.
+        $pre = UIPullJob::whereKey($jobId)->first(['id', 'user_id', 'status']);
+        if (!$pre || $pre->status !== 'queued') {
+            return;
+        }
+        $maxActive = max(1, (int) config('uipull.max_active', 2));
+        if (UIPullJob::where('user_id', $pre->user_id)->where('status', 'running')->count() >= $maxActive) {
+            try {
+                UIPullDownloadJob::dispatch($jobId)->delay(now()->addSeconds(20));
+
+                return;
+            } catch (\Throwable $e) {
+                // التأجيل مش متاح (driver مبيدعمش delay): نكمّل ونشغّله دلوقتي أحسن من ما يفضل واقف.
+            }
+        }
+
         // ناخد الـ job بشكل ذري: لو اتلغى وهو في الطابور أو واحد تاني خده، مانعملش حاجة.
         $claimed = UIPullJob::whereKey($jobId)->where('status', 'queued')
             ->update(['status' => 'running', 'progress' => 1, 'started_at' => now()]);
@@ -281,14 +483,15 @@ class UIPullJobService
 
         $dir = rtrim((string) config('uipull.tmp_dir'), '/') . '/job-' . $job->id . '-' . bin2hex(random_bytes(4));
         $last = ['t' => 0.0, 'p' => 1];
-        $progress = function (int $p) use ($job, &$last) {
+        $progress = function (int $p, ?float $speed = null, ?int $eta = null) use ($job, &$last) {
             $now = microtime(true);
             if ($p <= $last['p'] || ($now - $last['t'] < 1.0 && $p < 92)) {
                 return;
             }
             $last = ['t' => $now, 'p' => $p];
             UIPullJob::whereKey($job->id)->where('status', 'running')->update(['progress' => $p]);
-            $this->push($job, ['status' => 'running', 'progress' => $p]);
+            // السرعة والوقت المتبقي لحظيين بس (مش بيتخزّنوا في الـ DB): بيروحوا للمتصفح عبر الـ websocket.
+            $this->push($job, ['status' => 'running', 'progress' => $p, 'speed' => $speed !== null ? (int) round($speed) : null, 'eta' => $eta]);
         };
 
         try {
@@ -366,6 +569,9 @@ class UIPullJobService
         $base = DriveArchive::cleanName($base, 120) ?: 'UIPull';
         if ($job->kind === 'video' && $job->quality) {
             $base .= ' [' . (int) $job->quality . 'p]';
+        } elseif ($job->kind === 'subtitle') {
+            $lang = preg_replace('/[^A-Za-z0-9-]/', '', (string) $job->format) ?: 'sub';
+            $base .= ' [' . $lang . ']';
         } elseif ($job->kind === 'image' && $job->format !== 'direct') {
             $base .= ' (thumbnail)';
         } elseif ($job->kind === 'file' && $ext !== '' && str_ends_with(strtolower($base), '.' . strtolower($ext))) {
@@ -522,8 +728,8 @@ class UIPullJobService
             $this->failJob($j, 'توقف التحميل قبل اكتماله. حاول مرة أخرى.', 'worker_stopped');
             $stuck++;
         }
-        // queued من ساعة: الطابور غالبًا مش شغّال.
-        foreach (UIPullJob::where('status', 'queued')->where('created_at', '<', now()->subHour())->limit(100)->get() as $j) {
+        // queued من مدة طويلة (UIPULL_QUEUE_STALL_MIN، افتراضي 4 ساعات لأن التحميل الجماعي بيستنى دوره): الطابور غالبًا مش شغّال.
+        foreach (UIPullJob::where('status', 'queued')->where('created_at', '<', now()->subMinutes((int) config('uipull.queue_stall_min', 240)))->limit(100)->get() as $j) {
             $this->failJob($j, 'لم يُنفَّذ التحميل في الوقت المناسب (قائمة الانتظار لا تعمل). حاول مرة أخرى.', 'queue_stalled');
             $stuck++;
         }

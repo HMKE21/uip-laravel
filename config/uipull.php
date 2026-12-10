@@ -27,6 +27,14 @@
  *   UIPULL_FOLDER           اسم المجلد في My PC اللي بتتحفظ فيه التحميلات.
  *   UIPULL_KEEP_JOBS_DAYS   مدة الاحتفاظ بسجل التحميلات المنتهية.
  *   UIPULL_SCRAPE_PREVIEW_UA true (افتراضي) = لو الصفحة مفيهاش ميديا للمتصفح العادي، نجرّب نفتحها بهوية "معاينة الروابط" (og tags للمحتوى العام).
+ *   UIPULL_RESOLVE_LINKS    true (افتراضي) = تحويل روابط المشاركة (Google Drive / Docs / Sheets / Slides / Dropbox / OneDrive / GitHub / GitLab /
+ *                           MediaFire / Pastebin / Wikimedia) لرابط التحميل المباشر قبل التحليل.
+ *   UIPULL_PLAYLISTS        true (افتراضي) = قوائم التشغيل والقنوات: عرض الفيديوهات واختيار منها (تحميل جماعي).
+ *   UIPULL_PLAYLIST_MAX     أقصى عدد عناصر نعرضها من القائمة الواحدة (افتراضي 50).
+ *   UIPULL_BATCH_MAX        أقصى عدد روابط في طلب تحميل جماعي واحد (افتراضي 50).
+ *   UIPULL_MAX_QUEUED       أقصى عدد تحميلات (منتظرة + شغّالة) للمستخدم الواحد. اللي شغّال فعلًا في نفس الوقت محكوم بـ UIPULL_MAX_ACTIVE.
+ *   UIPULL_QUEUE_STALL_MIN  بعد كام دقيقة في الانتظار نعتبر الطابور واقف ونفشّل الطلب (افتراضي 240، لأن التحميل الجماعي بيستنى دوره).
+ *   UIPULL_SUBTITLES        true (افتراضي) = عرض وتحميل الترجمات (SRT) لو الفيديو فيها.
  */
 return [
     'enabled'          => filter_var(env('UIPULL_ENABLED', true), FILTER_VALIDATE_BOOL),
@@ -58,9 +66,19 @@ return [
     'folder'           => trim((string) env('UIPULL_FOLDER', 'UIPE Pull')) ?: 'UIPE Pull',
     'keep_jobs_days'   => max(1, (int) env('UIPULL_KEEP_JOBS_DAYS', 30)),
     'scrape_preview_ua' => filter_var(env('UIPULL_SCRAPE_PREVIEW_UA', true), FILTER_VALIDATE_BOOL),
+    'resolve_links'    => filter_var(env('UIPULL_RESOLVE_LINKS', true), FILTER_VALIDATE_BOOL),
+    'playlists'        => filter_var(env('UIPULL_PLAYLISTS', true), FILTER_VALIDATE_BOOL),
+    'playlist_max'     => max(2, min(200, (int) env('UIPULL_PLAYLIST_MAX', 50))),
+    'batch_max'        => max(2, min(200, (int) env('UIPULL_BATCH_MAX', 50))),
+    'max_queued'       => max(1, (int) env('UIPULL_MAX_QUEUED', 60)),
+    'queue_stall_min'  => max(30, (int) env('UIPULL_QUEUE_STALL_MIN', 240)),
+    'subtitles'        => filter_var(env('UIPULL_SUBTITLES', true), FILTER_VALIDATE_BOOL),
 
     // صيغ الصوت والفيديو والجودات اللي بنعرضها للطالب (الجودة الفعلية بتتحدد من اللي الرابط بيوفّره).
     'video_heights'    => [2160, 1440, 1080, 720, 480, 360, 240, 144],
-    'audio_formats'    => ['mp3', 'm4a'],
+    'video_containers' => ['mp4', 'mkv', 'webm'],
+    // flac / wav بدون ضغط: الـ bitrate مبيتطبّقش عليهم (الواجهة بتخفيه).
+    'audio_formats'    => ['mp3', 'm4a', 'opus', 'flac', 'wav'],
+    'audio_lossless'   => ['flac', 'wav'],
     'audio_bitrates'   => [320, 192, 128, 64],
 ];

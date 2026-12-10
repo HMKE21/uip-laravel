@@ -22,7 +22,10 @@ use Illuminate\Support\Facades\Cache;
  *   POST /uipull/analyze   {url}  => عنوان + صورة مصغّرة + مدة + الأنواع المتاحة (فيديو بجودات / صوت / صورة)
  *
  *   GET    /uipull/jobs             سجل تحميلات الطالب + الحصة
- *   POST   /uipull/jobs             {url, kind: video|audio|image|file, quality?, format?, item?}  => يبدأ تحميل في الخلفية (202)
+ *   POST   /uipull/jobs             {url, kind: video|audio|image|file|subtitle, quality?, format?, item?}  => يبدأ تحميل في الخلفية (202)
+ *                                   format: للفيديو الحاوية (mp4|mkv|webm)، للصوت الصيغة، للترجمة كود اللغة
+ *   POST   /uipull/jobs/batch       {kind: auto|video|audio|image|file, quality?, format?, items: [{url, title?, thumbnail?, duration_sec?}]}
+ *                                   تحميل جماعي (قايمة تشغيل / عدة روابط) من غير تحليل مسبق (202)
  *   GET    /uipull/jobs/{id}        حالة تحميل واحد (للـ polling لو الـ websocket مش شغّال)
  *   POST   /uipull/jobs/{id}/cancel يلغي تحميل شغّال
  *   POST   /uipull/jobs/{id}/retry  يعيد تحميل فاشل/ملغي (بيتحسب من الحصة)
@@ -76,7 +79,11 @@ class UIPullApiController extends Controller
             'quota'    => $this->svc->quota($uid),
             'folder'   => (string) config('uipull.folder'),
             'audio_formats'  => array_values((array) config('uipull.audio_formats')),
+            'audio_lossless' => array_values((array) config('uipull.audio_lossless')),
             'audio_bitrates' => array_values((array) config('uipull.audio_bitrates')),
+            'video_containers' => array_values((array) config('uipull.video_containers')),
+            'batch_max'      => (int) config('uipull.batch_max', 50),
+            'playlists'      => (bool) config('uipull.playlists', true),
         ]);
     }
 
@@ -135,7 +142,7 @@ class UIPullApiController extends Controller
         }
         $data = $request->validate([
             'url'     => ['required', 'string', 'max:2000'],
-            'kind'    => ['required', 'string', 'in:video,audio,image,file'],
+            'kind'    => ['required', 'string', 'in:video,audio,image,file,subtitle'],
             'quality' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'format'  => ['nullable', 'string', 'max:8'],
             'item'    => ['nullable', 'string', 'max:2000'], // kind=file: رابط الملف المختار من قايمة التحليل
@@ -154,6 +161,39 @@ class UIPullApiController extends Controller
             'job'   => $this->jobs->present($job),
             'quota' => $this->svc->quota($uid),
         ], 'أُضيف إلى قائمة الانتظار.', 202);
+    }
+
+    /** تحميل جماعي: قايمة تشغيل أو عدة روابط. الرد بيرجع فورًا والتحميل بيحصل في الخلفية، وبيتنفّذ منه max_active في وقت واحد. */
+    public function batch(Request $request)
+    {
+        if ($r = $this->deny($request, true)) {
+            return $r;
+        }
+        $data = $request->validate([
+            'kind'                  => ['required', 'string', 'in:auto,video,audio,image,file'],
+            'quality'               => ['nullable', 'integer', 'min:0', 'max:10000'],
+            'format'                => ['nullable', 'string', 'max:8'],
+            'items'                 => ['required', 'array', 'min:1', 'max:200'],
+            'items.*.url'           => ['required', 'string', 'max:2000'],
+            'items.*.title'         => ['nullable', 'string', 'max:300'],
+            'items.*.thumbnail'     => ['nullable', 'string', 'max:2000'],
+            'items.*.duration_sec'  => ['nullable', 'integer', 'min:0', 'max:1000000'],
+        ]);
+        $uid = (int) $request->attributes->get('uip_user_id');
+
+        try {
+            $res = $this->jobs->createBatch($uid, (array) $data['items'], (string) $data['kind'], isset($data['quality']) ? (int) $data['quality'] : null, isset($data['format']) ? (string) $data['format'] : null);
+        } catch (UIPullException $e) {
+            return $this->fail($e);
+        } catch (DriveException $e) {
+            return $this->apiError($e->getMessage(), ['code' => 'drive'], $e->getCode() ?: 422);
+        }
+
+        if ($res['jobs'] === [] && $res['failed'] !== []) { // كل الروابط مرفوضة: خطأ واضح بدل نجاح فاضي
+            return $this->apiError($res['failed'][0]['reason'], ['code' => 'invalid_url', 'failed' => $res['failed']], 422);
+        }
+
+        return $this->apiSuccess($res + ['quota' => $this->svc->quota($uid)], 'أُضيفت إلى قائمة الانتظار.', 202);
     }
 
     public function cancel(Request $request, int $id)

@@ -24,7 +24,8 @@ class UIPullDownloader
 {
     private const MIME = [
         'mp4' => 'video/mp4', 'mkv' => 'video/x-matroska', 'webm' => 'video/webm', 'mov' => 'video/quicktime',
-        'mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'opus' => 'audio/ogg', 'ogg' => 'audio/ogg', 'wav' => 'audio/wav',
+        'mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'opus' => 'audio/ogg', 'ogg' => 'audio/ogg', 'wav' => 'audio/wav', 'flac' => 'audio/flac',
+        'srt' => 'application/x-subrip', 'vtt' => 'text/vtt',
         'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif',
         'bmp' => 'image/bmp', 'avif' => 'image/avif',
     ];
@@ -44,7 +45,7 @@ class UIPullDownloader
     }
 
     /**
-     * @param  callable(int):void $progress نسبة 0..95 (الباقي لمرحلة الحفظ)
+     * @param  callable(int,?float=,?int=):void $progress نسبة 0..95 (الباقي لمرحلة الحفظ) + السرعة (بايت/ثانية) والوقت المتبقي (ثواني) لو معروفين
      * @return array{path:string,ext:string,mime:string,size:int}
      *
      * @throws UIPullException
@@ -93,7 +94,7 @@ class UIPullDownloader
 
         $argv = $this->buildArgs($job, $bin, $dir, $max, $chk['url']);
         $expectedStreams = $job->kind === 'video' ? 2 : 1;
-        $isThumb = $job->kind === 'image';
+        $mode = $job->kind === 'image' ? 'image' : ($job->kind === 'subtitle' ? 'subtitle' : 'media');
 
         $abort = null;          // null | 'canceled' | 'too_large'
         $phase = 1;
@@ -105,16 +106,25 @@ class UIPullDownloader
         $outTail = '';
 
         $host = strtolower((string) parse_url($chk['url'], PHP_URL_HOST));
-        $process = new Process($argv, $dir, null, null, (float) config('uipull.download_timeout', 700));
+        // yt-dlp بيشتغل ببيئة نضيفة: مفيش APP_KEY ولا DB_* ولا AWS_* ولا أي سر تاني من بيئة Laravel.
+        $process = new Process($argv, $dir, self::sanitizedEnv(), null, (float) config('uipull.download_timeout', 700));
         $process->setIdleTimeout((float) config('uipull.idle_timeout', 90));
 
-        $onLine = function (string $line) use (&$phase, &$lastDownloaded, &$doneBytes, &$abort, &$lastCheck, $max, $expectedStreams, $progress, $job, $process, $isThumb) {
-            // الإلغاء: نسأل الـ DB كل ~ثانية.
+        $self = $this;
+        $onLine = function (string $line) use (&$phase, &$lastDownloaded, &$doneBytes, &$abort, &$lastCheck, $max, $expectedStreams, $progress, $job, $process, $dir, $self) {
+            // الإلغاء + حجم المجلد المؤقت: نسأل كل ~ثانية.
             $now = microtime(true);
             if ($now - $lastCheck >= 1.0) {
                 $lastCheck = $now;
                 if (UIPullJob::whereKey($job->id)->value('status') === 'canceled') {
                     $abort = 'canceled';
+                    $process->stop(5);
+
+                    return;
+                }
+                // الصوت والفيديو بينزلوا كملفين منفصلين وبعدين بيتدمجوا، فالمجلد ممكن يوصل لضعف الحد؛ فوق كده نوقف.
+                if ($self->dirBytes($dir) > $max * 2 + 16 * 1048576) {
+                    $abort = 'too_large';
                     $process->stop(5);
 
                     return;
@@ -142,7 +152,9 @@ class UIPullDownloader
             }
             $frac = $total > 0 ? min(1.0, $downloaded / $total) : 0.0;
             $overall = (min($phase, $expectedStreams) - 1 + $frac) / $expectedStreams;
-            $progress((int) max(1, min(92, round($overall * 92))));
+            $speed = isset($f[4]) && is_numeric($f[4]) && (float) $f[4] > 0 ? (float) $f[4] : null;
+            $eta = isset($f[5]) && ctype_digit($f[5]) ? (int) $f[5] : null;
+            $progress((int) max(1, min(92, round($overall * 92))), $speed, $eta);
         };
 
         try {
@@ -161,10 +173,14 @@ class UIPullDownloader
                 }
             });
         } catch (ProcessTimedOutException $e) {
-            UIPullLogins::wipe($argv);
             throw new UIPullException('التحميل اتأخر أو وقف من غير تقدّم. جرّب تاني أو اختار جودة أقل.', 'timeout', 504);
+        } finally {
+            // ملفات الأسرار المؤقتة (cookies / netrc) مبتفضلش بعد التشغيل مهما حصل (نجاح / مهلة / أي استثناء تاني).
+            if ($process->isRunning()) {
+                $process->stop(3);
+            }
+            UIPullLogins::wipe($argv);
         }
-        UIPullLogins::wipe($argv); // ملفات الأسرار المؤقتة (cookies / netrc) مبتفضلش بعد التشغيل
 
         if ($abort === 'canceled') {
             throw new UIPullException('اتلغى التحميل.', 'canceled', 409);
@@ -173,10 +189,13 @@ class UIPullDownloader
             throw new UIPullException('حجم الملف أكبر من الحد المسموح (' . (int) ceil($max / 1048576) . ' ميجا). اختار جودة أقل.', 'too_large', 422);
         }
 
-        $file = $this->findOutput($dir, $isThumb);
+        $file = $this->findOutput($dir, $mode);
         if (!$process->isSuccessful() || $file === null) {
             if (stripos($err . $outTail, 'larger than max-filesize') !== false) {
                 throw new UIPullException('حجم الملف أكبر من الحد المسموح (' . (int) ceil($max / 1048576) . ' ميجا). اختار جودة أقل.', 'too_large', 422);
+            }
+            if (stripos($err . $outTail, 'does not pass filter') !== false) {
+                throw new UIPullException('الفيديو أطول من الحد المسموح (' . (int) config('uipull.max_minutes', 180) . ' دقيقة) أو هو بث مباشر.', 'too_long', 422);
             }
             $ex = $this->svc->mapError($err . $outTail);
             if (in_array($ex->errorCode(), ['login_required', 'age_restricted'], true)) {
@@ -185,6 +204,7 @@ class UIPullDownloader
             throw $ex;
         }
         UIPullLogins::markOk($host);
+        $this->assertContent($file, $job->kind);
 
         return $this->finish($file, $max);
     }
@@ -194,7 +214,7 @@ class UIPullDownloader
     {
         $args = array_merge([$bin], $this->svc->commonArgs($url), [
             '--newline', '--no-colors',
-            '--progress-template', 'download:UIPULL|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s',
+            '--progress-template', 'download:UIPULL|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s',
             '--max-filesize', max(1, (int) ceil($max / 1048576)) . 'M',
         ]);
         $ff = Cmd::find('ffmpeg');
@@ -202,26 +222,43 @@ class UIPullDownloader
             array_push($args, '--ffmpeg-location', dirname($ff));
         }
 
+        if (in_array($job->kind, ['video', 'audio'], true)) {
+            // التحميل الجماعي بيبدأ من غير تحليل، فحد المدة والبث المباشر بيتفحصوا هنا (duration مجهولة = تعدّي).
+            array_push($args, '--match-filter', '!is_live & duration<=?' . (max(1, (int) config('uipull.max_minutes', 180)) * 60));
+        }
+
         if ($job->kind === 'video') {
-            $q = max(100, (int) ($job->quality ?: 720));
+            $q = self::normalizeHeight((int) ($job->quality ?: 720));
+            // الحاوية: mp4 (الأوسع توافقًا) / mkv (بدون إعادة ترميز لأي كودك) / webm (VP9 + Opus).
+            $cont = in_array((string) $job->format, (array) config('uipull.video_containers', ['mp4']), true) ? (string) $job->format : 'mp4';
+            $sort = $cont === 'webm' ? 'res:' . $q . ',vcodec:vp9,acodec:opus' : ($cont === 'mkv' ? 'res:' . $q : 'res:' . $q . ',ext:mp4:m4a');
             array_push(
                 $args,
                 '-f', 'bv*+ba/b',
-                '-S', 'res:' . $q . ',ext:mp4:m4a', // الضلع الأقصر <= الجودة المطلوبة، وتفضيل mp4/m4a
-                '--merge-output-format', 'mp4',
+                '-S', $sort, // الضلع الأقصر <= الجودة المطلوبة، وتفضيل الصيغة المطلوبة
+                '--merge-output-format', $cont,
                 '--embed-metadata',
                 '-o', $dir . '/out.%(ext)s'
             );
         } elseif ($job->kind === 'audio') {
             $fmt = in_array((string) $job->format, (array) config('uipull.audio_formats', ['mp3', 'm4a']), true) ? (string) $job->format : 'mp3';
-            $br = (int) ($job->quality ?: 192);
-            array_push(
-                $args,
-                '-f', 'ba/b',
-                '-x', '--audio-format', $fmt, '--audio-quality', $br . 'K',
-                '--embed-metadata',
-                '-o', $dir . '/out.%(ext)s'
-            );
+            $br = self::normalizeBitrate((int) ($job->quality ?: 192));
+            $lossless = in_array($fmt, (array) config('uipull.audio_lossless', ['flac', 'wav']), true);
+            array_push($args, '-f', 'ba/b', '-x', '--audio-format', $fmt);
+            if (!$lossless) {
+                array_push($args, '--audio-quality', $br . 'K'); // FLAC / WAV بدون ضغط: مفيش bitrate
+            }
+            array_push($args, '--embed-metadata', '-o', $dir . '/out.%(ext)s');
+        } elseif ($job->kind === 'subtitle') {
+            $lang = (string) $job->format;
+            if (preg_match('/\A[A-Za-z]{2,3}(-[A-Za-z0-9]{2,5})?(-orig)?\z/', $lang) !== 1) {
+                throw new UIPullException('لغة الترجمة غير صالحة.', 'invalid_kind', 422);
+            }
+            array_push($args, '--skip-download', '--write-subs', '--write-auto-subs', '--sub-langs', $lang, '--sub-format', 'srt/vtt/best');
+            if ($ff !== null) {
+                array_push($args, '--convert-subs', 'srt'); // التحويل محتاج ffmpeg؛ من غيره بتتسلّم بصيغة VTT
+            }
+            array_push($args, '-o', 'subtitle:' . $dir . '/out.%(ext)s');
         } else { // صورة مصغّرة
             array_push(
                 $args,
@@ -234,21 +271,38 @@ class UIPullDownloader
         return $args;
     }
 
-    private function findOutput(string $dir, bool $imageOnly): ?string
+    /** @param string $mode media | image | subtitle */
+    private function findOutput(string $dir, string $mode = 'media'): ?string
     {
         $best = null;
         $bestSize = -1;
         foreach (glob($dir . '/out.*') ?: [] as $f) {
             $ext = strtolower((string) pathinfo($f, PATHINFO_EXTENSION));
-            if (!is_file($f) || in_array($ext, ['part', 'ytdl', 'temp', 'json', 'vtt', 'srt', 'description', 'tmp'], true)
-                || str_contains($f, '.part') || str_contains($f, '.temp.')) {
+            if (!is_file($f) || str_contains($f, '.part') || str_contains($f, '.temp.')) {
                 continue;
             }
-            if ($imageOnly && !in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            if ($mode === 'subtitle') {
+                if (!in_array($ext, ['srt', 'vtt'], true)) {
+                    continue;
+                }
+                $size = (int) filesize($f);
+                if ($ext === 'srt' && $size > 0) {
+                    return $f; // بعد التحويل
+                }
+                if ($size > $bestSize) {
+                    $best = $f;
+                    $bestSize = $size;
+                }
+                continue;
+            }
+            if (in_array($ext, ['part', 'ytdl', 'temp', 'json', 'vtt', 'srt', 'description', 'tmp'], true)) {
+                continue;
+            }
+            if ($mode === 'image' && !in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
                 continue;
             }
             $size = (int) filesize($f);
-            if ($imageOnly && $ext === 'jpg') {
+            if ($mode === 'image' && $ext === 'jpg') {
                 return $f; // الصورة بعد التحويل
             }
             if ($size > $bestSize) {
@@ -282,9 +336,18 @@ class UIPullDownloader
                 $ip = $ips[0];
                 $opts['curl'] = [CURLOPT_RESOLVE => [$chk['host'] . ':' . $port . ':' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip)]];
             }
-            $opts['progress'] = function ($dlTotal, $dlNow) use ($max, $progress) {
+            $lastCheck = 0.0;
+            $opts['progress'] = function ($dlTotal, $dlNow) use ($max, $progress, $job, &$lastCheck) {
                 if ($dlNow > $max || $dlTotal > $max) {
                     throw new UIPullException('الصورة أكبر من الحد المسموح.', 'too_large', 422);
+                }
+                // الإلغاء: نفس فحص الملفات العادية (كل ~ثانية) عشان صورة كبيرة متفضلش تنزل بعد ما الطالب يلغيها.
+                $now = microtime(true);
+                if ($now - $lastCheck >= 1.0) {
+                    $lastCheck = $now;
+                    if (UIPullJob::whereKey($job->id)->value('status') === 'canceled') {
+                        throw new UIPullException('اتلغى التحميل.', 'canceled', 409);
+                    }
                 }
                 if ($dlTotal > 0) {
                     $progress((int) max(1, min(92, round($dlNow / $dlTotal * 92))));
@@ -313,7 +376,11 @@ class UIPullDownloader
                 if ($loc === '') {
                     throw new UIPullException('الرابط بيحوّل لمكان غير صالح.', 'download_failed', 502);
                 }
-                $url = str_starts_with($loc, 'http') ? $loc : ($p['scheme'] . '://' . $p['host'] . '/' . ltrim($loc, '/'));
+                $next = UIPullPageScraper::absolutize($loc, $chk['url']); // ../x.jpg و //cdn/x.jpg و ?a=1 كلها بتتحل صح
+                if ($next === null) {
+                    throw new UIPullException('الرابط بيحوّل لمكان غير صالح.', 'download_failed', 502);
+                }
+                $url = $next;
                 continue;
             }
             if ($status < 200 || $status >= 300) {
@@ -333,8 +400,15 @@ class UIPullDownloader
             @unlink($dest);
             throw new UIPullException('الرابط ده مش صورة صالحة.', 'unsupported', 422);
         }
+        if (!self::signatureOk($dest, $ext)) {
+            @unlink($dest);
+            throw new UIPullException('الرابط ده مش صورة صالحة.', 'unsupported', 422);
+        }
         $final = $dir . '/out.' . $ext;
-        @rename($dest, $final);
+        if (!@rename($dest, $final)) {
+            @unlink($dest);
+            throw new UIPullException('معرفتش أجهّز الصورة بعد التحميل.', 'download_failed', 500);
+        }
 
         return $this->finish($final, $max);
     }
@@ -363,6 +437,7 @@ class UIPullDownloader
         $done = false;
         $headers = ['ct' => '', 'cd' => ''];
         $lastCheck = 0.0;
+        $started = microtime(true);
 
         for ($hop = 0; $hop < 5 && !$done; $hop++) {
             $chk = UIPullUrl::check($url);
@@ -377,7 +452,7 @@ class UIPullDownloader
                 $ip = $ips[0];
                 $opts['curl'] = [CURLOPT_RESOLVE => [$chk['host'] . ':' . $port . ':' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip)]];
             }
-            $opts['progress'] = function ($dlTotal, $dlNow) use ($max, $progress, $job, &$lastCheck) {
+            $opts['progress'] = function ($dlTotal, $dlNow) use ($max, $progress, $job, &$lastCheck, $started) {
                 if ($dlNow > $max || $dlTotal > $max) {
                     throw new UIPullException('حجم الملف أكبر من الحد المسموح (' . (int) ceil($max / 1048576) . ' ميجا).', 'too_large', 422);
                 }
@@ -389,7 +464,10 @@ class UIPullDownloader
                     }
                 }
                 if ($dlTotal > 0) {
-                    $progress((int) max(1, min(92, round($dlNow / $dlTotal * 92))));
+                    $el = $now - $started;
+                    $speed = $dlNow > 0 && $el > 0.5 ? $dlNow / $el : null;
+                    $eta = $speed !== null && $speed > 0 ? (int) max(0, round(($dlTotal - $dlNow) / $speed)) : null;
+                    $progress((int) max(1, min(92, round($dlNow / $dlTotal * 92))), $speed, $eta);
                 }
             };
 
@@ -462,6 +540,11 @@ class UIPullDownloader
             @unlink($dest);
             throw new UIPullException('نوع الملف ده (' . strtoupper($ext) . ') مش مسموح بتحميله على المنصة.', 'blocked_type', 422);
         }
+        // الامتداد لازم يطابق التوقيع الفعلي للأنواع الحساسة (PDF / ZIP / Office / صور ...)، مش بس الاسم.
+        if (!self::signatureOk($dest, $ext)) {
+            @unlink($dest);
+            throw new UIPullException('محتوى الملف مش مطابق لامتداده (' . strtoupper($ext) . ')، فمش هينفع يتحمّل.', 'blocked_type', 422);
+        }
         $final = $dir . '/out.' . $ext;
         if (!@rename($dest, $final)) {
             @unlink($dest);
@@ -472,6 +555,148 @@ class UIPullDownloader
     }
 
     // ───────────────────────── مشترك ─────────────────────────
+
+    /** صيغ مسموحة لكل نوع تحميل ناتج من yt-dlp (سياسة سماح، مش قايمة رفض). */
+    private const ALLOWED_EXT = [
+        'video'    => ['mp4', 'mkv', 'webm'],
+        'audio'    => ['mp3', 'm4a', 'opus', 'flac', 'wav', 'ogg'],
+        'subtitle' => ['srt', 'vtt'],
+        'image'    => ['jpg', 'jpeg', 'png', 'webp'],
+    ];
+
+    /** بداية كل ملف حسّاس (الـ magic bytes). الامتداد اللي مش هنا مبيتفحصش بالتوقيع (نصوص / CSV / ...). */
+    private const SIGNATURES = [
+        'pdf'  => ["%PDF"],
+        'zip'  => ["PK\x03\x04", "PK\x05\x06"],
+        'docx' => ["PK\x03\x04"], 'xlsx' => ["PK\x03\x04"], 'pptx' => ["PK\x03\x04"],
+        'odt'  => ["PK\x03\x04"], 'ods' => ["PK\x03\x04"], 'odp' => ["PK\x03\x04"], 'epub' => ["PK\x03\x04"],
+        'doc'  => ["\xD0\xCF\x11\xE0"], 'xls' => ["\xD0\xCF\x11\xE0"], 'ppt' => ["\xD0\xCF\x11\xE0"],
+        'png'  => ["\x89PNG"],
+        'jpg'  => ["\xFF\xD8\xFF"], 'jpeg' => ["\xFF\xD8\xFF"],
+        'gif'  => ["GIF87a", "GIF89a"],
+        'webp' => ["RIFF"],
+        'bmp'  => ["BM"],
+        'gz'   => ["\x1F\x8B"],
+        'rar'  => ["Rar!"],
+        '7z'   => ["7z\xBC\xAF"],
+        'flac' => ["fLaC"],
+        'ogg'  => ["OggS"], 'opus' => ["OggS"],
+        'wav'  => ["RIFF"],
+    ];
+
+    /** @return bool true لو الامتداد مالوش توقيع معروف، أو لو بداية الملف بتطابقه. */
+    public static function signatureOk(string $path, string $ext): bool
+    {
+        $ext = strtolower($ext);
+        $sigs = self::SIGNATURES[$ext] ?? null;
+        if ($sigs === null && $ext !== 'mp3') {
+            return true;
+        }
+        $fh = @fopen($path, 'rb');
+        if ($fh === false) {
+            return false;
+        }
+        $head = (string) fread($fh, 16);
+        fclose($fh);
+        if ($ext === 'mp3') { // ID3 أو بداية إطار MPEG (11 بت sync)
+            return str_starts_with($head, 'ID3') || (strlen($head) >= 2 && ord($head[0]) === 0xFF && (ord($head[1]) & 0xE0) === 0xE0);
+        }
+        foreach ($sigs as $sig) {
+            if (str_starts_with($head, $sig)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** أقرب جودة فيديو مسموحة (≤ المطلوب، وإلا أقل واحدة). */
+    public static function normalizeHeight(int $q): int
+    {
+        $heights = array_map('intval', (array) config('uipull.video_heights', [2160, 1440, 1080, 720, 480, 360, 240, 144]));
+        rsort($heights);
+        foreach ($heights as $h) {
+            if ($h <= $q) {
+                return $h;
+            }
+        }
+
+        return $heights !== [] ? end($heights) : 720;
+    }
+
+    /** bitrate صوت من القايمة المسموحة بس (غير كده 192). */
+    public static function normalizeBitrate(int $br): int
+    {
+        $rates = array_map('intval', (array) config('uipull.audio_bitrates', [320, 192, 128, 64]));
+
+        return in_array($br, $rates, true) ? $br : (in_array(192, $rates, true) ? 192 : ($rates[0] ?? 192));
+    }
+
+    /**
+     * بيئة نضيفة لـ yt-dlp: بنشيل كل متغيرات البيئة ما عدا القايمة اللازمة لتشغيله (PATH / HOME / اللغة / شهادات SSL ...).
+     * Process بيعتبر القيمة false = "امسح المتغير" فمفيش سر من بيئة Laravel بيوصل للأداة (ولا لأي سكريبت لسه شغّال من موقع).
+     *
+     * @return array<string,string|false>
+     */
+    public static function sanitizedEnv(): array
+    {
+        $keep = ['PATH', 'HOME', 'USER', 'LANG', 'LANGUAGE', 'TMPDIR', 'TEMP', 'TMP', 'TZ',
+            'SSL_CERT_FILE', 'SSL_CERT_DIR', 'REQUESTS_CA_BUNDLE', 'CURL_CA_BUNDLE'];
+        $prefixes = ['LC_', 'XDG_', 'DENO_', 'NODE_'];
+        $names = array_unique(array_merge(array_keys($_ENV), array_keys($_SERVER), array_keys((array) getenv())));
+        $env = [];
+        foreach ($names as $n) {
+            $n = (string) $n;
+            $ok = in_array($n, $keep, true);
+            foreach ($prefixes as $pre) {
+                $ok = $ok || str_starts_with($n, $pre);
+            }
+            if (!$ok) {
+                $env[$n] = false;
+            }
+        }
+
+        return $env;
+    }
+
+    /** مجموع أحجام ملفات المجلد (مستوى واحد + .part) — لمراقبة المجلد المؤقت أثناء التحميل. */
+    public function dirBytes(string $dir): int
+    {
+        $sum = 0;
+        foreach (glob($dir . '/*') ?: [] as $f) {
+            if (is_file($f)) {
+                $sum += (int) @filesize($f);
+            }
+        }
+
+        return $sum;
+    }
+
+    /** فحص المحتوى الفعلي لناتج yt-dlp: الامتداد من قايمة السماح للنوع، والتوقيع/النوع الفعلي بيطابقه. */
+    private function assertContent(string $file, string $kind): void
+    {
+        $ext = strtolower((string) pathinfo($file, PATHINFO_EXTENSION));
+        $allowed = self::ALLOWED_EXT[$kind] ?? null;
+        $bad = $allowed !== null && !in_array($ext, $allowed, true);
+        if (!$bad) {
+            $mime = strtolower((string) (function_exists('mime_content_type') ? @mime_content_type($file) : ''));
+            if (in_array($mime, self::REJECT_MIME, true)) {
+                $bad = true;
+            } elseif ($kind === 'video' && $mime !== '' && !preg_match('#^(video/|audio/|application/(ogg|x-matroska|octet-stream))#', $mime)) {
+                $bad = true;
+            } elseif ($kind === 'audio' && $mime !== '' && !preg_match('#^(audio/|video/|application/(ogg|octet-stream))#', $mime)) {
+                $bad = true; // m4a / opus ساعات بيتعرّفوا video/* أو ogg
+            } elseif ($kind === 'image' && $mime !== '' && !str_starts_with($mime, 'image/')) {
+                $bad = true;
+            } elseif (!self::signatureOk($file, $ext)) {
+                $bad = true;
+            }
+        }
+        if ($bad) {
+            @unlink($file);
+            throw new UIPullException('الملف الناتج مش من النوع المتوقع، فاتلغى التحميل.', 'blocked_type', 422);
+        }
+    }
 
     /** @return array{path:string,ext:string,mime:string,size:int} */
     private function finish(string $file, int $max): array
