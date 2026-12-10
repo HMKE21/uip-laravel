@@ -3,13 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\Realtime\RealtimeCredentials;
 use Illuminate\Http\Request;
 
 /**
  * POST /api/v1/realtime/auth — the Pusher-protocol handshake for the person's
  * own private channel (private-App.Models.User.{id}). Echo posts socket_id +
  * channel_name; we answer with the signature only if the channel is theirs.
- * Same signing as MeetingSignalingService::signChannel (HMAC-SHA256 with the Reverb secret).
+ * Optional 'provider' (reverb|pusher) = the socket the browser is connected to; omitted = reverb.
+ * Signing lives in RealtimeCredentials (HMAC-SHA256 with that provider's secret).
  */
 class RealtimeAuthController extends Controller
 {
@@ -27,10 +29,12 @@ class RealtimeAuthController extends Controller
             return response()->json(['message' => 'Forbidden'], 403);
         }
 
-        $key = (string) config('broadcasting.connections.reverb.key');
-        $secret = (string) config('broadcasting.connections.reverb.secret');
-        $signature = hash_hmac('sha256', $socketId . ':' . $channel, $secret);
+        try {
+            $provider = RealtimeCredentials::signingProvider((string) $request->input('provider', ''));
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
 
-        return response()->json(['auth' => $key . ':' . $signature]);
+        return response()->json(RealtimeCredentials::sign($provider, $socketId, $channel));
     }
 }

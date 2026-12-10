@@ -70,6 +70,7 @@ class MeetingsSignalingApiController extends Controller
             'channel_name' => 'required|string|max:200',
             'guest_token'  => 'nullable|string',
             'session_id'   => 'nullable|string|max:100',
+            'provider'     => 'nullable|string|in:reverb,pusher',
         ]);
         if ($validator->fails()) {
             return $this->apiError($validator->errors()->first(), $validator->errors()->toArray(), 422);
@@ -82,7 +83,8 @@ class MeetingsSignalingApiController extends Controller
                 $request->input('guest_token'),
                 $request->input('socket_id'),
                 $request->input('channel_name'),
-                $request->input('session_id')
+                $request->input('session_id'),
+                $request->input('provider')
             );
         } catch (\App\Exceptions\MeetingSessionConflictException $e) {
             return $this->apiError($e->getMessage(), ['code' => 'already_in_meeting'], 409);

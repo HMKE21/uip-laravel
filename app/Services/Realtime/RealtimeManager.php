@@ -79,6 +79,28 @@ final class RealtimeManager
     }
 
     /**
+     * بند 4: المزوّدين اللي المتصفح محتاج يعرفهم (بالترتيب: الأساسي ثم الاحتياطي).
+     * في auto بنضيف الاحتياطي المجهّز عشان الفرونت يقدر يبدّل من غير ما يطلب الـ config تاني.
+     *
+     * @return string[]
+     */
+    public static function clientProviders(): array
+    {
+        $s = self::settings();
+        $list = self::activeProviders();
+
+        if ($s['mode'] === self::MODE_AUTO) {
+            foreach ([$s['primary'], $s['backup']] as $p) {
+                if (!in_array($p, $list, true) && self::isConfigured($p)) {
+                    $list[] = $p;
+                }
+            }
+        }
+
+        return $list;
+    }
+
+    /**
      * دالة نقية: من الوضع + الأولوية + المزوّد النشط في auto + المزوّدين المجهّزين → قايمة الإرسال.
      * لو المزوّد المطلوب مفاتيحه ناقصة بنرجع لأي مزوّد مجهّز بدل ما الرسايل تضيع
      * (مثلاً وضع pusher قبل ما تتحط المفاتيح → بيكمّل على Reverb).

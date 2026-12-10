@@ -18,6 +18,7 @@ use App\Models\Meeting;
 use App\Models\MeetingJoinRequest;
 use App\Models\MeetingParticipant;
 use App\Repositories\MeetingRepository;
+use App\Services\Realtime\RealtimeCredentials;
 
 /**
  * Meetings & Collaboration Platform — Round 3 (Signaling): بند 6 (الجزء
@@ -152,14 +153,16 @@ class MeetingSignalingService
      * @throws \InvalidArgumentException اسم قناة غلط لهذا الاجتماع.
      * @throws \RuntimeException الـ actor مش مصرح له (راجع resolveActor).
      */
-    public function authorizeChannel(Meeting $meeting, ?int $authUserId, ?string $guestToken, string $socketId, string $channelName, ?string $sessionId = null): array
+    public function authorizeChannel(Meeting $meeting, ?int $authUserId, ?string $guestToken, string $socketId, string $channelName, ?string $sessionId = null, ?string $provider = null): array
     {
+        // بند 4: نتأكد من المزوّد قبل أي side effect (حجز جلسة / رسالة انضمام / حضور).
+        $provider = RealtimeCredentials::signingProvider($provider);
         $actor = $this->resolveActor($meeting, $authUserId, $guestToken);
 
         if ($channelName === $this->personalChannelName($meeting, $actor['key'])) {
             // خاصة بس بصاحبها (بند 8) — من غير presence data (زي أي
             // private channel عادي، مفيش member list هنا).
-            return $this->signChannel($socketId, $channelName, null);
+            return $this->signChannel($socketId, $channelName, null, $provider);
         }
 
         if ($channelName !== $this->expectedChannelName($meeting)) {
@@ -195,30 +198,17 @@ class MeetingSignalingService
             ],
         ];
 
-        return $this->signChannel($socketId, $channelName, $channelData);
+        return $this->signChannel($socketId, $channelName, $channelData, $provider);
     }
 
     /**
      * @param array<string,mixed>|null $channelData null لقناة private عادية (بدون presence data).
+     * @param string $provider reverb|pusher — المزوّد اللي المتصفح متوصل بيه (بند 4).
      * @return array{auth:string, channel_data?:string}
      */
-    public function signChannel(string $socketId, string $channelName, ?array $channelData = null): array
+    public function signChannel(string $socketId, string $channelName, ?array $channelData = null, string $provider = 'reverb'): array
     {
-        $key = (string) config('broadcasting.connections.reverb.key');
-        $secret = (string) config('broadcasting.connections.reverb.secret');
-
-        if ($channelData !== null) {
-            $encodedData = json_encode($channelData, JSON_UNESCAPED_SLASHES);
-            $stringToSign = "{$socketId}:{$channelName}:{$encodedData}";
-            $signature = hash_hmac('sha256', $stringToSign, $secret);
-
-            return ['auth' => "{$key}:{$signature}", 'channel_data' => $encodedData];
-        }
-
-        $stringToSign = "{$socketId}:{$channelName}";
-        $signature = hash_hmac('sha256', $stringToSign, $secret);
-
-        return ['auth' => "{$key}:{$signature}"];
+        return RealtimeCredentials::sign($provider, $socketId, $channelName, $channelData);
     }
 
     /**
