@@ -5,7 +5,7 @@
   "audience": null,
   "title_ar": "ماذا تفعل بوابة الجامعة؟",
   "title_en": "What does the University portal do?",
-  "answer_ar": "حساب الجامعة هو حساب المؤسسة. بيقدر: يوثّق الطلاب والموظفين، يعتمد المشاريع، يدير الكليات وهيئة التدريس والمشرفين، ينشر إعلانات، يصدر سجلات التخرج والشهادات، ويشوف التحليلات والتقارير. الجامعة نفسها بيوثّقها أدمن المنصة (حالة توثيق وتاريخ انتهاء مع إعادة توثيق).",
+  "answer_ar": "حساب الجامعة هو حساب المؤسسة. ويمكنه: توثيق الطلاب والموظفين، واعتماد المشاريع، وإدارة الكليات وهيئة التدريس والمشرفين، ونشر الإعلانات، وإصدار سجلات التخرج والشهادات، والاطلاع على التحليلات والتقارير. أما الجامعة نفسها فيوثّقها مدير المنصة (حالة توثيق وتاريخ انتهاء مع إعادة التوثيق).",
   "answer_en": "The university account is the institution's account. It can verify students and staff, approve projects, manage faculties, academic staff and supervisors, publish announcements, issue graduation records and certificates, and see analytics and reports. The university itself is verified by the platform admin (verification status and expiry, with re-verification).",
   "questions_ar": [
    "ايه صلاحيات الجامعة",
@@ -38,7 +38,7 @@
   "audience": null,
   "title_ar": "الفرق بين حساب الجامعة وحساب الكلية",
   "title_en": "University vs Faculty account",
-  "answer_ar": "حساب الكلية «جامعة مصغّرة» محصورة في كلية واحدة داخل جامعة: طلابها، هيئتها، اعتماد مشاريعها، وسجلات تخرجها. حساب الجامعة بيشوف ويدير كل الكليات.",
+  "answer_ar": "حساب الكلية «جامعة مصغّرة» تقتصر على كلية واحدة داخل الجامعة: طلابها، وهيئتها، واعتماد مشاريعها، وسجلات تخرجها. أما حساب الجامعة فيطّلع على جميع الكليات ويديرها.",
   "answer_en": "A faculty account is a \"mini university\" limited to ONE faculty inside a university: its students, staff, project approvals and graduation records. The university account sees and manages all faculties.",
   "questions_ar": [
    "يعني ايه حساب كلية"
@@ -62,7 +62,7 @@
   "audience": null,
   "title_ar": "نطاق المشرف",
   "title_en": "Supervisor scope",
-  "answer_ar": "المشرف بيشوف بس الطلاب والمشاريع داخل النطاق اللي اتحدد له (كلية/قسم/سنة/مجموعة/مشروع معيّن). بيتابع، يعطي ملاحظات منظمة على نطاق المشروع وجودته وجاهزيته، ويحدد المشاريع اللي محتاجة اهتمام. تعيين المشرفين بيتم من الجامعة/الكلية.",
+  "answer_ar": "لا يرى المشرف إلا الطلاب والمشاريع داخل النطاق المحدد له (كلية/قسم/سنة/مجموعة/مشروع معيّن). فهو يتابع، ويقدّم ملاحظات منظمة حول نطاق المشروع وجودته وجاهزيته، ويحدد المشاريع التي تحتاج إلى اهتمام. ويتم تعيين المشرفين من الجامعة/الكلية.",
   "answer_en": "A supervisor only sees the students and projects inside the scope assigned to them (faculty / department / year / group / a specific project). They follow up, give structured feedback on scope, quality and readiness, and flag projects needing attention. Supervisors are assigned by the university/faculty.",
   "questions_ar": [
    "ازاي اكون مشرف",
@@ -92,7 +92,7 @@
   "audience": null,
   "title_ar": "هيئة التدريس: بنوك الأسئلة والامتحانات",
   "title_en": "Academic staff: question banks and exams",
-  "answer_ar": "هيئة التدريس بتبني بنوك أسئلة وامتحانات (ترتيب عشوائي، مدة، محاولات، درجة نجاح، ظهور النتيجة)، وتستهدفها لكليات/أقسام/سنوات وتنشرها، وتتابع المحاولات والتصحيح (يدوي أو بمساعدة الذكاء الاصطناعي)، وتشوف تحليلات وإشارات النزاهة الأكاديمية.",
+  "answer_ar": "تنشئ هيئة التدريس بنوك أسئلة وامتحانات (ترتيب عشوائي، ومدة، ومحاولات، ودرجة نجاح، وظهور النتيجة)، وتوجّهها إلى كليات/أقسام/سنوات وتنشرها، وتتابع المحاولات والتصحيح (يدويًا أو بمساعدة الذكاء الاصطناعي)، وتطّلع على التحليلات ومؤشرات النزاهة الأكاديمية.",
   "answer_en": "Academic staff build question banks and exams (randomization, duration, attempts, passing score, result visibility), target them to faculties/departments/years and publish them, follow attempts and grading (manual or AI-assisted), and see analytics and academic-integrity signals.",
   "questions_ar": [
    "ازاي اعمل امتحان",
@@ -136,7 +136,7 @@
   "audience": null,
   "title_ar": "الاجتماعات (فيديو)",
   "title_en": "Video meetings",
-  "answer_ar": "المنصة فيها اجتماعات فيديو بميزات: غرفة انتظار (Lobby)، دردشة، استطلاعات، ملاحظات وعناصر عمل، تسجيل، وحضور. بتدخل بالرابط اللي بيوصلك (رابط انضمام). لو الصوت أو الكاميرا مش شغالين: اسمح للمتصفح بالوصول للميكروفون والكاميرا، وتأكد من الجهاز الصحيح، وجرّب متصفح حديث.",
+  "answer_ar": "تضم المنصة اجتماعات فيديو بالميزات التالية: غرفة انتظار (Lobby)، ودردشة، واستطلاعات، وملاحظات وبنود عمل، وتسجيل، وحضور. تدخل عبر الرابط الذي يصلك (رابط انضمام). إذا لم يعمل الصوت أو الكاميرا: فاسمح للمتصفح بالوصول إلى الميكروفون والكاميرا، وتأكد من اختيار الجهاز الصحيح، وجرّب متصفحًا حديثًا.",
   "answer_en": "The platform has video meetings with: a lobby, chat, polls, notes and action items, recording and attendance. You join through the link you receive. If audio or video does not work: allow the browser to use the microphone and camera, check you picked the right device and try an up-to-date browser.",
   "questions_ar": [
    "ازاي ادخل اجتماع",
@@ -174,7 +174,7 @@
   "audience": null,
   "title_ar": "الرسائل والمحادثات",
   "title_en": "Messaging and chat",
-  "answer_ar": "كل حساب عنده «الرسائل» للمحادثات الفردية والجماعية. النظام فيه سياسات أمان محتوى وحدود على الوسائط، وممكن يتم حجب محتوى مخالف. لو محتواك اتحجب بالغلط تقدر تقدّم اعتراض من صفحة الاعتراضات.",
+  "answer_ar": "لكل حساب قسم «الرسائل» للمحادثات الفردية والجماعية. يطبّق النظام سياسات لأمان المحتوى وحدودًا على الوسائط، وقد يُحجب المحتوى المخالف. إذا حُجب محتواك خطأً فيمكنك تقديم اعتراض من صفحة الاعتراضات.",
   "answer_en": "Every account has \"Messages\" for one-to-one and group conversations. The system has content-safety policies and media limits, and violating content may be blocked. If your content was blocked by mistake you can file an appeal from the appeals page.",
   "questions_ar": [
    "رسالتي اتحجبت",
@@ -217,7 +217,7 @@
   "audience": null,
   "title_ar": "النماذج وروابط المشاركة",
   "title_en": "Forms and share links",
-  "answer_ar": "المنصة فيها «نماذج» عامة بتتفتح برابط قصير (/f/كود) لجمع ردود، و«روابط مشاركة» لملفات أو عناصر (/s/توكن). صاحب النموذج يشوف الردود. ماتشاركش رابط خاص مع حد مش مفروض يشوفه، وراجع صلاحية الرابط.",
+  "answer_ar": "تضم المنصة «نماذج» عامة تُفتح برابط قصير (/f/كود) لجمع الردود، و«روابط مشاركة» للملفات أو العناصر (/s/توكن). ويطّلع صاحب النموذج على الردود. لا تشارك رابطًا خاصًا مع من لا ينبغي له الاطلاع عليه، وراجع صلاحية الرابط.",
   "answer_en": "The platform has public \"forms\" opened through a short link (/f/code) to collect responses, and \"share links\" for files or items (/s/token). The form owner sees the responses. Do not share a private link with anyone who should not see it, and review the link's permissions.",
   "questions_ar": [
    "ازاي اعمل نموذج",
@@ -245,7 +245,7 @@
   "audience": null,
   "title_ar": "نصائح لتأمين حسابك",
   "title_en": "Tips to secure your account",
-  "answer_ar": "- استخدم كلمة سر طويلة وفريدة وماتستخدمهاش في مواقع تانية.\n- فعّل المصادقة الثنائية.\n- ماتشاركش كلمة السر أو أكواد التحقق مع أي حد — حتى لو ادّعى إنه من فريق UIPE.\n- افتح المنصة من رابطها الرسمي بس، وانتبه للرسائل اللي بتطلب بياناتك (تصيّد).\n- اخرج من حسابك على الأجهزة المشتركة.\n- بلّغ فورًا عن أي نشاط مريب.",
+  "answer_ar": "- استخدم كلمة مرور طويلة وفريدة ولا تستخدمها في مواقع أخرى.\n- فعّل المصادقة الثنائية.\n- لا تشارك كلمة المرور أو رموز التحقق مع أي أحد — حتى لو ادّعى أنه من فريق UIPE.\n- افتح المنصة من رابطها الرسمي فقط، وانتبه للرسائل التي تطلب بياناتك (التصيّد).\n- سجّل الخروج من حسابك على الأجهزة المشتركة.\n- أبلغ فورًا عن أي نشاط مريب.",
   "answer_en": "- Use a long, unique password and never reuse it elsewhere.\n- Enable two-factor authentication.\n- Never share your password or verification codes with anyone — even if they claim to be UIPE staff.\n- Open the platform only from its official link and beware of messages asking for your details (phishing).\n- Sign out on shared devices.\n- Report suspicious activity immediately.",
   "questions_ar": [
    "ازاي احمي حسابي",
@@ -281,9 +281,9 @@
   "slug": "suspicious-activity",
   "category": "security",
   "audience": null,
-  "title_ar": "شكّيت في نشاط مريب أو اختراق حسابي",
+  "title_ar": "اشتبهت في نشاط مريب أو اختراق حسابي",
   "title_en": "I suspect suspicious activity or a hacked account",
-  "answer_ar": "اعمل ده بالترتيب:\n1. غيّر كلمة السر فورًا من «نسيت كلمة السر» لو مش قادر تدخل، أو من الإعدادات.\n2. فعّل المصادقة الثنائية.\n3. راجع آخر النشاط وحذف أي جلسات أو أجهزة غريبة.\n4. بلّغ الفريق بالتفاصيل (الوقت، اللي لاحظته، لقطات شاشة): {{founder.email}} — {{founder.phone}}.\nماتبعتش كلمة السر لأي حد.",
+  "answer_ar": "نفّذ ما يلي بالترتيب:\n1. غيّر كلمة المرور فورًا من «نسيت كلمة السر» إن لم تستطع الدخول، أو من الإعدادات.\n2. فعّل المصادقة الثنائية.\n3. راجع آخر النشاط واحذف أي جلسات أو أجهزة غريبة.\n4. أبلغ الفريق بالتفاصيل (الوقت، وما لاحظته، ولقطات الشاشة): {{founder.email}} — {{founder.phone}}.\nلا ترسل كلمة المرور إلى أي أحد.",
   "answer_en": "Do this in order:\n1. Change your password immediately (\"Forgot password\" if you cannot sign in, or Settings).\n2. Enable two-factor authentication.\n3. Review recent activity and remove unfamiliar sessions or devices.\n4. Report to the team with details (time, what you noticed, screenshots): {{founder.email}} — {{founder.phone}}.\nNever send your password to anyone.",
   "questions_ar": [
    "حد اخترق حسابي",
@@ -320,9 +320,9 @@
   "slug": "access-blocked",
   "category": "security",
   "audience": null,
-  "title_ar": "بيقولي الدخول ممنوع أو محظور (IP / دولة / جهاز)",
+  "title_ar": "تظهر رسالة بأن الدخول ممنوع أو محظور (IP / دولة / جهاز)",
   "title_en": "Access blocked (IP / country / device)",
-  "answer_ar": "المنصة فيها سياسات أمان ممكن تقيّد الدخول بحسب عنوان IP أو الدولة أو الجهاز، وممكن تتعامل مع أدوات إخفاء الهوية (VPN/Proxy) بحسب إعدادات الأمان. لو اتحظرت وإنت مستخدم عادي: جرّب تقفل الـ VPN وتتصل من شبكتك العادية، ولو المشكلة فضلت تواصل مع الفريق وابعت وقت المحاولة. إحنا ماننفعش نكشف تفاصيل قواعد الحظر.",
+  "answer_ar": "تطبّق المنصة سياسات أمان قد تقيّد الدخول بحسب عنوان IP أو الدولة أو الجهاز، وقد تتعامل مع أدوات إخفاء الهوية (VPN/Proxy) بحسب إعدادات الأمان. إذا حُظرت وأنت مستخدم عادي: فجرّب إيقاف الـ VPN والاتصال من شبكتك المعتادة، وإذا استمرت المشكلة فتواصل مع الفريق وأرسل وقت المحاولة. ولا يمكننا الكشف عن تفاصيل قواعد الحظر.",
   "answer_en": "The platform has security policies that may restrict access by IP address, country or device, and may deal with anonymizing tools (VPN/proxy) depending on security settings. If you are blocked as a regular user: turn off any VPN and connect from your normal network; if it persists contact the team and include the time you tried. We cannot disclose the details of blocking rules.",
   "questions_ar": [
    "الدخول ممنوع",
@@ -359,9 +359,9 @@
   "slug": "security-bot-public",
   "category": "security",
   "audience": null,
-  "title_ar": "بوت الأمان على تليجرام",
+  "title_ar": "بوت الأمان على تيليجرام",
   "title_en": "The Telegram security bot",
-  "answer_ar": "UIPE Security Alerts Bot (@uipe_security_alerts_bot) هو قناة إشعارات وتقارير أمنية من نظام الحماية في UIPE لفريق الأمان وأدمن المنصة المصرّح لهم: بيبعت تنبيهات فورية بالتهديدات والنشاط المشبوه، محاولات الاختراق وفحص المسارات، حظر عناوين IP، الحوادث اللي محتاجة تدخل، وملخص يومي وتقرير أسبوعي بمستويات خطورة (منخفض / متوسط / مرتفع / حرج). مش بوت محادثة ومبيجاوبش على أسئلة عامة — للأسئلة عن المنصة استخدم مساعد UIPE.",
+  "answer_ar": "UIPE Security Alerts Bot (@uipe_security_alerts_bot) قناة للإشعارات والتقارير الأمنية من نظام الحماية في UIPE، مخصصة لفريق الأمان ومديري المنصة المصرّح لهم: يرسل تنبيهات فورية بالتهديدات والنشاط المشبوه، ومحاولات الاختراق وفحص المسارات، وحظر عناوين IP، والحوادث التي تحتاج إلى تدخل، وملخصًا يوميًا وتقريرًا أسبوعيًا بمستويات خطورة (منخفض / متوسط / مرتفع / حرج). وهو ليس بوت محادثة ولا يجيب عن الأسئلة العامة — للأسئلة عن المنصة استخدم مساعد UIPE.",
   "answer_en": "UIPE Security Alerts Bot (@uipe_security_alerts_bot) is a security notification and reporting channel fed by the UIPE protection system, for the security team and authorized platform admins: instant alerts on threats and suspicious activity, intrusion attempts and path scanning, IP blocks, incidents that need intervention, plus a daily summary and weekly report with severity levels (Low / Medium / High / Critical). It is not a chat bot and does not answer general questions — use the UIPE Assistant for questions about the platform.",
   "questions_ar": [
    "البوت ده بيعمل ايه",
@@ -392,9 +392,9 @@
   "slug": "sec-telegram-commands",
   "category": "security-internal",
   "audience": "security_admin,security_officer,admin",
-  "title_ar": "أوامر بوت الأمان على تليجرام",
+  "title_ar": "أوامر بوت الأمان على تيليجرام",
   "title_en": "Security bot commands on Telegram",
-  "answer_ar": "الأوامر (لفريق الأمان بعد الربط بـ /link):\n- /status — حالة الأمان والمراقبة.\n- /threats — الحوادث والتهديدات النشطة.\n- /alerts — آخر التنبيهات.\n- /blocked — آخر عناوين IP المحظورة.\n- /ipcheck <IP> — معلومات أمنية عن عنوان IP.\n- /reports — التقارير الأمنية.\n- /activity — النشاط الأمني الأخير.\n- /protection — حالة الحماية.\n- /summary — الملخص اليومي، و/weekly — التقرير الأسبوعي.\n- /mute و /unmute — إيقاف/تشغيل التنبيهات التلقائية.\n- /unlink — فك ربط حسابك.\nعامة: /start /help /language /link. التنبيهات بتوصل تلقائي والبوت مش شات. الأرقام بتتسحب فعليًا من النظام وقت الطلب.",
+  "answer_ar": "الأوامر (لفريق الأمان بعد الربط بـ /link):\n- /status — حالة الأمان والمراقبة.\n- /threats — الحوادث والتهديدات النشطة.\n- /alerts — آخر التنبيهات.\n- /blocked — آخر عناوين IP المحظورة.\n- /ipcheck <IP> — معلومات أمنية عن عنوان IP.\n- /reports — التقارير الأمنية.\n- /activity — النشاط الأمني الأخير.\n- /protection — حالة الحماية.\n- /summary — الملخص اليومي، و/weekly — التقرير الأسبوعي.\n- /mute و /unmute — إيقاف/تشغيل التنبيهات التلقائية.\n- /unlink — إلغاء ربط حسابك.\nالأوامر العامة: /start /help /language /link. تصل التنبيهات تلقائيًا، والبوت ليس للدردشة. وتُستخرج الأرقام فعليًا من النظام وقت الطلب.",
   "answer_en": "Commands (for the security team after linking with /link):\n- /status — security and monitoring status.\n- /threats — active incidents and threats.\n- /alerts — recent alerts.\n- /blocked — recently blocked IP addresses.\n- /ipcheck <IP> — security information about an IP address.\n- /reports — security reports.\n- /activity — recent security activity.\n- /protection — protection status.\n- /summary — daily summary, /weekly — weekly report.\n- /mute and /unmute — pause/resume automatic alerts.\n- /unlink — unlink your account.\nGeneral: /start /help /language /link. Alerts arrive automatically and the bot is not a chat. Figures are pulled live from the system at request time.",
   "questions_ar": [
    "ايه اوامر بوت الامان",
@@ -424,9 +424,9 @@
   "slug": "sec-telegram-link",
   "category": "security-internal",
   "audience": "security_admin,security_officer,admin",
-  "title_ar": "ربط حسابك الأمني بتليجرام",
+  "title_ar": "ربط حسابك الأمني بتيليجرام",
   "title_en": "Linking your security account to Telegram",
-  "answer_ar": "1. من بوابة الأمان في الموقع اطلب «كود ربط تليجرام».\n2. افتح البوت وابعت: /link الكود (مثال: /link ABCD1234).\n3. الكود بينتهي بعد دقايق (الافتراضي 10) وبيتستعمل مرة واحدة.\nبعد الربط بتوصلك التنبيهات التلقائية وتشتغل أوامر الأمان. تقدر توقفها بـ /mute أو تفك الربط بـ /unlink. الربط مسموح فقط لأدوار الأمان/الأدمن.",
+  "answer_ar": "1. من بوابة الأمان في الموقع اطلب «كود ربط تليجرام».\n2. افتح البوت وأرسل: /link ثم الرمز (مثال: /link ABCD1234).\n3. تنتهي صلاحية الرمز بعد دقائق (الافتراضي 10) ويُستخدم مرة واحدة.\nبعد الربط تصلك التنبيهات التلقائية وتعمل أوامر الأمان. يمكنك إيقاف التنبيهات بـ /mute أو إلغاء الربط بـ /unlink. والربط مسموح فقط لأدوار الأمان ومدير المنصة.",
   "answer_en": "1. From the Security portal on the website request a \"Telegram link code\".\n2. Open the bot and send: /link CODE (example: /link ABCD1234).\n3. The code expires after a few minutes (10 by default) and works once.\nAfter linking you receive automatic alerts and the security commands work. Pause them with /mute or unlink with /unlink. Linking is allowed only for security/admin roles.",
   "questions_ar": [
    "ازاي اربط تليجرام",
@@ -457,7 +457,7 @@
   "audience": "security_admin,security_officer,admin",
   "title_ar": "مستويات الخطورة وأنواع التنبيهات",
   "title_en": "Severity levels and alert types",
-  "answer_ar": "التنبيهات بتتصنّف: حرج (Critical) 🔴، عالي (High) 🟠، متوسط/تحذير (Medium/Warning) 🟡، معلومة (Info) 🔵. التنبيه بيوضح: عنوان IP المصدر، الدولة، نوع التهديد، الخطورة، الوقت، والإجراء المتخذ (مثلًا تم حظر الـ IP، قيد المراجعة، تم التصعيد). فيه كمان رسالة «تم حل الحادث». التنبيهات التلقائية بتتبعت من حد أدنى للخطورة (افتراضيًا High) ومع منع تكرار نفس التنبيه لفترة قصيرة، وفيه ملخص يومي.\nعند حادث حرج: راجع المصدر، تأكد من حظر الـ IP، صعّد للمسؤول، ووثّق الحادث.",
+  "answer_ar": "تُصنَّف التنبيهات إلى: حرج (Critical) 🔴، وعالٍ (High) 🟠، ومتوسط/تحذير (Medium/Warning) 🟡، ومعلومة (Info) 🔵. يوضّح التنبيه: عنوان IP المصدر، والدولة، ونوع التهديد، والخطورة، والوقت، والإجراء المتخذ (مثلًا: تم حظر الـ IP، قيد المراجعة، تم التصعيد). وهناك أيضًا رسالة «تم حل الحادث». تُرسل التنبيهات التلقائية ابتداءً من حد أدنى للخطورة (افتراضيًا High) مع منع تكرار التنبيه نفسه لفترة قصيرة، ويوجد ملخص يومي.\nعند وقوع حادث حرج: راجع المصدر، وتأكد من حظر الـ IP، وصعّد الأمر إلى المسؤول، ووثّق الحادث.",
   "answer_en": "Alerts are classified: Critical 🔴, High 🟠, Medium/Warning 🟡, Info 🔵. An alert shows the source IP, country, threat type, severity, time and action taken (for example IP blocked, under review, escalated). There is also a \"Security incident resolved\" message. Automatic alerts are sent from a minimum severity (High by default) with de-duplication for a short period, and a daily summary exists.\nOn a critical incident: review the source, confirm the IP is blocked, escalate to the owner and document the incident.",
   "questions_ar": [
    "يعني ايه critical",

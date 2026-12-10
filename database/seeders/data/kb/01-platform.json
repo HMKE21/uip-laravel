@@ -5,7 +5,7 @@
   "audience": null,
   "title_ar": "ما هي منصة UIPE؟",
   "title_en": "What is UIPE?",
-  "answer_ar": "UIPE اختصار Unified Integrated Platform Ecosystem، وهي منصة ويب (عربي/إنجليزي، RTL/LTR، وضع فاتح وداكن) بتربط الطلاب والجامعات حوالين مشاريع التخرج.\n\nحواليهم فيه حسابات الكليات وهيئة التدريس والمشرفين، وتلات بوابات تشغيل داخلية: إدارة المنصة، الأمن السيبراني، وتحليل البيانات.\n\nاللي بتعمله المنصة باختصار:\n- الطالب يبني مشروع تخرجه ويقدّمه ويتابع اعتماده.\n- الجامعة/الكلية تراجع المشاريع وتوثّق الطلاب وتصدر سجلات التخرج والشهادات.\n- امتحانات وتقييم، تحليل بالذكاء الاصطناعي، اجتماعات ومراسلات ومجتمع جامعي.\n\nاتأسست سنة 2026 على يد {{founder.name_ar}}.",
+  "answer_ar": "UIPE اختصار Unified Integrated Platform Ecosystem، وهي منصة ويب (عربي/إنجليزي، RTL/LTR، وضع فاتح وداكن) تربط الطلاب والجامعات حول مشاريع التخرج.\n\nوتضم إلى جانبهم حسابات الكليات وهيئة التدريس والمشرفين، وثلاث بوابات تشغيل داخلية: إدارة المنصة، والأمن السيبراني، وتحليل البيانات.\n\nما تقدمه المنصة باختصار:\n- يبني الطالب مشروع تخرجه ويقدّمه ويتابع اعتماده.\n- تراجع الجامعة/الكلية المشاريع وتوثّق الطلاب وتصدر سجلات التخرج والشهادات.\n- امتحانات وتقييم، وتحليل بالذكاء الاصطناعي، واجتماعات ومراسلات ومجتمع جامعي.\n\nتأسست سنة 2026 على يد {{founder.name_ar}}.",
   "answer_en": "UIPE stands for Unified Integrated Platform Ecosystem. It is a web platform (Arabic/English, RTL/LTR, light and dark themes) that connects students and universities around graduation projects.\n\nAround them sit faculty accounts, academic staff and supervisors, plus three internal operating portals: Platform Admin, Cybersecurity and Data Analysis.\n\nIn short, the platform lets you:\n- Build, submit and follow the approval of a graduation project (students).\n- Review projects, verify students and issue graduation records and certificates (universities/faculties).\n- Run exams and assessment, get AI analysis, hold meetings, message people and join the university community.\n\nUIPE was founded in 2026 by {{founder.name_en}}.",
   "questions_ar": [
    "إيه هي منصة UIPE",
@@ -48,9 +48,9 @@
   "slug": "who-built-uipe",
   "category": "platform",
   "audience": null,
-  "title_ar": "من صاحب المنصة ومين اللي بناها؟",
+  "title_ar": "من مالك المنصة ومن الذي بناها؟",
   "title_en": "Who built UIPE?",
-  "answer_ar": "UIPE وهذا المساعد اتبنوا بالكامل بواسطة {{founder.name_ar}}، مؤسس المنصة، سنة 2026.\n\nلو عايز تتواصل معاه أو مع الفريق، شوف موضوع «التواصل مع الفريق».",
+  "answer_ar": "بنى {{founder.name_ar}}، مؤسس المنصة، منصة UIPE وهذا المساعد بالكامل سنة 2026.\n\nإذا أردت التواصل معه أو مع الفريق، فاطّلع على موضوع «التواصل مع الفريق».",
   "answer_en": "UIPE and this assistant were built entirely by {{founder.name_en}}, the founder of the platform, in 2026.\n\nTo reach him or the team, see the \"Contact the team\" topic.",
   "questions_ar": [
    "مين صاحب المنصة",
@@ -96,7 +96,7 @@
   "audience": null,
   "title_ar": "التواصل مع الفريق والدعم",
   "title_en": "Contact the team / support",
-  "answer_ar": "تقدر تتواصل مع مؤسس المنصة والفريق من الوسائل الرسمية دي:\n- البريد: {{founder.email}}\n- واتساب/هاتف: {{founder.phone}}\n- لينكدإن: {{founder.linkedin}}\n\nلو مشكلتك تخص حسابك، جهّز: بريدك المسجّل، ووصف المشكلة، ولقطة شاشة لو فيه رسالة خطأ. ماتبعتش كلمة السر لأي حد أبدًا، ولا حتى لينا.\nولو مشكلتك تخص جامعتك أو كليتك (اعتماد مشروع، امتحان، تسجيل)، الأسرع تتواصل مع جهتك مباشرة.",
+  "answer_ar": "يمكنك التواصل مع مؤسس المنصة والفريق عبر الوسائل الرسمية التالية:\n- البريد: {{founder.email}}\n- واتساب/هاتف: {{founder.phone}}\n- لينكدإن: {{founder.linkedin}}\n\nإذا كانت مشكلتك تخص حسابك، فجهّز: بريدك المسجّل، ووصف المشكلة، ولقطة شاشة إن ظهرت رسالة خطأ. لا ترسل كلمة المرور إلى أي أحد أبدًا، ولا حتى إلينا.\nوإذا كانت مشكلتك تخص جامعتك أو كليتك (اعتماد مشروع، امتحان، تسجيل)، فالأسرع أن تتواصل مع جهتك مباشرة.",
   "answer_en": "You can reach the founder and the team through these official channels:\n- Email: {{founder.email}}\n- Phone / WhatsApp: {{founder.phone}}\n- LinkedIn: {{founder.linkedin}}\n\nFor an account problem, prepare your registered email, a description of the problem and a screenshot of any error. Never send your password to anyone, including us.\nIf the issue concerns your university or faculty (project approval, an exam, registration), contacting your institution directly is usually fastest.",
   "questions_ar": [
    "ازاي اتواصل معاكم",
@@ -151,7 +151,7 @@
   "audience": null,
   "title_ar": "أنواع الحسابات (الأدوار) وبواباتها",
   "title_en": "Account types (roles) and their portals",
-  "answer_ar": "كل دور له بوابة مخصّصة:\n- الطالب: بوابة الطالب (/student) — المشاريع، الامتحانات، التخرج، البورتفوليو.\n- الجامعة: بوابة الجامعة (/university) — توثيق الطلاب والموظفين، اعتماد المشاريع، الكليات، التخرج والشهادات، التقارير.\n- الكلية: بوابة الكلية (/faculty) — «جامعة مصغّرة» تخص كلية واحدة (طلابها وهيئتها ومشاريعها وسجلات تخرجها).\n- هيئة التدريس: (/academic-staff) — بنوك الأسئلة والامتحانات والتصحيح والتحليلات.\n- المشرف: (/supervisor) — بيشوف بس الطلاب والمشاريع داخل النطاق المخصّص له.\n- أدمن المنصة: (/admin) — المستخدمين والأدوار والمؤسسات والاعتمادات والإشراف والسجلات.\n- الأمن السيبراني: (/security) — الحوادث والثغرات والتنبيهات والجلسات والسياسات والتقارير.\n- تحليل البيانات: (/data-analysis) — لوحات ومؤشرات وتنبؤات وجودة بيانات وتصدير.\n\nالتسجيل العام للطلاب بس. باقي الحسابات بيتم إنشاؤها عن طريق الأدمن أو الجهة.",
+  "answer_ar": "لكل دور بوابة مخصّصة:\n- الطالب: بوابة الطالب (/student) — المشاريع، والامتحانات، والتخرج، ومعرض الأعمال.\n- الجامعة: بوابة الجامعة (/university) — توثيق الطلاب والموظفين، واعتماد المشاريع، والكليات، والتخرج والشهادات، والتقارير.\n- الكلية: بوابة الكلية (/faculty) — «جامعة مصغّرة» تخص كلية واحدة (طلابها وهيئتها ومشاريعها وسجلات تخرجها).\n- هيئة التدريس: (/academic-staff) — بنوك الأسئلة والامتحانات والتصحيح والتحليلات.\n- المشرف: (/supervisor) — لا يرى إلا الطلاب والمشاريع داخل النطاق المخصّص له.\n- مدير المنصة: (/admin) — المستخدمون والأدوار والمؤسسات والاعتمادات والإشراف والسجلات.\n- الأمن السيبراني: (/security) — الحوادث والثغرات والتنبيهات والجلسات والسياسات والتقارير.\n- تحليل البيانات: (/data-analysis) — لوحات ومؤشرات وتنبؤات وجودة بيانات وتصدير.\n\nالتسجيل العام متاح للطلاب فقط. أما بقية الحسابات فينشئها مدير المنصة أو الجهة.",
   "answer_en": "Each role has its own portal:\n- Student: Student portal (/student) — projects, exams, graduation, portfolio.\n- University: University portal (/university) — verify students and staff, approve projects, manage faculties, graduation and certificates, reports.\n- Faculty: Faculty portal (/faculty) — a \"mini university\" scoped to ONE faculty (its students, staff, projects and graduation records).\n- Academic staff: (/academic-staff) — question banks, exams, grading and analytics.\n- Supervisor: (/supervisor) — sees only the students/projects inside the scope assigned to them.\n- Platform admin: (/admin) — users, roles, institutions, approvals, moderation and logs.\n- Cybersecurity: (/security) — incidents, vulnerabilities, alerts, sessions, policies, reports.\n- Data analysis: (/data-analysis) — dashboards, KPIs, forecasting, data quality and exports.\n\nPublic sign-up is for students only. Other accounts are created by the admin or the institution.",
   "questions_ar": [
    "ايه الادوار في المنصة",
@@ -202,7 +202,7 @@
   "audience": null,
   "title_ar": "أي بوابة تخصني؟",
   "title_en": "Which portal is mine?",
-  "answer_ar": "بعد تسجيل الدخول المنصة بتفتحلك تلقائيًا بوابة دورك. لو مش متأكد دورك إيه:\n- طالب: بوابة الطالب.\n- بتشتغل في جامعة: بوابة الجامعة، ولو في كلية معيّنة: بوابة الكلية.\n- دكتور/مدرّس بيعمل امتحانات: بوابة هيئة التدريس.\n- مشرف على مشاريع: بوابة المشرف.\nلو دخلت وملقتش الميزة اللي بتدوّر عليها، غالبًا هي تخص دور تاني أو محتاجة صلاحية من الجهة أو مسؤول المنصة.",
+  "answer_ar": "بعد تسجيل الدخول تفتح لك المنصة تلقائيًا بوابة دورك. إذا لم تكن متأكدًا من دورك:\n- طالب: بوابة الطالب.\n- تعمل في جامعة: بوابة الجامعة، وإذا كنت في كلية معيّنة: بوابة الكلية.\n- أستاذ أو مدرّس يعدّ الامتحانات: بوابة هيئة التدريس.\n- مشرف على مشاريع: بوابة المشرف.\nإذا سجّلت الدخول ولم تجد الميزة التي تبحث عنها، فالغالب أنها تخص دورًا آخر أو تحتاج إلى صلاحية من الجهة أو من مسؤول المنصة.",
   "answer_en": "After you sign in the platform opens your role's portal automatically. If you are unsure of your role:\n- Student: the Student portal.\n- You work at a university: the University portal; for a specific faculty: the Faculty portal.\n- A doctor/instructor running exams: the Academic Staff portal.\n- Supervising projects: the Supervisor portal.\nIf you cannot find a feature you are looking for, it likely belongs to another role or needs a permission from your institution or the platform admin.",
   "questions_ar": [
    "انا مش عارف ادخل منين",
@@ -237,7 +237,7 @@
   "audience": null,
   "title_ar": "ميزات المنصة الرئيسية",
   "title_en": "Main platform features",
-  "answer_ar": "أهم ميزات UIPE:\n- مشاريع التخرج: إنشاء، تقديم، مراجعة واعتماد، ونشر في اكتشاف المشاريع والبورتفوليو العام.\n- ذكاء اصطناعي: تقييم الجاهزية (0–100 بأربعة أبعاد: التقني، السوقي، الابتكار، العرض)، تحليل وتحسينات واكتشاف تكرار وبحث دلالي، ومراجعة كود GitHub.\n- امتحانات وتقييم: بنوك أسئلة، امتحانات عشوائية، رصد أحداث الغش، تصحيح يدوي أو بمساعدة الذكاء الاصطناعي.\n- دراسة: المواد، التسجيل، الجدول، الحضور، التكليفات، الدرجات، الرسوم.\n- تخرج وشهادات برقم شهادة قابل للتحقق.\n- تواصل: رسائل، مجموعات، اجتماعات فيديو، فيد جامعي، إعلانات.\n- أمان: مصادقة ثنائية، سجل تدقيق، سياسات وصول.",
+  "answer_ar": "أهم ميزات UIPE:\n- مشاريع التخرج: إنشاء، وتقديم، ومراجعة واعتماد، ونشر في صفحة اكتشاف المشاريع ومعرض الأعمال العام.\n- الذكاء الاصطناعي: تقييم الجاهزية (0–100 بأربعة أبعاد: التقني، والسوقي، والابتكار، والعرض)، وتحليل وتحسينات واكتشاف التكرار والبحث الدلالي، ومراجعة شيفرة GitHub.\n- الامتحانات والتقييم: بنوك أسئلة، وامتحانات عشوائية، ورصد أحداث الغش، وتصحيح يدوي أو بمساعدة الذكاء الاصطناعي.\n- الدراسة: المواد، والتسجيل، والجدول، والحضور، والتكليفات، والدرجات، والرسوم.\n- التخرج والشهادات برقم شهادة قابل للتحقق.\n- التواصل: رسائل، ومجموعات، واجتماعات فيديو، وموجز جامعي، وإعلانات.\n- الأمان: مصادقة ثنائية، وسجل تدقيق، وسياسات وصول.",
   "answer_en": "Key UIPE features:\n- Graduation projects: create, submit, review and approve, then publish to Project Discovery and public portfolios.\n- AI: Readiness Score (0–100 across four dimensions: technical, market, innovation, presentation), analysis and improvement suggestions, duplicate detection, semantic search, and GitHub code review.\n- Exams and assessment: question banks, randomized exams, anti-cheating event tracking, manual or AI-assisted grading.\n- Studies: courses, registration, timetable, attendance, assignments, grades, fees.\n- Graduation and certificates with a verifiable certificate number.\n- Communication: messaging, groups, video meetings, the university feed, announcements.\n- Security: two-factor authentication, audit log, access policies.",
   "questions_ar": [
    "ايه مميزات المنصة",
@@ -274,7 +274,7 @@
   "audience": null,
   "title_ar": "تغيير اللغة والوضع الداكن",
   "title_en": "Change language and dark mode",
-  "answer_ar": "المنصة بتدعم العربي والإنجليزي (مع اتجاه RTL/LTR تلقائي) ووضع فاتح وداكن. تقدر تغيّر اللغة والثيم من «الإعدادات» في بوابتك. وأنا كمان بفهم العربي والإنجليزي والفرانكو (عربي بحروف لاتينية) وبرد بنفس لغتك.",
+  "answer_ar": "تدعم المنصة العربية والإنجليزية (مع اتجاه RTL/LTR تلقائي) والوضعين الفاتح والداكن. يمكنك تغيير اللغة والمظهر من «الإعدادات» في بوابتك. وأنا أيضًا أفهم العربية والإنجليزية والفرانكو (العربية بحروف لاتينية)، وأرد بلغتك نفسها.",
   "answer_en": "The platform supports Arabic and English (with automatic RTL/LTR) and light and dark themes. Change the language and theme from Settings in your portal. I also understand Arabic, English and Arabizi (Arabic in Latin letters) and answer in your language.",
   "questions_ar": [
    "ازاي اغير اللغة",
@@ -315,9 +315,9 @@
   "slug": "is-it-free",
   "category": "platform",
   "audience": null,
-  "title_ar": "هل المنصة مجانية؟ والأسعار؟",
+  "title_ar": "هل المنصة مجانية؟ وما الأسعار؟",
   "title_en": "Is UIPE free? Pricing?",
-  "answer_ar": "مفيش عندي أسعار أو باقات معلنة أقدر أأكّدها. اللي أعرفه: بعض الميزات للطالب بتتفتح بعد ربط حسابه بجامعته أو كليته، أو عن طريق «منحة وصول» ممكن تكون مدفوعة. للتفاصيل الدقيقة عن التكلفة اتواصل مع الفريق: {{founder.email}} — {{founder.phone}}.",
+  "answer_ar": "ليست لديّ أسعار أو باقات معلنة يمكنني تأكيدها. ما أعرفه أن بعض ميزات الطالب تُفتح بعد ربط حسابه بجامعته أو كليته، أو عن طريق «منحة وصول» قد تكون مدفوعة. للتفاصيل الدقيقة حول التكلفة تواصل مع الفريق: {{founder.email}} — {{founder.phone}}.",
   "answer_en": "I do not have published prices or plans that I can confirm. What I do know: some student features open once the account is linked to the university or faculty, or through an \"access grant\" that may be paid. For exact cost details contact the team: {{founder.email}} — {{founder.phone}}.",
   "questions_ar": [
    "المنصة ببلاش",
@@ -360,9 +360,9 @@
   "slug": "public-pages",
   "category": "platform",
   "audience": null,
-  "title_ar": "الصفحات العامة (من غير تسجيل دخول)",
+  "title_ar": "الصفحات العامة (دون تسجيل دخول)",
   "title_en": "Public pages (no sign-in needed)",
-  "answer_ar": "فيه صفحات تقدر تفتحها من غير حساب:\n- معرض/اكتشاف المشاريع المنشورة.\n- البورتفوليو العام للطالب (برابط مشاركة).\n- صفحات الجامعات والكليات العامة.\n- التحقق من شهادة التخرج برقمها.\n- سياسة الخصوصية.\n- روابط المشاركة الخاصة بملفات أو نماذج أو منشورات.",
+  "answer_ar": "توجد صفحات يمكنك فتحها دون حساب:\n- معرض/اكتشاف المشاريع المنشورة.\n- معرض الأعمال العام للطالب (برابط مشاركة).\n- صفحات الجامعات والكليات العامة.\n- التحقق من شهادة التخرج برقمها.\n- سياسة الخصوصية.\n- روابط المشاركة الخاصة بالملفات أو النماذج أو المنشورات.",
   "answer_en": "Some pages open without an account:\n- The showcase / discovery of published projects.\n- A student's public portfolio (via a share link).\n- Public university and faculty profiles.\n- Graduation certificate verification by number.\n- The privacy policy.\n- Share links for files, forms and posts.",
   "questions_ar": [
    "فيه صفحات من غير تسجيل",
@@ -408,7 +408,7 @@
   "audience": null,
   "title_ar": "سياسة الخصوصية",
   "title_en": "Privacy policy",
-  "answer_ar": "سياسة الخصوصية الرسمية للمنصة موجودة في صفحة عامة، وهي المرجع الوحيد لأي سؤال عن البيانات اللي بتتجمع واستخدامها. أنا مش بدّي تفاصيل قانونية من عندي. للاستفسارات اتواصل مع الفريق.",
+  "answer_ar": "سياسة الخصوصية الرسمية للمنصة موجودة في صفحة عامة، وهي المرجع الوحيد لأي سؤال عن البيانات التي تُجمع وكيفية استخدامها. ولن أقدّم تفاصيل قانونية من عندي. للاستفسارات تواصل مع الفريق.",
   "answer_en": "The platform's official privacy policy is on a public page and is the only authoritative reference on what data is collected and how it is used. I do not give legal detail of my own. For questions, contact the team.",
   "questions_ar": [
    "سياسة الخصوصية",
@@ -448,9 +448,9 @@
   "slug": "mobile-app",
   "category": "platform",
   "audience": null,
-  "title_ar": "هل فيه تطبيق موبايل أو سطح مكتب؟",
+  "title_ar": "هل يوجد تطبيق للهاتف أو سطح المكتب؟",
   "title_en": "Is there a mobile or desktop app?",
-  "answer_ar": "المنصة بتشتغل مباشرة من المتصفح على الموبايل والكمبيوتر. بالنسبة لتطبيقات الموبايل/سطح المكتب المستقلة، مفيش عندي معلومة مؤكدة عن توفرها حاليًا، فاسأل الفريق: {{founder.email}}.",
+  "answer_ar": "تعمل المنصة مباشرةً من المتصفح على الهاتف والحاسوب. أما تطبيقات الهاتف أو سطح المكتب المستقلة، فليست لديّ معلومة مؤكدة عن توفرها حاليًا، فاسأل الفريق: {{founder.email}}.",
   "answer_en": "The platform works directly in your browser on phone and computer. As for standalone mobile/desktop apps, I have no confirmed information on their availability right now, so please ask the team: {{founder.email}}.",
   "questions_ar": [
    "فيه تطبيق",

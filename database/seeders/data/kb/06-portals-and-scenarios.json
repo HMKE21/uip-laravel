@@ -5,7 +5,7 @@
   "audience": null,
   "title_ar": "اعتماد مشاريع الطلاب (جامعة/كلية)",
   "title_en": "Approving student projects (university/faculty)",
-  "answer_ar": "من «الاعتمادات» بتشوف المشاريع المقدّمة وبتراجعها: تعتمد، ترفض، أو تطلب تعديلات مع ملاحظات واضحة للطالب. المشروع المعتمد ممكن ينتشر ويظهر في اكتشاف المشاريع والبورتفوليو بحسب ظهوره. حساب الكلية بيشوف مشاريع كليته بس.",
+  "answer_ar": "من «الاعتمادات» تطّلع على المشاريع المقدّمة وتراجعها: تعتمد، أو ترفض، أو تطلب تعديلات مع ملاحظات واضحة للطالب. يمكن للمشروع المعتمد أن يُنشر ويظهر في اكتشاف المشاريع والبورتفوليو بحسب إعداد ظهوره. وحساب الكلية يرى مشاريع كليته فقط.",
   "answer_en": "From \"Approvals\" you see submitted projects and review them: approve, reject or request changes with clear notes for the student. An approved project can be published and appear in Project Discovery and the portfolio according to its visibility. A faculty account sees only its own faculty's projects.",
   "questions_ar": [
    "ازاي اعتمد مشروع طالب",
@@ -47,7 +47,7 @@
   "audience": null,
   "title_ar": "طلبات انضمام الطلاب",
   "title_en": "Student join requests",
-  "answer_ar": "لما طالب بيختار جامعتك أو كليتك بيوصلك طلب انضمام. راجعه ووافق أو ارفض. بعد الموافقة بتتفتح للطالب بقية ميزات الجامعة. لازم تتأكد إن الطالب فعلاً تابع لجهتك قبل الموافقة.",
+  "answer_ar": "عندما يختار طالب جامعتك أو كليتك يصلك طلب انضمام. راجعه ثم وافق عليه أو ارفضه. وبعد الموافقة تُفتح للطالب بقية ميزات الجامعة. تأكد أن الطالب تابع لجهتك فعلًا قبل الموافقة.",
   "answer_en": "When a student picks your university or faculty you receive a join request. Review it and approve or reject. After approval the student's remaining university features open. Make sure the student really belongs to your institution before approving.",
   "questions_ar": [
    "طلبات الانضمام",
@@ -85,7 +85,7 @@
   "audience": null,
   "title_ar": "سجلات التخرج وإصدار الشهادات",
   "title_en": "Graduation records and issuing certificates",
-  "answer_ar": "الجامعة/الكلية بتراجع «سجلات التخرج» وتعتمدها، وبعدها بتصدر شهادة برقم شهادة. السجل ممكن يتلغي (revoked) لو لزم، وساعتها التحقق العام بيبيّن إنه ملغي. اتأكد من استيفاء متطلبات الطالب قبل الاعتماد.",
+  "answer_ar": "تراجع الجامعة أو الكلية «سجلات التخرج» وتعتمدها، ثم تُصدر شهادة برقم شهادة. ويمكن إلغاء السجل (revoked) عند الحاجة، وحينها يُظهر التحقق العام أنه ملغى. تأكد من استيفاء متطلبات الطالب قبل الاعتماد.",
   "answer_en": "The university/faculty reviews and approves \"Graduation Records\", then issues a certificate with a certificate number. A record can be revoked if needed, and public verification then shows it as revoked. Check the student's requirements are met before approval.",
   "questions_ar": [
    "اصدر شهادة تخرج",
@@ -129,7 +129,7 @@
   "audience": null,
   "title_ar": "نشر الإعلانات",
   "title_en": "Publishing announcements",
-  "answer_ar": "تقدر تنشر إعلان بتصنيف (أكاديمي، فعالية، مسابقة، موعد نهائي، تدريب، ورشة، بحث)، تجدوله لوقت لاحق، تحدد انتهاءه، تستهدف كلية/قسم/سنة، وتضيف مرفقات وروابط.",
+  "answer_ar": "يمكنك نشر إعلان بتصنيف (أكاديمي، فعالية، مسابقة، موعد نهائي، تدريب، ورشة، بحث)، وجدولته لوقت لاحق، وتحديد موعد انتهائه، واستهداف كلية أو قسم أو سنة، وإضافة مرفقات وروابط.",
   "answer_en": "You can publish an announcement with a category (academic, event, competition, deadline, training, workshop, research), schedule it for later, set an expiry, target a faculty/department/year, and add attachments and links.",
   "questions_ar": [
    "انشر اعلان",
@@ -167,7 +167,7 @@
   "audience": null,
   "title_ar": "تعيين المشرفين",
   "title_en": "Assigning supervisors",
-  "answer_ar": "من «المشرفين» بتعيّن مشرف وتحدد نطاقه: كلية، قسم، سنة، مجموعة، أو مشروع معيّن. المشرف بيشوف الطلاب والمشاريع داخل النطاق ده بس.",
+  "answer_ar": "من «المشرفين» تعيّن مشرفًا وتحدد نطاقه: كلية، أو قسم، أو سنة، أو مجموعة، أو مشروع بعينه. ويرى المشرف الطلاب والمشاريع داخل هذا النطاق فقط.",
   "answer_en": "From \"Supervisors\" you assign a supervisor and set their scope: faculty, department, year, group or a specific project. The supervisor sees only the students and projects inside that scope.",
   "questions_ar": [
    "عين مشرف",
@@ -203,7 +203,7 @@
   "audience": null,
   "title_ar": "إدارة الكليات وهيئة التدريس",
   "title_en": "Managing faculties and academic staff",
-  "answer_ar": "من «الكليات» و«هيئة التدريس» بتضيف وتدير كليات الجامعة وأعضاء هيئة التدريس. حساب الكلية بيدير هيئته وطلابه فقط.",
+  "answer_ar": "من «الكليات» و«هيئة التدريس» تضيف كليات الجامعة وأعضاء هيئة التدريس وتديرهم. وحساب الكلية يدير هيئته وطلابه فقط.",
   "answer_en": "From \"Faculties\" and \"Academic staff\" you add and manage the university's faculties and academic staff members. A faculty account manages only its own staff and students.",
   "questions_ar": [
    "اضيف كلية",
@@ -245,7 +245,7 @@
   "audience": null,
   "title_ar": "تحليلات وتقارير الجامعة",
   "title_en": "University analytics and reports",
-  "answer_ar": "«التحليلات» و«التقارير» بتعرض أرقام طلابك ومشاريعك وامتحاناتك. الأرقام بتتسحب من بيانات المنصة الفعلية؛ لو الأرقام مختلفة عن توقعاتك راجع فلاتر التاريخ والكلية.",
+  "answer_ar": "تعرض «التحليلات» و«التقارير» أرقام طلابك ومشاريعك وامتحاناتك. وتُسحب الأرقام من بيانات المنصة الفعلية؛ فإذا اختلفت عن توقعاتك فراجع فلاتر التاريخ والكلية.",
   "answer_en": "\"Analytics\" and \"Reports\" show the numbers for your students, projects and exams. Figures come from actual platform data; if they differ from your expectation, check the date and faculty filters.",
   "questions_ar": [
    "احصائيات الجامعة",
@@ -281,7 +281,7 @@
   "audience": null,
   "title_ar": "بنوك الأسئلة",
   "title_en": "Question banks",
-  "answer_ar": "من «بنوك الأسئلة» بتبني أسئلتك وتنظمها، وتستخدمها في امتحاناتك. ممكن الاستعانة بالذكاء الاصطناعي في تحليل وتجهيز الأسئلة. راجع الأسئلة بنفسك قبل النشر.",
+  "answer_ar": "من «بنوك الأسئلة» تبني أسئلتك وتنظمها وتستخدمها في امتحاناتك. ويمكن الاستعانة بالذكاء الاصطناعي في تحليل الأسئلة وتجهيزها. راجع الأسئلة بنفسك قبل النشر.",
   "answer_en": "From \"Question banks\" you build and organize your questions and reuse them in exams. AI can help parse and prepare questions. Review the questions yourself before publishing.",
   "questions_ar": [
    "ازاي اعمل بنك اسئلة",
@@ -315,7 +315,7 @@
   "audience": null,
   "title_ar": "نشر امتحان واستهدافه",
   "title_en": "Publishing and targeting an exam",
-  "answer_ar": "1. أنشئ الامتحان واضبط: العشوائية، المدة، عدد المحاولات، درجة النجاح، وظهور النتيجة.\n2. من «الاستهداف» حدد الكليات/الأقسام/السنوات أو المواد/المجموعات.\n3. انشره في الوقت المطلوب. الطلاب المستهدفين بس هيشوفوه.\nمتابعة المحاولات والتصحيح من «المحاولات» و«التصحيح».",
+  "answer_ar": "1. أنشئ الامتحان واضبط: العشوائية، والمدة، وعدد المحاولات، ودرجة النجاح، وظهور النتيجة.\n2. من «الاستهداف» حدّد الكليات أو الأقسام أو السنوات، أو المواد والمجموعات.\n3. انشره في الوقت المطلوب. ولن يراه إلا الطلاب المستهدفون.\nتابع المحاولات والتصحيح من «المحاولات» و«التصحيح».",
   "answer_en": "1. Create the exam and set randomization, duration, attempts, passing score and result visibility.\n2. From \"Targets\" choose faculties/departments/years or courses/groups.\n3. Publish at the time you want. Only targeted students will see it.\nFollow attempts and grading from \"Attempts\" and \"Grading\".",
   "questions_ar": [
    "انشر امتحان",
@@ -359,7 +359,7 @@
   "audience": null,
   "title_ar": "تصحيح الامتحانات",
   "title_en": "Grading exams",
-  "answer_ar": "التصحيح يدوي أو بمساعدة الذكاء الاصطناعي من «التصحيح». المساعدة الذكية اقتراح، والقرار النهائي ليك. بعد الانتهاء بتظهر النتائج للطلاب بحسب إعداد الامتحان، وتقدر تشوف التحليلات.",
+  "answer_ar": "يكون التصحيح يدويًا أو بمساعدة الذكاء الاصطناعي من «التصحيح». والمساعدة الذكية مجرد اقتراح، والقرار النهائي لك. وبعد الانتهاء تظهر النتائج للطلاب بحسب إعداد الامتحان، ويمكنك الاطلاع على التحليلات.",
   "answer_en": "Grading is manual or AI-assisted from \"Grading\". AI assistance is a suggestion; the final decision is yours. When finished, results appear to students according to the exam setting, and you can see analytics.",
   "questions_ar": [
    "صحح الامتحانات",
@@ -400,9 +400,9 @@
   "slug": "sup-review-project",
   "category": "institutions",
   "audience": null,
-  "title_ar": "إزاي أراجع مشروع كمشرف؟",
+  "title_ar": "كيف أراجع مشروعًا بصفتي مشرفًا؟",
   "title_en": "How do I review a project as a supervisor?",
-  "answer_ar": "افتح «المشاريع» وشوف المشاريع داخل نطاقك. راجع النطاق والجودة والجاهزية واكتب ملاحظات منظمة. ركّز على المشاريع اللي محتاجة اهتمام. ما تقدرش تشوف خارج نطاقك.",
+  "answer_ar": "افتح «المشاريع» واطّلع على المشاريع داخل نطاقك. راجع النطاق والجودة والجاهزية، واكتب ملاحظات منظمة. وركّز على المشاريع التي تحتاج إلى اهتمام. ولا يمكنك الاطلاع على ما هو خارج نطاقك.",
   "answer_en": "Open \"Projects\" and see the projects inside your scope. Review scope, quality and readiness and write structured feedback. Focus on projects that need attention. You cannot see anything outside your scope.",
   "questions_ar": [
    "راجع مشروع طالب",
@@ -444,7 +444,7 @@
   "audience": "admin",
   "title_ar": "إدارة المستخدمين والأدوار والصلاحيات",
   "title_en": "Managing users, roles and permissions",
-  "answer_ar": "من «المستخدمين» بتنشئ وتدير الحسابات (حسابات الجامعات وباقي الأدوار بتتعمل من هنا). من «الأدوار والصلاحيات» بتحدد صلاحيات كل دور، والتعديل بيسري فورًا. كل الإجراءات المصرّح بيها بتتسجل في سجل التدقيق.",
+  "answer_ar": "من «المستخدمين» تنشئ الحسابات وتديرها (وتُنشأ من هنا حسابات الجامعات وباقي الأدوار). ومن «الأدوار والصلاحيات» تحدد صلاحيات كل دور، ويسري التعديل فورًا. وتُسجَّل كل الإجراءات المصرّح بها في سجل التدقيق.",
   "answer_en": "From \"Users\" you create and manage accounts (university and other role accounts are created here). From \"Roles & Permissions\" you set each role's permissions, and changes apply immediately. All authorized actions are written to the audit log.",
   "questions_ar": [
    "اعمل حساب جامعة",
@@ -486,7 +486,7 @@
   "audience": "admin",
   "title_ar": "سياسة المنصة (التسجيل والأمان)",
   "title_en": "Platform policy (registration and security)",
-  "answer_ar": "من «سياسة المنصة» تقدر تقفل أو تفتح التسجيل العام. سياسات الأمان زي القفل بعد محاولات الدخول الفاشلة وقيود الدخول بتتظبط من بوابة الأمان. راجع «سجلات التدقيق» لتتبع التغييرات.",
+  "answer_ar": "من «سياسة المنصة» يمكنك إغلاق التسجيل العام أو فتحه. أما سياسات الأمان، مثل القفل بعد محاولات الدخول الفاشلة وقيود الدخول، فتُضبط من بوابة الأمان. وراجع «سجلات التدقيق» لتتبع التغييرات.",
   "answer_en": "From \"Platform Policy\" you can close or open public sign-up. Security policies such as lockout after failed logins and access restrictions are configured from the Security portal. Review \"Audit logs\" to track changes.",
   "questions_ar": [
    "اقفل التسجيل",
@@ -529,7 +529,7 @@
   "audience": "admin",
   "title_ar": "إدارة قاعدة معرفة البوت",
   "title_en": "Managing the bot knowledge base",
-  "answer_ar": "واجهة الأدمن للبوت (API: /api/v1/admin/bot/*) بتتيح: عرض وإضافة وتعديل وتعطيل مواضيع المعرفة، متابعة الإحصائيات، مراجعة الأسئلة اللي ماتجاوبتش (unmatched)، اختبار سؤال، وحالة وإعداد Telegram. الأسئلة اللي ماتجاوبتش هي أحسن مصدر لإضافة مواضيع جديدة. بعد التعديل الكاش بيتمسح تلقائيًا. تقدر كمان تعيد الاستيراد من الملفات بـ php artisan bot:kb-sync (مع --only-new للحفاظ على تعديلاتك).",
+  "answer_ar": "تتيح واجهة الأدمن الخاصة بالبوت (API: /api/v1/admin/bot/*): عرض مواضيع المعرفة وإضافتها وتعديلها وتعطيلها، ومتابعة الإحصائيات، ومراجعة الأسئلة التي لم تُجَب (unmatched)، واختبار سؤال، ومعرفة حالة Telegram وإعداده. والأسئلة التي لم تُجَب هي أفضل مصدر لإضافة مواضيع جديدة. وبعد التعديل يُمسح الكاش تلقائيًا. ويمكنك أيضًا إعادة الاستيراد من الملفات بالأمر php artisan bot:kb-sync (مع --only-new للحفاظ على تعديلاتك).",
   "answer_en": "The bot's admin API (/api/v1/admin/bot/*) lets you list, add, edit and deactivate knowledge topics, view stats, review unmatched questions, test a question, and see/set up Telegram. Unmatched questions are the best source for new topics. The cache clears automatically after edits. You can also re-import from the files with php artisan bot:kb-sync (use --only-new to keep your edits).",
   "questions_ar": [
    "ازاي اضيف اجابة للبوت",
@@ -561,7 +561,7 @@
   "audience": "security_admin,security_officer,admin",
   "title_ar": "إدارة الحوادث الأمنية",
   "title_en": "Managing security incidents",
-  "answer_ar": "من «الحوادث» بتتابع الحوادث وتغيّر حالتها وتوثّقها. لكل حادثة رقم مستقل. خطوات عملية: 1) صنّف الخطورة، 2) اجمع الأدلة (IP، الوقت، السجلات)، 3) احتوِ (حظر/إيقاف جلسة)، 4) صعّد لو لزم، 5) سجّل الحل. لما تتحل بيتبعت إشعار «تم حل الحادث».",
+  "answer_ar": "من «الحوادث» تتابع الحوادث وتغيّر حالتها وتوثّقها. ولكل حادثة رقم مستقل. الخطوات العملية: 1) صنّف الخطورة، 2) اجمع الأدلة (IP، والوقت، والسجلات)، 3) احتوِ الحادثة (حظر أو إيقاف جلسة)، 4) صعّد عند الحاجة، 5) سجّل الحل. وعند حل الحادثة يُرسل إشعار «تم حل الحادث».",
   "answer_en": "From \"Incidents\" you follow, update and document incidents. Each incident has its own number. Practical steps: 1) classify severity, 2) gather evidence (IP, time, logs), 3) contain (block / end a session), 4) escalate if needed, 5) record the resolution. When resolved a \"Security incident resolved\" notice is sent.",
   "questions_ar": [
    "ازاي اتعامل مع حادثة",
@@ -598,7 +598,7 @@
   "audience": "security_admin,security_officer,admin",
   "title_ar": "الثغرات الأمنية",
   "title_en": "Vulnerabilities",
-  "answer_ar": "من «الثغرات» بتسجّل وتتابع الثغرات المفتوحة بحسب الخطورة (حرجة، عالية، متوسطة، منخفضة)، وفيه ملخص بالثغرات المفتوحة داخل التقارير الدورية. اربط كل ثغرة بمالك ومهلة إصلاح (SLA) وتابعها لحد الإغلاق.",
+  "answer_ar": "من «الثغرات» تسجّل الثغرات المفتوحة وتتابعها بحسب الخطورة (حرجة، عالية، متوسطة، منخفضة)، ويوجد ملخص بالثغرات المفتوحة ضمن التقارير الدورية. اربط كل ثغرة بمالك ومهلة إصلاح (SLA) وتابعها حتى الإغلاق.",
   "answer_en": "From \"Vulnerabilities\" you record and track open vulnerabilities by severity (critical, high, medium, low); the periodic reports include a summary of open ones. Give each a owner and fix deadline (SLA) and follow up until closed.",
   "questions_ar": [
    "سجل ثغرة",
@@ -632,7 +632,7 @@
   "audience": "security_admin,security_officer,admin",
   "title_ar": "الجلسات والسجلات والسياسات",
   "title_en": "Sessions, logs and policies",
-  "answer_ar": "«الجلسات» لمراجعة وإنهاء الجلسات المشبوهة، «السجلات» لسجلات الأمان، «السياسات» لضبط سياسات مثل القفل بعد محاولات الدخول الفاشلة وقيود الدخول. سلامة سجل التدقيق بيتم فحصها دوريًا وبتظهر في الملخصات.",
+  "answer_ar": "«الجلسات» لمراجعة الجلسات المشبوهة وإنهائها، و«السجلات» لسجلات الأمان، و«السياسات» لضبط سياسات مثل القفل بعد محاولات الدخول الفاشلة وقيود الدخول. وتُفحص سلامة سجل التدقيق دوريًا وتظهر في الملخصات.",
   "answer_en": "\"Sessions\" to review and end suspicious sessions, \"Logs\" for security logs, \"Policies\" to configure items such as lockout after failed logins and access restrictions. Audit-log integrity is checked periodically and appears in the summaries.",
   "questions_ar": [
    "انهي جلسة مشبوهة",
@@ -682,7 +682,7 @@
   "audience": "security_admin,security_officer,admin",
   "title_ar": "فحص عنوان IP",
   "title_en": "Checking an IP address",
-  "answer_ar": "استخدم /ipcheck 1.2.3.4 على تليجرام (بعد الربط) لمعلومات أمنية عن عنوان IP. لو ماكتبتش عنوان البوت هيطلبه منك. النتيجة بتعتمد على بيانات المنصة، وأي قيمة غير متاحة بتظهر «غير متاح» — مفيش أرقام بتتخترع.",
+  "answer_ar": "استخدم /ipcheck 1.2.3.4 على تليجرام (بعد الربط) للحصول على معلومات أمنية عن عنوان IP. وإن لم تكتب عنوانًا فسيطلبه البوت منك. وتعتمد النتيجة على بيانات المنصة، وأي قيمة غير متاحة تظهر «غير متاح» — ولا تُختلق أرقام.",
   "answer_en": "Use /ipcheck 1.2.3.4 on Telegram (after linking) for security information about an IP address. If you omit the address the bot will ask for it. The result relies on platform data; any unavailable value shows \"N/A\" — no numbers are invented.",
   "questions_ar": [
    "افحص IP",
@@ -713,7 +713,7 @@
   "audience": "data_analyst,admin",
   "title_ar": "بوابة تحليل البيانات: ماذا فيها؟",
   "title_en": "Data Analysis portal: what is in it?",
-  "answer_ar": "فيها: لوحات (Dashboards) ومؤشرات أداء (KPIs)، التنبؤ (Forecasting)، جودة البيانات، مستكشف البيانات، منشئ استعلامات SQL (للقراءة فقط)، رؤى الذكاء الاصطناعي، تحليلات الامتحانات والمشاريع والتفاعل، وتصدير وتقارير. الأرقام من بيانات المنصة الفعلية.",
+  "answer_ar": "تضم: لوحات (Dashboards) ومؤشرات أداء (KPIs)، والتنبؤ (Forecasting)، وجودة البيانات، ومستكشف البيانات، ومنشئ استعلامات SQL (للقراءة فقط)، ورؤى الذكاء الاصطناعي، وتحليلات الامتحانات والمشاريع والتفاعل، والتصدير والتقارير. والأرقام من بيانات المنصة الفعلية.",
   "answer_en": "It includes: dashboards and KPIs, forecasting, data quality, the data explorer, a (read-only) SQL query builder, AI insights, exam, project and engagement analytics, and exports and reports. Figures come from actual platform data.",
   "questions_ar": [
    "ايه في بوابة تحليل البيانات",
@@ -761,7 +761,7 @@
   "audience": null,
   "title_ar": "تغيير كلمة السر وأنا داخل الحساب",
   "title_en": "Changing my password while signed in",
-  "answer_ar": "من «الإعدادات ← الأمان» تقدر تغيّر كلمة السر. اختار كلمة طويلة وفريدة. لو مش فاكر الحالية استخدم «نسيت كلمة السر» من صفحة الدخول.",
+  "answer_ar": "من «الإعدادات ← الأمان» يمكنك تغيير كلمة السر. اختر كلمة طويلة وفريدة. وإن لم تتذكر الحالية فاستخدم «نسيت كلمة السر» من صفحة الدخول.",
   "answer_en": "From Settings → Security you can change your password. Choose a long, unique one. If you do not remember the current one use \"Forgot password\" on the sign-in page.",
   "questions_ar": [
    "اغير الباسورد وانا داخل",
@@ -796,7 +796,7 @@
   "audience": null,
   "title_ar": "حذف الحساب",
   "title_en": "Deleting my account",
-  "answer_ar": "حذف الحساب بيتم من «الإعدادات» لو الخيار متاح لدورك. الحذف مش نهائي فورًا: الطالب يقدر يسترجع حسابه خلال فترة احتفاظ (90 يومًا افتراضيًا). قبل الحذف احتفظ بنسخة من ملفاتك ومشاريعك المهمة. لو الخيار مش ظاهر اتواصل مع الفريق.",
+  "answer_ar": "يتم حذف الحساب من «الإعدادات» إن كان الخيار متاحًا لدورك. والحذف ليس نهائيًا فورًا: يمكن للطالب استرجاع حسابه خلال فترة احتفاظ (90 يومًا افتراضيًا). وقبل الحذف احتفظ بنسخة من ملفاتك ومشاريعك المهمة. وإن لم يظهر الخيار فتواصل مع الفريق.",
   "answer_en": "Account deletion is done from Settings if the option is available for your role. Deletion is not immediately final: a student can restore the account within a retention period (90 days by default). Before deleting keep a copy of your important files and projects. If the option is not visible contact the team.",
   "questions_ar": [
    "عايز امسح حسابي",
@@ -828,7 +828,7 @@
   "audience": null,
   "title_ar": "مشروع جماعي / فريق",
   "title_en": "Team projects",
-  "answer_ar": "المشروع ممكن يتبع طالب أو فريق الطالب. استخدم «مجموعات الفريق» لتوزيع المهام ومشاركة الملفات و«دردشة المجموعة» للتواصل. روابط الانضمام للمجموعات بتفتح لك الانضمام بعد تسجيل الدخول.",
+  "answer_ar": "يمكن أن يتبع المشروع طالبًا أو فريق الطالب. استخدم «مجموعات الفريق» لتوزيع المهام ومشاركة الملفات، و«دردشة المجموعة» للتواصل. وتتيح لك روابط الانضمام إلى المجموعات الانضمام بعد تسجيل الدخول.",
   "answer_en": "A project can belong to a student or the student's team. Use \"Group Hub\" to split tasks and share files and \"Group Chat\" to communicate. Group join links let you join after signing in.",
   "questions_ar": [
    "مشروع جماعي",
@@ -868,7 +868,7 @@
   "audience": null,
   "title_ar": "مواعيد التسليم",
   "title_en": "Deadlines",
-  "answer_ar": "مواعيد التسليم بتحددها جهتك. تابعها من «الإعلانات» (فيه تصنيف «موعد نهائي») ومن «التقويم الأكاديمي». أنا مش عندي مواعيد جامعتك، فراجع الصفحتين دول أو اسأل جهتك.",
+  "answer_ar": "تحدد جهتك مواعيد التسليم. تابعها من «الإعلانات» (وفيها تصنيف «موعد نهائي») ومن «التقويم الأكاديمي». ولا تتوفر لدي مواعيد جامعتك، فراجع هاتين الصفحتين أو اسأل جهتك.",
   "answer_en": "Deadlines are set by your institution. Follow them in \"Announcements\" (there is a \"deadline\" category) and the \"Academic Calendar\". I do not have your university's dates, so check those two pages or ask your institution.",
   "questions_ar": [
    "امتى اخر موعد للتسليم",
@@ -912,7 +912,7 @@
   "audience": null,
   "title_ar": "طلبات للجامعة (طلبات إدارية)",
   "title_en": "Requests to the university (admin requests)",
-  "answer_ar": "لو عايز تقدّم طلب إداري لجهتك (زي طلب خاص بشؤون الطلاب) استخدم «الطلبات الإدارية» في بوابتك وتابع الرد من الإشعارات.",
+  "answer_ar": "إذا أردت تقديم طلب إداري إلى جهتك (مثل طلب خاص بشؤون الطلاب) فاستخدم «الطلبات الإدارية» في بوابتك، وتابع الرد من الإشعارات.",
   "answer_en": "To submit an administrative request to your institution use \"Admin Requests\" in your portal and follow the reply in Notifications.",
   "questions_ar": [
    "عايز اقدم طلب للجامعة",
@@ -946,7 +946,7 @@
   "audience": null,
   "title_ar": "جدولة اجتماع وتقويم الاجتماعات",
   "title_en": "Scheduling a meeting",
-  "answer_ar": "من «الاجتماعات» تقدر تنشئ اجتماع وتجدوله وتدعو مشاركين وتشوفه في تقويم الاجتماعات. المشاركين بيدخلوا برابط الانضمام. الميزات (غرفة الانتظار، التسجيل...) ممكن يقيدها مسؤول المنصة.",
+  "answer_ar": "من «الاجتماعات» يمكنك إنشاء اجتماع وجدولته ودعوة المشاركين وعرضه في تقويم الاجتماعات. ويدخل المشاركون برابط الانضمام. وقد يقيّد مسؤول المنصة بعض الميزات (غرفة الانتظار، والتسجيل...).",
   "answer_en": "From \"Meetings\" you can create and schedule a meeting, invite participants and see it in the meetings calendar. Participants join with the join link. Features (lobby, recording…) may be restricted by the platform admin.",
   "questions_ar": [
    "اعمل اجتماع",
@@ -978,7 +978,7 @@
   "audience": null,
   "title_ar": "مساعد الذكاء الاصطناعي داخل المنصة",
   "title_en": "The in-platform AI Assistant",
-  "answer_ar": "فيه مساعد ذكي (الزر العائم في الركن) عنده سجل محادثات ومرفقات وصوت وعلامات وتصدير وإعادة توليد. بيساعد في أسئلة المنصة وتحليل المشاريع وشرح التقييمات والكود والملخصات. وأنا مساعد مختلف مخصص للإجابة عن المنصة من قاعدة معرفتها، وأشتغل كمان على تليجرام.",
+  "answer_ar": "يوجد مساعد ذكي (الزر العائم في الركن) له سجل محادثات ومرفقات وصوت وعلامات وتصدير وإعادة توليد. ويساعد في أسئلة المنصة وتحليل المشاريع وشرح التقييمات والكود والملخصات. أما أنا فمساعد مختلف، مخصص للإجابة عن أسئلة المنصة من قاعدة معرفتها، وأعمل أيضًا على تليجرام.",
   "answer_en": "There is an AI assistant (the floating button in the corner) with chat history, attachments, voice, bookmarks, export and regenerate. It helps with platform questions, project analysis, explaining evaluations, code and summaries. I am a separate assistant dedicated to answering about the platform from its knowledge base, and I also work on Telegram.",
   "questions_ar": [
    "الفرق بينك وبين المساعد الذكي",

@@ -5,7 +5,7 @@
   "audience": null,
   "title_ar": "دورة حياة المشروع وحالاته",
   "title_en": "Project lifecycle and statuses",
-  "answer_ar": "المشروع بيمر بالحالات دي:\nمسودة (draft) ← مُقدَّم (submitted) ← قيد المراجعة (under_review) ← معتمد (approved) أو مرفوض/يحتاج تعديلات ← منشور (published). وممكن يتأرشف.\nالظهور: خاص (private) أو لجامعتك فقط (university_only) أو عام (public). المشروع المنشور بيظهر في اكتشاف المشاريع وفي بورتفوليو الطالب.\nالجامعة (أو الكلية) هي اللي بتراجع المشاريع المقدّمة وتعتمدها.",
+  "answer_ar": "يمر المشروع بالحالات التالية:\nمسودة (draft) ← مُقدَّم (submitted) ← قيد المراجعة (under_review) ← معتمد (approved) أو مرفوض/يحتاج إلى تعديلات ← منشور (published). ويمكن أن يؤرشف.\nالظهور: خاص (private) أو لجامعتك فقط (university_only) أو عام (public). يظهر المشروع المنشور في صفحة اكتشاف المشاريع وفي معرض أعمال الطالب.\nالجامعة (أو الكلية) هي التي تراجع المشاريع المقدَّمة وتعتمدها.",
   "answer_en": "A project moves through these statuses:\ndraft → submitted → under_review → approved (or rejected / needs changes) → published. It can also be archived.\nVisibility is private, university_only or public. Published projects appear in Project Discovery and on the student's portfolio.\nThe university (or faculty) reviews and approves submitted projects.",
   "questions_ar": [
    "حالات المشروع",
@@ -54,9 +54,9 @@
   "slug": "create-project",
   "category": "student",
   "audience": null,
-  "title_ar": "إزاي أرفع/أنشئ مشروع التخرج؟",
+  "title_ar": "كيف أرفع مشروع التخرج أو أنشئه؟",
   "title_en": "How do I create and submit my graduation project?",
-  "answer_ar": "1. افتح «مشاريعي» من «مساحة العمل» واضغط إنشاء مشروع جديد.\n2. املأ العنوان (عربي/إنجليزي)، الملخص، الوصف، التصنيف، الوسوم، التقنيات، أهداف التنمية المستدامة، والروابط.\n3. ارفع الملفات، واختياريًا اربط مستودع GitHub.\n4. استخدم «تحليل الذكاء الاصطناعي» لتشوف تقييم الجاهزية وتحسّن قبل التقديم.\n5. اختار الظهور (خاص / لجامعتك / عام) واضغط تقديم.\nبعد التقديم الجامعة أو الكلية بتراجعه وتعتمده أو تطلب تعديلات، وتوصلك النتيجة في الإشعارات.\nملحوظة: لازم يكون حسابك مرتبط بجامعتك لتقديم المشروع للاعتماد.",
+  "answer_ar": "1. افتح «مشاريعي» من «مساحة العمل» واضغط على إنشاء مشروع جديد.\n2. املأ العنوان (عربي/إنجليزي)، والملخص، والوصف، والتصنيف، والوسوم، والتقنيات، وأهداف التنمية المستدامة، والروابط.\n3. ارفع الملفات، واربط مستودع GitHub إن أردت.\n4. استخدم «تحليل الذكاء الاصطناعي» للاطلاع على تقييم الجاهزية وتحسين المشروع قبل التقديم.\n5. اختر الظهور (خاص / لجامعتك / عام) واضغط على تقديم.\nبعد التقديم تراجعه الجامعة أو الكلية وتعتمده أو تطلب تعديلات، وتصلك النتيجة في الإشعارات.\nملاحظة: يجب أن يكون حسابك مرتبطًا بجامعتك لتقديم المشروع للاعتماد.",
   "answer_en": "1. Open \"My Projects\" under \"Workspace\" and click create a new project.\n2. Fill in the title (Arabic/English), summary, description, category, tags, technologies, SDGs and links.\n3. Upload files and optionally link a GitHub repository.\n4. Use \"AI Analysis\" to see the readiness score and improve before submitting.\n5. Choose visibility (private / your university / public) and submit.\nAfter submission your university or faculty reviews it and approves or asks for changes; you get the result in Notifications.\nNote: your account must be linked to your university to submit a project for approval.",
   "questions_ar": [
    "ازاي ارفع مشروع التخرج",
@@ -108,9 +108,9 @@
   "slug": "project-rejected",
   "category": "student",
   "audience": null,
-  "title_ar": "مشروعي اترفض أو طُلب تعديل — أعمل إيه؟",
+  "title_ar": "رُفض مشروعي أو طُلب تعديله — ماذا أفعل؟",
   "title_en": "My project was rejected or needs changes",
-  "answer_ar": "افتح المشروع من «مشاريعي» وشوف ملاحظات المراجعة اللي كتبتها الجامعة/الكلية أو المشرف. عدّل النقاط المطلوبة (الوصف، الملفات، النطاق...)، واستخدم «تحليل الذكاء الاصطناعي» لتحسين الجاهزية، وبعدين أعد التقديم. لو الملاحظات مش واضحة اتواصل مع المشرف أو جهتك.",
+  "answer_ar": "افتح المشروع من «مشاريعي» واطّلع على ملاحظات المراجعة التي كتبتها الجامعة/الكلية أو المشرف. عدّل النقاط المطلوبة (الوصف، والملفات، والنطاق...)، واستخدم «تحليل الذكاء الاصطناعي» لتحسين الجاهزية، ثم أعد التقديم. إذا لم تكن الملاحظات واضحة فتواصل مع المشرف أو جهتك.",
   "answer_en": "Open the project from \"My Projects\" and read the review notes written by the university/faculty or supervisor. Fix the requested points (description, files, scope…), use \"AI Analysis\" to improve readiness, then resubmit. If the notes are unclear, contact your supervisor or institution.",
   "questions_ar": [
    "مشروعي اترفض",
@@ -147,7 +147,7 @@
   "audience": null,
   "title_ar": "ظهور المشروع (خاص / للجامعة / عام)",
   "title_en": "Project visibility (private / university / public)",
-  "answer_ar": "- خاص (private): إنت ومن بتديهم صلاحية بس.\n- لجامعتك (university_only): مستخدمو جامعتك.\n- عام (public): أي زائر، لو المشروع منشور.\nالمشروع بيظهر في اكتشاف المشاريع والبورتفوليو العام بس بعد ما يتنشر.",
+  "answer_ar": "- خاص (private): أنت ومن تمنحهم الصلاحية فقط.\n- لجامعتك (university_only): مستخدمو جامعتك.\n- عام (public): أي زائر، إذا كان المشروع منشورًا.\nلا يظهر المشروع في صفحة اكتشاف المشاريع ومعرض الأعمال العام إلا بعد نشره.",
   "answer_en": "- private: you and whoever you grant access.\n- university_only: users of your university.\n- public: any visitor, once the project is published.\nA project appears in Project Discovery and the public portfolio only after it is published.",
   "questions_ar": [
    "مين يقدر يشوف مشروعي",
@@ -194,7 +194,7 @@
   "audience": null,
   "title_ar": "تقييم الجاهزية بالذكاء الاصطناعي (AI Readiness Score)",
   "title_en": "AI Readiness Score",
-  "answer_ar": "التقييم بيدّي مشروعك درجة إجمالية من 0 إلى 100 مع أربعة أبعاد (كل واحد من 0–100):\n- التقني (Technical)\n- السوقي (Market)\n- الابتكار (Innovation)\n- العرض (Presentation)\nبيوضّحلك نقاط القوة وإيه اللي محتاج تحسينه قبل التقديم. افتح «تحليل الذكاء الاصطناعي» واختار المشروع. التقييم إرشادي لمساعدتك مش قرار اعتماد رسمي، والاعتماد بيعمله الجامعة/الكلية.",
+  "answer_ar": "يمنح التقييم مشروعك درجة إجمالية من 0 إلى 100 مع أربعة أبعاد (كل منها من 0–100):\n- التقني (Technical)\n- السوقي (Market)\n- الابتكار (Innovation)\n- العرض (Presentation)\nوهو يوضّح لك نقاط القوة وما يحتاج إلى تحسين قبل التقديم. افتح «تحليل الذكاء الاصطناعي» واختر المشروع. التقييم إرشادي لمساعدتك وليس قرار اعتماد رسميًا، فالاعتماد تتخذه الجامعة/الكلية.",
   "answer_en": "The score gives your project an overall mark from 0 to 100 plus four dimensions (each 0–100):\n- Technical\n- Market\n- Innovation\n- Presentation\nIt shows your strengths and what to improve before submitting. Open \"AI Analysis\" and pick the project. The score is guidance to help you, not an official approval decision; approval is made by the university/faculty.",
   "questions_ar": [
    "ايه هو readiness score",
@@ -242,7 +242,7 @@
   "audience": null,
   "title_ar": "إمكانيات التحليل الذكي",
   "title_en": "AI analysis capabilities",
-  "answer_ar": "من «تحليل الذكاء الاصطناعي» تقدر تحصل على: تصنيف المشروع، اقتراحات تحسين، رؤية إمكانات الشركة الناشئة (Startup potential)، اكتشاف التكرار مع مشاريع مشابهة، وبحث دلالي في المشاريع. وفيه كمان مراجعة كود لمستودعات GitHub المربوطة. وده مساعدة إرشادية — الأفضل تراجعه بنفسك ومع مشرفك.",
+  "answer_ar": "من «تحليل الذكاء الاصطناعي» يمكنك الحصول على: تصنيف المشروع، واقتراحات التحسين، ورؤية إمكانات الشركة الناشئة (Startup potential)، واكتشاف التكرار مع المشاريع المشابهة، والبحث الدلالي في المشاريع. وتتوفر أيضًا مراجعة الشيفرة لمستودعات GitHub المرتبطة. وهذه مساعدة إرشادية — الأفضل أن تراجعها بنفسك ومع مشرفك.",
   "answer_en": "From \"AI Analysis\" you can get: project classification, improvement suggestions, a startup-potential view, duplicate detection against similar projects, and semantic search over projects. There is also code review for linked GitHub repositories. This is guidance — review it yourself and with your supervisor.",
   "questions_ar": [
    "ايه اللي بيعمله التحليل الذكي",
@@ -285,7 +285,7 @@
   "audience": null,
   "title_ar": "ربط GitHub",
   "title_en": "Connecting GitHub",
-  "answer_ar": "افتح «ربط GitHub» من «مساحة العمل»، ثم اربط حسابك واختار المستودع المناسب لمشروعك. بعد الربط تقدر تستفيد من مراجعة الكود الذكية. اربط فقط المستودعات اللي مسموح لك تشاركها.",
+  "answer_ar": "افتح «ربط GitHub» من «مساحة العمل»، ثم اربط حسابك واختر المستودع المناسب لمشروعك. بعد الربط يمكنك الاستفادة من المراجعة الذكية للشيفرة. اربط فقط المستودعات المسموح لك بمشاركتها.",
   "answer_en": "Open \"GitHub Integration\" under \"Workspace\", connect your account and pick the repository for your project. Once linked you can use the AI code review. Link only repositories you are allowed to share.",
   "questions_ar": [
    "اربط github",
@@ -323,9 +323,9 @@
   "slug": "exams-how",
   "category": "exams",
   "audience": null,
-  "title_ar": "إزاي بأدخل الامتحان؟",
+  "title_ar": "كيف أدخل الامتحان؟",
   "title_en": "How do I take an exam?",
-  "answer_ar": "الامتحانات بتظهر في «الامتحانات» (My Exams) بشرط إنك مستهدف (أنت أو مادتك/مجموعتك) وإنه اتنشر. لما يبدأ وقته افتحه واضغط ابدأ. انتبه لـ: المدة، عدد المحاولات، درجة النجاح، وإن أحداث مضادة للغش (زي ترك الصفحة) بتتسجّل. النتيجة بتظهر بحسب إعداد الامتحان (فوري أو بعد النشر).\nنصيحة: اتأكد من اتصال الإنترنت وشحن الجهاز قبل ما تبدأ.",
+  "answer_ar": "تظهر الامتحانات في «الامتحانات» (My Exams) بشرط أن تكون مستهدفًا بها (أنت أو مادتك/مجموعتك) وأن تكون قد نُشرت. عندما يبدأ وقت الامتحان افتحه واضغط على ابدأ. انتبه إلى: المدة، وعدد المحاولات، ودرجة النجاح، وأن أحداث مكافحة الغش (مثل مغادرة الصفحة) تُسجَّل. تظهر النتيجة بحسب إعداد الامتحان (فورًا أو بعد النشر).\nنصيحة: تأكد من اتصال الإنترنت وشحن الجهاز قبل أن تبدأ.",
   "answer_en": "Exams appear in \"My Exams\" only if you (or your course/group) are targeted and the exam has been published. When its time starts open it and press start. Note: the duration, number of attempts, passing score, and that anti-cheating events (such as leaving the page) are recorded. Results appear according to the exam setting (immediately or after publishing).\nTip: check your connection and battery before you start.",
   "questions_ar": [
    "ازاي ادخل الامتحان",
@@ -371,9 +371,9 @@
   "slug": "exam-not-visible",
   "category": "exams",
   "audience": null,
-  "title_ar": "الامتحان مش ظاهر عندي",
+  "title_ar": "الامتحان لا يظهر لديّ",
   "title_en": "I cannot see my exam",
-  "answer_ar": "الامتحان بيظهر بس لو: اتنشر، وإنت (أو مادتك/مجموعتك) مستهدف، وجه وقته. لو شايف إنه المفروض يظهر وماظهرش اتواصل مع مدرّس المادة. اتأكد كمان إن حسابك مرتبط بجامعتك ومسجّل في المادة.",
+  "answer_ar": "لا يظهر الامتحان إلا إذا: نُشر، وكنت أنت (أو مادتك/مجموعتك) مستهدفًا به، وحان وقته. إذا كنت ترى أنه يجب أن يظهر ولم يظهر فتواصل مع أستاذ المادة. وتأكد أيضًا من أن حسابك مرتبط بجامعتك وأنك مسجّل في المادة.",
   "answer_en": "An exam appears only if it has been published, you (or your course/group) are targeted and its time has come. If you believe it should be yours and it is missing, contact the course instructor. Also make sure your account is linked to your university and enrolled in the course.",
   "questions_ar": [
    "الامتحان مش بيظهر",
@@ -403,9 +403,9 @@
   "slug": "exam-interrupted",
   "category": "exams",
   "audience": null,
-  "title_ar": "النت فصل أو الامتحان وقف في النص",
+  "title_ar": "انقطع الإنترنت أو توقف الامتحان في المنتصف",
   "title_en": "Exam interrupted / connection lost",
-  "answer_ar": "ارجع افتح الامتحان فورًا من «الامتحانات». بحسب إعداد الامتحان قد تقدر تكمل من حيث توقفت أو لا. لو ماقدرتش: صوّر شاشة الخطأ واتواصل مع مدرّس المادة بسرعة — هو اللي يقدر يتحكم في المحاولات. ماتعيدش المحاولة كتير من غير ما تقوله.",
+  "answer_ar": "عد وافتح الامتحان فورًا من «الامتحانات». وبحسب إعداد الامتحان قد تتمكن من المتابعة من حيث توقفت وقد لا تتمكن. إذا لم تتمكن: فالتقط صورة لشاشة الخطأ وتواصل مع أستاذ المادة بسرعة — فهو من يستطيع التحكم في المحاولات. لا تكرر المحاولة مرات كثيرة دون إبلاغه.",
   "answer_en": "Reopen the exam immediately from \"My Exams\". Depending on the exam setting you may or may not be able to continue where you stopped. If you cannot: take a screenshot of the error and contact the course instructor quickly — they control attempts. Do not retry repeatedly without telling them.",
   "questions_ar": [
    "النت فصل في الامتحان",
@@ -438,7 +438,7 @@
   "audience": null,
   "title_ar": "قواعد الأمان والنزاهة في الامتحانات",
   "title_en": "Exam integrity rules",
-  "answer_ar": "المنصة بتسجّل أحداث أمنية أثناء الامتحان (زي خروج من الصفحة أو تبديل نافذة) وبتساعد هيئة التدريس على التشابه ونزاهة الإجابات. الأحداث دي بتتراجع بشريًا وماينفعش تعتبر حكم تلقائي. لو حسيت إن فيه ظلم تقدر تقدّم اعتراض عن طريق المسار المخصص للاعتراضات.",
+  "answer_ar": "تسجّل المنصة أحداثًا أمنية أثناء الامتحان (مثل مغادرة الصفحة أو التبديل بين النوافذ)، وتساعد هيئة التدريس في كشف التشابه والتحقق من نزاهة الإجابات. يراجع البشر هذه الأحداث ولا يجوز اعتبارها حكمًا تلقائيًا. إذا شعرت بوقوع ظلم فيمكنك تقديم اعتراض عبر المسار المخصص للاعتراضات.",
   "answer_en": "The platform records security events during an exam (such as leaving the page or switching windows) and helps academic staff check similarity and integrity. These events are reviewed by people and are not an automatic verdict. If you feel something was unfair you can submit an appeal through the appeals path.",
   "questions_ar": [
    "هل الامتحان بيراقبني",
@@ -475,7 +475,7 @@
   "audience": null,
   "title_ar": "متطلبات التخرج والشهادة",
   "title_en": "Graduation requirements and certificate",
-  "answer_ar": "من «التخرج» بتتابع «متطلبات التخرج» المطلوبة منك. الجامعة/الكلية بتراجع وتعتمد «سجل التخرج» وتصدر شهادة برقم شهادة. تقدر تشوف الشهادة وكشف الدرجات من صفحات التخرج. السجل ممكن يتم إلغاؤه (revoked) من الجهة لو لزم.\nأي شخص يقدر يتحقق من صحة الشهادة بالرقم من صفحة التحقق العامة.",
+  "answer_ar": "من «التخرج» تتابع «متطلبات التخرج» المطلوبة منك. تراجع الجامعة/الكلية «سجل التخرج» وتعتمده وتصدر شهادة برقم شهادة. يمكنك الاطلاع على الشهادة وكشف الدرجات من صفحات التخرج. ويمكن للجهة إلغاء السجل (revoked) عند الحاجة.\nيستطيع أي شخص التحقق من صحة الشهادة برقمها من صفحة التحقق العامة.",
   "answer_en": "From \"Graduation\" you follow your required \"Graduation Requirements\". The university/faculty reviews and approves the \"Graduation Record\" and issues a certificate with a certificate number. You can see the certificate and transcript from the graduation pages. A record can be revoked by the institution if needed.\nAnyone can verify a certificate's authenticity by its number on the public verification page.",
   "questions_ar": [
    "متطلبات التخرج",
@@ -525,7 +525,7 @@
   "audience": null,
   "title_ar": "التحقق من شهادة تخرج",
   "title_en": "Verify a graduation certificate",
-  "answer_ar": "ادخل صفحة «التحقق من الشهادة» (متاحة لأي حد من غير حساب) واكتب رقم الشهادة. هتظهر لك حالة الشهادة لو موجودة وصحيحة. لو الشهادة اتلغت أو مش موجودة هيتبيّن ده. لو الرقم صح وما ظهرتش نتيجة، اتواصل مع الجهة المصدِرة.",
+  "answer_ar": "ادخل إلى صفحة «التحقق من الشهادة» (متاحة لأي شخص دون حساب) واكتب رقم الشهادة. ستظهر لك حالة الشهادة إن كانت موجودة وصحيحة. وإذا كانت الشهادة ملغاة أو غير موجودة فسيتبيّن ذلك. إذا كان الرقم صحيحًا ولم تظهر نتيجة فتواصل مع الجهة المُصدِرة.",
   "answer_en": "Open the \"Verify certificate\" page (available to anyone, no account needed) and enter the certificate number. The certificate status appears if it exists and is valid. If it was revoked or does not exist this will show. If the number is right but no result appears, contact the issuing institution.",
   "questions_ar": [
    "اتحقق من شهادة",
@@ -567,7 +567,7 @@
   "audience": null,
   "title_ar": "تسجيل المواد وقواعد الساعات",
   "title_en": "Course registration and credit-hour rules",
-  "answer_ar": "من «التسجيل» تقدر تقدّم على المواد. القواعد الافتراضية في المنصة (ممكن الجامعة أو الكلية تغيّرها):\n- لازم تكون ناجح في المتطلبات السابقة للمادة.\n- حد أقصى للساعات: 18 ساعة افتراضيًا (12 لو المعدل أقل من 2.0، و21 لو المعدل 3.0 أو أعلى).\n- ممنوع تعارض مواعيد المحاضرات.\n- فترة التسجيل ممكن تكون مفروضة بحسب سياسة جهتك.\nموافقة الجامعة/الكلية/مدرّس المادة على طلب معيّن ممكن تعدّي القواعد دي كاستثناء.",
+  "answer_ar": "من «التسجيل» يمكنك التقدم لتسجيل المواد. القواعد الافتراضية في المنصة (ويمكن للجامعة أو الكلية تغييرها):\n- يجب أن تكون ناجحًا في المتطلبات السابقة للمادة.\n- الحد الأقصى للساعات: 18 ساعة افتراضيًا (12 إذا كان المعدل أقل من 2.0، و21 إذا كان المعدل 3.0 أو أعلى).\n- يُمنع تعارض مواعيد المحاضرات.\n- قد تُفرض فترة محددة للتسجيل بحسب سياسة جهتك.\nويمكن لموافقة الجامعة/الكلية/أستاذ المادة على طلب معيّن أن تتجاوز هذه القواعد بوصفها استثناءً.",
   "answer_en": "From \"Registration\" you can apply for courses. The platform defaults (your university or faculty may change them):\n- You must have passed the course prerequisites.\n- Maximum credit hours: 18 by default (12 if GPA is below 2.0, 21 if 3.0 or above).\n- Lecture time conflicts are not allowed.\n- A registration period may be enforced by your institution's policy.\nApproval by the university/faculty/course instructor on a specific request can override these rules as an exception.",
   "questions_ar": [
    "تسجيل المواد",
@@ -618,7 +618,7 @@
   "audience": null,
   "title_ar": "الدراسة: الجدول والحضور والتكليفات والدرجات والرسوم",
   "title_en": "Studies: timetable, attendance, assignments, grades, fees",
-  "answer_ar": "بوابة الطالب فيها: «الجدول» للمحاضرات، «الحضور» لمتابعة غيابك، «التكليفات» لتسليم الواجبات، «الدرجات» لنتائجك، «الرسوم» لمتابعة المستحقات، «التقويم الأكاديمي» للمواعيد المهمة، «الصيفي» للفصل الصيفي، و«بريد الجامعة» لو جامعتك مفعّلاه. ما بتظهرش إلا لو جامعتك فعّلتها لحسابك.",
+  "answer_ar": "تضم بوابة الطالب: «الجدول» للمحاضرات، و«الحضور» لمتابعة غيابك، و«التكليفات» لتسليم الواجبات، و«الدرجات» لنتائجك، و«الرسوم» لمتابعة المستحقات، و«التقويم الأكاديمي» للمواعيد المهمة، و«الصيفي» للفصل الصيفي، و«بريد الجامعة» إن كانت جامعتك قد فعّلته. ولا تظهر هذه الأقسام إلا إذا فعّلتها جامعتك لحسابك.",
   "answer_en": "The Student portal includes: \"Timetable\" for lectures, \"Attendance\" to follow your absences, \"Assignments\" to submit work, \"Grades\" for your results, \"Fees\" to follow dues, \"Academic Calendar\" for key dates, \"Summer\" for the summer term, and \"University Email\" if your university enabled it. They appear only if your university has enabled them for your account.",
   "questions_ar": [
    "فين درجاتي",
@@ -686,9 +686,9 @@
   "slug": "my-pc",
   "category": "student",
   "audience": null,
-  "title_ar": "«جهازي» — ملفاتك وأكوادك",
+  "title_ar": "«جهازي» — ملفاتك وشيفراتك",
   "title_en": "My PC — your files and code",
-  "answer_ar": "«جهازي» (My PC) مساحة شخصية داخل المنصة لحفظ ملفاتك وكتابة الكود. افتحها من «مساحة العمل». حافظ على ملفاتك المهمة بنسخ احتياطية خارج المنصة كمان.",
+  "answer_ar": "«جهازي» (My PC) مساحة شخصية داخل المنصة لحفظ ملفاتك وكتابة الشيفرة البرمجية. افتحها من «مساحة العمل». واحفظ أيضًا نسخًا احتياطية من ملفاتك المهمة خارج المنصة.",
   "answer_en": "\"My PC\" is a personal space inside the platform for storing your files and writing code. Open it from \"Workspace\". Keep backup copies of important files outside the platform too.",
   "questions_ar": [
    "جهازي",
@@ -727,7 +727,7 @@
   "audience": null,
   "title_ar": "براءات الاختراع واكتشاف المشاريع",
   "title_en": "Patents and Project Discovery",
-  "answer_ar": "«بوابة براءات الاختراع» (Patents) للطالب لتوثيق أفكار/ابتكارات. «اكتشاف المشاريع» (Discovery) بتعرض المشاريع المنشورة لتتصفحها وتتلهم منها وتلاقي زملاء.",
+  "answer_ar": "«بوابة براءات الاختراع» (Patents) تتيح للطالب توثيق أفكاره وابتكاراته. و«اكتشاف المشاريع» (Discovery) تعرض المشاريع المنشورة لتتصفحها وتستلهم منها وتتعرف على زملاء.",
   "answer_en": "The \"Patent Portal\" lets a student document ideas/innovations. \"Project Discovery\" shows published projects so you can browse, get inspired and find teammates.",
   "questions_ar": [
    "براءة اختراع",
@@ -765,7 +765,7 @@
   "audience": null,
   "title_ar": "المجتمع والمجموعات والإعلانات",
   "title_en": "Community, groups and announcements",
-  "answer_ar": "- «الفيد الجامعي»: منشورات وتعليقات وإعجابات وحفظ ومشاركة وإبلاغ.\n- «الإعلانات»: بتصنّف (أكاديمي، فعالية، مسابقة، موعد نهائي، تدريب، ورشة، بحث)، ممكن تتجدول أو تنتهي أو تستهدف كلية/قسم/سنة.\n- «مجموعات الفريق» (Group Hub) و«دردشة المجموعة»: مهام وملفات وإعلانات للفريق.\n- «جهات الاتصال» و«الرسائل» للمحادثات.",
+  "answer_ar": "- «الموجز الجامعي»: منشورات وتعليقات وإعجابات وحفظ ومشاركة وإبلاغ.\n- «الإعلانات»: تُصنَّف (أكاديمي، فعالية، مسابقة، موعد نهائي، تدريب، ورشة، بحث)، ويمكن جدولتها أو تحديد انتهائها أو توجيهها إلى كلية/قسم/سنة.\n- «مجموعات الفريق» (Group Hub) و«دردشة المجموعة»: مهام وملفات وإعلانات للفريق.\n- «جهات الاتصال» و«الرسائل» للمحادثات.",
   "answer_en": "- \"University Feed\": posts, comments, likes, saves, shares and reports.\n- \"Announcements\": categorized (academic, event, competition, deadline, training, workshop, research); can be scheduled, expire, or target a faculty/department/year.\n- \"Group Hub\" and \"Group Chat\" for teams: tasks, files and group announcements.\n- \"Contacts\" and \"Messages\" for conversations.",
   "questions_ar": [
    "ازاي اعمل جروب للمشروع",
