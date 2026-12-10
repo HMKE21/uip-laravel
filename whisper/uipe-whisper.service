@@ -1,0 +1,27 @@
+# systemd — لو بتشغّل الخدمة على نفس السيرفر (VPS) من غير Docker.
+# التركيب:
+#   sudo mkdir -p /opt/uipe-whisper && sudo cp server.py requirements.txt /opt/uipe-whisper/
+#   cd /opt/uipe-whisper && sudo python3 -m venv venv && sudo venv/bin/pip install -r requirements.txt
+#   sudo cp uipe-whisper.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now uipe-whisper
+[Unit]
+Description=UIPE Whisper (speech-to-text)
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/uipe-whisper
+ExecStart=/opt/uipe-whisper/venv/bin/python server.py
+Environment=HOST=127.0.0.1
+Environment=PORT=9100
+Environment=WHISPER_MODEL=small
+Environment=WHISPER_COMPUTE=int8
+Environment=WHISPER_MODELS_DIR=/opt/uipe-whisper/models
+# غيّر المفتاح ده (أي نص طويل عشوائي) وحطه نفسه في AI_TRANSCRIBE_API_KEY في .env بتاع Laravel:
+Environment=WHISPER_API_KEY=CHANGE-ME-LONG-RANDOM-KEY
+Restart=on-failure
+RestartSec=5
+# الموديل بياخد RAM: small ≈ 1 GB، medium ≈ 2.5 GB، large-v3 ≈ 5 GB (int8)
+Nice=5
+
+[Install]
+WantedBy=multi-user.target
