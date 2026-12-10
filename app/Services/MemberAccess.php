@@ -8,7 +8,7 @@ class MemberAccess
     public static function blocks(Request $request, string $role): bool
     {
         if ($role !== 'member') return false;
-        // خدمات بالطلب: المكالمات لوحدها حتى لو الشات متوافق عليه.
+        // الخدمة الوحيدة اللي لسه بالطلب: الاجتماعات. المنشورات والشات والمكالمات بقت أساسية ومفتوحة لكل عضو (مفتوحة في config/member.php).
         $uid = (int) $request->attributes->get('uip_user_id');
         $path = (string) preg_replace('#^api/(v1/)?#', '', $request->path());
         $service = match (true) {

@@ -1428,6 +1428,8 @@ Route::prefix('v1')->group(function () {
     // حساب العضو العام: بروفايل، صورة، تفضيلات، كلمة سر، 2FA، حذف الحساب. (الجلسات وتغيير الإيميل: auth/sessions و auth/email-change.)
     Route::prefix('account')->middleware('uip.auth')->group(function () {
         $c = \App\Http\Controllers\Api\MemberAccountApiController::class;
+        Route::get('/dashboard', [\App\Http\Controllers\Api\MemberDashboardApiController::class, 'dashboard'])->middleware('throttle:60,1');
+        Route::get('/library/{kind}', [\App\Http\Controllers\Api\MemberDashboardApiController::class, 'library'])->where('kind', 'saved|archived|hidden|muted|blocked|reports')->middleware('throttle:120,1');
         Route::get('/profile', [$c, 'show']);
         Route::patch('/profile', [$c, 'update'])->middleware('throttle:30,1');
         Route::post('/avatar', [$c, 'uploadAvatar'])->middleware('throttle:20,1');

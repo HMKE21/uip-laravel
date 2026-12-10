@@ -20,7 +20,7 @@ class MemberServicesApiController extends Controller
     {
         $uid = (int) $r->attributes->get('uip_user_id');
         if ($r->attributes->get('uip_role') !== 'member') return $this->apiError('Members only.', null, 403);
-        $service = $r->validate(['service' => 'required|in:posts,chat,calls,meetings'])['service'];
+        $service = $r->validate(['service' => 'required|in:meetings'])['service'];
         $q = DB::table('member_service_requests')->where(['user_id' => $uid, 'service' => $service]);
         $old = $q->first();
         if ($old && $old->status !== 'rejected') return $this->apiError('لديك طلب بالفعل لهذه الخدمة.', null, 422);

@@ -5,9 +5,8 @@ return [
     'signups_per_ip_per_day' => (int) env('MEMBER_SIGNUPS_PER_IP', 3),
     // بادئات الـ API المفتوحة للعضو مجانًا. أي حاجة تانية مرفوضة.
     'free_sections' => ['auth', 'deen', 'uipull', 'notifications', 'push', 'account', 'session', 'sessions',
-        // السوشيال: الريلز والمتابعة، ورفع فيديو الريل. المنشورات والشات والمكالمات والاجتماعات لسه بالطلب.
-        'reels', 'network', 'posts/follow', 'posts/media', 'messaging', 'posts'], // الشات والمكالمات والمنشورات أساسية
-
+        // الأساسيات المفتوحة لكل عضو: الريلز والشبكة والمنشورات والشات (والمكالمات جواه). الاجتماعات بس بالطلب.
+        'reels', 'network', 'posts', 'messaging'],
 
     // الدفع (الخطوة 4). اليدوي (فودافون كاش / إنستاباي) بيشتغل دايمًا؛ Paymob اختياري ومقفول لحد ما تحط المفاتيح.
     'currency' => env('MEMBER_CURRENCY', 'EGP'),
