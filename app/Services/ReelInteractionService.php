@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
  *    مبيلغيش اللايك أبدًا، وإعادة إرسال نفس الطلب مبتزوّدش العدّاد. العدّاد بيتحرّك بس لما الصف فعلًا اتضاف/اتشال.
  *  - كل عملية بتعدّي على ReelService::find (الرؤية: حظر / بروفايل مقفول / خصوصية الريل) ولازم الريل يكون published.
  *  - العدّادات المخفية (hide_counts) مبترجعش لغير صاحب الريل.
+ *  - إشعارات (بند 8): اللايك والريبوست بيبعتوا إشعار لصاحب الريل بس لما الصف اتضاف فعلًا (مش على إعادة الإرسال)،
+ *    ومرة واحدة كل 24 ساعة لكل مستخدم (ReelNotifier::notifyOnce) — لايك/شيل/لايك مبيغرّقش صاحب الريل.
  */
 class ReelInteractionService
 {
@@ -26,7 +28,7 @@ class ReelInteractionService
     private const VIEW_DEDUPE_MINUTES = 30;
     private const VIEW_MIN_MS = 1500;
 
-    public function __construct(private ReelService $reels)
+    public function __construct(private ReelService $reels, private ReelNotifier $notifier)
     {
     }
 
@@ -45,7 +47,8 @@ class ReelInteractionService
             throw new \RuntimeException('You cannot repost your own reel.');
         }
 
-        DB::transaction(function () use ($uid, $reelId, $k, $on) {
+        $added = 0;
+        DB::transaction(function () use ($uid, $reelId, $k, $on, &$added) {
             if ($on) {
                 $added = DB::table($k['table'])->insertOrIgnore(['reel_id' => $reelId, 'user_id' => $uid, 'created_at' => now()]);
                 if ($added) {
@@ -58,6 +61,15 @@ class ReelInteractionService
                 }
             }
         });
+
+        // الإشعار بعد الـ commit (فشله مبيأثرش على التفاعل نفسه — ReelNotifier بيبلع أي استثناء).
+        if ($on && $added) {
+            if ($kind === 'like') {
+                $this->notifier->notifyOnce((int) $reel->user_id, $uid, 'reel_like', 'liked your reel', $reelId);
+            } elseif ($kind === 'repost') {
+                $this->notifier->notifyOnce((int) $reel->user_id, $uid, 'reel_repost', 'reposted your reel', $reelId);
+            }
+        }
 
         return [$k['flag'] => $on ? true : false] + $this->state($uid, $reelId);
     }

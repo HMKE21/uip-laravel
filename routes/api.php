@@ -43,6 +43,7 @@ use App\Http\Controllers\Api\AnnouncementsApiController;
 use App\Http\Controllers\Api\FeedApiController;
 use App\Http\Controllers\Api\PostMediaApiController;
 use App\Http\Controllers\Api\ReelsApiController;
+use App\Http\Controllers\Api\ReelsAdminApiController;
 use App\Http\Controllers\Api\ProfilePhotoApiController;
 use App\Http\Controllers\Api\PostPublicController;
 use App\Http\Controllers\Api\PostsAdminApiController;
@@ -2270,6 +2271,17 @@ Route::prefix('v1')->group(function () {
         Route::get('/pending', [PostsAdminApiController::class, 'pending']);
         Route::post('/{id}/approve', [PostsAdminApiController::class, 'approve'])->where('id', '[0-9]+');
         Route::post('/{id}/reject', [PostsAdminApiController::class, 'reject'])->where('id', '[0-9]+');
+    });
+
+    // Reels — لوحة الأدمن (بند 8): بلاغات الريلز والكومنتات + الريلز الموقوفة/المحذوفة (استرجاع) + "شيء ما لا يعمل". نفس صلاحية posts-admin.
+    Route::prefix('reels-admin')->middleware(['uip.auth', 'uip.can:posts.moderate'])->group(function () {
+        Route::get('/stats', [ReelsAdminApiController::class, 'stats']);
+        Route::get('/reports', [ReelsAdminApiController::class, 'reports']);
+        Route::post('/reports/{id}/resolve', [ReelsAdminApiController::class, 'resolveReport'])->where('id', '[0-9]+')->middleware('throttle:120,1');
+        Route::get('/reels', [ReelsAdminApiController::class, 'reels']);
+        Route::post('/reels/{id}/moderate', [ReelsAdminApiController::class, 'moderate'])->where('id', '[0-9]+')->middleware('throttle:120,1');
+        Route::get('/feedback', [ReelsAdminApiController::class, 'feedback']);
+        Route::post('/feedback/{id}/resolve', [ReelsAdminApiController::class, 'resolveFeedback'])->where('id', '[0-9]+')->middleware('throttle:120,1');
     });
 
     // بند 23 — Analytics (سطح /api/v1/analytics/* واحد مشترك بين admin/

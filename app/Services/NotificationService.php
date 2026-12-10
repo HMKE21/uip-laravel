@@ -50,6 +50,8 @@ class NotificationService
         'student_affiliation' => 'university',
         'student_academic'    => 'university',
         'course_request'      => 'university',
+        // الريلز (بند 8): reel_comment / reel_reply بيتصنّفوا قبل كده (comment/reply)، والباقي (like/repost/removed/restored) => university زي المنشورات.
+        'reel'                => 'university',
     ];
 
     private const VALID_PRIORITIES = ['low', 'normal', 'high', 'urgent'];
