@@ -14,26 +14,26 @@ use Illuminate\Support\Str;
 /**
  * قسم الدين — نظام الشكاوى والبلاغات.
  *
- * جهتين:
- *  - المشتكي (زائر من غير حساب أو مسجّل): يقدّم شكوى، ياخد رقم تتبع، يتابع الحالة والردود، ويرد لو الأدمن طلب توضيح.
- *    مفيش أي بيانات أدمن بتتسرّب ليه (الملاحظات الداخلية وأسماء الأدمن مبتظهرش).
- *  - الأدمن (deen.manage أو deen.review): صندوق وارد، تفاصيل، تغيير حالة/أولوية، تعيين، رد للمشتكي، وملاحظات داخلية.
+ * طرفان:
+ *  - المشتكي (زائر دون حساب أو مستخدم مسجّل): يقدّم شكوى، ويحصل على رقم تتبع، ويتابع الحالة والردود، ويرد إذا طلب مدير النظام توضيحًا.
+ *    لا تتسرّب إليه أي بيانات إدارية (لا تظهر الملاحظات الداخلية ولا أسماء المديرين).
+ *  - المدير (deen.manage أو deen.review): صندوق وارد، تفاصيل، تغيير الحالة/الأولوية، تعيين، رد على المشتكي، وملاحظات داخلية.
  *
- * لحظي: كل شكوى جديدة / رد من المشتكي بيعمل ping (topic: deen_complaint) لكل الأدمن + إشعار في الجرس.
- * كل إجراء أدمن بيتسجل في audit_logs (deen.complaints.*) فبيظهر في سجل النشاط.
+ * التحديث اللحظي: كل شكوى جديدة أو رد من المشتكي يرسل ping (topic: deen_complaint) لجميع المديرين + إشعارًا في الجرس.
+ * كل إجراء إداري يُسجَّل في audit_logs (deen.complaints.*) فيظهر في سجل النشاط.
  */
 class DeenComplaintService
 {
-    /** أحرف رقم التتبع: من غير 0/O/1/I/L عشان مفيش لخبطة. */
+    /** أحرف رقم التتبع: دون 0/O/1/I/L تجنبًا للالتباس. */
     private const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
     public function __construct(private AuditLogService $audit, private NotificationService $notifications)
     {
     }
 
-    // ------------------------------------------------------------------ إعدادات للفرونت
+    // ------------------------------------------------------------------ إعدادات للواجهة الأمامية
 
-    /** القوالب والحالات والحدود (من غير حاجة حساسة). للفورم العام وللوحة الأدمن. */
+    /** القوالب والحالات والحدود (دون أي بيانات حساسة). للنموذج العام وللوحة الإدارة. */
     public function meta(): array
     {
         $templates = [];
@@ -72,23 +72,23 @@ class DeenComplaintService
 
     /**
      * تقديم شكوى. $in: template, priority, title, description, fields[], links[], page_url, locale, reporter_name/email/contact, identify (bool).
-     * $files: UploadedFile[]. $viewerId: صاحب الحساب لو مسجّل دخول (وبيتحفظ بس لو identify=true).
+     * $files: UploadedFile[]. $viewerId: صاحب الحساب إذا كان مسجّل الدخول (ولا يُحفظ إلا إذا كان identify=true).
      *
      * @return array{code:string,status:string,priority:string,anonymous:bool}
      */
     public function submit(array $in, array $files, ?int $viewerId, string $fingerprint): array
     {
         if (!$this->accepting()) {
-            throw new DeenReviewException('closed', 'استقبال الشكاوى متوقف مؤقتًا. جرّب بعد شوية.', 503);
+            throw new DeenReviewException('closed', 'استقبال الشكاوى متوقف مؤقتًا. حاول مرة أخرى بعد قليل.', 503);
         }
         if (!$viewerId && !config('deen_complaints.allow_guests', true)) {
-            throw new DeenReviewException('login_required', 'لازم تسجّل دخول عشان تبعت شكوى.', 401);
+            throw new DeenReviewException('login_required', 'يجب تسجيل الدخول لإرسال شكوى.', 401);
         }
 
         $tplKey = (string) ($in['template'] ?? '');
         $tpl = config('deen_complaints.templates.' . $tplKey);
         if (!is_array($tpl)) {
-            throw new DeenReviewException('bad_template', 'نوع الشكوى مش معروف.', 422);
+            throw new DeenReviewException('bad_template', 'نوع الشكوى غير معروف.', 422);
         }
         $lim = (array) config('deen_complaints.limits');
 
@@ -98,7 +98,7 @@ class DeenComplaintService
             throw new DeenReviewException('title_required', 'اكتب عنوان مختصر للشكوى.', 422);
         }
         if (mb_strlen($desc) < (int) $lim['description_min']) {
-            throw new DeenReviewException('description_short', 'وضّح المشكلة أكتر (على الأقل ' . (int) $lim['description_min'] . ' حروف).', 422);
+            throw new DeenReviewException('description_short', 'وضّح المشكلة بتفصيل أكبر (على الأقل ' . (int) $lim['description_min'] . ' أحرف).', 422);
         }
 
         $fields = $this->validateFields($tpl, (array) ($in['fields'] ?? []));
@@ -107,18 +107,18 @@ class DeenComplaintService
 
         $priority = ($in['priority'] ?? 'normal') === 'urgent' ? 'urgent' : 'normal';
 
-        // هوية المشتكي: كلها اختيارية.
+        // هوية المشتكي: جميع حقولها اختيارية.
         $name = $this->clean((string) ($in['reporter_name'] ?? ''), 120);
         $email = $this->clean((string) ($in['reporter_email'] ?? ''), 190);
         if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            throw new DeenReviewException('bad_email', 'الإيميل مش مظبوط.', 422);
+            throw new DeenReviewException('bad_email', 'البريد الإلكتروني غير صحيح.', 422);
         }
         $contact = $this->clean((string) ($in['reporter_contact'] ?? ''), 120);
         $identify = (bool) ($in['identify'] ?? false) && $viewerId;
         $userId = $identify ? (int) $viewerId : null;
         $anonymous = ($name === '' && $email === '' && $contact === '' && !$userId);
 
-        $ipHash = hash_hmac('sha256', $fingerprint, (string) config('app.key'));   // بصمة (IP + متصفح + لغة) مشفّرة، مفيش IP خام
+        $ipHash = hash_hmac('sha256', $fingerprint, (string) config('app.key'));   // بصمة (IP + متصفح + لغة) مشفّرة، دون تخزين IP الخام
         $this->guardAbuse($ipHash, $title . '|' . $desc);
 
         $contextKey = $this->contextKey($tplKey, $tpl, $fields);
@@ -158,7 +158,7 @@ class DeenComplaintService
         return ['code' => $complaint->public_code, 'status' => 'new', 'priority' => $priority, 'anonymous' => (bool) $complaint->is_anonymous];
     }
 
-    /** صفحة المتابعة للمشتكي: الحالة + الردود العامة + التايم لاين العام. بالرقم بس. */
+    /** صفحة المتابعة للمشتكي: الحالة + الردود العامة + المخطط الزمني العام. برقم التتبع فقط. */
     public function track(string $code): array
     {
         $c = $this->byCode($code);
@@ -180,12 +180,12 @@ class DeenComplaintService
         ];
     }
 
-    /** رد المشتكي (توضيح/معلومة زيادة) برقم التتبع. بيفتح الشكوى للمراجعة تاني لو كانت "محتاجة توضيح". */
+    /** رد المشتكي (توضيح/معلومة إضافية) برقم التتبع. يعيد الشكوى إلى المراجعة إذا كانت حالتها «تحتاج إلى توضيح». */
     public function reporterReply(string $code, string $body, array $files): array
     {
         $c = $this->byCode($code);
         if ($this->isClosed($c->status)) {
-            throw new DeenReviewException('closed', 'الشكوى دي اتقفلت ومينفعش الرد عليها. ابعت شكوى جديدة لو محتاج.', 409);
+            throw new DeenReviewException('closed', 'أُغلقت هذه الشكوى ولا يمكن الرد عليها. أرسل شكوى جديدة عند الحاجة.', 409);
         }
         $body = $this->clean($body, (int) config('deen_complaints.limits.reply_max'), true);
         if ($body === '') {
@@ -241,7 +241,7 @@ class DeenComplaintService
         if (!empty($f['template']) && is_string($f['template']) && config('deen_complaints.templates.' . $f['template'])) {
             $q->where('c.template', $f['template']);
         }
-        // نطاق الصندوق: deen = شكاوى قسم الدين بس | platform = شكاوى المنصة بس (من غير scope = الاتنين زي الأول)
+        // نطاق الصندوق: deen = شكاوى قسم الدين فقط | platform = شكاوى المنصة فقط (دون scope = كلاهما كما في السابق)
         $scope = in_array($f['scope'] ?? '', ['deen', 'platform'], true) ? (string) $f['scope'] : null;
         if ($scope === 'platform') {
             $q->whereIn('c.template', $this->templatesOf('platform') ?: ['__none__']);
@@ -288,7 +288,7 @@ class DeenComplaintService
         ];
     }
 
-    /** أرقام التابات (كل الشكاوى، من غير فلاتر). */
+    /** أرقام علامات التبويب (جميع الشكاوى، دون فلاتر). */
     public function counts(?string $scope = null): array
     {
         $closed = (array) config('deen_complaints.closed_statuses');
@@ -314,7 +314,7 @@ class DeenComplaintService
         return $out;
     }
 
-    /** إحصائيات للوحة (آخر 30 يوم) + أكتر المواضع تكرارًا في الشكاوى المفتوحة. */
+    /** إحصاءات اللوحة (آخر 30 يومًا) + أكثر المواضع تكرارًا في الشكاوى المفتوحة. */
     public function stats(?string $scope = null): array
     {
         $scope = in_array($scope, ['deen', 'platform'], true) ? $scope : null;
@@ -345,13 +345,13 @@ class DeenComplaintService
         ];
     }
 
-    /** تفاصيل شكوى للأدمن. بيصفّر علامة "رد جديد من المشتكي". */
+    /** تفاصيل الشكوى للمدير. يصفّر علامة «رد جديد من المشتكي». */
     public function show(int $id): array
     {
         $c = DB::table('deen_complaints as c')->leftJoin('users as au', 'au.id', '=', 'c.assigned_to')->leftJoin('users as ru', 'ru.id', '=', 'c.reporter_user_id')
             ->where('c.id', $id)->select('c.*', 'au.full_name as assignee_name', 'ru.full_name as reporter_user_name')->first();
         if (!$c) {
-            throw new DeenReviewException('not_found', 'الشكوى مش موجودة.', 404);
+            throw new DeenReviewException('not_found', 'الشكوى غير موجودة.', 404);
         }
         if ($c->reporter_unread) {
             DB::table('deen_complaints')->where('id', $id)->update(['reporter_unread' => 0]);
@@ -395,12 +395,12 @@ class DeenComplaintService
         ];
     }
 
-    /** تغيير حالة / أولوية / تعيين. أي تغيير بيتسجل في التايم لاين والـ audit، وبيوصل للأدمن الباقيين لحظيًا. */
+    /** تغيير الحالة / الأولوية / التعيين. يُسجَّل أي تغيير في المخطط الزمني وسجل التدقيق، ويصل إلى بقية المديرين لحظيًا. */
     public function update(int $id, int $actorId, array $changes): array
     {
         $c = DB::table('deen_complaints')->where('id', $id)->first();
         if (!$c) {
-            throw new DeenReviewException('not_found', 'الشكوى مش موجودة.', 404);
+            throw new DeenReviewException('not_found', 'الشكوى غير موجودة.', 404);
         }
         $upd = [];
         $now = now();
@@ -408,7 +408,7 @@ class DeenComplaintService
         if (array_key_exists('status', $changes) && $changes['status'] !== $c->status) {
             $to = (string) $changes['status'];
             if (!array_key_exists($to, (array) config('deen_complaints.statuses'))) {
-                throw new DeenReviewException('bad_status', 'الحالة مش معروفة.', 422);
+                throw new DeenReviewException('bad_status', 'الحالة غير معروفة.', 422);
             }
             $upd['status'] = $to;
             $upd['resolved_at'] = $this->isClosed($to) ? $now : null;
@@ -421,7 +421,7 @@ class DeenComplaintService
         if (array_key_exists('priority', $changes) && $changes['priority'] !== $c->priority) {
             $to = (string) $changes['priority'];
             if (!in_array($to, ['normal', 'urgent'], true)) {
-                throw new DeenReviewException('bad_priority', 'الأولوية مش معروفة.', 422);
+                throw new DeenReviewException('bad_priority', 'الأولوية غير معروفة.', 422);
             }
             $upd['priority'] = $to;
             $upd['sla_due_at'] = \Illuminate\Support\Carbon::parse($c->created_at)->addHours((int) config('deen_complaints.sla_hours.' . $to, 120));
@@ -431,14 +431,14 @@ class DeenComplaintService
         if (array_key_exists('assigned_to', $changes)) {
             $to = $changes['assigned_to'] === null || $changes['assigned_to'] === '' ? null : (int) $changes['assigned_to'];
             if ($to !== null && !in_array($to, $this->adminIds(), true)) {
-                throw new DeenReviewException('bad_assignee', 'المستخدم ده مش من فريق المراجعة.', 422);
+                throw new DeenReviewException('bad_assignee', 'هذا المستخدم ليس من فريق المراجعة.', 422);
             }
             if ($to !== ($c->assigned_to !== null ? (int) $c->assigned_to : null)) {
                 $upd['assigned_to'] = $to;
                 $this->event($id, 'assigned', $c->assigned_to !== null ? (string) $c->assigned_to : null, $to !== null ? (string) $to : null, $actorId, false);
                 $this->audit->record($actorId, 'deen.complaints.assign', 'deen_complaints', $id, ['assigned_to' => $c->assigned_to], ['assigned_to' => $to]);
                 if ($to !== null && $to !== $actorId) {
-                    $this->notifications->notify($to, 'deen_complaint_assigned', $this->isPlatform($c->template) ? 'اتعيّنت لك شكوى على المنصة' : 'اتعيّنت لك شكوى في قسم الدين', $c->title, $this->adminLink($id, $c->template), $c->priority === 'urgent' ? 'high' : 'normal');
+                    $this->notifications->notify($to, 'deen_complaint_assigned', $this->isPlatform($c->template) ? 'أُسندت إليك شكوى على المنصة' : 'أُسندت إليك شكوى في قسم الدين', $c->title, $this->adminLink($id, $c->template), $c->priority === 'urgent' ? 'high' : 'normal');
                 }
             }
         }
@@ -458,12 +458,12 @@ class DeenComplaintService
         return $this->show($id);
     }
 
-    /** رد الأدمن: public = يظهر للمشتكي في صفحة المتابعة | internal = ملاحظة للأدمن بس. */
+    /** رد المدير: public = يظهر للمشتكي في صفحة المتابعة | internal = ملاحظة للمديرين فقط. */
     public function reply(int $id, int $actorId, string $body, string $visibility, ?string $setStatus = null): array
     {
         $c = DB::table('deen_complaints')->where('id', $id)->first();
         if (!$c) {
-            throw new DeenReviewException('not_found', 'الشكوى مش موجودة.', 404);
+            throw new DeenReviewException('not_found', 'الشكوى غير موجودة.', 404);
         }
         $visibility = $visibility === 'internal' ? 'internal' : 'public';
         $body = $this->clean($body, (int) config('deen_complaints.limits.reply_max'), true);
@@ -489,7 +489,7 @@ class DeenComplaintService
         $this->audit->record($actorId, 'deen.complaints.' . ($visibility === 'public' ? 'reply' : 'note'), 'deen_complaints', $id, null, ['len' => mb_strlen($body)]);
 
         if ($setStatus !== null && $setStatus !== '') {
-            $this->update($id, $actorId, ['status' => $setStatus]);   // (بيعمل ping وإشعار المشتكي بنفسه)
+            $this->update($id, $actorId, ['status' => $setStatus]);   // (يرسل الـ ping وإشعار المشتكي بنفسه)
         } else {
             $this->ping(DB::table('deen_complaints')->where('id', $id)->first(), 'updated', $actorId);
         }
@@ -500,17 +500,17 @@ class DeenComplaintService
         return $this->show($id);
     }
 
-    /** بيانات مرفق للتسليم (المسار على disk local). null لو مش موجود. */
+    /** بيانات مرفق للتسليم (المسار على disk local). null إذا لم يكن موجودًا. */
     public function attachment(int $complaintId, int $attId): ?object
     {
         return DB::table('deen_complaint_attachments')->where('complaint_id', $complaintId)->where('id', $attId)->first();
     }
 
-    // ------------------------------------------------------------------ فريق المراجعة + لحظي
+    // ------------------------------------------------------------------ فريق المراجعة + التحديث اللحظي
 
     /**
-     * ids كل اللي يقدروا يراجعوا الشكاوى: الأدمن + أي حد معاه deen.manage / deen.review (من دور أو منح خاص)، مطروح منهم اللي اتسحبت منه الصلاحية.
-     * متكاشّة دقيقة (التغيير في الأدوار بياخد حتى دقيقة يوصل للّحظي).
+     * معرّفات كل من يمكنه مراجعة الشكاوى: المديرون + كل من لديه deen.manage / deen.review (من دور أو منح خاص)، باستثناء من سُحبت منه الصلاحية.
+     * مخزَّنة مؤقتًا لمدة دقيقة (قد يستغرق تغيير الأدوار دقيقة حتى ينعكس على التحديث اللحظي).
      *
      * @return int[]
      */
@@ -529,7 +529,7 @@ class DeenComplaintService
             if (!$ids) {
                 return [];
             }
-            // اللي الاتنين اتسحبوا منه (revoke) ومش أدمن
+            // من سُحبت منه الصلاحيتان (revoke) وليس مديرًا
             $adminIds = DB::table('user_roles as ur')->join('roles as r', 'r.id', '=', 'ur.role_id')->where('r.slug', 'admin')->pluck('ur.user_id')->map(fn ($v) => (int) $v)->all();
             $revoked = DB::table('user_permission_overrides as o')->join('permissions as p', 'p.id', '=', 'o.permission_id')
                 ->whereIn('p.slug', $slugs)->where('o.effect', 'revoke')->select('o.user_id', DB::raw('count(distinct p.slug) as n'))->groupBy('o.user_id')->having('n', '>=', count($slugs))->pluck('o.user_id')->map(fn ($v) => (int) $v)->all();
@@ -540,7 +540,7 @@ class DeenComplaintService
         });
     }
 
-    /** @return array<int,array{id:int,name:string}> للتعيين في لوحة الأدمن */
+    /** @return array<int,array{id:int,name:string}> للتعيين في لوحة الإدارة */
     public function adminOptions(): array
     {
         $ids = $this->adminIds();
@@ -552,15 +552,15 @@ class DeenComplaintService
             ->map(fn ($u) => ['id' => (int) $u->id, 'name' => $u->full_name])->all();
     }
 
-    /** ping لحظي لكل الأدمن (وبيتجاهل اللي عمل الإجراء لو معروف) + إشعار جرس للعاجلة وردود المشتكي. */
+    /** ping لحظي لجميع المديرين (مع استثناء منفّذ الإجراء إن كان معروفًا) + إشعار في الجرس للعاجلة ولردود المشتكي. */
     private function notifyAdmins(object $c, string $kind): void
     {
         $this->ping($c, $kind, null);
-        // شكاوى «المنصة» (نموذج تواصل معنا في سياسة الخصوصية) مش من قسم الدين: عنوان وإشعار ولينك ومستلمين مختلفين.
+        // شكاوى «المنصة» (نموذج تواصل معنا في سياسة الخصوصية) ليست من قسم الدين: لها عنوان وإشعار ورابط ومستلمون مختلفون.
         $platform = $this->isPlatform($c->template ?? null);
         $where = $platform ? 'المنصة' : 'قسم الدين';
         $title = $kind === 'reporter_reply' ? "رد جديد من مقدّم الشكوى — $where" : ($c->priority === 'urgent' ? "شكوى عاجلة جديدة — $where" : "شكوى جديدة — $where");
-        // كل أدمن بيتنبّه في الجرس (الإشعار بيتبعت لحظي وبيوصل push للموبايل زي باقي النظام). العاجلة بأولوية urgent.
+        // يتلقى كل مدير تنبيهًا في الجرس (يُرسل الإشعار لحظيًا ويصل push إلى الهاتف كبقية النظام). العاجلة بأولوية urgent.
         $prio = $c->priority === 'urgent' ? 'urgent' : 'normal';
         $type = $platform ? 'platform_complaint' : 'deen_complaint';
         foreach ($platform ? $this->platformAdminIds() : $this->adminIds() as $uid) {
@@ -583,19 +583,19 @@ class DeenComplaintService
         return $this->isPlatform($template) ? '/admin/complaints/' . $id : '/admin/deen/admin/complaints/' . $id;
     }
 
-    /** لينك متابعة المشتكي: شكاوى المنصة ليها صفحة برّه قسم الدين. */
+    /** رابط متابعة المشتكي: لشكاوى المنصة صفحة خارج قسم الدين. */
     private function trackLink(object $c): string
     {
         return ($this->isPlatform($c->template ?? null) ? '/complaints/track/' : '/deen/complaints/track/') . $c->public_code;
     }
 
-    /** القالب ده تابع للمنصة كلها (scope = platform) مش لقسم الدين. */
+    /** هذا القالب يتبع المنصة كلها (scope = platform) لا قسم الدين. */
     public function isPlatform(?string $template): bool
     {
         return $template !== null && $template !== '' && (string) config('deen_complaints.templates.' . $template . '.scope', 'deen') === 'platform';
     }
 
-    /** مفاتيح القوالب حسب النطاق (deen | platform) للفلترة. */
+    /** مفاتيح القوالب بحسب النطاق (deen | platform) للفلترة. */
     private function templatesOf(string $scope): array
     {
         $out = [];
@@ -608,7 +608,7 @@ class DeenComplaintService
         return $out;
     }
 
-    /** مستلمو شكاوى المنصة: الأدمن (role admin) النشطين بس — مش مراجعي قسم الدين. @return int[] */
+    /** مستلمو شكاوى المنصة: المديرون (role admin) النشطون فقط — لا مراجعو قسم الدين. @return int[] */
     public function platformAdminIds(): array
     {
         return Cache::remember('deen:complaints:platform_admin_ids', 60, function () {
@@ -628,7 +628,7 @@ class DeenComplaintService
         $code = strtoupper(trim($code));
         $c = preg_match('/^DC-[A-Z0-9]{8}$/', $code) ? DB::table('deen_complaints')->where('public_code', $code)->first() : null;
         if (!$c) {
-            throw new DeenReviewException('not_found', 'رقم التتبع مش صحيح.', 404);
+            throw new DeenReviewException('not_found', 'رقم التتبع غير صحيح.', 404);
         }
 
         return $c;
@@ -651,7 +651,7 @@ class DeenComplaintService
                 return $code;
             }
         }
-        throw new DeenReviewException('code_failed', 'حصلت مشكلة مؤقتة. جرّب تاني.', 500);
+        throw new DeenReviewException('code_failed', 'حدثت مشكلة مؤقتة. حاول مرة أخرى.', 500);
     }
 
     private function event(int $cid, string $type, ?string $from, ?string $to, ?int $actor, bool $public): void
@@ -677,7 +677,7 @@ class DeenComplaintService
         ];
     }
 
-    /** تنضيف نص: يشيل NUL والتحكم (ما عدا سطر جديد/تاب)، ويقص، ويقلّل الفراغات. */
+    /** تنقية النص: يزيل NUL ومحارف التحكم (ما عدا السطر الجديد وtab)، ويقتطع، ويقلّل الفراغات. */
     private function clean(string $s, int $max, bool $multiline = false): string
     {
         $s = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $s) ?? '';
@@ -704,13 +704,13 @@ class DeenComplaintService
             }
             $type = $def['type'] ?? 'text';
             if ($type === 'number' && !ctype_digit($val)) {
-                throw new DeenReviewException('field_invalid', 'الحقل "' . $label . '" لازم يكون رقم.', 422);
+                throw new DeenReviewException('field_invalid', 'الحقل "' . $label . '" يجب أن يكون رقمًا.', 422);
             }
             if ($type === 'select' && !isset(($def['options'] ?? [])[$val])) {
-                throw new DeenReviewException('field_invalid', 'اختيار "' . $label . '" مش صحيح.', 422);
+                throw new DeenReviewException('field_invalid', 'الاختيار في "' . $label . '" غير صحيح.', 422);
             }
             if ($type === 'url' && !$this->isHttpUrl($val)) {
-                throw new DeenReviewException('field_invalid', 'رابط "' . $label . '" مش صحيح.', 422);
+                throw new DeenReviewException('field_invalid', 'رابط "' . $label . '" غير صحيح.', 422);
             }
             $out[$key] = $val;
         }
@@ -753,7 +753,7 @@ class DeenComplaintService
                 continue;
             }
             if (!$this->isHttpUrl($l)) {
-                throw new DeenReviewException('bad_link', 'فيه رابط مش صحيح (لازم يبدأ بـ http أو https).', 422);
+                throw new DeenReviewException('bad_link', 'يوجد رابط غير صحيح (يجب أن يبدأ بـ http أو https).', 422);
             }
             $out[] = $l;
         }
@@ -765,7 +765,7 @@ class DeenComplaintService
         return $out;
     }
 
-    /** مسار داخلي بس (مش دومين تاني). */
+    /** مسار داخلي فقط (لا نطاق آخر). */
     private function cleanPath($p): ?string
     {
         if (!is_string($p)) {
@@ -777,23 +777,23 @@ class DeenComplaintService
         return (preg_match('#^/[A-Za-z0-9/_\-.]{0,280}$#', $p) && !str_contains($p, '..')) ? $p : null;
     }
 
-    /** حماية من الإساءة: حد في الساعة/اليوم لكل بصمة + منع تكرار نفس النص. */
+    /** الحماية من الإساءة: حد في الساعة/اليوم لكل بصمة + منع تكرار النص نفسه. */
     private function guardAbuse(string $ipHash, string $textKey): void
     {
         $cfg = (array) config('deen_complaints.abuse');
         $hour = DB::table('deen_complaints')->where('ip_hash', $ipHash)->where('created_at', '>=', now()->subHour())->count();
         $day = DB::table('deen_complaints')->where('ip_hash', $ipHash)->where('created_at', '>=', now()->subDay())->count();
         if ($hour >= (int) $cfg['per_ip_hour'] || $day >= (int) $cfg['per_ip_day']) {
-            throw new DeenReviewException('rate_limited', 'بعتّ شكاوى كتير في وقت قصير. جرّب بعد شوية.', 429);
+            throw new DeenReviewException('rate_limited', 'أرسلت شكاوى كثيرة في وقت قصير. حاول مرة أخرى بعد قليل.', 429);
         }
         $dupKey = 'deen:complaints:dup:' . $ipHash . ':' . sha1($textKey);
         if (!Cache::add($dupKey, 1, now()->addMinutes((int) $cfg['duplicate_window_minutes']))) {
-            throw new DeenReviewException('duplicate', 'الشكوى دي اتبعتت قبل كده من شوية.', 429);
+            throw new DeenReviewException('duplicate', 'سبق إرسال هذه الشكوى قبل قليل.', 429);
         }
     }
 
     /**
-     * فحص المرفقات قبل أي كتابة. النوع بيتحدد من الـ MIME الفعلي للملف (مش من الامتداد).
+     * فحص المرفقات قبل أي كتابة. يُحدَّد النوع من الـ MIME الفعلي للملف (لا من الامتداد).
      *
      * @param array<int,mixed> $files
      * @return array<int,array{file:UploadedFile,kind:string,ext:string,mime:string}>
@@ -810,7 +810,7 @@ class DeenComplaintService
         $total = 0;
         foreach ($files as $f) {
             if (!$f->isValid()) {
-                throw new DeenReviewException('upload_failed', 'فشل رفع ملف. جرّب تاني.', 422);
+                throw new DeenReviewException('upload_failed', 'فشل رفع الملف. حاول مرة أخرى.', 422);
             }
             $mime = (string) $f->getMimeType();
             $kind = null;
@@ -822,7 +822,7 @@ class DeenComplaintService
                 }
             }
             if ($kind === null) {
-                throw new DeenReviewException('file_type', 'نوع الملف "' . $this->clean($f->getClientOriginalName(), 60) . '" مش مسموح (صور، فيديو، PDF، نص).', 422);
+                throw new DeenReviewException('file_type', 'نوع الملف "' . $this->clean($f->getClientOriginalName(), 60) . '" غير مسموح (المسموح: صور، فيديو، PDF، نص).', 422);
             }
             $kb = (int) ceil($f->getSize() / 1024);
             if ($kb > (int) $lim[$kind . '_max_kb']) {
@@ -838,7 +838,7 @@ class DeenComplaintService
         return $out;
     }
 
-    /** @return string[] المسارات المحفوظة (للتنضيف لو حصل فشل بعد كده) */
+    /** @return string[] المسارات المحفوظة (لحذفها إذا حدث فشل لاحقًا) */
     private function storeFiles(int $complaintId, string $uuid, ?int $replyId, array $prepared): array
     {
         $paths = [];
@@ -847,7 +847,7 @@ class DeenComplaintService
             $f = $p['file'];
             $path = Storage::disk('local')->putFileAs('deen-complaints/' . $uuid, $f, Str::random(28) . '.' . $p['ext']);
             if ($path === false) {
-                throw new DeenReviewException('upload_failed', 'فشل حفظ ملف. جرّب تاني.', 500);
+                throw new DeenReviewException('upload_failed', 'فشل حفظ الملف. حاول مرة أخرى.', 500);
             }
             $paths[] = $path;
             DB::table('deen_complaint_attachments')->insert([

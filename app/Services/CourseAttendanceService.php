@@ -12,32 +12,32 @@ use Illuminate\Support\Str;
 /**
  * الحضور والغياب بالـ QR + الموقع الجغرافي + جدول المحاضرات.
  *
- *  - الفتح / الإغلاق / التمديد / التعديل اليدوي / التقارير: مديرو المادة بس (مدرّس المادة، الكلية، الجامعة) — CourseService::manageableCourse.
- *  - التحضير مربوط بحصة من جدول المحاضرات: مينفعش يتفتح قبل بداية الحصة (إلا بمهلة early_open_minutes) ولا بعد نهايتها (+ grace).
- *    حصة إضافية/تعويضية بس بسبب مكتوب (kind = makeup). والطالب مينفعش يسجّل خارج وقت الحصة.
- *  - لو الدكتور ماتحضّرش (محدش فتح التحضير للحصة) → الحصة بتتسجّل "لم تُعقد" مع السبب، ومفيش غياب على أي طالب.
- *    وكمان لو التحضير اتفتح واتقفل من غير ولا حضور → بيتعتبر "لم تُعقد" (void) ومبيتحسبش غياب.
- *  - تحضير يدوي: قايمة كل المسجّلين بمعلوماتهم، تحضير فردي / جماعي / المحدد / بالبحث، مع سبب إجباري للعذر.
- *  - طلب العذر من الطالب + مراجعة المدرّس (قبول → "بعذر" ومبيتحسبش في نسبة الغياب).
+ *  - الفتح / الإغلاق / التمديد / التعديل اليدوي / التقارير: لمديري المادة فقط (أستاذ المادة، الكلية، الجامعة) — CourseService::manageableCourse.
+ *  - جلسة الحضور مرتبطة بحصة من جدول المحاضرات: لا يمكن فتحها قبل بداية الحصة (إلا ضمن مهلة early_open_minutes) ولا بعد نهايتها (+ grace).
+ *    الحصة الإضافية/التعويضية لا تُفتح إلا بسبب مكتوب (kind = makeup). ولا يمكن للطالب تسجيل حضوره خارج وقت الحصة.
+ *  - إذا لم يأخذ أستاذ المادة الحضور (لم تُفتح جلسة للحصة) ← تُسجَّل الحصة "لم تُعقد" مع السبب، ولا يُحتسب غياب على أي طالب.
+ *    وكذلك إذا فُتحت الجلسة وأُغلقت دون أي حضور ← تُعتبر "لم تُعقد" (void) ولا يُحتسب غياب.
+ *  - الحضور اليدوي: قائمة بجميع المسجّلين مع بياناتهم، تسجيل فردي / جماعي / للمحدَّدين / بالبحث، مع سبب إلزامي للعذر.
+ *  - طلب العذر من الطالب + مراجعة أستاذ المادة (القبول ← "بعذر" ولا يدخل في نسبة الغياب).
  *  - سجل دائم (attendance_audit_logs) لكل حدث بما فيه المحاولات المرفوضة + تصدير CSV (تقرير / سجل / تحضير واحد / التدقيق).
- *  - الـ QR: توكن HMAC بيتغيّر كل `qr_step_seconds`، والمقبول الحالي والسابق بس. جهاز واحد = طالب واحد في كل تحضير.
- *  - حماية: قفل مؤقت للطالب بعد محاولات مرفوضة كتير في نفس التحضير.
- *  - الحرمان: نسبة الغياب = الغياب ÷ (الحصص المسجّلة بدون المعذور) — الحدود في config/attendance.php.
+ *  - الـ QR: رمز HMAC يتغيّر كل `qr_step_seconds`، ولا يُقبل إلا الحالي والسابق. جهاز واحد = طالب واحد في كل جلسة.
+ *  - الحماية: حظر مؤقت للطالب بعد تكرار المحاولات المرفوضة في الجلسة نفسها.
+ *  - الحرمان: نسبة الغياب = الغياب ÷ (الحصص المسجّلة دون الغياب بعذر) — الحدود في config/attendance.php.
  *
- * كل الدوال بترجّع array: ['success' => bool, 'message' => ..., 'code' => ..., 'data' => ...].
+ * جميع الدوال تُرجع array: ['success' => bool, 'message' => ..., 'code' => ..., 'data' => ...].
  */
 class CourseAttendanceService
 {
     public const STATUSES = ['present', 'late', 'absent', 'excused'];
 
-    /** الحالات المسموح بيها في التعديل اليدوي (pending = شيل التسجيل — والتحضير لسه مفتوح بس). */
+    /** الحالات المسموح بها في التعديل اليدوي (pending = إزالة التسجيل — وذلك أثناء فتح الجلسة فقط). */
     public const MARKABLE = ['present', 'late', 'absent', 'excused', 'pending'];
 
     private const DAYS_AR = [1 => 'الاثنين', 2 => 'الثلاثاء', 3 => 'الأربعاء', 4 => 'الخميس', 5 => 'الجمعة', 6 => 'السبت', 7 => 'الأحد'];
     private const DAYS_EN = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'];
 
     /**
-     * الإعدادات القابلة للتعديل من بوابة الأدمن (جدول settings، المفتاح = 'attendance_' + الاسم).
+     * الإعدادات القابلة للتعديل من بوابة مدير النظام (جدول settings، المفتاح = 'attendance_' + الاسم).
      * القيمة الافتراضية من config/attendance.php (.env). type: int | float | bool.
      */
     public const SETTINGS = [
@@ -61,7 +61,7 @@ class CourseAttendanceService
         'excuse_window_days'      => ['type' => 'int', 'min' => 0, 'max' => 90],
     ];
 
-    /** الإعدادات اللي افتراضيها true لو مفيش قيمة في config. */
+    /** الإعدادات التي تكون قيمتها الافتراضية true إذا لم توجد قيمة في config. */
     private const BOOL_DEFAULT_TRUE = ['geofence_enabled', 'one_device_per_student', 'require_schedule', 'void_if_empty'];
 
     private ?array $overrides = null;
@@ -73,7 +73,7 @@ class CourseAttendanceService
     ) {
     }
 
-    /** القيمة الفعلية لإعداد: تعديل الأدمن لو موجود، وإلا الـ config/.env. */
+    /** القيمة الفعلية للإعداد: تعديل مدير النظام إن وُجد، وإلا قيمة config/.env. */
     public function setting(string $k)
     {
         $def = self::SETTINGS[$k] ?? null;
@@ -164,7 +164,7 @@ class CourseAttendanceService
         return Carbon::parse($date . ' ' . substr($hhmm, 0, 5) . ':00', $this->tz());
     }
 
-    /** وقت متخزّن في الداتابيز (توقيت التطبيق) → وقت محلي للمؤسسة بصيغة Y-m-d H:i. */
+    /** وقت مخزَّن في قاعدة البيانات (توقيت التطبيق) ← الوقت المحلي للمؤسسة بصيغة Y-m-d H:i. */
     private function loc($v): ?string
     {
         if (!$v) {
@@ -209,7 +209,7 @@ class CourseAttendanceService
         }
     }
 
-    /** @return array{slot:object,start:Carbon,end:Carbon}|null أقرب حصة جاية (بعد $from). */
+    /** @return array{slot:object,start:Carbon,end:Carbon}|null أقرب حصة قادمة (بعد $from). */
     private function nextOccurrence($sessions, Carbon $from, int $days = 14): ?array
     {
         $best = null;
@@ -242,7 +242,7 @@ class CourseAttendanceService
         }
     }
 
-    /** سجل دائم: بيتكتب فقط (append-only). فشله مبيكسرش العملية. */
+    /** سجل دائم: يُكتب فيه فقط (append-only). فشله لا يُعطّل العملية. */
     public function audit(string $action, array $a = []): void
     {
         try {
@@ -261,7 +261,7 @@ class CourseAttendanceService
                 'created_at'    => now(),
             ]);
         } catch (\Throwable $e) {
-            // التدقيق مش شرط لنجاح العملية.
+            // التدقيق ليس شرطًا لنجاح العملية.
         }
     }
 
@@ -288,7 +288,7 @@ class CourseAttendanceService
         return 'att.' . $w->id . '.' . $slot . '.' . $this->sign($w, $slot);
     }
 
-    /** @return int|null window id لو التوكن سليم ومش منتهي. */
+    /** @return int|null window id إذا كان الرمز سليمًا وغير منتهٍ. */
     private function windowIdFromToken(string $token, ?object &$window): ?int
     {
         $window = null;
@@ -314,7 +314,7 @@ class CourseAttendanceService
 
     // ------------------------------------------------------------------ stats / sweeping
 
-    /** بيقفل أي تحضير انتهى وقته (وبيسجّل الغياب، أو بيعتبره "لم يُعقد" لو فاضي). */
+    /** يغلق أي جلسة حضور انتهى وقتها (ويسجّل الغياب، أو يعتبرها "لم تُعقد" إذا كانت فارغة). */
     public function sweep(?int $courseId = null): void
     {
         $q = DB::table('attendance_windows')->where('status', 'open')->where('closes_at', '<=', now());
@@ -327,13 +327,13 @@ class CourseAttendanceService
     }
 
     /**
-     * حصص الجدول اللي عدّى وقتها (+ grace) وما اتفتحش لها تحضير → بتتسجّل "لم تُعقد" (مفيش غياب على حد).
-     * بتبص ٣٠ يوم لورا بحد أقصى، ومن تاريخ إنشاء الحصة في الجدول.
+     * حصص الجدول التي انقضى وقتها (+ grace) ولم تُفتح لها جلسة ← تُسجَّل "لم تُعقد" (دون غياب على أحد).
+     * تفحص آخر ٣٠ يومًا بحد أقصى، وابتداءً من تاريخ إنشاء الحصة في الجدول.
      */
     public function recordMissed(int $courseId, bool $force = false): void
     {
         try {
-            // بيتنادى مع كل طلب من الطالب/الدكتور → مرة كل ٤٥ ثانية للمادة كفاية (إلا لو force).
+            // تُستدعى مع كل طلب من الطالب أو أستاذ المادة ← تكفي مرة كل ٤٥ ثانية للمادة (إلا عند force).
             if (!$force && !Cache::add('att_missed_' . $courseId, 1, 45)) {
                 return;
             }
@@ -387,7 +387,7 @@ class CourseAttendanceService
         }
     }
 
-    /** @return array<int, array{total:int,present:int,late:int,absent:int,excused:int}> student_id => counts (من غير التحضيرات الباطلة) */
+    /** @return array<int, array{total:int,present:int,late:int,absent:int,excused:int}> student_id => counts (دون الجلسات الملغاة) */
     public function counts(int $courseId, ?array $studentIds = null, ?string $from = null, ?string $to = null): array
     {
         $q = DB::table('attendance_records as r')->join('attendance_windows as w', 'w.id', '=', 'r.window_id')
@@ -483,8 +483,8 @@ class CourseAttendanceService
     // ------------------------------------------------------------------ windows (managers)
 
     /**
-     * فيه تحضير مفتوح بيتعارض مع التحضير الجديد؟ تحضيران لمجموعتين مختلفتين (معمل/سكشن) ينفعوا يتفتحوا
-     * في نفس الوقت؛ غير كده تحضير واحد بس مفتوح للمادة.
+     * هل توجد جلسة مفتوحة تتعارض مع الجلسة الجديدة؟ يمكن فتح جلستين لمجموعتين مختلفتين (معمل/سكشن)
+     * في الوقت نفسه؛ وفيما عدا ذلك لا تُفتح للمادة إلا جلسة واحدة.
      */
     private function conflictingOpenWindow(int $courseId, ?int $groupId, ?int $exceptId = null): ?object
     {
@@ -506,7 +506,7 @@ class CourseAttendanceService
     {
         $w = DB::table('attendance_windows')->where('id', (int) $wid)->first();
         if (!$w) {
-            return $this->fail($l, 'التحضير غير موجود.', 'Attendance session not found.', 404);
+            return $this->fail($l, 'جلسة الحضور غير موجودة.', 'Attendance session not found.', 404);
         }
         $c = $this->courses->manageableCourse($scope, $w->course_id, $l);
         if (is_array($c)) {
@@ -532,7 +532,7 @@ class CourseAttendanceService
         ];
     }
 
-    /** المدرّس يعدّل بس خلال edit_window_hours من نهاية التحضير؛ الكلية/الجامعة دايمًا. */
+    /** يعدّل أستاذ المادة خلال edit_window_hours فقط من نهاية الجلسة؛ أما الكلية والجامعة فدائمًا. */
     private function editableUntil(array $scope, object $w): ?string
     {
         if ($w->status === 'open') {
@@ -558,7 +558,7 @@ class CourseAttendanceService
     }
 
     /**
-     * بيحدد الحصة اللي التحضير هيتفتح ليها دلوقتي (من جدول المحاضرات).
+     * يحدد الحصة التي ستُفتح لها جلسة الحضور الآن (من جدول المحاضرات).
      *
      * @return array{slot:?object,start:?Carbon,end:?Carbon}|array fail
      */
@@ -569,7 +569,7 @@ class CourseAttendanceService
             if ($this->cfg('require_schedule')) {
                 return $this->fail(
                     $l,
-                    'المادة دي مالهاش جدول محاضرات. لازم تتضاف حصصها في الجدول الأول عشان التحضير يتفتح في وقتها (أو افتح حصة تعويضية بسبب مكتوب).',
+                    'لا يوجد جدول محاضرات لهذه المادة. يجب إضافة حصصها إلى الجدول أولًا حتى تُفتح جلسة الحضور في وقتها (أو افتح حصة تعويضية بسبب مكتوب).',
                     'This course has no timetable. Add its sessions to the timetable first so attendance can open at the right time (or open a make-up session with a reason).',
                     422
                 );
@@ -579,7 +579,7 @@ class CourseAttendanceService
 
         $sid = $sessionId ? (int) $sessionId : 0;
         if ($sid && !$sessions->contains(fn ($s) => (int) $s->id === $sid)) {
-            return $this->fail($l, 'الحصة دي مش تابعة للمادة.', 'That timetable session does not belong to this course.');
+            return $this->fail($l, 'هذه الحصة لا تتبع المادة.', 'That timetable session does not belong to this course.');
         }
 
         $early = (int) $this->cfg('early_open_minutes');
@@ -605,7 +605,7 @@ class CourseAttendanceService
             return $cands[0];
         }
 
-        // مفيش حصة دلوقتي → رسالة بتقول امتى أقرب حصة.
+        // لا توجد حصة الآن ← رسالة توضح موعد أقرب حصة.
         $pool = $sid ? $sessions->filter(fn ($s) => (int) $s->id === $sid) : $sessions;
         $next = $this->nextOccurrence($pool, $now);
         if ($next) {
@@ -614,20 +614,20 @@ class CourseAttendanceService
             $whenEn = $this->dayName((int) $next['slot']->day_of_week, 'en') . ' ' . $next['start']->format('Y-m-d') . ' ' . $next['start']->format('H:i') . '–' . $next['end']->format('H:i');
             return $this->fail(
                 $l,
-                'مينفعش تفتح التحضير دلوقتي — مفيش حصة للمادة في الوقت ده. أقرب حصة: ' . $when . '، والتحضير بيتفتح من ' . $opensAt->format('H:i') . '.',
+                'لا يمكن فتح جلسة الحضور الآن — لا توجد حصة للمادة في هذا الوقت. أقرب حصة: ' . $when . '، ويمكن فتح الجلسة ابتداءً من ' . $opensAt->format('H:i') . '.',
                 'Attendance cannot be opened now — the course has no session at this time. Next session: ' . $whenEn . '; attendance opens from ' . $opensAt->format('H:i') . '.',
                 403
             );
         }
         return $this->fail(
             $l,
-            'مينفعش تفتح التحضير دلوقتي — مفيش حصة جاية للمادة في الجدول.',
+            'لا يمكن فتح جلسة الحضور الآن — لا توجد حصة قادمة للمادة في الجدول.',
             'Attendance cannot be opened now — the course has no upcoming session in the timetable.',
             403
         );
     }
 
-    /** فتح تحضير. $d: session_id?, minutes?, mode? (qr|manual), kind? (regular|makeup), reason?, lat?, lng?, accuracy?, title? */
+    /** فتح جلسة حضور. $d: session_id?, minutes?, mode? (qr|manual), kind? (regular|makeup), reason?, lat?, lng?, accuracy?, title? */
     public function open(array $scope, $courseId, array $d, string $l): array
     {
         $c = $this->courses->manageableCourse($scope, $courseId, $l);
@@ -651,13 +651,13 @@ class CourseAttendanceService
         if ($kind === 'makeup') {
             $makeupReason = trim((string) ($d['reason'] ?? ''));
             if (mb_strlen($makeupReason) < 5) {
-                return $this->fail($l, 'الحصة التعويضية لازم لها سبب مكتوب (٥ حروف على الأقل).', 'A make-up session needs a written reason (at least 5 characters).');
+                return $this->fail($l, 'تتطلب الحصة التعويضية سببًا مكتوبًا (٥ أحرف على الأقل).', 'A make-up session needs a written reason (at least 5 characters).');
             }
             $makeupReason = mb_substr($makeupReason, 0, 300);
             if (!empty($d['group_id'])) {
                 $gid = (int) $d['group_id'];
                 if (!DB::table('course_groups')->where('id', $gid)->where('course_id', $cid)->exists()) {
-                    return $this->fail($l, 'المجموعة دي مش تابعة للمادة.', 'That group does not belong to this course.');
+                    return $this->fail($l, 'هذه المجموعة لا تتبع المادة.', 'That group does not belong to this course.');
                 }
                 $groupId = $gid;
             }
@@ -675,7 +675,7 @@ class CourseAttendanceService
                 if ($dup) {
                     return $this->fail(
                         $l,
-                        'الحصة دي اتفتح لها تحضير النهاردة بالفعل. لو عايز تكمّل فيه استخدم "إعادة الفتح" أو عدّل الحضور يدويًا من السجل.',
+                        'فُتحت جلسة حضور لهذه الحصة اليوم بالفعل. لاستكمالها استخدم "إعادة الفتح" أو عدّل الحضور يدويًا من السجل.',
                         'Attendance was already opened for this session today. Use "Reopen" or edit it manually from the log.',
                         409
                     );
@@ -684,7 +684,7 @@ class CourseAttendanceService
                 if ($out && in_array($out->status, ['cancelled', 'holiday'], true)) {
                     return $this->fail(
                         $l,
-                        'الحصة دي متسجّلة ' . ($out->status === 'holiday' ? 'إجازة' : 'ملغاة') . ($out->reason ? ' (' . $out->reason . ')' : '') . '.',
+                        'هذه الحصة مسجّلة على أنها ' . ($out->status === 'holiday' ? 'إجازة' : 'ملغاة') . ($out->reason ? ' (' . $out->reason . ')' : '') . '.',
                         'This session is marked as ' . $out->status . ($out->reason ? ' (' . $out->reason . ')' : '') . '.',
                         409
                     );
@@ -693,10 +693,10 @@ class CourseAttendanceService
         }
 
         if ($this->conflictingOpenWindow($cid, $groupId)) {
-            return $this->fail($l, 'فيه تحضير مفتوح بالفعل للمادة دي. اقفله الأول.', 'An attendance session is already open for this course.', 409);
+            return $this->fail($l, 'توجد جلسة حضور مفتوحة بالفعل لهذه المادة. أغلقها أولًا.', 'An attendance session is already open for this course.', 409);
         }
 
-        // ---- الموقع (للـ QR بس؛ التحضير اليدوي مبيحتاجش موقع)
+        // ---- الموقع (للـ QR فقط؛ الحضور اليدوي لا يحتاج إلى موقع)
         $lowAccuracy = false;
         $hasLoc = false;
         $campus = $this->campusFor($c, $scope);
@@ -705,7 +705,7 @@ class CourseAttendanceService
             if ($this->cfg('geofence_enabled') && !$hasLoc && !$campus) {
                 return $this->fail(
                     $l,
-                    'مفيش موقع مرجعي: فعّل الموقع على جهازك عشان نربط التحضير بمكانك، أو اطلب من الكلية تحديد موقعها.',
+                    'لا يوجد موقع مرجعي: فعّل خدمة الموقع على جهازك لربط الجلسة بمكانك، أو اطلب من الكلية تحديد موقعها.',
                     'No reference location: allow location access so attendance can be tied to where you are, or ask the faculty to set its campus location.'
                 );
             }
@@ -713,7 +713,7 @@ class CourseAttendanceService
                 $acc = isset($d['accuracy']) ? (int) round((float) $d['accuracy']) : null;
                 if ($acc !== null && $acc > (int) $this->cfg('max_accuracy_m')) {
                     if (!$campus) {
-                        return $this->fail($l, 'دقة الموقع ضعيفة (' . $acc . 'م) ومفيش موقع مسجّل للكلية. افتح من موبايل بـ GPS في مكان مفتوح، أو اطلب من الكلية تحديد موقعها.', 'Location accuracy is too low (' . $acc . ' m) and the faculty has no campus location set. Open from a phone with GPS, or ask the faculty to set its campus location.');
+                        return $this->fail($l, 'دقة الموقع ضعيفة (' . $acc . 'م) ولا يوجد موقع مسجّل للكلية. افتح الجلسة من هاتف مزوّد بـ GPS في مكان مكشوف، أو اطلب من الكلية تحديد موقعها.', 'Location accuracy is too low (' . $acc . ' m) and the faculty has no campus location set. Open from a phone with GPS, or ask the faculty to set its campus location.');
                     }
                     $lowAccuracy = true;
                     $hasLoc = false;
@@ -722,7 +722,7 @@ class CourseAttendanceService
             if ($hasLoc && $campus && $this->cfg('geofence_enabled')) {
                 $dist = self::distanceM((float) $d['lat'], (float) $d['lng'], $campus->lat, $campus->lng);
                 if ($dist > $campus->radius + 100) {
-                    return $this->fail($l, 'مكانك الحالي بعيد عن الكلية (' . (int) $dist . 'م) — مينفعش تفتح تحضير من هنا.', 'You are too far from the campus (' . (int) $dist . ' m) to open attendance.', 403);
+                    return $this->fail($l, 'موقعك الحالي بعيد عن الكلية (' . (int) $dist . 'م) — لا يمكنك فتح جلسة حضور من هنا.', 'You are too far from the campus (' . (int) $dist . ' m) to open attendance.', 403);
                 }
             }
         }
@@ -738,7 +738,7 @@ class CourseAttendanceService
             }
         }
         if ($closes->lte($nowDb)) {
-            return $this->fail($l, 'وقت الحصة خلص.', 'The session time is over.', 403);
+            return $this->fail($l, 'انتهى وقت الحصة.', 'The session time is over.', 403);
         }
 
         $title = isset($d['title']) ? mb_substr(trim((string) $d['title']), 0, 200) : null;
@@ -774,9 +774,9 @@ class CourseAttendanceService
         if ($mode === 'qr') {
             $this->notifyOpen($c, $groupId);
         }
-        $msg = $mode === 'manual' ? 'تم فتح التحضير اليدوي.' : 'تم فتح التحضير.';
+        $msg = $mode === 'manual' ? 'تم فتح جلسة الحضور اليدوي.' : 'تم فتح جلسة الحضور.';
         if ($lowAccuracy) {
-            $msg = 'تم فتح التحضير. دقة موقعك ضعيفة فاتسجّل التحضير بنطاق الكلية فقط (من غير نقطة مرجعية حواليك).';
+            $msg = 'تم فتح جلسة الحضور. دقة موقعك ضعيفة، لذا سُجّلت الجلسة بنطاق الكلية فقط (دون نقطة مرجعية حولك).';
         }
         return $this->detail($scope, $id, $l, $msg);
     }
@@ -790,10 +790,10 @@ class CourseAttendanceService
                 $q->where('e.group_id', $groupId);
             }
             foreach ($q->pluck('s.user_id') as $uid) {
-                $this->notifications->notify((int) $uid, 'course_attendance', 'التحضير مفتوح: ' . $this->courseLabel($c), 'امسح الـ QR من الدكتور وانت داخل الكلية.', '/student/attendance', 'high');
+                $this->notifications->notify((int) $uid, 'course_attendance', 'جلسة الحضور مفتوحة: ' . $this->courseLabel($c), 'امسح رمز QR من شاشة أستاذ المادة أثناء وجودك داخل الكلية.', '/student/attendance', 'high');
             }
         } catch (\Throwable $e) {
-            // الإشعار مش شرط لنجاح العملية.
+            // الإشعار ليس شرطًا لنجاح العملية.
         }
     }
 
@@ -856,7 +856,7 @@ class CourseAttendanceService
                 'department'     => $s->department,
                 'group_id'       => $s->group_id ? (int) $s->group_id : null,
                 'group_name'     => $s->group_id ? ($groups[(int) $s->group_id] ?? null) : null,
-                'status'         => $r->status ?? null,           // null = لسه ما حضرش (التحضير مفتوح)
+                'status'         => $r->status ?? null,           // null = لم يسجّل حضوره بعد (الجلسة مفتوحة)
                 'method'         => $r->method ?? null,
                 'checked_at'     => $r->checked_at ?? null,
                 'checked_local'  => $r ? $this->loc($r->checked_at) : null,
@@ -880,7 +880,7 @@ class CourseAttendanceService
         ]), $msg);
     }
 
-    /** سجل التحضيرات + الحصص اللي ما اتعقدتش (لم تُعقد / ملغاة / إجازة). */
+    /** سجل جلسات الحضور + الحصص التي لم تنعقد (لم تُعقد / ملغاة / إجازة). */
     public function listWindows(array $scope, $courseId, string $l): array
     {
         $c = $this->courses->manageableCourse($scope, $courseId, $l);
@@ -916,7 +916,7 @@ class CourseAttendanceService
         return $this->ok(['windows' => $windows, 'outcomes' => $outcomes]);
     }
 
-    /** @return array<string,mixed> صف حصة في يوم معيّن بحالتها (للمدرّس وللطالب). */
+    /** @return array<string,mixed> بيانات حصة في يوم محدد مع حالتها (لأستاذ المادة وللطالب). */
     private function occurrenceRow(object $s, string $date, array $wmap, array $omap, array $groups, array $counts, Carbon $now, int $early, int $grace): array
     {
         $start = $this->localAt($date, $this->hm($s->start_time));
@@ -991,7 +991,7 @@ class CourseAttendanceService
         return [$wmap, $omap];
     }
 
-    /** جدول النهاردة + الجاي + اللي فات لمدير المادة (الحالة، هل ينفع يتفتح، امتى يتفتح…). */
+    /** جدول اليوم + القادم + السابق لمدير المادة (الحالة، إمكانية الفتح، وقت الفتح…). */
     public function schedule(array $scope, $courseId, string $l): array
     {
         $c = $this->courses->manageableCourse($scope, $courseId, $l);
@@ -1064,7 +1064,7 @@ class CourseAttendanceService
         ]);
     }
 
-    /** توكن الـ QR الحالي (الدكتور بيسحبه كل كام ثانية ويعرضه). */
+    /** رمز الـ QR الحالي (تجلبه شاشة أستاذ المادة كل بضع ثوانٍ وتعرضه). */
     public function qr(array $scope, $wid, string $l): array
     {
         $m = $this->managedWindow($scope, $wid, $l);
@@ -1074,10 +1074,10 @@ class CourseAttendanceService
         [$w] = $m;
         if ($w->status !== 'open' || strtotime((string) $w->closes_at) <= time()) {
             $this->sweep((int) $w->course_id);
-            return $this->fail($l, 'التحضير مقفول.', 'Attendance is closed.', 410);
+            return $this->fail($l, 'جلسة الحضور مغلقة.', 'Attendance is closed.', 410);
         }
         if (($w->mode ?? 'qr') === 'manual') {
-            return $this->fail($l, 'ده تحضير يدوي — مفيش QR.', 'This is a manual session — there is no QR.', 422);
+            return $this->fail($l, 'هذه جلسة حضور يدوي — لا يوجد رمز QR.', 'This is a manual session — there is no QR.', 422);
         }
         $step = $this->step();
         return $this->ok([
@@ -1090,7 +1090,7 @@ class CourseAttendanceService
         ]);
     }
 
-    /** قفل التحضير. $d: confirm_absent? (لو مفيش حضور خالص وعايز تسجّل غياب للكل فعلًا). */
+    /** إغلاق الجلسة. $d: confirm_absent? (عند عدم وجود أي حضور مع الرغبة في تسجيل الغياب للجميع فعلًا). */
     public function close(array $scope, $wid, string $l, array $d = []): array
     {
         $m = $this->managedWindow($scope, $wid, $l);
@@ -1103,8 +1103,8 @@ class CourseAttendanceService
             $res = $this->closeNow($w, (int) $scope['userId'], !empty($d['confirm_absent']), 'manual', $scope['role'] ?? null);
         }
         $msg = $res === 'voided'
-            ? 'تم قفل التحضير. محدش اتسجّل فيه فاتعتبرت الحصة "لم تُعقد" ومفيش غياب على أي طالب.'
-            : 'تم قفل التحضير وتسجيل الغياب.';
+            ? 'تم إغلاق جلسة الحضور. لم يُسجَّل فيها أي طالب، فاعتُبرت الحصة "لم تُعقد" ولم يُحتسب غياب على أي طالب.'
+            : 'تم إغلاق جلسة الحضور وتسجيل الغياب.';
         return $this->detail($scope, $wid, $l, $msg);
     }
 
@@ -1120,7 +1120,7 @@ class CourseAttendanceService
         if ($attended === 0 && !$confirmAbsent && $this->cfg('void_if_empty')) {
             DB::table('attendance_windows')->where('id', $w->id)->update([
                 'voided_at' => now(),
-                'void_reason' => 'اتقفل من غير أي حضور مسجّل — الحصة اتعتبرت لم تُعقد ومفيش غياب على حد.',
+                'void_reason' => 'أُغلقت دون أي حضور مسجّل — اعتُبرت الحصة غير منعقدة ولم يُحتسب غياب على أحد.',
                 'updated_at' => now(),
             ]);
             $this->audit('window_void', ['course_id' => $w->course_id, 'window_id' => $w->id, 'actor_user_id' => $by, 'actor_role' => $role, 'meta' => ['trigger' => $trigger]]);
@@ -1131,7 +1131,7 @@ class CourseAttendanceService
         return 'closed';
     }
 
-    /** غياب تلقائي لكل مسجّل في المادة (ومجموعة التحضير لو فيه) ملهوش سجل. @return int عدد اللي اتسجّل غايب */
+    /** غياب تلقائي لكل مسجّل في المادة (ومجموعة الجلسة إن وُجدت) ليس له سجل. @return int عدد من سُجّلوا غائبين */
     private function fillAbsences(object $w): int
     {
         $enrolled = $this->enrolledIds((int) $w->course_id, !empty($w->group_id) ? (int) $w->group_id : null);
@@ -1180,7 +1180,7 @@ class CourseAttendanceService
         }
     }
 
-    /** تمديد التحضير المفتوح (بحد أقصى نهاية الحصة + grace لو مربوط بحصة). */
+    /** تمديد الجلسة المفتوحة (بحد أقصى نهاية الحصة + grace إذا كانت مرتبطة بحصة). */
     public function extend(array $scope, $wid, int $minutes, string $l): array
     {
         $m = $this->managedWindow($scope, $wid, $l);
@@ -1189,7 +1189,7 @@ class CourseAttendanceService
         }
         [$w] = $m;
         if ($w->status !== 'open' || strtotime((string) $w->closes_at) <= time()) {
-            return $this->fail($l, 'التحضير مقفول — استخدم إعادة الفتح.', 'Attendance is closed — use reopen.', 409);
+            return $this->fail($l, 'جلسة الحضور مغلقة — استخدم إعادة الفتح.', 'Attendance is closed — use reopen.', 409);
         }
         $minutes = max(1, min($minutes, (int) $this->cfg('max_minutes')));
         $new = Carbon::parse((string) $w->closes_at, (string) config('app.timezone', 'UTC'))->addMinutes($minutes);
@@ -1202,16 +1202,16 @@ class CourseAttendanceService
             }
         }
         if ($new->lte(Carbon::parse((string) $w->closes_at, (string) config('app.timezone', 'UTC')))) {
-            return $this->fail($l, 'مينفعش تمدّد أكتر — الحصة خلصت.', 'Cannot extend further — the session time is over.', 422);
+            return $this->fail($l, 'لا يمكن التمديد أكثر — انتهت الحصة.', 'Cannot extend further — the session time is over.', 422);
         }
         DB::table('attendance_windows')->where('id', $w->id)->update([
             'closes_at' => $new, 'extended_count' => (int) ($w->extended_count ?? 0) + 1, 'updated_at' => now(),
         ]);
         $this->actorAudit($scope, 'window_extend', ['course_id' => $w->course_id, 'window_id' => $w->id, 'meta' => ['minutes' => $minutes, 'capped' => $capped, 'new_closes_at' => (string) $new]]);
-        return $this->detail($scope, $wid, $l, $capped ? 'تم التمديد لحد نهاية الحصة.' : 'تم التمديد.');
+        return $this->detail($scope, $wid, $l, $capped ? 'تم التمديد حتى نهاية الحصة.' : 'تم التمديد.');
     }
 
-    /** إعادة فتح تحضير اتقفل (جوه وقت الحصة بس، ومفيش تحضير تاني مفتوح). */
+    /** إعادة فتح جلسة مغلقة (خلال وقت الحصة فقط، وبشرط عدم وجود جلسة أخرى مفتوحة). */
     public function reopen(array $scope, $wid, int $minutes, string $l): array
     {
         $m = $this->managedWindow($scope, $wid, $l);
@@ -1220,10 +1220,10 @@ class CourseAttendanceService
         }
         [$w, $c] = $m;
         if ($w->status === 'open' && strtotime((string) $w->closes_at) > time()) {
-            return $this->fail($l, 'التحضير مفتوح أصلًا.', 'Attendance is already open.', 409);
+            return $this->fail($l, 'جلسة الحضور مفتوحة بالفعل.', 'Attendance is already open.', 409);
         }
         if ($this->conflictingOpenWindow((int) $c->id, $w->group_id ? (int) $w->group_id : null, (int) $w->id)) {
-            return $this->fail($l, 'فيه تحضير تاني مفتوح للمادة. اقفله الأول.', 'Another attendance session is open for this course.', 409);
+            return $this->fail($l, 'توجد جلسة حضور أخرى مفتوحة للمادة. أغلقها أولًا.', 'Another attendance session is open for this course.', 409);
         }
         $now = $this->localNow();
         $cap = null;
@@ -1233,11 +1233,11 @@ class CourseAttendanceService
             $capLocal = $this->localAt($date, (string) $w->slot_end)->addMinutes((int) $this->cfg('grace_after_end_minutes'));
             $from = $this->localAt($date, (string) $w->slot_start)->subMinutes($early);
             if ($now->lt($from) || $now->gt($capLocal)) {
-                return $this->fail($l, 'مينفعش تعيد الفتح — وقت الحصة خلص. عدّل الحضور يدويًا من السجل.', 'Cannot reopen — the session time is over. Edit attendance manually from the log.', 403);
+                return $this->fail($l, 'لا يمكن إعادة الفتح — انتهى وقت الحصة. عدّل الحضور يدويًا من السجل.', 'Cannot reopen — the session time is over. Edit attendance manually from the log.', 403);
             }
             $cap = $this->dbTime($capLocal);
         } elseif (strtotime((string) ($w->closed_at ?: $w->closes_at)) + 1800 < time()) {
-            return $this->fail($l, 'مينفعش تعيد فتح حصة تعويضية بعد أكتر من ٣٠ دقيقة من قفلها.', 'A make-up session can only be reopened within 30 minutes of closing.', 403);
+            return $this->fail($l, 'لا يمكن إعادة فتح الحصة التعويضية بعد مرور أكثر من ٣٠ دقيقة على إغلاقها.', 'A make-up session can only be reopened within 30 minutes of closing.', 403);
         }
         $minutes = max(1, min($minutes ?: (int) $this->cfg('default_minutes'), (int) $this->cfg('max_minutes')));
         $nowDb = now();
@@ -1246,7 +1246,7 @@ class CourseAttendanceService
             $closes = $cap;
         }
         DB::transaction(function () use ($w, $closes, $nowDb) {
-            // غياب تلقائي اتسجّل عند القفل → بيتشال ويتحسب تاني عند القفل الجديد (اللي اتعدّل يدويًا بيفضل).
+            // الغياب المسجّل تلقائيًا عند الإغلاق ← يُحذف ويُعاد احتسابه عند الإغلاق الجديد (وما عُدّل يدويًا يبقى).
             DB::table('attendance_records')->where('window_id', $w->id)->where('method', 'auto')->where('status', 'absent')->delete();
             DB::table('attendance_windows')->where('id', $w->id)->update([
                 'status' => 'open', 'closes_at' => $closes, 'closed_at' => null, 'voided_at' => null, 'void_reason' => null,
@@ -1254,10 +1254,10 @@ class CourseAttendanceService
             ]);
         });
         $this->actorAudit($scope, 'window_reopen', ['course_id' => $w->course_id, 'window_id' => $w->id, 'meta' => ['minutes' => $minutes]]);
-        return $this->detail($scope, $wid, $l, 'تمت إعادة فتح التحضير.');
+        return $this->detail($scope, $wid, $l, 'تمت إعادة فتح جلسة الحضور.');
     }
 
-    // ------------------------------------------------------------------ manual marking (التحضير اليدوي)
+    // ------------------------------------------------------------------ manual marking (الحضور اليدوي)
 
     private function upsertRecord(object $w, int $sid, string $status, string $reason, string $note, int $by, ?object $existing): void
     {
@@ -1280,7 +1280,7 @@ class CourseAttendanceService
         }
     }
 
-    /** لو التحضير كان "لم يُعقد" واتسجّل فيه حضور يدوي → يرجع تحضير عادي ويتسجّل الغياب لباقي المسجّلين. */
+    /** إذا كانت الجلسة "لم تُعقد" ثم سُجّل فيها حضور يدوي ← تعود جلسة عادية ويُسجَّل الغياب لبقية المسجّلين. */
     private function afterManualChange(object $w): void
     {
         $fresh = DB::table('attendance_windows')->where('id', $w->id)->first();
@@ -1306,11 +1306,11 @@ class CourseAttendanceService
         }
         [$w, $c] = $m;
         if (!$this->canEditWindow($scope, $w)) {
-            return $this->fail($l, 'انتهت مهلة التعديل اليدوي على التحضير ده (' . (int) $this->cfg('edit_window_hours') . ' ساعة). اطلب من الكلية أو الجامعة.', 'The manual-edit period for this session has ended. Ask the faculty or university.', 403);
+            return $this->fail($l, 'انتهت مهلة التعديل اليدوي على هذه الجلسة (' . (int) $this->cfg('edit_window_hours') . ' ساعة). اطلب ذلك من الكلية أو الجامعة.', 'The manual-edit period for this session has ended. Ask the faculty or university.', 403);
         }
         $sid = (int) $studentId;
         if (!$this->isEnrolledFor($w, $sid)) {
-            return $this->fail($l, 'الطالب مش مسجّل في المادة (أو مش في مجموعة الحصة دي).', 'The student is not enrolled in this course (or not in this session\'s group).', 404);
+            return $this->fail($l, 'الطالب غير مسجّل في المادة (أو ليس ضمن مجموعة هذه الحصة).', 'The student is not enrolled in this course (or not in this session\'s group).', 404);
         }
         $reason = trim((string) ($x['reason'] ?? ''));
         $note = trim((string) ($x['note'] ?? ''));
@@ -1320,7 +1320,7 @@ class CourseAttendanceService
 
         if ($status === 'pending') {
             if (!$isOpen) {
-                return $this->fail($l, 'مينفعش تشيل التسجيل بعد قفل التحضير. غيّره لحضور أو غياب.', 'Cannot clear a record after closing. Set it to present or absent instead.');
+                return $this->fail($l, 'لا يمكن إزالة التسجيل بعد إغلاق الجلسة. غيّره إلى حضور أو غياب.', 'Cannot clear a record after closing. Set it to present or absent instead.');
             }
             if ($existing) {
                 DB::table('attendance_records')->where('id', $existing->id)->delete();
@@ -1332,7 +1332,7 @@ class CourseAttendanceService
             return $this->fail($l, 'سبب العذر مطلوب.', 'A reason is required for an excused absence.');
         }
         if ($status === 'absent' && in_array($old, ['present', 'late'], true) && mb_strlen($reason) < 3) {
-            return $this->fail($l, 'لازم تكتب سبب تغيير الحضور لغياب.', 'A reason is required to change attendance to absent.');
+            return $this->fail($l, 'يجب كتابة سبب تغيير الحضور إلى غياب.', 'A reason is required to change attendance to absent.');
         }
 
         $this->upsertRecord($w, $sid, $status, $reason, $note, (int) $scope['userId'], $existing);
@@ -1345,9 +1345,9 @@ class CourseAttendanceService
     }
 
     /**
-     * تحضير جماعي. $d: status, student_ids? (array), all? (bool), only_pending? (bool), reason?, note?
-     *  - all=true → كل المسجّلين في الحصة (ومعاه only_pending افتراضيًا: اللي لسه ماتسجّلوش بس).
-     *  - student_ids → المحدّدين بس.
+     * الحضور الجماعي. $d: status, student_ids? (array), all? (bool), only_pending? (bool), reason?, note?
+     *  - all=true ← جميع المسجّلين في الحصة (ومعه only_pending افتراضيًا: من لم يُسجَّلوا بعد فقط).
+     *  - student_ids ← المحدَّدون فقط.
      */
     public function bulkMark(array $scope, $wid, array $d, string $l): array
     {
@@ -1361,7 +1361,7 @@ class CourseAttendanceService
         }
         [$w, $c] = $m;
         if (!$this->canEditWindow($scope, $w)) {
-            return $this->fail($l, 'انتهت مهلة التعديل اليدوي على التحضير ده.', 'The manual-edit period for this session has ended.', 403);
+            return $this->fail($l, 'انتهت مهلة التعديل اليدوي على هذه الجلسة.', 'The manual-edit period for this session has ended.', 403);
         }
         $isOpen = $w->status === 'open' && strtotime((string) $w->closes_at) > time();
         $reason = trim((string) ($d['reason'] ?? ''));
@@ -1372,17 +1372,17 @@ class CourseAttendanceService
             ? $enrolled
             : array_values(array_intersect($enrolled, array_values(array_unique(array_map('intval', (array) ($d['student_ids'] ?? []))))));
         if (!$targets) {
-            return $this->fail($l, 'مفيش طلاب متحدّدين.', 'No students selected.');
+            return $this->fail($l, 'لم يتم تحديد أي طلاب.', 'No students selected.');
         }
         if (count($targets) > 2000) {
-            return $this->fail($l, 'العدد كبير — اختار أقل من ٢٠٠٠ طالب.', 'Too many students — select fewer than 2000.');
+            return $this->fail($l, 'العدد كبير — اختر أقل من ٢٠٠٠ طالب.', 'Too many students — select fewer than 2000.');
         }
         $onlyPending = array_key_exists('only_pending', $d) ? (bool) $d['only_pending'] : !empty($d['all']);
         $recs = DB::table('attendance_records')->where('window_id', $w->id)->whereIn('student_id', $targets)->get()->keyBy('student_id');
 
         if ($status === 'pending') {
             if (!$isOpen) {
-                return $this->fail($l, 'مينفعش تشيل التسجيل بعد قفل التحضير.', 'Cannot clear records after closing.');
+                return $this->fail($l, 'لا يمكن إزالة التسجيل بعد إغلاق الجلسة.', 'Cannot clear records after closing.');
             }
             $ids = [];
             foreach ($targets as $sid) {
@@ -1413,7 +1413,7 @@ class CourseAttendanceService
             $todo[] = $sid;
         }
         if ($overridesAttendance && mb_strlen($reason) < 3) {
-            return $this->fail($l, 'لازم تكتب سبب تغيير حضور طلاب لغياب.', 'A reason is required to change attended students to absent.');
+            return $this->fail($l, 'يجب كتابة سبب تغيير حضور الطلاب إلى غياب.', 'A reason is required to change attended students to absent.');
         }
         if ($todo) {
             DB::transaction(function () use ($todo, $recs, $w, $status, $reason, $note, $scope) {
@@ -1435,20 +1435,20 @@ class CourseAttendanceService
 
     // ------------------------------------------------------------------ excuses (الأعذار)
 
-    /** الطالب بيقدّم عذر عن غياب متسجّل. */
+    /** يقدّم الطالب عذرًا عن غياب مسجَّل. */
     public function submitExcuse(array $scope, $wid, string $text, string $l): array
     {
         if (($scope['role'] ?? '') !== 'student') {
-            return $this->fail($l, 'تقديم العذر للطلاب بس.', 'Only students can submit an excuse.', 403);
+            return $this->fail($l, 'تقديم العذر متاح للطلاب فقط.', 'Only students can submit an excuse.', 403);
         }
         $text = trim($text);
         if (mb_strlen($text) < 10 || mb_strlen($text) > 1000) {
-            return $this->fail($l, 'اكتب العذر بوضوح (١٠ حروف على الأقل).', 'Describe the excuse clearly (at least 10 characters).');
+            return $this->fail($l, 'اكتب العذر بوضوح (١٠ أحرف على الأقل).', 'Describe the excuse clearly (at least 10 characters).');
         }
         $w = DB::table('attendance_windows')->where('id', (int) $wid)->first();
         $sid = (int) $scope['studentId'];
         if (!$w || !$this->isEnrolledFor($w, $sid)) {
-            return $this->fail($l, 'التحضير غير موجود.', 'Attendance session not found.', 404);
+            return $this->fail($l, 'جلسة الحضور غير موجودة.', 'Attendance session not found.', 404);
         }
         $c = Course::where('university_id', $scope['universityId'])->find((int) $w->course_id);
         if (!$c) {
@@ -1456,10 +1456,10 @@ class CourseAttendanceService
         }
         $r = DB::table('attendance_records')->where('window_id', $w->id)->where('student_id', $sid)->first();
         if (!$r || $r->status !== 'absent') {
-            return $this->fail($l, 'العذر بيتقدّم عن غياب مسجّل بس.', 'An excuse can only be submitted for a recorded absence.', 422);
+            return $this->fail($l, 'لا يُقدَّم العذر إلا عن غياب مسجّل.', 'An excuse can only be submitted for a recorded absence.', 422);
         }
         if ($r->excuse_status) {
-            return $this->fail($l, 'اتقدّم عذر عن الغياب ده قبل كده.', 'An excuse was already submitted for this absence.', 409);
+            return $this->fail($l, 'سبق تقديم عذر عن هذا الغياب.', 'An excuse was already submitted for this absence.', 409);
         }
         $days = (int) $this->cfg('excuse_window_days');
         if ($days > 0) {
@@ -1473,14 +1473,14 @@ class CourseAttendanceService
         ]);
         $this->actorAudit($scope, 'excuse_submit', ['course_id' => $c->id, 'window_id' => $w->id, 'student_id' => $sid, 'old_status' => 'absent', 'reason' => mb_substr($text, 0, 300)]);
         try {
-            $this->notifications->notify((int) $w->opened_by_user_id, 'course_attendance', 'طلب عذر غياب: ' . $this->courseLabel($c), 'طالب قدّم عذر عن غياب — راجعه من تبويب الأعذار.', '/university/attendance', 'normal');
+            $this->notifications->notify((int) $w->opened_by_user_id, 'course_attendance', 'طلب عذر غياب: ' . $this->courseLabel($c), 'قدّم أحد الطلاب عذرًا عن غياب — راجعه من تبويب الأعذار.', '/university/attendance', 'normal');
         } catch (\Throwable $e) {
             // ignore
         }
         return $this->ok(['window_id' => (int) $w->id, 'excuse_status' => 'pending'], 'تم إرسال العذر للمراجعة.');
     }
 
-    /** المدرّس بيقبل/بيرفض عذر. $decision: approve | reject */
+    /** يقبل أستاذ المادة العذر أو يرفضه. $decision: approve | reject */
     public function reviewExcuse(array $scope, $wid, $studentId, string $decision, string $note, string $l): array
     {
         if (!in_array($decision, ['approve', 'reject'], true)) {
@@ -1494,7 +1494,7 @@ class CourseAttendanceService
         $sid = (int) $studentId;
         $r = DB::table('attendance_records')->where('window_id', $w->id)->where('student_id', $sid)->first();
         if (!$r || $r->excuse_status !== 'pending') {
-            return $this->fail($l, 'مفيش عذر معلّق للطالب ده.', 'No pending excuse for this student.', 404);
+            return $this->fail($l, 'لا يوجد عذر معلّق لهذا الطالب.', 'No pending excuse for this student.', 404);
         }
         $note = trim($note);
         if ($decision === 'reject' && mb_strlen($note) < 3) {
@@ -1520,7 +1520,7 @@ class CourseAttendanceService
                 $uid ? (int) $uid : null,
                 'course_attendance',
                 ($decision === 'approve' ? 'تم قبول عذرك: ' : 'تم رفض عذرك: ') . $this->courseLabel($c),
-                $decision === 'approve' ? 'اتسجّل الغياب "بعذر" ومبيتحسبش في نسبة غيابك.' : ('السبب: ' . $note),
+                $decision === 'approve' ? 'سُجّل الغياب "بعذر" ولن يدخل في نسبة غيابك.' : ('السبب: ' . $note),
                 '/student/attendance',
                 'normal'
             );
@@ -1556,7 +1556,7 @@ class CourseAttendanceService
 
     // ------------------------------------------------------------------ outcomes (لم تُعقد / ملغاة / إجازة)
 
-    /** تسجيل سبب حصة ما اتعقدتش (أو إلغاؤها مقدّمًا). $d: session_id, date, status (not_held|cancelled|holiday|clear), reason */
+    /** تسجيل سبب عدم انعقاد حصة (أو إلغاؤها مسبقًا). $d: session_id, date, status (not_held|cancelled|holiday|clear), reason */
     public function setOutcome(array $scope, $courseId, array $d, string $l): array
     {
         $c = $this->courses->manageableCourse($scope, $courseId, $l);
@@ -1566,7 +1566,7 @@ class CourseAttendanceService
         $cid = (int) $c->id;
         $s = DB::table('course_sessions')->where('course_id', $cid)->where('id', (int) ($d['session_id'] ?? 0))->first();
         if (!$s) {
-            return $this->fail($l, 'الحصة دي مش تابعة للمادة.', 'That timetable session does not belong to this course.', 404);
+            return $this->fail($l, 'هذه الحصة لا تتبع المادة.', 'That timetable session does not belong to this course.', 404);
         }
         try {
             $day = Carbon::parse((string) ($d['date'] ?? ''), $this->tz())->startOfDay();
@@ -1575,14 +1575,14 @@ class CourseAttendanceService
         }
         $date = $day->toDateString();
         if (!$this->slotRunsOn($s, $day)) {
-            return $this->fail($l, 'مفيش حصة بالجدول في اليوم ده.', 'The timetable has no session on that day.');
+            return $this->fail($l, 'لا توجد حصة في الجدول في هذا اليوم.', 'The timetable has no session on that day.');
         }
         $now = $this->localNow();
         if ($day->gt($now->copy()->addDays(60))) {
-            return $this->fail($l, 'التاريخ بعيد جدًا (أقصى ٦٠ يوم قدّام).', 'Date too far ahead (max 60 days).');
+            return $this->fail($l, 'التاريخ بعيد جدًا (بحد أقصى ٦٠ يومًا من الآن).', 'Date too far ahead (max 60 days).');
         }
         if (DB::table('attendance_windows')->where('course_session_id', $s->id)->where('session_date', $date)->exists()) {
-            return $this->fail($l, 'الحصة دي اتفتح لها تحضير فعلًا.', 'Attendance was already opened for this session.', 409);
+            return $this->fail($l, 'سبق فتح جلسة حضور لهذه الحصة.', 'Attendance was already opened for this session.', 409);
         }
         $status = (string) ($d['status'] ?? '');
         $reason = trim((string) ($d['reason'] ?? ''));
@@ -1599,7 +1599,7 @@ class CourseAttendanceService
             return $this->fail($l, 'حالة غير صالحة.', 'Invalid status.');
         }
         if ($status === 'not_held' && $this->localAt($date, $this->hm($s->start_time))->gt($now)) {
-            return $this->fail($l, 'مينفعش تسجّل "لم تُعقد" لحصة لسه ماجاتش — استخدم "ملغاة" أو "إجازة".', 'Cannot mark a future session as not held — use cancelled or holiday.');
+            return $this->fail($l, 'لا يمكن تسجيل حصة لم يحن موعدها على أنها "لم تُعقد" — استخدم "ملغاة" أو "إجازة".', 'Cannot mark a future session as not held — use cancelled or holiday.');
         }
         if (in_array($status, ['cancelled', 'holiday'], true) && mb_strlen($reason) < 3) {
             return $this->fail($l, 'اكتب السبب.', 'A reason is required.');
@@ -1801,7 +1801,7 @@ class CourseAttendanceService
                 ];
             }
             $csv = $this->csvOut($ar
-                ? ['الوقت', 'الحدث', 'المنفّذ', 'دوره', 'رقم الطالب', 'الطالب', 'رقم التحضير', 'من حالة', 'إلى حالة', 'السبب', 'IP', 'تفاصيل']
+                ? ['الوقت', 'الحدث', 'المنفّذ', 'دوره', 'رقم الطالب', 'الطالب', 'رقم الجلسة', 'من حالة', 'إلى حالة', 'السبب', 'IP', 'تفاصيل']
                 : ['Time', 'Action', 'Actor', 'Role', 'Student No', 'Student', 'Session', 'From', 'To', 'Reason', 'IP', 'Details'], $rows);
             return $this->ok(['filename' => 'attendance_audit_' . $code . '_' . $stamp . '.csv', 'content' => $csv]);
         }
@@ -1858,7 +1858,7 @@ class CourseAttendanceService
 
     // ------------------------------------------------------------------ student
 
-    /** رفض تسجيل حضور مع تسجيله في السجل الدائم (بيتحسب في القفل المؤقت). */
+    /** رفض تسجيل الحضور مع تدوينه في السجل الدائم (يُحتسب ضمن الحظر المؤقت). */
     private function reject(array $scope, ?object $w, string $code, string $ar, string $en, int $http, string $l, array $meta = []): array
     {
         $this->audit('checkin_rejected', [
@@ -1873,33 +1873,33 @@ class CourseAttendanceService
     public function checkIn(array $scope, array $d, string $l): array
     {
         if (($scope['role'] ?? '') !== 'student') {
-            return $this->fail($l, 'تسجيل الحضور للطلاب بس.', 'Only students can check in.', 403);
+            return $this->fail($l, 'تسجيل الحضور متاح للطلاب فقط.', 'Only students can check in.', 403);
         }
         $this->sweep();
         $wid = $this->windowIdFromToken((string) ($d['token'] ?? ''), $w);
         if (!$wid) {
-            return $this->reject($scope, null, 'invalid_token', 'الـ QR غير صالح أو منتهي. امسح الكود الحالي من شاشة الدكتور.', 'This QR code is invalid or expired. Scan the current code.', 422, $l);
+            return $this->reject($scope, null, 'invalid_token', 'رمز QR غير صالح أو منتهي الصلاحية. امسح الرمز الحالي من شاشة أستاذ المادة.', 'This QR code is invalid or expired. Scan the current code.', 422, $l);
         }
 
-        // قفل مؤقت بعد محاولات مرفوضة كتير
+        // حظر مؤقت بعد تكرار المحاولات المرفوضة
         $failed = (int) DB::table('attendance_audit_logs')->where('action', 'checkin_rejected')->where('window_id', $w->id)
             ->where('student_id', $scope['studentId'])->where('created_at', '>=', now()->subMinutes(10))->count();
         if ($failed >= (int) $this->cfg('max_failed_attempts')) {
-            return $this->fail($l, 'محاولات مرفوضة كتير. استنى ١٠ دقايق أو كلّم الدكتور يحضّرك يدويًا.', 'Too many rejected attempts. Wait 10 minutes or ask your instructor to mark you manually.', 429);
+            return $this->fail($l, 'محاولات مرفوضة كثيرة. انتظر ١٠ دقائق أو اطلب من أستاذ المادة تسجيل حضورك يدويًا.', 'Too many rejected attempts. Wait 10 minutes or ask your instructor to mark you manually.', 429);
         }
 
         if (($w->mode ?? 'qr') === 'manual') {
-            return $this->reject($scope, $w, 'manual_mode', 'التحضير ده يدوي — الدكتور هو اللي بيسجّل الحضور.', 'This session is manual — the instructor records attendance.', 403, $l);
+            return $this->reject($scope, $w, 'manual_mode', 'هذه جلسة حضور يدوي — أستاذ المادة هو من يسجّل الحضور.', 'This session is manual — the instructor records attendance.', 403, $l);
         }
         if ($w->status !== 'open' || strtotime((string) $w->closes_at) <= time()) {
-            return $this->reject($scope, $w, 'closed', 'التحضير اتقفل.', 'Attendance is closed.', 410, $l);
+            return $this->reject($scope, $w, 'closed', 'أُغلقت جلسة الحضور.', 'Attendance is closed.', 410, $l);
         }
         $c = Course::where('university_id', $scope['universityId'])->find((int) $w->course_id);
         if (!$c || $c->status !== 'active') {
             return $this->reject($scope, $w, 'no_course', 'المادة غير موجودة.', 'Course not found.', 404, $l);
         }
         if (!$this->isEnrolledFor($w, (int) $scope['studentId'])) {
-            return $this->reject($scope, $w, 'not_enrolled', 'انت مش مسجّل في المادة دي (أو مش في مجموعة الحصة دي).', 'You are not enrolled in this course (or not in this session\'s group).', 403, $l);
+            return $this->reject($scope, $w, 'not_enrolled', 'أنت غير مسجّل في هذه المادة (أو لست ضمن مجموعة هذه الحصة).', 'You are not enrolled in this course (or not in this session\'s group).', 403, $l);
         }
 
         // ---- وقت الحصة
@@ -1915,13 +1915,13 @@ class CourseAttendanceService
 
         // ---- الموقع (إجباري)
         if (!isset($d['lat'], $d['lng']) || !is_numeric($d['lat']) || !is_numeric($d['lng'])) {
-            return $this->reject($scope, $w, 'no_location', 'لازم تفعّل الموقع (GPS) عشان تسجّل حضورك.', 'Location access is required to check in.', 422, $l);
+            return $this->reject($scope, $w, 'no_location', 'يجب تفعيل خدمة الموقع (GPS) لتسجيل حضورك.', 'Location access is required to check in.', 422, $l);
         }
         $lat = (float) $d['lat'];
         $lng = (float) $d['lng'];
         $acc = isset($d['accuracy']) && is_numeric($d['accuracy']) ? (int) round((float) $d['accuracy']) : null;
         if ($acc === null || $acc > (int) $this->cfg('max_accuracy_m')) {
-            return $this->reject($scope, $w, 'low_accuracy', 'دقة الموقع ضعيفة. فعّل GPS عالي الدقة وحاول تاني.', 'Location accuracy is too low. Turn on precise GPS and retry.', 422, $l, ['accuracy' => $acc]);
+            return $this->reject($scope, $w, 'low_accuracy', 'دقة الموقع ضعيفة. فعّل وضع الدقة العالية في GPS وحاول مرة أخرى.', 'Location accuracy is too low. Turn on precise GPS and retry.', 422, $l, ['accuracy' => $acc]);
         }
 
         $geo = (bool) $this->cfg('geofence_enabled');
@@ -1931,35 +1931,35 @@ class CourseAttendanceService
         if ($campus) {
             $distCampus = (int) round(self::distanceM($lat, $lng, $campus->lat, $campus->lng));
             if ($geo && $distCampus - min($acc, 50) > $campus->radius) {
-                return $this->reject($scope, $w, 'far_campus', 'انت بعيد عن الكلية (' . $distCampus . 'م). لازم تكون جوه نطاق الكلية.', 'You are too far from the campus (' . $distCampus . ' m).', 403, $l, ['distance_campus_m' => $distCampus, 'accuracy' => $acc]);
+                return $this->reject($scope, $w, 'far_campus', 'أنت بعيد عن الكلية (' . $distCampus . 'م). يجب أن تكون داخل نطاق الكلية.', 'You are too far from the campus (' . $distCampus . ' m).', 403, $l, ['distance_campus_m' => $distCampus, 'accuracy' => $acc]);
             }
         }
         if ($w->lat !== null) {
             $distDoctor = (int) round(self::distanceM($lat, $lng, (float) $w->lat, (float) $w->lng));
             if ($geo && $distDoctor - min($acc, 50) > (int) ($w->radius_m ?: $this->cfg('doctor_radius_m'))) {
-                return $this->reject($scope, $w, 'far_lecture', 'انت بعيد عن مكان المحاضرة (' . $distDoctor . 'م).', 'You are too far from the lecture location (' . $distDoctor . ' m).', 403, $l, ['distance_doctor_m' => $distDoctor, 'accuracy' => $acc]);
+                return $this->reject($scope, $w, 'far_lecture', 'أنت بعيد عن مكان المحاضرة (' . $distDoctor . 'م).', 'You are too far from the lecture location (' . $distDoctor . ' m).', 403, $l, ['distance_doctor_m' => $distDoctor, 'accuracy' => $acc]);
             }
         }
         if ($geo && !$campus && $w->lat === null) {
-            return $this->reject($scope, $w, 'no_reference', 'مفيش موقع مرجعي للتحضير ده.', 'This session has no reference location.', 422, $l);
+            return $this->reject($scope, $w, 'no_reference', 'لا يوجد موقع مرجعي لهذه الجلسة.', 'This session has no reference location.', 422, $l);
         }
 
-        // ---- جهاز واحد لطالب واحد
+        // ---- جهاز واحد لكل طالب
         $deviceId = trim((string) ($d['device_id'] ?? ''));
         $deviceHash = $deviceId !== '' ? hash('sha256', $deviceId . '|' . config('app.key')) : null;
         if ($deviceHash && $this->cfg('one_device_per_student') && DB::table('attendance_records')->where('window_id', $w->id)->where('device_hash', $deviceHash)->where('student_id', '!=', $scope['studentId'])->exists()) {
-            return $this->reject($scope, $w, 'device_reused', 'الجهاز ده سجّل حضور لطالب تاني في نفس المحاضرة.', 'This device has already checked in another student for this session.', 403, $l, ['device' => substr($deviceHash, 0, 12)]);
+            return $this->reject($scope, $w, 'device_reused', 'استُخدم هذا الجهاز لتسجيل حضور طالب آخر في المحاضرة نفسها.', 'This device has already checked in another student for this session.', 403, $l, ['device' => substr($deviceHash, 0, 12)]);
         }
 
         $existing = DB::table('attendance_records')->where('window_id', $w->id)->where('student_id', $scope['studentId'])->first();
         if ($existing && in_array($existing->status, ['present', 'late'], true)) {
-            return $this->fail($l, 'حضورك متسجّل بالفعل.', 'You are already checked in.', 409);
+            return $this->fail($l, 'تم تسجيل حضورك من قبل.', 'You are already checked in.', 409);
         }
         if ($existing && $existing->status === 'excused') {
-            return $this->fail($l, 'اتسجّلت بعذر في الحصة دي من الدكتور.', 'You were recorded as excused for this session.', 409);
+            return $this->fail($l, 'سجّلك أستاذ المادة غائبًا بعذر في هذه الحصة.', 'You were recorded as excused for this session.', 409);
         }
 
-        // متأخر = بعد بداية الحصة (أو وقت فتح التحضير لو مش مربوط بحصة) بـ late_after_minutes
+        // متأخر = بعد بداية الحصة (أو وقت فتح الجلسة إن لم تكن مرتبطة بحصة) بمقدار late_after_minutes
         $anchor = ($w->slot_start && $w->session_date && ($w->kind ?? 'regular') === 'regular')
             ? $this->localAt(substr((string) $w->session_date, 0, 10), (string) $w->slot_start)->timestamp
             : strtotime((string) $w->opens_at);
@@ -1985,11 +1985,11 @@ class CourseAttendanceService
             $late ? 'تم تسجيل حضورك (متأخر).' : 'تم تسجيل حضورك.');
     }
 
-    /** حضور الطالب لكل مواده + حصص النهاردة والجاية (وهل التحضير مفتوح). */
+    /** حضور الطالب في جميع مواده + حصص اليوم والقادمة (وهل الجلسة مفتوحة). */
     public function mine(array $scope, string $l): array
     {
         if (($scope['role'] ?? '') !== 'student') {
-            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+            return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
         }
         $this->sweep();
         $sid = (int) $scope['studentId'];
@@ -2081,18 +2081,18 @@ class CourseAttendanceService
         ]);
     }
 
-    /** سجل الطالب الكامل في مادة: كل حصة بحالتها وسببها + الحصص اللي ما اتعقدتش + إمكانية تقديم عذر. */
+    /** سجل الطالب الكامل في مادة: كل حصة بحالتها وسببها + الحصص التي لم تنعقد + إمكانية تقديم عذر. */
     public function history(array $scope, $courseId, string $l): array
     {
         if (($scope['role'] ?? '') !== 'student') {
-            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+            return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
         }
         $sid = (int) $scope['studentId'];
         $cid = (int) $courseId;
         $enr = DB::table('course_enrollments')->where('course_id', $cid)->where('student_id', $sid)->first();
         $c = $enr ? Course::where('university_id', $scope['universityId'])->find($cid) : null;
         if (!$c) {
-            return $this->fail($l, 'انت مش مسجّل في المادة دي.', 'You are not enrolled in this course.', 404);
+            return $this->fail($l, 'أنت غير مسجّل في هذه المادة.', 'You are not enrolled in this course.', 404);
         }
         $this->sweep($cid);
         $this->recordMissed($cid);
@@ -2165,14 +2165,14 @@ class CourseAttendanceService
     public function setLocation(array $scope, $facultyId, array $d, string $l): array
     {
         if (!in_array($scope['role'], ['university', 'faculty'], true)) {
-            return $this->fail($l, 'تحديد موقع الكلية للكلية أو الجامعة بس.', 'Only the faculty or university can set the campus location.', 403);
+            return $this->fail($l, 'تحديد موقع الكلية متاح للكلية أو الجامعة فقط.', 'Only the faculty or university can set the campus location.', 403);
         }
         $f = DB::table('faculties')->where('university_id', $scope['universityId'])->where('id', (int) $facultyId)->first();
         if (!$f) {
             return $this->fail($l, 'الكلية غير موجودة.', 'Faculty not found.', 404);
         }
         if ($scope['role'] === 'faculty' && (int) $scope['facultyId'] !== (int) $f->id) {
-            return $this->fail($l, 'مش كليتك.', 'Not your faculty.', 403);
+            return $this->fail($l, 'هذه ليست كليتك.', 'Not your faculty.', 403);
         }
         DB::table('faculties')->where('id', $f->id)->update([
             'campus_lat'      => round((float) $d['lat'], 7),

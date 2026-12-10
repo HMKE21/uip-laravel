@@ -8,35 +8,35 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * التكليفات والتسليمات (course_assignments / assignment_submissions) — منطق احترافي كامل.
+ * التكليفات والتسليمات (course_assignments / assignment_submissions) — المنطق الاحترافي الكامل.
  *
  *  الصلاحيات
- *   - الإنشاء/التعديل/الحذف/التصحيح/التمديد/القفل/إعلان الدرجات/التصدير/السجل: مديرو المادة بس (CourseService::manageableCourse).
- *   - الطالب المسجّل في المادة: يشوف التكليفات المنشورة (ومجموعته بس لو التكليف لمجموعة)، ويسلّم، ويشوف سجل نسخه.
+ *   - الإنشاء/التعديل/الحذف/التصحيح/التمديد/الإغلاق/إعلان الدرجات/التصدير/السجل: لمديري المادة فقط (CourseService::manageableCourse).
+ *   - الطالب المسجّل في المادة: يرى التكليفات المنشورة (ولا يرى تكليف المجموعة إلا أعضاؤها)، ويسلّم، ويطّلع على سجل نسخه.
  *
  *  الوقت
- *   - أي موعد بيكتبه الدكتور بيتفسّر بتوقيت المؤسسة (config assignments.timezone) ويتخزّن بتوقيت التطبيق،
- *     وكل الأوقات بتترجع للواجهة بتوقيت المؤسسة (Y-m-d H:i) + *_ts (unix) للعدّادات.
- *   - سماح بدقايق قليلة بعد الموعد (grace_minutes) قبل ما التسليم يتعلّم متأخر.
+ *   - أي موعد يكتبه أستاذ المادة يُفسَّر بتوقيت المؤسسة (config assignments.timezone) ويُخزَّن بتوقيت التطبيق،
+ *     وتُعاد جميع الأوقات إلى الواجهة بتوقيت المؤسسة (Y-m-d H:i) + *_ts (unix) للعدّادات.
+ *   - مهلة سماح لدقائق قليلة بعد الموعد (grace_minutes) قبل اعتبار التسليم متأخرًا.
  *
  *  القواعد
- *   - نشر مجدول (publish_at) + إشعار تلقائي؛ قفل يدوي (closed_at) يمنع التسليم ويسيب التصحيح.
- *   - تسليم متأخر: مسموح/ممنوع (allow_late)، حد أقصى للتأخير (late_until)، خصم % عن كل يوم (late_penalty_per_day/max).
- *   - محاولات محدودة (max_attempts)، نوع التسليم (نص/ملف/الاتنين)، امتدادات وحجم لكل تكليف.
- *   - تمديد فردي لطالب بعينه بسبب مكتوب. الإرجاع للتعديل مبيحسبش محاولة ومبيعيدش الخصم.
- *   - كل نسخة سلّمها الطالب بتتحفظ (assignment_submission_versions) ومبتتمسحش بإعادة التسليم.
- *   - درجة الطالب: raw_score (اللي حطّه المصحّح) → score = بعد خصم التأخير (دفتر الدرجات بيقرأ score).
- *   - إخفاء الدرجات لحد ما المدرّس يعلنها (grades_released).
+ *   - نشر مجدول (publish_at) + إشعار تلقائي؛ إغلاق يدوي (closed_at) يمنع التسليم ويُبقي التصحيح متاحًا.
+ *   - التسليم المتأخر: مسموح/ممنوع (allow_late)، حد أقصى للتأخير (late_until)، خصم % عن كل يوم (late_penalty_per_day/max).
+ *   - محاولات محدودة (max_attempts)، نوع التسليم (نص/ملف/كلاهما)، امتدادات وحجم لكل تكليف.
+ *   - تمديد فردي لطالب بعينه بسبب مكتوب. الإرجاع للتعديل لا يُحتسب محاولةً ولا يعيد حساب الخصم.
+ *   - كل نسخة سلّمها الطالب تُحفظ (assignment_submission_versions) ولا تُحذف عند إعادة التسليم.
+ *   - درجة الطالب: raw_score (التي منحها المصحّح) ← score = بعد خصم التأخير (دفتر الدرجات يقرأ score).
+ *   - إخفاء الدرجات إلى أن يعلنها أستاذ المادة (grades_released).
  *   - كشف تطابق التسليمات (content_hash) + سجل دائم لكل حدث (assignment_audit_logs) + تصدير CSV.
  *   - تذكيرات الموعد + إشعار النشر المجدول: assignments:notify (publishDue / sendReminders).
  *
- * كل الدوال بترجّع array: ['success' => bool, 'message' => ..., 'code' => ..., 'data' => ...].
+ * جميع الدوال تُرجع array: ['success' => bool, 'message' => ..., 'code' => ..., 'data' => ...].
  */
 class CourseAssignmentService
 {
-    /** امتدادات ملف المدرّس. */
+    /** امتدادات ملف أستاذ المادة. */
     public const ATTACH_ALLOWED = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'csv', 'txt', 'zip', 'jpg', 'jpeg', 'png'];
-    /** امتدادات تسليم الطالب (شاملة ملفات الكود). */
+    /** امتدادات تسليم الطالب (تشمل ملفات الشيفرة البرمجية). */
     public const SUBMIT_ALLOWED = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'csv', 'txt', 'md', 'zip', 'jpg', 'jpeg', 'png', 'py', 'java', 'c', 'cpp', 'js', 'ipynb', 'sql'];
     public const SUBMISSION_TYPES = ['text', 'file', 'both'];
 
@@ -46,8 +46,8 @@ class CourseAssignmentService
     ];
 
     private const BLOCK_MESSAGES = [
-        'graded'             => ['تسليمك اتصحّح بالفعل ومينفعش يتعدّل.', 'Your submission has been graded and can no longer be changed.', 409],
-        'closed'             => ['التسليم مقفول لهذا التكليف.', 'Submissions are closed for this assignment.', 403],
+        'graded'             => ['تم تصحيح تسليمك بالفعل ولا يمكن تعديله.', 'Your submission has been graded and can no longer be changed.', 409],
+        'closed'             => ['التسليم مغلق لهذا التكليف.', 'Submissions are closed for this assignment.', 403],
         'attempts_exhausted' => ['استنفدت عدد المحاولات المسموح بها.', 'You have used all allowed attempts.', 403],
         'deadline_passed'    => ['انتهى موعد التسليم.', 'The deadline has passed.', 403],
         'late_cutoff'        => ['انتهت مهلة التسليم المتأخر.', 'The late-submission window has ended.', 403],
@@ -97,7 +97,7 @@ class CourseAssignmentService
         return (string) config('app.timezone', 'UTC');
     }
 
-    /** مدخل من الواجهة (بتوقيت المؤسسة أو ISO بـ offset) → قيمة للتخزين بتوقيت التطبيق. null لو فاضي/غير صالح. */
+    /** مُدخل من الواجهة (بتوقيت المؤسسة أو ISO مع offset) ← قيمة للتخزين بتوقيت التطبيق. تُرجع null إذا كان فارغًا أو غير صالح. */
     private function toDb($v): ?string
     {
         if ($v === null || $v === '') {
@@ -123,7 +123,7 @@ class CourseAssignmentService
         }
     }
 
-    /** قيمة متخزّنة (توقيت التطبيق) → توقيت المؤسسة Y-m-d H:i. */
+    /** قيمة مخزَّنة (توقيت التطبيق) ← توقيت المؤسسة Y-m-d H:i. */
     private function loc($v): ?string
     {
         if (!$v) {
@@ -163,7 +163,7 @@ class CourseAssignmentService
         return filter_var($v, FILTER_VALIDATE_BOOLEAN);
     }
 
-    /** CSV injection: أي خلية تبدأ برمز معادلة بتتحوّل لنص. */
+    /** CSV injection: أي خلية تبدأ برمز معادلة تُحوَّل إلى نص. */
     private function csvCell($v): string
     {
         $s = (string) ($v ?? '');
@@ -184,7 +184,7 @@ class CourseAssignmentService
         return (string) $csv;
     }
 
-    /** @return array{0: Course, 1: bool}|array [course, canManage] أو array فيها success=false */
+    /** @return array{0: Course, 1: bool}|array [course, canManage] أو array تحتوي على success=false */
     private function access(array $scope, $courseId, string $l)
     {
         if ($scope['role'] === 'student') {
@@ -193,7 +193,7 @@ class CourseAssignmentService
                 return $this->fail($l, 'المادة غير موجودة.', 'Course not found.', 404);
             }
             if (!DB::table('course_enrollments')->where('course_id', $c->id)->where('student_id', $scope['studentId'])->exists()) {
-                return $this->fail($l, 'لازم تكون مسجّل في المادة.', 'You must be enrolled in this course.', 403);
+                return $this->fail($l, 'يجب أن تكون مسجّلًا في المادة.', 'You must be enrolled in this course.', 403);
             }
             return [$c, false];
         }
@@ -207,7 +207,7 @@ class CourseAssignmentService
         return $g ? (int) $g : null;
     }
 
-    /** التكليف يظهر للطالب: منشور + وقت النشر عدّى + (للكل أو لمجموعته). */
+    /** يظهر التكليف للطالب إذا كان: منشورًا + حلّ وقت نشره + (للجميع أو لمجموعته). */
     private function visibleToStudent(object $a, ?int $studentGroup): bool
     {
         if ($a->status !== 'published') {
@@ -247,7 +247,7 @@ class CourseAssignmentService
         }
     }
 
-    /** الملف لسه متشاف من نسخة تانية/التسليم الحالي؟ (قبل الحذف). */
+    /** هل ما زال الملف مستخدمًا في نسخة أخرى أو في التسليم الحالي؟ (يُفحص قبل الحذف). */
     private function fileStillReferenced(string $path, ?int $exceptVersionId = null): bool
     {
         if (DB::table('assignment_submissions')->where('file_path', $path)->exists()) {
@@ -260,7 +260,7 @@ class CourseAssignmentService
         return $q->exists();
     }
 
-    /** @return array|array{success:false} بيانات الملف المخزّن أو خطأ */
+    /** @return array|array{success:false} بيانات الملف المخزَّن أو خطأ */
     private function storeFile($file, Course $course, string $category, array $allowed, string $l, ?int $maxKb = null)
     {
         try {
@@ -290,8 +290,8 @@ class CourseAssignmentService
     }
 
     /**
-     * بصمة المحتوى (نص مطبّع + ملف) لكشف تطابق التسليمات.
-     * النص القصير جدًا ("تم"، "." …) من غير ملف مبيتبصمش عشان متطلعش تطابقات كاذبة.
+     * بصمة المحتوى (نص مُطبَّع + ملف) لكشف تطابق التسليمات.
+     * النص القصير جدًا ("تم"، "." …) من دون ملف لا تُحسب له بصمة تجنبًا للتطابقات الكاذبة.
      */
     private function contentHash(?string $body, ?string $filePath): ?string
     {
@@ -317,7 +317,7 @@ class CourseAssignmentService
 
     // ------------------------------------------------------------------ audit
 
-    /** سجل دائم append-only. مبيفشّلش العملية لو فشل. */
+    /** سجل دائم append-only. فشل التسجيل لا يُفشل العملية. */
     private function audit(?array $scope, int $courseId, ?int $assignmentId, ?int $studentId, string $action, array $meta = []): void
     {
         try {
@@ -339,7 +339,7 @@ class CourseAssignmentService
 
     // ------------------------------------------------------------------ status logic
 
-    /** خصم التأخير (%) حسب دقايق التأخير: لكل يوم (أو جزء منه) late_penalty_per_day بحد أقصى late_penalty_max. */
+    /** خصم التأخير (%) بحسب دقائق التأخير: late_penalty_per_day عن كل يوم (أو جزء منه) بحد أقصى late_penalty_max. */
     private function penaltyPercent(object $a, int $lateMinutes): float
     {
         $per = (float) ($a->late_penalty_per_day ?? 0);
@@ -351,7 +351,7 @@ class CourseAssignmentService
         return round(min($max, $per * $days), 2);
     }
 
-    /** دقايق التأخير لو التسليم دلوقتي (0 لو في الميعاد أو جوه الـ grace). */
+    /** دقائق التأخير إذا تم التسليم الآن (0 إذا كان في الموعد أو ضمن مهلة السماح). */
     private function lateMinutesNow(?int $effDue): int
     {
         if ($effDue === null) {
@@ -361,7 +361,7 @@ class CourseAssignmentService
         return $now > $effDue + $this->graceSeconds() ? (int) ceil(($now - $effDue) / 60) : 0;
     }
 
-    /** الموعد الفعّال للطالب: تمديده لو أبعد من موعد التكليف. */
+    /** الموعد الفعلي للطالب: موعد تمديده إذا كان أبعد من موعد التكليف. */
     private function effectiveDue(object $a, ?object $ext): ?int
     {
         $due = $a->due_at ? $this->ts($a->due_at) : null;
@@ -370,8 +370,8 @@ class CourseAssignmentService
     }
 
     /**
-     * حالة التكليف عند الطالب + هل ينفع يسلّم ولو لأ ليه.
-     * الترتيب مقصود: المصحَّح مقفول دايمًا، والمُرجَع للتعديل مفتوح حتى لو التسليم اتقفل (المدرّس هو اللي طلب التعديل).
+     * حالة التكليف لدى الطالب + هل يمكنه التسليم، وإن لم يمكنه فلماذا.
+     * الترتيب مقصود: المصحَّح مغلق دائمًا، والمُرجَع للتعديل مفتوح حتى لو أُغلق التسليم (لأن أستاذ المادة هو من طلب التعديل).
      * @return array{state:string,can_submit:bool,block_reason:?string,eff_due:?int,past:bool,grade_hidden:bool}
      */
     private function studentView(object $a, ?object $sub, ?object $ext): array
@@ -418,7 +418,7 @@ class CourseAssignmentService
         ];
     }
 
-    /** حالة التكليف عند المدرّس: draft | scheduled | closed | past_due | open. */
+    /** حالة التكليف لدى أستاذ المادة: draft | scheduled | closed | past_due | open. */
     private function scheduleState(object $a): string
     {
         if ($a->status === 'draft') {
@@ -588,11 +588,11 @@ class CourseAssignmentService
         return $this->ok($data);
     }
 
-    /** مهام الطالب عبر كل مواده + server_now (للعدّادات من غير الاعتماد على ساعة الجهاز). */
+    /** مهام الطالب في جميع مواده + server_now (للعدّادات دون الاعتماد على ساعة الجهاز). */
     public function mine(array $scope, string $l): array
     {
         if ($scope['role'] !== 'student') {
-            return $this->fail($l, 'للطلاب بس.', 'Students only.', 403);
+            return $this->fail($l, 'للطلاب فقط.', 'Students only.', 403);
         }
         $rows = DB::table('course_assignments as a')
             ->join('course_enrollments as e', function ($j) use ($scope) {
@@ -644,9 +644,9 @@ class CourseAssignmentService
             return $acc;
         }
         [$course, $canManage] = $acc;
-        // الطالب يفتح ملفه هو بس؛ المدير يفتح أي ملف في مادته.
+        // الطالب يفتح ملفه فقط؛ والمدير يفتح أي ملف في مادته.
         if (!$canManage && (int) $studentId !== (int) $scope['studentId']) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $a = $this->findAssignment($course, $aid, $canManage, $scope);
         if (!$a) {
@@ -662,7 +662,7 @@ class CourseAssignmentService
         return $this->fileResponse($s->file_path, $s->file_name, 'assignment_submissions', $wantInline, $l);
     }
 
-    /** سجل نسخ تسليم طالب (المدير: أي طالب — الطالب: نسخه هو بس). */
+    /** سجل نسخ تسليم طالب (المدير: أي طالب — الطالب: نسخه فقط). */
     public function history(array $scope, $courseId, $aid, $studentId, string $l): array
     {
         $acc = $this->access($scope, $courseId, $l);
@@ -671,7 +671,7 @@ class CourseAssignmentService
         }
         [$course, $canManage] = $acc;
         if (!$canManage && (int) $studentId !== (int) $scope['studentId']) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $a = $this->findAssignment($course, $aid, $canManage, $scope);
         if (!$a) {
@@ -694,7 +694,7 @@ class CourseAssignmentService
         }
         [$course, $canManage] = $acc;
         if (!$canManage && (int) $studentId !== (int) $scope['studentId']) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $a = $this->findAssignment($course, $aid, $canManage, $scope);
         $v = $a ? DB::table('assignment_submission_versions')->where('id', (int) $versionId)->where('assignment_id', $a->id)->where('student_id', (int) $studentId)->first() : null;
@@ -714,7 +714,7 @@ class CourseAssignmentService
     }
 
     /**
-     * يحوّل مدخلات الفورم لأعمدة مع كل قواعد التحقق. $cur = التكليف الحالي (null عند الإنشاء).
+     * يحوّل مُدخلات النموذج إلى أعمدة مع تطبيق جميع قواعد التحقق. $cur = التكليف الحالي (null عند الإنشاء).
      * @return array{error?:array,set?:array,warnings?:array}
      */
     private function buildFields(array $d, string $l, ?object $cur, Course $course): array
@@ -750,7 +750,7 @@ class CourseAssignmentService
             if ($d['weight'] === '' || $d['weight'] === null) {
                 $set['weight'] = null;
             } elseif (!is_numeric($d['weight']) || (float) $d['weight'] < 0 || (float) $d['weight'] > 100) {
-                return $e('الوزن لازم يكون بين 0 و 100.', 'Weight must be between 0 and 100.');
+                return $e('يجب أن يكون الوزن بين 0 و 100.', 'Weight must be between 0 and 100.');
             } else {
                 $set['weight'] = round((float) $d['weight'], 2);
             }
@@ -772,13 +772,13 @@ class CourseAssignmentService
         $publish = array_key_exists('publish_at', $set) ? $set['publish_at'] : ($cur->publish_at ?? null);
         $lateUntil = array_key_exists('late_until', $set) ? $set['late_until'] : ($cur->late_until ?? null);
         if ($publish && $due && $this->ts($publish) >= $this->ts($due)) {
-            return $e('وقت النشر لازم يكون قبل آخر موعد للتسليم.', 'The publish time must be before the deadline.');
+            return $e('يجب أن يكون وقت النشر قبل آخر موعد للتسليم.', 'The publish time must be before the deadline.');
         }
         if ($lateUntil && !$due) {
-            return $e('حدّد آخر موعد للتسليم قبل حد التأخير.', 'Set a deadline before the late cut-off.');
+            return $e('حدّد آخر موعد للتسليم قبل تحديد حد التأخير.', 'Set a deadline before the late cut-off.');
         }
         if ($lateUntil && $due && $this->ts($lateUntil) < $this->ts($due)) {
-            return $e('حد التسليم المتأخر لازم يكون بعد آخر موعد.', 'The late cut-off must be after the deadline.');
+            return $e('يجب أن يكون حد التسليم المتأخر بعد آخر موعد.', 'The late cut-off must be after the deadline.');
         }
 
         if ($has('allow_late')) {
@@ -789,7 +789,7 @@ class CourseAssignmentService
         foreach (['late_penalty_per_day' => 0, 'late_penalty_max' => 100] as $k => $def) {
             if ($has($k) && $d[$k] !== '' && $d[$k] !== null) {
                 if (!is_numeric($d[$k]) || (float) $d[$k] < 0 || (float) $d[$k] > 100) {
-                    return $e('نسبة خصم التأخير لازم تكون بين 0 و 100.', 'The late penalty must be between 0 and 100.');
+                    return $e('يجب أن تكون نسبة خصم التأخير بين 0 و 100.', 'The late penalty must be between 0 and 100.');
                 }
                 $set[$k] = round((float) $d[$k], 2);
             } elseif (!$cur || $has($k)) {
@@ -799,7 +799,7 @@ class CourseAssignmentService
         $allowLate = array_key_exists('allow_late', $set) ? (int) $set['allow_late'] : (int) ($cur->allow_late ?? 1);
         $per = array_key_exists('late_penalty_per_day', $set) ? (float) $set['late_penalty_per_day'] : (float) ($cur->late_penalty_per_day ?? 0);
         if ($per > 0 && !$allowLate) {
-            $warn[] = $this->ar($l) ? 'خصم التأخير مش هيشتغل لأن التسليم المتأخر ممنوع.' : 'The late penalty has no effect because late submissions are disabled.';
+            $warn[] = $this->ar($l) ? 'لن يُطبَّق خصم التأخير لأن التسليم المتأخر غير مسموح.' : 'The late penalty has no effect because late submissions are disabled.';
         }
 
         if ($has('max_attempts')) {
@@ -808,7 +808,7 @@ class CourseAssignmentService
             } else {
                 $cap = (int) config('assignments.max_attempts_cap', 20);
                 if (!is_numeric($d['max_attempts']) || (int) $d['max_attempts'] < 1 || (int) $d['max_attempts'] > $cap) {
-                    return $e("عدد المحاولات لازم يكون بين 1 و {$cap}.", "Attempts must be between 1 and {$cap}.");
+                    return $e("يجب أن يكون عدد المحاولات بين 1 و {$cap}.", "Attempts must be between 1 and {$cap}.");
                 }
                 $set['max_attempts'] = (int) $d['max_attempts'];
             }
@@ -838,7 +838,7 @@ class CourseAssignmentService
             if ($d['max_file_mb'] === '' || $d['max_file_mb'] === null) {
                 $set['max_file_mb'] = null;
             } elseif (!is_numeric($d['max_file_mb']) || (int) $d['max_file_mb'] < 1 || (int) $d['max_file_mb'] > $cap) {
-                return $e("حجم الملف لازم يكون بين 1 و {$cap} ميجا.", "File size must be between 1 and {$cap} MB.");
+                return $e("يجب أن يكون حجم الملف بين 1 و {$cap} ميجابايت.", "File size must be between 1 and {$cap} MB.");
             } else {
                 $set['max_file_mb'] = (int) $d['max_file_mb'];
             }
@@ -870,10 +870,10 @@ class CourseAssignmentService
             $set['status'] = 'published';
         }
 
-        // تحذيرات (مش مانعة)
+        // تحذيرات (غير مانعة)
         $status = $set['status'] ?? ($cur->status ?? 'published');
         if ($status === 'published' && $due && $this->ts($due) < time() && (!$cur || array_key_exists('due_at', $set))) {
-            $warn[] = $this->ar($l) ? 'آخر موعد في الماضي — التسليم هيتعلّم متأخر فورًا.' : 'The deadline is in the past — submissions will be late immediately.';
+            $warn[] = $this->ar($l) ? 'آخر موعد في الماضي — ستُعتبر التسليمات متأخرة فورًا.' : 'The deadline is in the past — submissions will be late immediately.';
         }
         $w = array_key_exists('weight', $set) ? $set['weight'] : ($cur->weight ?? null);
         if ($status === 'published' && $w !== null) {
@@ -881,7 +881,7 @@ class CourseAssignmentService
                 ->when($cur, fn ($q) => $q->where('id', '!=', $cur->id))->sum('weight');
             if ($others + (float) $w > 100.0001) {
                 $total = round($others + (float) $w, 2);
-                $warn[] = $this->ar($l) ? "مجموع أوزان التكليفات المنشورة بقى {$total}% (أكبر من 100%)." : "Total weight of published assignments is now {$total}% (over 100%).";
+                $warn[] = $this->ar($l) ? "أصبح مجموع أوزان التكليفات المنشورة {$total}% (أكبر من 100%)." : "Total weight of published assignments is now {$total}% (over 100%).";
             }
         }
         return ['set' => $set, 'warnings' => $warn];
@@ -895,7 +895,7 @@ class CourseAssignmentService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك تضيف تكليف.', 'You cannot add assignments here.', 403);
+            return $this->fail($l, 'غير مسموح لك بإضافة تكليف.', 'You cannot add assignments here.', 403);
         }
         if ($course->status !== 'active') {
             return $this->fail($l, 'المادة غير نشطة.', 'The course is not active.', 409);
@@ -942,7 +942,7 @@ class CourseAssignmentService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك تعدّل.', 'You cannot edit this.', 403);
+            return $this->fail($l, 'غير مسموح لك بالتعديل.', 'You cannot edit this.', 403);
         }
         $a = $this->findAssignment($course, $aid, true);
         if (!$a) {
@@ -957,7 +957,7 @@ class CourseAssignmentService
         $subsCount = (int) DB::table('assignment_submissions')->where('assignment_id', $a->id)->count();
 
         if (array_key_exists('group_id', $set) && (int) ($set['group_id'] ?? 0) !== (int) ($a->group_id ?? 0) && $subsCount > 0) {
-            return $this->fail($l, 'مينفعش تغيّر المجموعة بعد ما فيه تسليمات.', 'Cannot change the target group once submissions exist.', 409);
+            return $this->fail($l, 'لا يمكن تغيير المجموعة بعد وجود تسليمات.', 'Cannot change the target group once submissions exist.', 409);
         }
         if (isset($set['max_score'])) {
             $top = (float) max(
@@ -965,11 +965,11 @@ class CourseAssignmentService
                 (float) DB::table('assignment_submissions')->where('assignment_id', $a->id)->max('raw_score')
             );
             if ($top > $set['max_score']) {
-                return $this->fail($l, 'فيه درجات أعلى من الدرجة العظمى الجديدة.', 'Some graded scores exceed the new maximum.');
+                return $this->fail($l, 'توجد درجات أعلى من الدرجة العظمى الجديدة.', 'Some graded scores exceed the new maximum.');
             }
         }
         if ($subsCount > 0 && (array_key_exists('late_penalty_per_day', $set) || array_key_exists('late_penalty_max', $set))) {
-            $warnings[] = $this->ar($l) ? 'تغيير خصم التأخير مش بيتطبّق بأثر رجعي على الدرجات اللي اتصحّحت.' : 'Late-penalty changes do not apply retroactively to graded work.';
+            $warnings[] = $this->ar($l) ? 'لا يُطبَّق تغيير خصم التأخير بأثر رجعي على الدرجات التي تم تصحيحها.' : 'Late-penalty changes do not apply retroactively to graded work.';
         }
 
         $set['updated_at'] = now();
@@ -1027,7 +1027,7 @@ class CourseAssignmentService
         return $this->ok(['id' => (int) $a->id, 'warnings' => $warnings], $this->ar($l) ? 'تم الحفظ.' : 'Saved.');
     }
 
-    /** نسخة مسودة من تكليف (من غير مرفق ولا تسليمات ولا مواعيد). */
+    /** نسخة مسودة من تكليف (من دون مرفق أو تسليمات أو مواعيد). */
     public function duplicate(array $scope, $courseId, $aid, string $l): array
     {
         $acc = $this->access($scope, $courseId, $l);
@@ -1036,7 +1036,7 @@ class CourseAssignmentService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $a = $this->findAssignment($course, $aid, true);
         if (!$a) {
@@ -1063,18 +1063,18 @@ class CourseAssignmentService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك تحذف.', 'You cannot delete this.', 403);
+            return $this->fail($l, 'غير مسموح لك بالحذف.', 'You cannot delete this.', 403);
         }
         $a = $this->findAssignment($course, $aid, true);
         if (!$a) {
             return $this->fail($l, 'التكليف غير موجود.', 'Assignment not found.', 404);
         }
         if (DB::table('course_grade_components')->where('course_id', $course->id)->where('kind', 'assignment')->where('ref_id', $a->id)->exists()) {
-            return $this->fail($l, 'التكليف مربوط بدفتر درجات المادة — شيل الربط الأول (أو حوّله لمسودة بدل الحذف).', 'This assignment is linked to the course gradebook — unlink it first (or turn it into a draft instead of deleting).', 409, ['linked' => true]);
+            return $this->fail($l, 'التكليف مرتبط بدفتر درجات المادة — أزل الربط أولًا (أو حوّله إلى مسودة بدلًا من حذفه).', 'This assignment is linked to the course gradebook — unlink it first (or turn it into a draft instead of deleting).', 409, ['linked' => true]);
         }
         $n = (int) DB::table('assignment_submissions')->where('assignment_id', $a->id)->count();
         if ($n > 0 && !$force) {
-            return $this->fail($l, "فيه {$n} تسليم على التكليف. التأكيد هيمسحهم كلهم نهائيًا.", "{$n} submission(s) exist. Confirming will permanently delete them all.", 409, ['submissions' => $n, 'needs_force' => true]);
+            return $this->fail($l, "يوجد {$n} من التسليمات على هذا التكليف. سيؤدي التأكيد إلى حذفها جميعًا نهائيًا.", "{$n} submission(s) exist. Confirming will permanently delete them all.", 409, ['submissions' => $n, 'needs_force' => true]);
         }
         $paths = array_merge(
             DB::table('assignment_submissions')->where('assignment_id', $a->id)->pluck('file_path')->all(),
@@ -1094,7 +1094,7 @@ class CourseAssignmentService
         return $this->ok(null, $this->ar($l) ? 'تم حذف التكليف.' : 'Assignment deleted.');
     }
 
-    /** قفل/إعادة فتح التسليم يدويًا (التصحيح مستمر). */
+    /** إغلاق التسليم أو إعادة فتحه يدويًا (التصحيح يستمر). */
     public function setClosed(array $scope, $courseId, $aid, bool $closed, string $l): array
     {
         $acc = $this->access($scope, $courseId, $l);
@@ -1103,7 +1103,7 @@ class CourseAssignmentService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $a = $this->findAssignment($course, $aid, true);
         if (!$a) {
@@ -1122,7 +1122,7 @@ class CourseAssignmentService
     public function submit(array $scope, $courseId, $aid, array $d, $file, string $l): array
     {
         if ($scope['role'] !== 'student') {
-            return $this->fail($l, 'التسليم للطلاب بس.', 'Only students can submit.', 403);
+            return $this->fail($l, 'التسليم للطلاب فقط.', 'Only students can submit.', 403);
         }
         $acc = $this->access($scope, $courseId, $l);
         if (isset($acc['success'])) {
@@ -1139,7 +1139,7 @@ class CourseAssignmentService
 
         $view = $this->studentView($a, $existing, $ext);
         if (!$view['can_submit']) {
-            [$ar, $en, $code] = self::BLOCK_MESSAGES[$view['block_reason']] ?? ['مينفعش التسليم دلوقتي.', 'You cannot submit right now.', 403];
+            [$ar, $en, $code] = self::BLOCK_MESSAGES[$view['block_reason']] ?? ['لا يمكن التسليم الآن.', 'You cannot submit right now.', 403];
             return $this->fail($l, $ar, $en, $code, ['reason' => $view['block_reason']]);
         }
 
@@ -1147,7 +1147,7 @@ class CourseAssignmentService
         $body = $type === 'file' ? '' : trim((string) ($d['body'] ?? ''));
         $removeFile = $this->bool($d['remove_file'] ?? false);
         if ($type === 'text' && $file) {
-            return $this->fail($l, 'التكليف ده بيقبل إجابة نصية بس.', 'This assignment accepts a text answer only.');
+            return $this->fail($l, 'هذا التكليف يقبل إجابة نصية فقط.', 'This assignment accepts a text answer only.');
         }
         $keepsFile = $existing && $existing->file_path && !$removeFile && $type !== 'text';
         $hasFile = $file || $keepsFile;
@@ -1170,7 +1170,7 @@ class CourseAssignmentService
             }
             $mb = $a->max_file_mb ? (int) $a->max_file_mb : (int) config('assignments.max_file_mb', 20);
             if ($file->getSize() > $mb * 1048576) {
-                return $this->fail($l, "حجم الملف أكبر من المسموح ({$mb} ميجا).", "The file is larger than the allowed {$mb} MB.");
+                return $this->fail($l, "حجم الملف أكبر من المسموح ({$mb} ميجابايت).", "The file is larger than the allowed {$mb} MB.");
             }
             $stored = $this->storeFile($file, $course, 'assignment_submissions', $allowed, $l, $mb * 1024);
             if (isset($stored['success'])) {
@@ -1187,7 +1187,7 @@ class CourseAssignmentService
             }
             $now = now();
             $returned = $cur && $cur->status === 'returned';
-            // الإرجاع للتعديل مبيعيدش حساب التأخير (بيفضل زي أول تسليم) ومبيحسبش محاولة.
+            // الإرجاع للتعديل لا يعيد حساب التأخير (يبقى كما في أول تسليم) ولا يُحتسب محاولةً.
             $lateMin = $returned ? (int) ($cur->late_minutes ?? 0) : $this->lateMinutesNow($v['eff_due']);
             $isLate = $returned ? (bool) $cur->is_late : $lateMin > 0;
 
@@ -1218,7 +1218,7 @@ class CourseAssignmentService
             $hash = $this->contentHash($fresh->body, $fresh->file_path);
             DB::table('assignment_submissions')->where('id', $id)->update(['content_hash' => $hash]);
 
-            // رقم النسخة = عدد النسخ المحفوظة + 1 (بيفضل متسلسل حتى مع الإرجاع للتعديل).
+            // رقم النسخة = عدد النسخ المحفوظة + 1 (يبقى متسلسلًا حتى مع الإرجاع للتعديل).
             $versionNo = (int) DB::table('assignment_submission_versions')->where('submission_id', $id)->max('attempt') + 1;
             DB::table('assignment_submission_versions')->insert([
                 'submission_id' => $id, 'assignment_id' => $a->id, 'student_id' => $sid, 'attempt' => $versionNo,
@@ -1226,7 +1226,7 @@ class CourseAssignmentService
                 'submitted_at' => $now, 'is_late' => $isLate ? 1 : 0, 'late_minutes' => $lateMin, 'content_hash' => $hash, 'created_at' => $now,
             ]);
 
-            // نحتفظ بآخر N نسخة بس.
+            // نحتفظ بآخر N نسخة فقط.
             $keep = max(5, (int) config('assignments.max_versions_kept', 30));
             $old = DB::table('assignment_submission_versions')->where('submission_id', $id)->orderByDesc('id')->skip($keep)->take(500)->get(['id', 'file_path']);
             foreach ($old as $o) {
@@ -1242,7 +1242,7 @@ class CourseAssignmentService
             if ($stored) {
                 $this->deleteStored($stored['stored_path'] ?? null, 'assignment_submissions');
             }
-            [$ar, $en, $code] = self::BLOCK_MESSAGES[$out['blocked']] ?? ['مينفعش التسليم دلوقتي.', 'You cannot submit right now.', 403];
+            [$ar, $en, $code] = self::BLOCK_MESSAGES[$out['blocked']] ?? ['لا يمكن التسليم الآن.', 'You cannot submit right now.', 403];
             return $this->fail($l, $ar, $en, $code, ['reason' => $out['blocked']]);
         }
         foreach ($prune as [$path, $vid]) {
@@ -1263,7 +1263,7 @@ class CourseAssignmentService
 
     // ------------------------------------------------------------------ managers: submissions & grading
 
-    /** الطلاب المستهدفين بالتكليف (كل المسجّلين أو مجموعة بعينها). */
+    /** الطلاب المستهدفون بالتكليف (جميع المسجّلين أو مجموعة بعينها). */
     private function targetStudents(Course $course, object $a)
     {
         return DB::table('course_enrollments as e')->join('students as s', 's.id', '=', 'e.student_id')
@@ -1282,7 +1282,7 @@ class CourseAssignmentService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $a = $this->findAssignment($course, $aid, true);
         if (!$a) {
@@ -1362,8 +1362,8 @@ class CourseAssignmentService
     }
 
     /**
-     * التصحيح. $d: score (مطلوب إلا لو return)، feedback، return (يرجّع للطالب لتعديله — بيحتاج feedback)،
-     * penalty_percent (اختياري: يتخطى الخصم التلقائي؛ 0 = إعفاء من الخصم).
+     * التصحيح. $d: score (مطلوب إلا عند return)، feedback، return (يُرجع التسليم للطالب لتعديله — ويتطلب feedback)،
+     * penalty_percent (اختياري: يتجاوز الخصم التلقائي؛ 0 = إعفاء من الخصم).
      */
     public function grade(array $scope, $courseId, $aid, $studentId, array $d, string $l): array
     {
@@ -1373,7 +1373,7 @@ class CourseAssignmentService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك تصحّح.', 'You cannot grade here.', 403);
+            return $this->fail($l, 'غير مسموح لك بالتصحيح.', 'You cannot grade here.', 403);
         }
         $a = $this->findAssignment($course, $aid, true);
         if (!$a) {
@@ -1392,15 +1392,15 @@ class CourseAssignmentService
             }
         } else {
             if (!isset($d['score']) || $d['score'] === '' || !is_numeric($d['score'])) {
-                return $this->fail($l, 'ادخل الدرجة.', 'Enter a score.');
+                return $this->fail($l, 'أدخل الدرجة.', 'Enter a score.');
             }
             $raw = round((float) $d['score'], 2);
             if ($raw < 0 || $raw > (float) $a->max_score) {
-                return $this->fail($l, 'الدرجة لازم تكون بين 0 و ' . (float) $a->max_score . '.', 'The score must be between 0 and ' . (float) $a->max_score . '.');
+                return $this->fail($l, 'يجب أن تكون الدرجة بين 0 و ' . (float) $a->max_score . '.', 'The score must be between 0 and ' . (float) $a->max_score . '.');
             }
             if (array_key_exists('penalty_percent', $d) && $d['penalty_percent'] !== '' && $d['penalty_percent'] !== null) {
                 if (!is_numeric($d['penalty_percent']) || (float) $d['penalty_percent'] < 0 || (float) $d['penalty_percent'] > 100) {
-                    return $this->fail($l, 'نسبة الخصم لازم تكون بين 0 و 100.', 'The penalty must be between 0 and 100.');
+                    return $this->fail($l, 'يجب أن تكون نسبة الخصم بين 0 و 100.', 'The penalty must be between 0 and 100.');
                 }
                 $override = round((float) $d['penalty_percent'], 2);
             }
@@ -1434,7 +1434,7 @@ class CourseAssignmentService
             'raw' => $raw, 'penalty' => $res['penalty'], 'auto_penalty' => $res['auto'], 'final' => $res['final'], 'released' => (bool) $a->grades_released,
         ]);
 
-        // إشعار الطالب: الإرجاع دايمًا (محتاج يتصرف)، والدرجة بس لو الدرجات معلنة.
+        // إشعار الطالب: عند الإرجاع دائمًا (لأن عليه التصرف)، وعند الدرجة فقط إذا كانت الدرجات معلنة.
         if ($return || $a->grades_released) {
             try {
                 $uid = DB::table('students')->where('id', (int) $studentId)->value('user_id');
@@ -1447,7 +1447,7 @@ class CourseAssignmentService
                     }
                 }
             } catch (\Throwable $e) {
-                // الإشعار مش شرط لنجاح العملية.
+                // الإشعار ليس شرطًا لنجاح العملية.
             }
         }
         $fresh = DB::table('assignment_submissions')->where('assignment_id', $a->id)->where('student_id', (int) $studentId)->first();
@@ -1456,7 +1456,7 @@ class CourseAssignmentService
             : ($this->ar($l) ? 'تم حفظ الدرجة.' : 'Grade saved.'));
     }
 
-    /** إعلان/إخفاء درجات التكليف عن الطلاب. عند الإعلان بيتبعت إشعار لكل اللي اتصحّحوا. */
+    /** إعلان درجات التكليف للطلاب أو إخفاؤها. عند الإعلان يُرسل إشعار لكل من صُحِّح تسليمه. */
     public function setGradesReleased(array $scope, $courseId, $aid, bool $released, string $l): array
     {
         $acc = $this->access($scope, $courseId, $l);
@@ -1465,7 +1465,7 @@ class CourseAssignmentService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $a = $this->findAssignment($course, $aid, true);
         if (!$a) {
@@ -1484,7 +1484,7 @@ class CourseAssignmentService
                     $notified++;
                 }
             } catch (\Throwable $e) {
-                // الإشعار مش شرط.
+                // الإشعار ليس شرطًا.
             }
         }
         $this->audit($scope, (int) $course->id, (int) $a->id, null, $released ? 'release_grades' : 'hide_grades', ['notified' => $notified]);
@@ -1493,7 +1493,7 @@ class CourseAssignmentService
 
     // ------------------------------------------------------------------ extensions
 
-    /** تمديد موعد لطالب بعينه (بسبب مكتوب). $d: due_at (بتوقيت المؤسسة)، reason. */
+    /** تمديد الموعد لطالب بعينه (بسبب مكتوب). $d: due_at (بتوقيت المؤسسة)، reason. */
     public function grantExtension(array $scope, $courseId, $aid, $studentId, array $d, string $l): array
     {
         $acc = $this->access($scope, $courseId, $l);
@@ -1502,14 +1502,14 @@ class CourseAssignmentService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $a = $this->findAssignment($course, $aid, true);
         if (!$a) {
             return $this->fail($l, 'التكليف غير موجود.', 'Assignment not found.', 404);
         }
         if (!$a->due_at) {
-            return $this->fail($l, 'التكليف مالوش موعد عشان يتمدّد.', 'This assignment has no deadline to extend.');
+            return $this->fail($l, 'ليس لهذا التكليف موعد حتى يتم تمديده.', 'This assignment has no deadline to extend.');
         }
         $reason = trim((string) ($d['reason'] ?? ''));
         if (mb_strlen($reason) < 3) {
@@ -1523,13 +1523,13 @@ class CourseAssignmentService
         }
         $due = $this->toDb($d['due_at']);
         if (!$due || $this->ts($due) <= time()) {
-            return $this->fail($l, 'موعد التمديد لازم يكون في المستقبل.', 'The extended deadline must be in the future.');
+            return $this->fail($l, 'يجب أن يكون موعد التمديد في المستقبل.', 'The extended deadline must be in the future.');
         }
         if ($this->ts($due) <= $this->ts($a->due_at)) {
-            return $this->fail($l, 'موعد التمديد لازم يكون بعد موعد التكليف الأصلي.', 'The extended deadline must be after the original deadline.');
+            return $this->fail($l, 'يجب أن يكون موعد التمديد بعد موعد التكليف الأصلي.', 'The extended deadline must be after the original deadline.');
         }
         if (!$this->targetStudents($course, $a)->contains('id', (int) $studentId)) {
-            return $this->fail($l, 'الطالب مش من المستهدفين بالتكليف.', 'The student is not targeted by this assignment.', 404);
+            return $this->fail($l, 'الطالب ليس من المستهدفين بهذا التكليف.', 'The student is not targeted by this assignment.', 404);
         }
         $prev = DB::table('assignment_extensions')->where('assignment_id', $a->id)->where('student_id', (int) $studentId)->first();
         DB::table('assignment_extensions')->updateOrInsert(
@@ -1543,7 +1543,7 @@ class CourseAssignmentService
                 $this->notifications->notify((int) $uid, 'course_assignment', 'تم تمديد موعد تكليف: ' . $a->title, 'موعدك الجديد: ' . $this->loc($due), '/student/assignments', 'normal');
             }
         } catch (\Throwable $e) {
-            // الإشعار مش شرط.
+            // الإشعار ليس شرطًا.
         }
         return $this->ok(['due_at' => $this->loc($due)], $this->ar($l) ? 'تم تمديد الموعد للطالب.' : 'Extension granted.');
     }
@@ -1556,7 +1556,7 @@ class CourseAssignmentService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $a = $this->findAssignment($course, $aid, true);
         if (!$a) {
@@ -1564,7 +1564,7 @@ class CourseAssignmentService
         }
         $prev = DB::table('assignment_extensions')->where('assignment_id', $a->id)->where('student_id', (int) $studentId)->first();
         if (!$prev) {
-            return $this->fail($l, 'مفيش تمديد لهذا الطالب.', 'No extension for this student.', 404);
+            return $this->fail($l, 'لا يوجد تمديد لهذا الطالب.', 'No extension for this student.', 404);
         }
         DB::table('assignment_extensions')->where('id', $prev->id)->delete();
         $this->audit($scope, (int) $course->id, (int) $a->id, (int) $studentId, 'extension_revoke', ['was' => $this->loc($prev->due_at)]);
@@ -1582,7 +1582,7 @@ class CourseAssignmentService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $a = $this->findAssignment($course, $aid, true);
         if (!$a) {
@@ -1637,7 +1637,7 @@ class CourseAssignmentService
         }
         [$course, $canManage] = $acc;
         if (!$canManage) {
-            return $this->fail($l, 'مش مسموحلك.', 'Not allowed.', 403);
+            return $this->fail($l, 'غير مسموح لك.', 'Not allowed.', 403);
         }
         $per = max(1, min(100, (int) ($f['per_page'] ?? 30)));
         $page = max(1, (int) ($f['page'] ?? 1));
@@ -1674,7 +1674,7 @@ class CourseAssignmentService
                 $this->notifications->notify((int) $uid, 'course_assignment', $title, trim($this->courseLabel($course) . ($body ? ' — ' . $body : '')), $link, 'normal');
             }
         } catch (\Throwable $e) {
-            // الإشعار مش شرط لنجاح العملية.
+            // الإشعار ليس شرطًا لنجاح العملية.
         }
     }
 
@@ -1684,7 +1684,7 @@ class CourseAssignmentService
         return ['published' => $this->publishDue(), 'reminders' => $this->sendReminders()];
     }
 
-    /** التكليفات المجدولة اللي حان وقت نشرها: إشعار نشر واحد بس (بيتحجز بتحديث ذري عشان التشغيل المتداخل ميكرّرش). */
+    /** التكليفات المجدولة التي حان وقت نشرها: إشعار نشر واحد فقط (يُحجز بتحديث ذرّي حتى لا يكرره التشغيل المتداخل). */
     public function publishDue(): int
     {
         $n = 0;
@@ -1709,9 +1709,9 @@ class CourseAssignmentService
     }
 
     /**
-     * تذكيرات الموعد (config assignments.reminder_hours) للطلاب اللي لسه ما سلّموش.
-     * كل ساعة بتتبعت مرة واحدة للتكليف (reminded_hours)، ولو التكليف اتنشر قبل الموعد بوقت أقل من الساعة الكبيرة
-     * بيتبعت تذكير واحد بس ويتعلّم كل الساعات الأكبر كمبعوتة. الطالب اللي معاه تمديد بيتستثنى.
+     * تذكيرات الموعد (config assignments.reminder_hours) للطلاب الذين لم يسلّموا بعد.
+     * يُرسل تذكير كل مدة مرة واحدة لكل تكليف (reminded_hours)، وإذا نُشر التكليف قبل الموعد بمدة أقل من أكبر المدد
+     * يُرسل تذكير واحد فقط وتُعلَّم كل المدد الأكبر على أنها مُرسلة. ويُستثنى الطالب الذي لديه تمديد.
      */
     public function sendReminders(): int
     {
@@ -1766,10 +1766,10 @@ class CourseAssignmentService
             $span = $hl >= 24 ? (int) round($hl / 24) . ' يوم' : max(1, $hl) . ' ساعة';
             foreach ($userIds as $uid) {
                 try {
-                    $this->notifications->notify((int) $uid, 'course_assignment', 'تذكير: باقي ' . $span . ' على تسليم ' . $a->title, $this->courseLabel($course) . ' — آخر موعد: ' . $this->loc($a->due_at), '/student/assignments', 'high');
+                    $this->notifications->notify((int) $uid, 'course_assignment', 'تذكير: متبقٍ ' . $span . ' على موعد تسليم ' . $a->title, $this->courseLabel($course) . ' — آخر موعد: ' . $this->loc($a->due_at), '/student/assignments', 'high');
                     $n++;
                 } catch (\Throwable $e) {
-                    // تذكير واحد فاشل مبيوقفش الباقي.
+                    // فشل تذكير واحد لا يوقف البقية.
                 }
             }
         }
