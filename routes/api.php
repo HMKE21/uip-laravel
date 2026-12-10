@@ -1453,6 +1453,13 @@ Route::prefix('v1')->group(function () {
         Route::post('/payments/{id}/confirm', [$c, 'confirm'])->whereNumber('id')->middleware('throttle:60,1');
         Route::post('/payments/{id}/reject', [$c, 'reject'])->whereNumber('id')->middleware('throttle:60,1');
     });
+    // الخطوة 6: قايمة الأعضاء للأدمن + المنع من النشر (الإيقاف/التفعيل من admin/users/{uuid}/suspend|activate).
+    Route::prefix('admin/members')->middleware(['uip.auth', 'uip.admin'])->group(function () {
+        $c = \App\Http\Controllers\Api\AdminMembersApiController::class;
+        Route::get('/', [$c, 'index']);
+        Route::post('/{id}/publish-ban', [$c, 'ban'])->whereNumber('id')->middleware('throttle:60,1');
+        Route::delete('/{id}/publish-ban', [$c, 'unban'])->whereNumber('id')->middleware('throttle:60,1');
+    });
     Route::prefix('admin/member-requests')->middleware(['uip.auth', 'uip.admin'])->group(function () {
         Route::get('/', [\App\Http\Controllers\Api\MemberServicesApiController::class, 'index']);
         Route::post('/{id}', [\App\Http\Controllers\Api\MemberServicesApiController::class, 'decide'])->whereNumber('id');
