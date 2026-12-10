@@ -115,7 +115,7 @@ class StaffAuditService
     public function log(array $actor, array $f, int $page, int $perPage, string $locale = 'ar'): array
     {
         if (!self::ready()) {
-            return $this->fail($locale === 'ar' ? 'سجل الموظفين مش جاهز.' : 'The staff log is not ready.', 503);
+            return $this->fail($locale === 'ar' ? 'سجل الموظفين غير جاهز.' : 'The staff log is not ready.', 503);
         }
         $page = max(1, $page);
         $perPage = max(1, min(self::PER_PAGE_MAX, $perPage));
@@ -134,7 +134,7 @@ class StaffAuditService
     public function export(array $actor, array $f, string $locale = 'ar', ?string $ip = null): array
     {
         if (!self::ready()) {
-            return $this->fail($locale === 'ar' ? 'سجل الموظفين مش جاهز.' : 'The staff log is not ready.', 503);
+            return $this->fail($locale === 'ar' ? 'سجل الموظفين غير جاهز.' : 'The staff log is not ready.', 503);
         }
         $map = [];
         $cols = ['a.id', 'a.user_id', 'a.action', 'a.subject_type', 'a.subject_id', 'a.old_values', 'a.new_values', 'a.ip_address', 'a.created_at', 'u.full_name'];
@@ -168,7 +168,7 @@ class StaffAuditService
     public function sessions(array $actor, array $f, int $page, int $perPage, string $locale = 'ar'): array
     {
         if (!self::ready()) {
-            return $this->fail($locale === 'ar' ? 'سجل الموظفين مش جاهز.' : 'The staff log is not ready.', 503);
+            return $this->fail($locale === 'ar' ? 'سجل الموظفين غير جاهز.' : 'The staff log is not ready.', 503);
         }
         $map = $this->accountMap($actor, $f);
         $page = max(1, $page);
@@ -203,15 +203,15 @@ class StaffAuditService
     {
         $ar = $locale === 'ar';
         if (!self::ready()) {
-            return $this->fail($ar ? 'سجل الموظفين مش جاهز.' : 'The staff log is not ready.', 503);
+            return $this->fail($ar ? 'سجل الموظفين غير جاهز.' : 'The staff log is not ready.', 503);
         }
         $map = $this->accountMap($actor);
         $s = DB::table('user_sessions')->where('id', $sessionId)->whereIn('user_id', array_keys($map) ?: [0])->first(['id', 'user_id', 'is_active']);
         if (!$s) {
-            return $this->fail($ar ? 'الجلسة مش موجودة أو برا نطاقك.' : 'Session not found or outside your scope.', 404);
+            return $this->fail($ar ? 'الجلسة غير موجودة أو خارج نطاقك.' : 'Session not found or outside your scope.', 404);
         }
         if ((int) $s->user_id === (int) $actor['userId']) {
-            return $this->fail($ar ? 'مينفعش تقفل جلستك من هنا.' : 'You cannot end your own session here.', 403);
+            return $this->fail($ar ? 'لا يمكنك إنهاء جلستك من هنا.' : 'You cannot end your own session here.', 403);
         }
         app(UserSessionService::class)->end($sessionId, 'staff_revoked', (int) $actor['userId']);
         $this->audit->record($actor['userId'], 'staff.session_revoked', 'StaffAccount', $map[(int) $s->user_id]['account_id'], null, ['session_id' => $sessionId], $ip);
@@ -222,15 +222,15 @@ class StaffAuditService
     {
         $ar = $locale === 'ar';
         if (!self::ready()) {
-            return $this->fail($ar ? 'سجل الموظفين مش جاهز.' : 'The staff log is not ready.', 503);
+            return $this->fail($ar ? 'سجل الموظفين غير جاهز.' : 'The staff log is not ready.', 503);
         }
         $map = $this->accountMap($actor, ['account_id' => $accountId]);
         if (!$map) {
-            return $this->fail($ar ? 'الحساب مش موجود أو برا نطاقك.' : 'Account not found or outside your scope.', 404);
+            return $this->fail($ar ? 'الحساب غير موجود أو خارج نطاقك.' : 'Account not found or outside your scope.', 404);
         }
         $uid = (int) array_key_first($map);
         if ($uid === (int) $actor['userId']) {
-            return $this->fail($ar ? 'مينفعش تقفل جلساتك من هنا.' : 'You cannot end your own sessions here.', 403);
+            return $this->fail($ar ? 'لا يمكنك إنهاء جلساتك من هنا.' : 'You cannot end your own sessions here.', 403);
         }
         $res = $this->revocation->revokeAll($uid, 'staff_revoked', (int) $actor['userId']);
         $this->audit->record($actor['userId'], 'staff.sessions_revoked_all', 'StaffAccount', $accountId, null, $res, $ip);
@@ -242,7 +242,7 @@ class StaffAuditService
     public function integrity(array $actor, string $locale = 'ar'): array
     {
         if (!in_array($actor['kind'], ['admin', 'university', 'security_admin'], true)) {
-            return $this->fail($locale === 'ar' ? 'للأدمن والجامعة والأمن بس.' : 'Admin, university and security only.', 403);
+            return $this->fail($locale === 'ar' ? 'للأدمن والجامعة والأمن فقط.' : 'Admin, university and security only.', 403);
         }
         if (!Schema::hasTable('audit_chain_state')) {
             return ['success' => true, 'data' => ['sealed' => false]];

@@ -303,10 +303,10 @@ class StaffAccountService
         }
         $email = mb_strtolower(trim((string) ($in['email'] ?? '')));
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            return $this->fail($ar ? 'الإيميل غير صالح.' : 'Invalid e-mail.', 422, ['email' => 'invalid']);
+            return $this->fail($ar ? 'البريد الإلكتروني غير صالح.' : 'Invalid e-mail.', 422, ['email' => 'invalid']);
         }
         if (DB::table('users')->whereRaw('LOWER(email) = ?', [$email])->exists()) {
-            return $this->fail($ar ? 'الإيميل ده مستخدم بالفعل.' : 'This e-mail is already used.', 422, ['email' => 'taken']);
+            return $this->fail($ar ? 'هذا البريد الإلكتروني مستخدم بالفعل.' : 'This e-mail is already used.', 422, ['email' => 'taken']);
         }
 
         $password = trim((string) ($in['password'] ?? ''));
@@ -349,7 +349,7 @@ class StaffAccountService
             'password_source' => trim((string) ($in['password'] ?? '')) !== '' ? 'custom' : 'generated',
         ], $ip);
 
-        return ['success' => true, 'message' => $ar ? 'تم إنشاء حساب الموظف. باسورد مؤقت — لازم يغيّره عند أول دخول.' : 'Employee account created. Temporary password — must be changed at first sign-in.',
+        return ['success' => true, 'message' => $ar ? 'تم إنشاء حساب الموظف. كلمة المرور مؤقتة — يجب تغييرها عند أول دخول.' : 'Employee account created. Temporary password — must be changed at first sign-in.',
             'data' => ['account' => $this->show($actor, $result['account_id'])['data'] ?? null, 'password' => $password]];
     }
 
@@ -444,7 +444,7 @@ class StaffAccountService
             return $row;
         }
         if ((int) $row->user_id === $actor['userId']) {
-            return $this->fail($ar ? 'مينفعش تغيّر حالة حسابك بنفسك.' : 'You cannot change your own account status.', 403);
+            return $this->fail($ar ? 'لا يمكنك تغيير حالة حسابك بنفسك.' : 'You cannot change your own account status.', 403);
         }
         $reason = $this->nullable($reason, 255);
         $active = $status === 'active';
@@ -582,10 +582,10 @@ class StaffAccountService
         $ar = $locale === 'ar';
         $user = DB::table('users')->where('id', $userId)->first(['password_hash']);
         if (!$user || !password_verify($current, $user->password_hash)) {
-            return $this->fail($ar ? 'الباسورد الحالي غلط.' : 'The current password is wrong.', 422, ['current_password' => 'wrong']);
+            return $this->fail($ar ? 'كلمة المرور الحالية غير صحيحة.' : 'The current password is wrong.', 422, ['current_password' => 'wrong']);
         }
         if (hash_equals($current, $new)) {
-            return $this->fail($ar ? 'الباسورد الجديد لازم يختلف عن الحالي.' : 'The new password must differ from the current one.', 422, ['password' => 'same']);
+            return $this->fail($ar ? 'يجب أن تختلف كلمة المرور الجديدة عن الحالية.' : 'The new password must differ from the current one.', 422, ['password' => 'same']);
         }
         $policy = app(PasswordPolicyService::class);
         $viol = $policy->violations($new);
@@ -627,7 +627,7 @@ class StaffAccountService
             $row = array_merge($defaults, array_filter((array) $row, fn ($v) => $v !== null && $v !== ''));
             $email = mb_strtolower(trim((string) ($row['email'] ?? '')));
             if ($email !== '' && isset($seen[$email])) {
-                $results[] = ['row' => $i + 1, 'email' => $email, 'ok' => false, 'message' => $ar ? 'إيميل متكرر في الملف.' : 'Duplicate e-mail in the file.'];
+                $results[] = ['row' => $i + 1, 'email' => $email, 'ok' => false, 'message' => $ar ? 'بريد إلكتروني مكرر في الملف.' : 'Duplicate e-mail in the file.'];
                 continue;
             }
             $seen[$email] = true;
@@ -654,10 +654,10 @@ class StaffAccountService
             return implode(' ', $names['errors']);
         }
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            return $ar ? 'الإيميل غير صالح.' : 'Invalid e-mail.';
+            return $ar ? 'البريد الإلكتروني غير صالح.' : 'Invalid e-mail.';
         }
         if (DB::table('users')->whereRaw('LOWER(email) = ?', [$email])->exists()) {
-            return $ar ? 'الإيميل مستخدم بالفعل.' : 'E-mail already used.';
+            return $ar ? 'البريد الإلكتروني مستخدم بالفعل.' : 'E-mail already used.';
         }
         return null;
     }
@@ -683,7 +683,7 @@ class StaffAccountService
             };
         }
         if (!in_array($scopeType, self::SCOPE_TYPES, true) || !in_array($scopeType, $actor['scopeTypes'], true)) {
-            return $this->fail($ar ? 'نوع النطاق مش مسموح لك.' : 'This scope type is not allowed for you.', 403, ['scope_type' => 'forbidden']);
+            return $this->fail($ar ? 'نوع النطاق غير مسموح لك.' : 'This scope type is not allowed for you.', 403, ['scope_type' => 'forbidden']);
         }
 
         // الجامعة / الكلية.
@@ -692,22 +692,22 @@ class StaffAccountService
         if (in_array($scopeType, ['university', 'faculty'], true)) {
             $universityId = $actor['kind'] === 'admin' ? (int) ($in['university_id'] ?? 0) : (int) $actor['universityId'];
             if ($universityId < 1 || !DB::table('universities')->where('id', $universityId)->exists()) {
-                return $this->fail($ar ? 'اختار الجامعة.' : 'Select the university.', 422, ['university_id' => 'required']);
+                return $this->fail($ar ? 'اختر الجامعة.' : 'Select the university.', 422, ['university_id' => 'required']);
             }
         }
         if ($scopeType === 'faculty') {
             $facultyId = $actor['kind'] === 'faculty' ? (int) $actor['facultyId'] : (int) ($in['faculty_id'] ?? 0);
             $okFaculty = $facultyId > 0 && DB::table('faculties')->where('id', $facultyId)->where('university_id', $universityId)->exists();
             if (!$okFaculty) {
-                return $this->fail($ar ? 'اختار كلية تابعة للجامعة.' : 'Select a faculty of the university.', 422, ['faculty_id' => 'invalid']);
+                return $this->fail($ar ? 'اختر كلية تابعة للجامعة.' : 'Select a faculty of the university.', 422, ['faculty_id' => 'invalid']);
             }
         }
         // موظف مفوَّض ليه كليات محددة: ميتعداهاش.
         if ($actor['kind'] === 'employee' && $actor['facultyIds'] && $scopeType === 'faculty' && !in_array($facultyId, $actor['facultyIds'], true)) {
-            return $this->fail($ar ? 'الكلية دي برا نطاقك.' : 'This faculty is outside your scope.', 403, ['faculty_id' => 'forbidden']);
+            return $this->fail($ar ? 'هذه الكلية خارج نطاقك.' : 'This faculty is outside your scope.', 403, ['faculty_id' => 'forbidden']);
         }
         if ($actor['kind'] === 'employee' && $actor['facultyIds'] && $scopeType === 'university') {
-            return $this->fail($ar ? 'نطاقك محدود بكليات، مينفعش تنشئ موظف على مستوى الجامعة.' : 'Your scope is limited to faculties; you cannot create university-level staff.', 403);
+            return $this->fail($ar ? 'نطاقك محدود بكليات، ولا يمكنك إنشاء موظف على مستوى الجامعة.' : 'Your scope is limited to faculties; you cannot create university-level staff.', 403);
         }
 
         // تضييق النطاق.
@@ -716,7 +716,7 @@ class StaffAccountService
         if ($scopeType === 'university' && $scopeFaculties) {
             $valid = DB::table('faculties')->where('university_id', $universityId)->whereIn('id', $scopeFaculties)->count();
             if ($valid !== count($scopeFaculties)) {
-                return $this->fail($ar ? 'في كلية مش تابعة للجامعة.' : 'A selected faculty is not in the university.', 422, ['scope_faculty_ids' => 'invalid']);
+                return $this->fail($ar ? 'توجد كلية غير تابعة للجامعة.' : 'A selected faculty is not in the university.', 422, ['scope_faculty_ids' => 'invalid']);
             }
         } else {
             $scopeFaculties = [];
@@ -747,14 +747,14 @@ class StaffAccountService
             $tpl = DB::table('staff_job_templates')->where('id', $templateId)->where('is_active', 1)->first();
             $visible = $tpl && ($actor['kind'] === 'admin' || $tpl->university_id === null || (int) $tpl->university_id === (int) $actor['universityId']);
             if (!$visible) {
-                return $this->fail($ar ? 'الوظيفة المختارة مش متاحة.' : 'The selected job is not available.', 422, ['job_template_id' => 'invalid']);
+                return $this->fail($ar ? 'الوظيفة المختارة غير متاحة.' : 'The selected job is not available.', 422, ['job_template_id' => 'invalid']);
             }
             $templatePerms = DB::table('staff_job_template_permissions as tp')->join('permissions as p', 'p.id', '=', 'tp.permission_id')
                 ->where('tp.template_id', $templateId)->get(['p.slug', 'p.module']);
             $bad = $templatePerms->filter(fn ($p) => !$this->scopeAllows($scopeType, $p->module, $p->slug)
                 || ($ceiling !== null && !in_array($p->slug, $ceiling, true)))->pluck('slug')->all();
             if ($bad) {
-                return $this->fail(($ar ? 'الوظيفة دي فيها صلاحيات أعلى من صلاحياتك أو مش مناسبة للنطاق: ' : 'This job has permissions above your own or not valid for the scope: ') . implode(', ', $bad), 403, ['job_template_id' => 'exceeds_ceiling', 'permissions' => $bad]);
+                return $this->fail(($ar ? 'هذه الوظيفة تتضمن صلاحيات أعلى من صلاحياتك أو غير مناسبة للنطاق: ' : 'This job has permissions above your own or not valid for the scope: ') . implode(', ', $bad), 403, ['job_template_id' => 'exceeds_ceiling', 'permissions' => $bad]);
             }
         }
 
@@ -764,7 +764,7 @@ class StaffAccountService
         $revoke = array_values(array_unique(array_map('strval', (array) ($in['revoke'] ?? []))));
         foreach ($grant as $g) {
             if (!isset($catalog[$g]) || !$this->scopeAllows($scopeType, $catalog[$g]->module, $g) || ($ceiling !== null && !in_array($g, $ceiling, true))) {
-                return $this->fail(($ar ? 'مينفعش تمنح الصلاحية: ' : 'You cannot grant the permission: ') . $g, 403, ['grant' => $g]);
+                return $this->fail(($ar ? 'لا يمكنك منح الصلاحية: ' : 'You cannot grant the permission: ') . $g, 403, ['grant' => $g]);
             }
         }
         foreach ($revoke as $r) {
@@ -790,7 +790,7 @@ class StaffAccountService
         $ar = $locale === 'ar';
         $row = $this->baseQuery($actor)->where('sa.id', $accountId)->first(['sa.*']);
         if (!$row) {
-            return $this->fail($ar ? 'الحساب مش موجود أو برا نطاقك.' : 'Account not found or outside your scope.', 404);
+            return $this->fail($ar ? 'الحساب غير موجود أو خارج نطاقك.' : 'Account not found or outside your scope.', 404);
         }
         return $row;
     }

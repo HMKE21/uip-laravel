@@ -102,21 +102,21 @@ class AdminUserProfileService
                     self::sec('family', 'الأسرة وولي الأمر', 'Family & guardian', 'student_personal_data', [
                         self::f('father_name', 'اسم الأب', 'Father name', 'text', 150),
                         self::f('father_job', 'وظيفة الأب', 'Father job', 'text', 120),
-                        self::f('father_phone', 'تليفون الأب', 'Father phone', 'phone', 30),
+                        self::f('father_phone', 'هاتف الأب', 'Father phone', 'phone', 30),
                         self::f('father_national_id', 'الرقم القومي للأب', 'Father national ID', 'nid_plain', 14),
                         self::f('mother_name', 'اسم الأم', 'Mother name', 'text', 150),
-                        self::f('mother_phone', 'تليفون الأم', 'Mother phone', 'phone', 30),
+                        self::f('mother_phone', 'هاتف الأم', 'Mother phone', 'phone', 30),
                         self::f('guardian_name', 'اسم ولي الأمر', 'Guardian name', 'text', 150),
                         self::f('guardian_relation', 'صلة القرابة', 'Guardian relation', 'text', 60),
-                        self::f('guardian_phone', 'تليفون ولي الأمر', 'Guardian phone', 'phone', 30),
+                        self::f('guardian_phone', 'هاتف ولي الأمر', 'Guardian phone', 'phone', 30),
                         self::f('emergency_name', 'اسم جهة الطوارئ', 'Emergency contact', 'text', 150),
-                        self::f('emergency_phone', 'تليفون الطوارئ', 'Emergency phone', 'phone', 30),
+                        self::f('emergency_phone', 'هاتف الطوارئ', 'Emergency phone', 'phone', 30),
                     ]),
                     self::sec('contact', 'الإقامة والتواصل', 'Residence & contact', 'student_personal_data', [
                         self::f('address', 'العنوان', 'Address', 'text', 300, [], true),
                         self::f('city', 'المدينة', 'City', 'text', 100),
                         self::f('residence_governorate', 'محافظة الإقامة', 'Residence governorate', 'text', 80),
-                        self::f('alt_phone', 'تليفون بديل', 'Alternative phone', 'phone', 30),
+                        self::f('alt_phone', 'هاتف بديل', 'Alternative phone', 'phone', 30),
                     ]),
                     self::sec('admission', 'القبول', 'Admission', 'student_personal_data', [
                         self::f('admission_type', 'نوع القبول', 'Admission type', 'text', 40),
@@ -166,14 +166,14 @@ class AdminUserProfileService
                         self::f('military_status', 'الموقف من التجنيد', 'Military status', 'select', 30, self::militaryOpts()),
                     ]),
                     self::sec('contact', 'التواصل والإقامة', 'Contact & residence', 'academic_staff_personal_data', [
-                        self::f('alt_phone', 'تليفون بديل', 'Alternative phone', 'phone', 30),
-                        self::f('personal_email', 'إيميل شخصي', 'Personal email', 'email', 190),
+                        self::f('alt_phone', 'هاتف بديل', 'Alternative phone', 'phone', 30),
+                        self::f('personal_email', 'بريد إلكتروني شخصي', 'Personal email', 'email', 190),
                         self::f('address', 'العنوان', 'Address', 'text', 300, [], true),
                         self::f('city', 'المدينة', 'City', 'text', 100),
                         self::f('residence_governorate', 'محافظة الإقامة', 'Residence governorate', 'text', 80),
                         self::f('emergency_name', 'اسم جهة الطوارئ', 'Emergency contact', 'text', 150),
                         self::f('emergency_relation', 'صلة القرابة', 'Relation', 'text', 60),
-                        self::f('emergency_phone', 'تليفون الطوارئ', 'Emergency phone', 'phone', 30),
+                        self::f('emergency_phone', 'هاتف الطوارئ', 'Emergency phone', 'phone', 30),
                     ]),
                     self::sec('research', 'البحث العلمي', 'Research', 'academic_staff_personal_data', [
                         self::f('research_interests', 'الاهتمامات البحثية', 'Research interests', 'textarea', 3000, [], true),
@@ -334,7 +334,7 @@ class AdminUserProfileService
                 $dup = DB::table('students')->where('university_id', $st->university_id)
                     ->where('student_number', $updates['students']['student_number'])->where('id', '!=', $st->id)->exists();
                 if ($dup) {
-                    $errors['student_number'] = $ar ? 'رقم الطالب ده مستخدم لطالب تاني في نفس الجامعة.' : 'This student number is already used in the same university.';
+                    $errors['student_number'] = $ar ? 'رقم الطالب هذا مستخدم لطالب آخر في الجامعة نفسها.' : 'This student number is already used in the same university.';
                 }
             }
             if (!empty($updates['student_personal_data']['national_id']) && $st->university_id) {
@@ -342,7 +342,7 @@ class AdminUserProfileService
                     ->where('p.national_id', $updates['student_personal_data']['national_id'])
                     ->where('s2.university_id', $st->university_id)->where('p.student_id', '!=', $st->id)->exists();
                 if ($dup) {
-                    $errors['national_id'] = $ar ? 'الرقم القومي ده مسجّل لطالب تاني في نفس الجامعة.' : 'This national ID already belongs to another student in this university.';
+                    $errors['national_id'] = $ar ? 'الرقم القومي هذا مسجّل لطالب آخر في الجامعة نفسها.' : 'This national ID already belongs to another student in this university.';
                 }
             }
         }
@@ -353,7 +353,7 @@ class AdminUserProfileService
                     ->where('p.national_id', $updates['academic_staff_personal_data']['national_id'])
                     ->where('a2.university_id', $as->university_id)->where('p.staff_id', '!=', $as->id)->exists();
                 if ($dup) {
-                    $errors['national_id'] = $ar ? 'الرقم القومي ده مسجّل لعضو هيئة تاني في نفس الجامعة.' : 'This national ID already belongs to another staff member in this university.';
+                    $errors['national_id'] = $ar ? 'الرقم القومي هذا مسجّل لعضو هيئة آخر في الجامعة نفسها.' : 'This national ID already belongs to another staff member in this university.';
                 }
             }
         }
@@ -458,7 +458,7 @@ class AdminUserProfileService
                 return [true, $v, null];
             case 'number':
                 if (!preg_match('/^\d{1,4}$/', $v)) {
-                    return [false, null, ($ar ? 'لازم رقم صحيح: ' : 'Whole number required: ') . $label];
+                    return [false, null, ($ar ? 'يجب إدخال رقم صحيح: ' : 'Whole number required: ') . $label];
                 }
                 $n = (int) $v;
                 if (in_array($fd['key'], ['academic_year', 'current_semester'], true) && ($n < 1 || $n > 20)) {
@@ -471,14 +471,14 @@ class AdminUserProfileService
             case 'decimal':
                 $v = str_replace(',', '.', $v);
                 if (!is_numeric($v) || (float) $v < 0) {
-                    return [false, null, ($ar ? 'لازم رقم: ' : 'Number required: ') . $label];
+                    return [false, null, ($ar ? 'يجب إدخال رقم: ' : 'Number required: ') . $label];
                 }
                 $x = (float) $v;
                 if ($fd['key'] === 'gpa' && $x > 9.99) {
                     return [false, null, $ar ? 'المعدل التراكمي بين 0 و 9.99.' : 'GPA must be between 0 and 9.99.'];
                 }
                 if ($fd['key'] === 'secondary_percentage' && $x > 100) {
-                    return [false, null, $ar ? 'النسبة المئوية لازم تكون 100 أو أقل.' : 'Percentage must be 100 or less.'];
+                    return [false, null, $ar ? 'يجب ألا تتجاوز النسبة المئوية 100.' : 'Percentage must be 100 or less.'];
                 }
                 if ($fd['key'] === 'secondary_score' && $x > 99999.99) {
                     return [false, null, ($ar ? 'قيمة كبيرة: ' : 'Too large: ') . $label];
@@ -493,29 +493,29 @@ class AdminUserProfileService
             case 'nid_plain':
                 $n = preg_replace('/\D+/', '', $v);
                 if (strlen($n) !== 14) {
-                    return [false, null, ($ar ? 'لازم 14 رقم: ' : '14 digits required: ') . $label];
+                    return [false, null, ($ar ? 'يجب إدخال 14 رقمًا: ' : '14 digits required: ') . $label];
                 }
                 return [true, $n, null];
             case 'phone':
                 if (!preg_match('/^\+?[\d\s\-]{7,20}$/', $v)) {
-                    return [false, null, ($ar ? 'رقم تليفون غير صحيح: ' : 'Invalid phone: ') . $label];
+                    return [false, null, ($ar ? 'رقم هاتف غير صحيح: ' : 'Invalid phone: ') . $label];
                 }
                 return [true, preg_replace('/[\s\-]+/', '', $v), null];
             case 'email':
                 if (!filter_var($v, FILTER_VALIDATE_EMAIL) || $len($v) > $fd['max']) {
-                    return [false, null, ($ar ? 'إيميل غير صحيح: ' : 'Invalid email: ') . $label];
+                    return [false, null, ($ar ? 'بريد إلكتروني غير صحيح: ' : 'Invalid email: ') . $label];
                 }
                 return [true, $v, null];
             case 'url':
                 if (!preg_match('#^https?://#i', $v) || !filter_var($v, FILTER_VALIDATE_URL) || $len($v) > $fd['max']) {
-                    return [false, null, ($ar ? 'رابط غير صحيح (لازم يبدأ بـ http أو https): ' : 'Invalid URL (must start with http/https): ') . $label];
+                    return [false, null, ($ar ? 'رابط غير صحيح (يجب أن يبدأ بـ http أو https): ' : 'Invalid URL (must start with http/https): ') . $label];
                 }
                 return [true, $v, null];
         }
 
         // text / textarea
         if ($len($v) > $fd['max']) {
-            return [false, null, ($ar ? 'طويل أكتر من المسموح: ' : 'Too long: ') . $label];
+            return [false, null, ($ar ? 'أطول من المسموح: ' : 'Too long: ') . $label];
         }
         return [true, strip_tags($v), null];
     }

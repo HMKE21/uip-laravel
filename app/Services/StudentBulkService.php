@@ -93,10 +93,10 @@ class StudentBulkService
         $promote = $has('promote') && is_array($changes['promote']) ? $changes['promote'] : null;
         $any = $has('status') || $has('group_id') || $has('academic_year') || $has('current_semester') || $promote || $has('faculty_id') || $has('department_id');
         if (!$any) {
-            return $this->fail($l, 'اختار تعديل واحد على الأقل.', 'Choose at least one change.');
+            return $this->fail($l, 'اختر تعديلًا واحدًا على الأقل.', 'Choose at least one change.');
         }
         if ($promote && $has('academic_year')) {
-            return $this->fail($l, 'مينفعش تحدد فرقة ثابتة وترقية في نفس العملية.', 'Choose either a fixed academic year or a promotion, not both.');
+            return $this->fail($l, 'لا يمكنك تحديد فرقة ثابتة وترقية في العملية نفسها.', 'Choose either a fixed academic year or a promotion, not both.');
         }
 
         // ------------------------------------------------------------ validation (قبل أي كتابة)
@@ -104,7 +104,7 @@ class StudentBulkService
         if ($has('status')) {
             $status = (string) $changes['status'];
             if (!in_array($status, ['active', 'suspended'], true)) {
-                return $this->fail($l, 'حالة الحساب لازم تكون نشط أو موقوف.', 'Account status must be active or suspended.');
+                return $this->fail($l, 'يجب أن تكون حالة الحساب نشطًا أو موقوفًا.', 'Account status must be active or suspended.');
             }
         }
 
@@ -112,7 +112,7 @@ class StudentBulkService
         if ($has('academic_year')) {
             $year = $changes['academic_year'] === null || $changes['academic_year'] === '' ? null : (int) $changes['academic_year'];
             if ($year !== null && ($year < 1 || $year > self::MAX_YEAR)) {
-                return $this->fail($l, 'الفرقة لازم تكون من 1 إلى ' . self::MAX_YEAR . '.', 'Academic year must be between 1 and ' . self::MAX_YEAR . '.');
+                return $this->fail($l, 'يجب أن تكون الفرقة من 1 إلى ' . self::MAX_YEAR . '.', 'Academic year must be between 1 and ' . self::MAX_YEAR . '.');
             }
         }
 
@@ -120,7 +120,7 @@ class StudentBulkService
         if ($has('current_semester')) {
             $semester = $changes['current_semester'] === null || $changes['current_semester'] === '' ? null : (int) $changes['current_semester'];
             if ($semester !== null && ($semester < 1 || $semester > 4)) {
-                return $this->fail($l, 'الفصل الدراسي لازم يكون من 1 إلى 4.', 'Semester must be between 1 and 4.');
+                return $this->fail($l, 'يجب أن يكون الفصل الدراسي من 1 إلى 4.', 'Semester must be between 1 and 4.');
             }
         }
 
@@ -144,7 +144,7 @@ class StudentBulkService
                     $already = (int) DB::table('students')->where('group_id', $groupId)->whereIn('id', $ids)->count();
                     $resulting = $this->groups->memberCount($groupId) - $already + count($ids);
                     if ($resulting > (int) $targetGroup->max_members) {
-                        return $this->fail($l, "المجموعة هتتجاوز حدها الأقصى ({$targetGroup->max_members} عضو) — الناتج {$resulting}.", "This group would exceed its cap of {$targetGroup->max_members} member(s) — it would reach {$resulting}.");
+                        return $this->fail($l, "ستتجاوز المجموعة حدها الأقصى ({$targetGroup->max_members} عضو) — الناتج {$resulting}.", "This group would exceed its cap of {$targetGroup->max_members} member(s) — it would reach {$resulting}.");
                     }
                 }
             }
@@ -157,7 +157,7 @@ class StudentBulkService
         $dept = null;
         if ($has('faculty_id') && $changes['faculty_id'] !== null && $changes['faculty_id'] !== '') {
             if ($scope['facultyId'] !== null) {
-                return $this->fail($l, 'حساب الكلية لا يقدر ينقل طلاب لكلية تانية — ده متاح للجامعة بس.', 'A faculty account cannot move students to another faculty — only the university can.', 403);
+                return $this->fail($l, 'لا يستطيع حساب الكلية نقل الطلاب إلى كلية أخرى — هذا متاح للجامعة فقط.', 'A faculty account cannot move students to another faculty — only the university can.', 403);
             }
             $faculty = $this->faculties->findOwned((int) $changes['faculty_id'], $uid);
             if (!$faculty) {
@@ -179,7 +179,7 @@ class StudentBulkService
                     return $this->fail($l, 'القسم لا ينتمي لجامعتك.', 'That department does not belong to your university.');
                 }
                 if ($scope['facultyId'] !== null && (int) $faculty->id !== (int) $scope['facultyId']) {
-                    return $this->fail($l, 'القسم لازم يكون من كليتك.', 'The department must belong to your faculty.', 403);
+                    return $this->fail($l, 'يجب أن يكون القسم من كليتك.', 'The department must belong to your faculty.', 403);
                 }
                 $setFaculty = true;
             }
@@ -303,7 +303,7 @@ class StudentBulkService
         } catch (\Throwable $e) {
             report($e);
 
-            return $this->fail($l, 'حصل خطأ غير متوقع ولم يتم تغيير أي حاجة.', 'An unexpected error occurred — nothing was changed.', 500);
+            return $this->fail($l, 'حدث خطأ غير متوقع ولم يتم تغيير أي شيء.', 'An unexpected error occurred — nothing was changed.', 500);
         }
 
         // نخلّي النتيجة تحتوي بس على اللي اتطلب.
@@ -327,7 +327,7 @@ class StudentBulkService
         }
 
         return ['success' => true, 'message' => $dryRun
-            ? $this->t($l, 'معاينة التعديل — لم يتم تغيير أي حاجة.', 'Edit preview — nothing was changed.')
+            ? $this->t($l, 'معاينة التعديل — لم يتم تغيير أي شيء.', 'Edit preview — nothing was changed.')
             : $this->t($l, 'تم تنفيذ التعديل على ' . count($touched) . ' طالب.', 'Updated ' . count($touched) . ' student(s).'), 'data' => $data];
     }
 }
