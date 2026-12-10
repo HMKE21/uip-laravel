@@ -2099,7 +2099,7 @@ Route::prefix('v1')->group(function () {
     // Reels — رابط موقّع نسبي لفيديو الريل وصورته المصغّرة: بره uip.auth عمدًا (<video> مبيبعتش Authorization)؛
     // التوقيع + فحص الرؤية (ReelService::find) بيتفحصوا جوه. راجع ReelsApiController.
     Route::get('/reels/media/signed/{id}/{variant}', [ReelsApiController::class, 'signed'])
-        ->where(['id' => '[0-9]+', 'variant' => 'file|thumbnail'])
+        ->where(['id' => '[0-9]+', 'variant' => 'file|thumbnail|download'])
         ->middleware(['signed:relative', 'throttle:600,1'])
         ->name('reels.media.signed');
 

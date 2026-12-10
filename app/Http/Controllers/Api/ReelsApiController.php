@@ -575,14 +575,18 @@ class ReelsApiController extends Controller
         ], 'Embed retrieved successfully.');
     }
 
-    /** GET /reels/{id}/link?variant=file|thumbnail — رابط موقّع جديد. */
+    /** GET /reels/{id}/link?variant=file|thumbnail|download — رابط موقّع جديد. download بيتطلب إن صاحب الريل سامح بالتحميل (أو إنك صاحبه). */
     public function link(Request $request, $id)
     {
         $uid = $this->uid($request);
-        $variant = $request->query('variant') === 'thumbnail' ? 'thumbnail' : 'file';
+        $q = $request->query('variant');
+        $variant = $q === 'thumbnail' ? 'thumbnail' : ($q === 'download' ? 'download' : 'file');
         $m = $this->mediaFor($uid, (int) $id);
         if (!$m || ($variant === 'thumbnail' && empty($m->thumbnail_path))) {
             return $this->apiError('File not found.', null, 404);
+        }
+        if ($variant === 'download' && !$this->mayDownload($uid, (int) $id)) {
+            return $this->apiError('The creator turned off downloads for this reel.', null, 403);
         }
         $ttl = (int) config('reels.signed_ttl');
         $url = URL::temporarySignedRoute(
@@ -599,10 +603,13 @@ class ReelsApiController extends Controller
     public function signed(Request $request, $id, $variant)
     {
         $uid = (int) $request->query('u');
-        if ($uid <= 0 || !in_array($variant, ['file', 'thumbnail'], true)) {
+        if ($uid <= 0 || !in_array($variant, ['file', 'thumbnail', 'download'], true)) {
             return $this->apiError('File not found.', null, 404);
         }
         $m = $this->mediaFor($uid, (int) $id);
+        if ($m && $variant === 'download' && !$this->mayDownload($uid, (int) $id)) { // الإذن بيتفحص تاني وقت التحميل: لو صاحب الريل قفل التحميل بعد إنشاء الرابط، الرابط يبطل
+            return $this->apiError('The creator turned off downloads for this reel.', null, 403);
+        }
         $rel = $m ? (string) ($variant === 'thumbnail' ? ($m->thumbnail_path ?? '') : $m->stored_path) : '';
         if ($rel === '') {
             return $this->apiError('File not found.', null, 404);
@@ -610,6 +617,17 @@ class ReelsApiController extends Controller
         $path = FileUploadService::absolutePath($rel);
         if (!is_file($path)) {
             return $this->apiError('File not found on server.', null, 404);
+        }
+
+        // تحميل: الملف بيتنزّل (attachment) بدل ما يتشغّل — بنفس الحماية (CSP sandbox + nosniff).
+        if ($variant === 'download') {
+            return response()->download($path, 'reel-' . (int) $id . '.mp4', [
+                'Content-Type'                 => 'video/mp4',
+                'X-Content-Type-Options'       => 'nosniff',
+                'Content-Security-Policy'      => "sandbox; default-src 'none'",
+                'Cross-Origin-Resource-Policy' => 'cross-origin',
+                'Cache-Control'                => 'private, no-store',
+            ]);
         }
 
         // الفيديو mp4 دايمًا (اتحوّل وقت الرفع) والصورة المصغّرة JPEG. BinaryFileResponse بيدعم Range (تقديم/تأخير الفيديو).
@@ -623,6 +641,14 @@ class ReelsApiController extends Controller
             'Cross-Origin-Resource-Policy' => 'cross-origin',
             'Cache-Control'                => 'private, max-age=300',
         ]);
+    }
+
+    /** التحميل مسموح؟ صاحب الريل دايمًا، وغيره بس لو صاحب الريل فعّل allow_download (والريل ظاهر ليه). */
+    private function mayDownload(int $uid, int $reelId): bool
+    {
+        $r = $this->reels->find($uid, $reelId, $this->isModerator($uid));
+
+        return $r && ((int) $r->user_id === $uid || (bool) $r->allow_download);
     }
 
     /** صف الميديا بتاع ريل لو المستخدم يقدر يشوفه، وإلا null. */
