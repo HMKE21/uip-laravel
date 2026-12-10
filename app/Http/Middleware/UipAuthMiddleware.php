@@ -209,6 +209,10 @@ class UipAuthMiddleware
             ], 403);
         }
 
+        if (\App\Services\MemberAccess::blocks($request, (string) $request->attributes->get('uip_role', ''))) {
+            return response()->json(['success' => false, 'message' => 'This service is not enabled for your account.'], 403);
+        }
+
         return $next($request);
     }
 }

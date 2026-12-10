@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
 class RegisterController extends Controller
 {
     /** الأدوار المتاحة للتسجيل العام فقط — الطالب بس. حسابات الجامعات بيضيفها الأدمن (Admin → Users) ومبتتسجّلش ذاتيًا. */
-    private const SELF_REGISTER_ROLES = ['student'];
+    private const SELF_REGISTER_ROLES = ['student', 'member'];
 
     public function __construct(
         private PasswordPolicyService $passwordPolicy,
@@ -114,6 +114,13 @@ class RegisterController extends Controller
             ], 403);
         }
 
+        if ($data['role'] === 'member') {
+            if ($blocked = \App\Services\MemberSignupGuard::reject($request)) {
+                return response()->json(['success' => false, 'message' => $blocked], 422);
+            }
+            // A member never belongs to a university, whatever the request says.
+            $request->merge(['university_id' => null, 'faculty_id' => null, 'department_id' => null]);
+        }
         if (!in_array($data['role'], self::SELF_REGISTER_ROLES, true)) {
             return response()->json([
                 'success' => false,

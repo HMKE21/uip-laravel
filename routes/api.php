@@ -1421,6 +1421,14 @@ Route::prefix('v1')->group(function () {
     // بند 25 batch 9 — Users: سطح /api/v1/admin/users/* لدليل المستخدمين
     // الكامل (كل الأدوار الستة)، CRUD زائد suspend/activate/تغيير الدور/
     // منح-سحب دور إضافي/حظر IP، نفس AdminUsersApiController القديمة بالظبط.
+    Route::prefix('account/services')->middleware('uip.auth')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Api\MemberServicesApiController::class, 'mine']);
+        Route::post('/', [\App\Http\Controllers\Api\MemberServicesApiController::class, 'request'])->middleware('throttle:10,1');
+    });
+    Route::prefix('admin/member-requests')->middleware(['uip.auth', 'uip.admin'])->group(function () {
+        Route::get('/', [\App\Http\Controllers\Api\MemberServicesApiController::class, 'index']);
+        Route::post('/{id}', [\App\Http\Controllers\Api\MemberServicesApiController::class, 'decide'])->whereNumber('id');
+    });
     Route::prefix('admin/users')->middleware(['uip.auth', 'uip.admin'])->group(function () {
         Route::get('/', [AdminUsersApiController::class, 'index']);
         Route::post('/', [AdminUsersApiController::class, 'store']);
