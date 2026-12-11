@@ -854,6 +854,73 @@ class ReelService
         return $out;
     }
 
+    /**
+     * مين تفاعل مع الريل: مشاهدين (كل شخص مرة واحدة + عدد مرات المشاهدة وأطول مدة) / لايكات / مشاركات (مع القناة) / إعادة نشر / حفظ.
+     * لصاحب الريل أو المودريتور بس (غيرهم null). الأعداد بتتحسب من الجداول نفسها فمش بتتأثر بإخفاء العدّادات.
+     *
+     * @return array{items: array<int,array<string,mixed>>, counts: array<string,int>, has_more: bool, kind: string}|null
+     */
+    public function audience(int $uid, int $reelId, string $kind = 'views', int $page = 1, int $perPage = 20, bool $isModerator = false): ?array
+    {
+        $reel = DB::table('reels')->where('id', $reelId)->whereNull('deleted_at')->first();
+        if (!$reel || ((int) $reel->user_id !== $uid && !$isModerator)) {
+            return null;
+        }
+        $tables = ['views' => 'reel_views', 'likes' => 'reel_likes', 'shares' => 'reel_shares', 'reposts' => 'reel_reposts', 'saves' => 'reel_saves'];
+        if (!isset($tables[$kind])) {
+            $kind = 'views';
+        }
+        $page = max(1, $page);
+        $perPage = min(50, max(1, $perPage));
+
+        $counts = [];
+        foreach ($tables as $k => $t) {
+            $counts[$k] = (int) DB::table($t)->where('reel_id', $reelId)->count();
+        }
+        $counts['viewers'] = (int) DB::table('reel_views')->where('reel_id', $reelId)->distinct()->count('user_id');
+        $counts['comments'] = (int) $reel->comments_count;
+
+        $q = DB::table($tables[$kind])->where('reel_id', $reelId);
+        if ($kind === 'views') {
+            $q->groupBy('user_id')->selectRaw('user_id, MAX(created_at) as at, COUNT(*) as times, MAX(watched_ms) as watched_ms, MAX(completed) as completed')->orderByDesc('at');
+        } elseif ($kind === 'shares') {
+            $q->select('user_id', 'channel', 'created_at as at')->orderByDesc('created_at')->orderByDesc('id');
+        } else {
+            $q->select('user_id', 'created_at as at')->orderByDesc('created_at');
+        }
+        $rows = $q->offset(($page - 1) * $perPage)->limit($perPage + 1)->get()->all();
+        $hasMore = count($rows) > $perPage;
+        $rows = array_slice($rows, 0, $perPage);
+
+        $ids = array_values(array_unique(array_map(fn ($r) => (int) $r->user_id, $rows)));
+        $users = $ids ? DB::table('users')->whereIn('id', $ids)->get(['id', 'full_name', 'name_ar', 'name_en', 'avatar_path'])->keyBy('id') : collect();
+
+        $items = [];
+        foreach ($rows as $r) {
+            $u = $users[(int) $r->user_id] ?? null;
+            $row = [
+                'user' => [
+                    'id'          => (int) $r->user_id,
+                    'full_name'   => $u ? self::personName($u, 'Deleted user') : 'Deleted user',
+                    'name_ar'     => $u->name_ar ?? null,
+                    'name_en'     => $u->name_en ?? null,
+                    'avatar_path' => $u && !$this->messaging->isAvatarHidden((int) $u->id, $uid) ? $u->avatar_path : null,
+                ],
+                'at' => $r->at,
+            ];
+            if ($kind === 'views') {
+                $row['times'] = (int) $r->times;
+                $row['watched_ms'] = (int) $r->watched_ms;
+                $row['completed'] = (bool) $r->completed;
+            } elseif ($kind === 'shares') {
+                $row['channel'] = $r->channel;
+            }
+            $items[] = $row;
+        }
+
+        return ['items' => $items, 'counts' => $counts, 'has_more' => $hasMore, 'kind' => $kind];
+    }
+
     /** مين أعاد نشر الريل (للعلامة في الفيد وصفحة إعادة النشر). null لو الريل ظاهر بصاحبه عادي. */
     private function shapeReposter(?array $ctx, $reposters, int $uid): ?array
     {

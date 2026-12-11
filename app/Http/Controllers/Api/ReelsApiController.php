@@ -46,6 +46,7 @@ use Illuminate\Support\Facades\URL;
  *   GET    /reels/{id}/embed-info     بيانات التضمين (iframe + رابط) — للريلز العامة المسموح تضمينها بس
  *   GET    /reels/embed/{id}          (عام، من غير تسجيل دخول) بيانات مشغّل التضمين: رابط موقّع + كابشن + الكاتب
  *   GET    /reels/{id}/link?variant=file|thumbnail   رابط موقّع جديد (لو الرابط اللي في الفيد انتهى)
+ *   GET    /reels/{id}/audience?kind=views|likes|shares|reposts|saves&page=&per_page=   مين شاف / لايك / شارك / أعاد نشر / حفظ (صاحب الريل أو مودريتور بس)
  *   GET    /reels/media/signed/{id}/{variant}        تسليم الفيديو/الصورة المصغّرة (رابط موقّع، بره uip.auth — <video> مبيبعتش Authorization)
  *
  * الملفات بتتسلّم بعد فحص الرؤية (ReelService::find) — مفيش رابط مباشر للملف.
@@ -597,6 +598,29 @@ class ReelsApiController extends Controller
         );
 
         return $this->apiSuccess(['url' => $url, 'expires_in' => $ttl], 'Link created.');
+    }
+
+    /** GET /reels/{id}/audience — مين تفاعل مع الريل (مشاهدين / لايكات / مشاركات / إعادة نشر / حفظ). صاحب الريل أو مودريتور بس. */
+    public function audience(Request $request, $id)
+    {
+        $uid = $this->uid($request);
+        $data = $this->reels->audience(
+            $uid,
+            (int) $id,
+            (string) $request->query('kind', 'views'),
+            (int) $request->query('page', 1),
+            (int) $request->query('per_page', 20),
+            $this->isModerator($uid)
+        );
+        if ($data === null) {
+            return $this->apiError('Reel not found.', null, 404);
+        }
+
+        return $this->apiSuccess($data['items'], 'Reel audience retrieved successfully.', 200, [
+            'counts'   => $data['counts'],
+            'has_more' => $data['has_more'],
+            'kind'     => $data['kind'],
+        ]);
     }
 
     /** GET /reels/media/signed/{id}/{variant}?u=..&expires=..&signature=.. — بعد middleware signed:relative. */

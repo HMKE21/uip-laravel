@@ -2314,6 +2314,7 @@ Route::prefix('v1')->group(function () {
         Route::patch('/{id}', [ReelsApiController::class, 'update'])->where('id', '[0-9]+')->middleware('throttle:60,1');
         Route::delete('/{id}', [ReelsApiController::class, 'destroy'])->where('id', '[0-9]+')->middleware('throttle:60,1');
         Route::get('/{id}/link', [ReelsApiController::class, 'link'])->where('id', '[0-9]+')->middleware('throttle:600,1');
+        Route::get('/{id}/audience', [ReelsApiController::class, 'audience'])->where('id', '[0-9]+')->middleware('throttle:120,1'); // مين شاف/شارك/أعاد نشر (صاحب الريل / مودريتور)
 
         // تفاعلات (idempotent: POST = on، DELETE = off)
         Route::post('/{id}/like', [ReelsApiController::class, 'like'])->where('id', '[0-9]+')->middleware('throttle:120,1');
