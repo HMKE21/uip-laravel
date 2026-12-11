@@ -128,6 +128,7 @@ use App\Http\Controllers\Api\SecurityPoliciesApiController;
 use App\Http\Controllers\Api\SupervisorsApiController;
 use App\Http\Controllers\Api\SupervisorSettingsApiController;
 use App\Http\Controllers\Api\SupervisorDashboardApiController;
+use App\Http\Controllers\Api\SupervisorStudentsApiController;
 use App\Http\Controllers\Api\AcademicStaffApiController;
 use App\Http\Controllers\Api\ExamAnalyticsApiController;
 use App\Http\Controllers\Api\ExamAppealApiController;
@@ -2952,6 +2953,12 @@ Route::prefix('v1')->group(function () {
     // القديمة (كانت web view بس، مفيهاش REST API قديمة). مفيش تضارب مع
     // prefix('supervisors') أو prefix('supervisor/settings') فوق —
     // 'supervisor/projects' أول ظهور له.
+    // طلاب المشرف — SupervisorStudents.jsx بينادي GET /api/v1/supervisor/students
+    // والروت كان مش متسجّل (404). أول ظهور لـ 'supervisor/students'.
+    Route::prefix('supervisor/students')->middleware('uip.auth')->group(function () {
+        Route::get('/', [SupervisorStudentsApiController::class, 'index']);
+    });
+
     Route::prefix('supervisor/projects')->middleware('uip.auth')->group(function () {
         Route::get('/', [SupervisorProjectsApiController::class, 'index']);
         Route::post('/{id}/approve', [SupervisorProjectsApiController::class, 'approve']);

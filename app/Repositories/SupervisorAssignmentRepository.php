@@ -101,7 +101,7 @@ class SupervisorAssignmentRepository
             return [];
         }
 
-        $sql = "SELECT s.*, u.full_name, u.status AS account_status,
+        $sql = "SELECT s.*, u.full_name, u.email, u.status AS account_status,
                         (SELECT COUNT(*) FROM projects p WHERE p.owner_id = s.user_id) AS projects_count,
                         (SELECT COUNT(*) FROM projects p WHERE p.owner_id = s.user_id AND p.status = 'published') AS published_count
                  FROM students s

@@ -14,6 +14,10 @@ class SupervisorAssignment extends Model
 {
     protected $table = 'supervisor_assignments';
 
+    // الجدول فيه created_at بس (migration 134) من غير updated_at — من غير السطر ده
+    // Eloquent بيحاول يكتب updated_at في create() فيرجّع 500 "Server Error" عند إسناد نطاق.
+    const UPDATED_AT = null;
+
     protected $fillable = [
         'supervisor_id', 'university_id', 'scope_type', 'scope_value', 'project_id',
     ];
