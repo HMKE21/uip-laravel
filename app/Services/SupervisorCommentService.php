@@ -203,7 +203,7 @@ class SupervisorCommentService
                     'feedback'       => 'ملاحظات جديدة من المشرف على مشروعك',
                     default          => 'تعليق جديد من المشرف على مشروعك',
                 };
-                $this->notifier->notifyTeam($project, 'project_comment', $heading, "\"{$title}\": {$snippet}", '/projects/' . $project->uuid, $authorId);
+                $this->notifier->notifyTeam($project, 'project_comment', $heading, "\"{$title}\": {$snippet}", '/student/projects/' . $project->uuid . '?tab=supervisor-feedback', $authorId);
                 return;
             }
 
