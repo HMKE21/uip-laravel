@@ -3607,3 +3607,4 @@ require __DIR__ . '/staff_accounts.php';
 
 // UIPull — تحميل فيديو/صوت/صورة من لينك إلى "جهازي" (/api/uipull/*)
 require __DIR__ . '/uipull.php';
+require __DIR__ . '/supervisor_projects.php';
