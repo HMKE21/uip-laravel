@@ -93,6 +93,7 @@ class AdminRealtimeControlApiController extends Controller
             $meta = is_array($m['meta'] ?? null) ? $m['meta'] : [];
 
             $lastProbeAt = max((int) ($probe['last_ok_at'] ?? 0), (int) ($probe['last_fail_at'] ?? 0));
+            [$lastError, $lastErrorAt] = $this->currentError($probe, $publish);
 
             $providers[] = [
                 'name'                  => $name,
@@ -119,7 +120,9 @@ class AdminRealtimeControlApiController extends Controller
                 'healthy_since'         => $h['healthy_since'] ?? null,
                 'circuit'               => $circuits[$name] ?? null,
                 // نص الخطأ بيتنضّف (HealthStore::sanitize) قبل التخزين: من غير مفاتيح ولا tokens.
-                'last_error'            => $probe['last_error'] ?? ($publish['last_error'] ?? null),
+                // بيظهر بس لو آخر حاجة حصلت فشل: خطأ قديم بعده نجاح مابيتعرضش (كان بيفضل أحمر بعد ما المزوّد يرجع).
+                'last_error'            => $lastError,
+                'last_error_at'         => $lastErrorAt,
             ];
         }
 
@@ -147,6 +150,30 @@ class AdminRealtimeControlApiController extends Controller
             'thresholds' => $thresholds,
             'now'       => $now,
         ];
+    }
+
+    /**
+     * آخر خطأ "لسه شغّال": أحدث فشل (فحص أو إرسال) بشرط إنه بعد آخر نجاح من نفس المصدر.
+     *
+     * @param array<string,mixed> $probe
+     * @param array<string,mixed> $publish
+     * @return array{0:?string,1:?int}
+     */
+    private function currentError(array $probe, array $publish): array
+    {
+        $best = [null, null];
+        foreach ([$probe, $publish] as $s) {
+            $failAt = (int) ($s['last_fail_at'] ?? 0);
+            $error = (string) ($s['last_error'] ?? '');
+            if ($error === '' || $failAt <= 0 || $failAt < (int) ($s['last_ok_at'] ?? 0)) {
+                continue;
+            }
+            if ($best[1] === null || $failAt > $best[1]) {
+                $best = [$error, $failAt];
+            }
+        }
+
+        return $best;
     }
 
     /**

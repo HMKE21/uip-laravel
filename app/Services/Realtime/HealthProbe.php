@@ -37,7 +37,9 @@ final class HealthProbe
             $client = self::client($provider);
 
             $t0 = hrtime(true);
-            $res = $client->getChannels();
+            // مش getChannels(): الـ SDK بيعمل get_object_vars() على $res->channels، ولما مفيش ولا قناة مفتوحة Reverb
+            // بيرجّع channels كـ array فاضي فالـ SDK بيرمي TypeError وبيتحسب فحص فاشل (وده كان ممكن يبدّل المزوّد من غير سبب).
+            $res = $client->get('/channels');
             $getMs = self::elapsedMs($t0);
             if (!is_object($res) && !is_array($res)) {
                 throw new \RuntimeException('empty response from /channels');
