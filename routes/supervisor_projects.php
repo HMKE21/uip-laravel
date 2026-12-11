@@ -54,3 +54,6 @@ Route::prefix('v1/projects')->middleware(['uip.auth'])->group(function () {
     Route::post('/{id}/supervisor-feedback/{commentId}/reopen', [ProjectSupervisorFeedbackApiController::class, 'reopen'])
         ->middleware('throttle:30,1')->where($uuid + ['commentId' => '[0-9]+']);
 });
+
+// الدفعة 4 — مراحل المشروع + اجتماعات الإشراف.
+require __DIR__ . '/supervisor_milestones_meetings.php';

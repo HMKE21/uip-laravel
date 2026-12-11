@@ -44,6 +44,8 @@ class SupervisorManagementService
         'grade_projects'       => ['en' => 'Grade Projects', 'ar' => 'تقييم المشاريع'],
         'view_project_files'    => ['en' => 'View Project Files & Code', 'ar' => 'عرض ملفات المشروع والكود'],
         'comment_projects'     => ['en' => 'Comment on Projects', 'ar' => 'التعليق على المشاريع'],
+        'manage_milestones'    => ['en' => 'Manage Project Milestones', 'ar' => 'إدارة مراحل المشروع ومواعيدها'],
+        'manage_meetings'      => ['en' => 'Manage Supervision Meetings', 'ar' => 'إدارة اجتماعات الإشراف'],
         'manage_messages'      => ['en' => 'Messages', 'ar' => 'الرسائل'],
         'view_reports'         => ['en' => 'Reports', 'ar' => 'التقارير'],
         'export_data'          => ['en' => 'Export Data', 'ar' => 'تصدير البيانات'],

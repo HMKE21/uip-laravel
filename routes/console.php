@@ -204,3 +204,6 @@ Schedule::command('uipull:update')->dailyAt('03:30')->withoutOverlapping();
 
 // UIPull (بند 3 + 4): تنضيف كل 10 دقايق — تحميلات عالقة (worker اتقتل)، سجل أقدم من UIPULL_KEEP_JOBS_DAYS، ومجلدات مؤقتة يتيمة.
 Schedule::call(fn () => app(\App\Services\UIPullJobService::class)->sweep())->name('uipull:sweep')->everyTenMinutes()->withoutOverlapping();
+
+// الدفعة 4 — تذكيرات مراحل المشاريع (3 أيام / يوم / متأخرة) واجتماعات الإشراف (24 ساعة / ساعة).
+Schedule::command('supervision:send-reminders')->everyFiveMinutes()->withoutOverlapping();
