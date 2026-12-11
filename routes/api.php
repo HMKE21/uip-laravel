@@ -1141,6 +1141,20 @@ Route::prefix('v1')->group(function () {
         Route::get('/', [AdminVisitorsApiController::class, 'index']);
     });
 
+    // خطة Pusher الاحتياطي (بند 10) — Admin → Realtime Control. راجع docblock AdminRealtimeControlApiController.
+    Route::prefix('admin/realtime/control')->middleware(['uip.auth', 'uip.admin'])->group(function () {
+        $c = \App\Http\Controllers\Api\AdminRealtimeControlApiController::class;
+        Route::get('overview', [$c, 'overview']);
+        Route::get('settings', [$c, 'settings']);
+        Route::put('settings', [$c, 'updateSettings'])->middleware('throttle:admin-control-write');
+        Route::post('test', [$c, 'test'])->middleware('throttle:admin-control-test');
+        Route::post('failover', [$c, 'failover'])->middleware('throttle:admin-control-emergency');
+        Route::post('failback', [$c, 'failback'])->middleware('throttle:admin-control-emergency');
+        Route::post('evaluate', [$c, 'evaluate'])->middleware('throttle:admin-control-write');
+        Route::get('events', [$c, 'events']);
+        Route::get('audit', [$c, 'audit']);
+    });
+
     // Round 10 (Admin & Docs، بند 39 — Admin Monitoring). راجع docblock
     // MeetingsAnalyticsApiController::platformMonitoring() — عدادات/
     // إحصائيات بس، مفيش محتوى اجتماع خاص.
