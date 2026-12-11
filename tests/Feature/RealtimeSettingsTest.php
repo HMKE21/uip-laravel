@@ -24,6 +24,11 @@ class RealtimeSettingsTest extends TestCase
 {
     protected function setUp(): void
     {
+        // phpunit.xml بيشغّل الاختبارات على sqlite :memory:. من غير الـ extension بنعمل skip واضح بدل 24 خطأ "could not find driver".
+        if (!extension_loaded('pdo_sqlite')) {
+            $this->markTestSkipped('pdo_sqlite is not installed (e.g. apt install php-sqlite3).');
+        }
+
         parent::setUp();
 
         config([
