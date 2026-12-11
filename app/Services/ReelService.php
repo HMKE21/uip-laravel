@@ -34,6 +34,24 @@ class ReelService
         return (bool) config('reels.enabled', true);
     }
 
+    /** Video bitrate ceiling for the converted reel (ffmpeg -maxrate / -bufsize), from config('reels.max_kbps'): a smaller file = less data per reel. */
+    private function maxRate(int $times = 1): string
+    {
+        return ((int) config('reels.max_kbps', 1800) * $times) . 'k';
+    }
+
+    /**
+     * Expiry for the signed video / thumbnail links. It is rounded up to a fixed window (the TTL) instead of "now + TTL", so every
+     * feed request inside the same window gets the SAME url for the same reel: the browser then finds the video in its cache
+     * instead of downloading it again each time the feed (or a reel) is loaded. A link is valid for between 1x and 2x the TTL.
+     */
+    public static function stableExpiry(): \DateTimeInterface
+    {
+        $ttl = max(60, (int) config('reels.signed_ttl'));
+
+        return \Illuminate\Support\Carbon::createFromTimestamp((int) (ceil((time() + $ttl) / $ttl) * $ttl));
+    }
+
     /**
      * اسم الشخص بلغة المنصة (X-Locale → app()->getLocale()): عربي → name_ar، إنجليزي → name_en، ولو الاسم الناقص يرجع للتاني ثم full_name.
      * لازم الصف يكون جايب name_ar و name_en و full_name.
@@ -178,7 +196,7 @@ class ReelService
         }
         $argv = [
             $this->ffmpeg(), '-y', '-ss', sprintf('%.3F', $start), '-i', $abs, '-t', sprintf('%.3F', $len),
-            '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
+            '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-maxrate', $this->maxRate(), '-bufsize', $this->maxRate(2), '-pix_fmt', 'yuv420p',
             '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-avoid_negative_ts', 'make_zero', $newAbs,
         ];
         $res = Cmd::run($argv, (int) config('reels.encode_timeout'), true);
@@ -260,7 +278,7 @@ class ReelService
         $argv = array_merge(
             [$this->ffmpeg(), '-y', '-i', $abs],
             $filter,
-            ['-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', $newAbs]
+            ['-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-maxrate', $this->maxRate(), '-bufsize', $this->maxRate(2), '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', $newAbs]
         );
         $res = Cmd::run($argv, (int) config('reels.encode_timeout'), true);
         if ($res['code'] !== 0 || !is_file($newAbs) || filesize($newAbs) === 0) {
@@ -777,7 +795,7 @@ class ReelService
         $tenant = \App\Services\Tenancy\TenantContext::signedParams();
         $sign = fn (int $rid, string $variant) => URL::temporarySignedRoute(
             'reels.media.signed',
-            now()->addSeconds($ttl),
+            self::stableExpiry(),
             ['id' => $rid, 'variant' => $variant, 'u' => $uid] + $tenant,
             absolute: false
         );

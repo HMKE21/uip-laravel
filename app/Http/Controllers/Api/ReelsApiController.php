@@ -555,7 +555,7 @@ class ReelsApiController extends Controller
         $ttl = (int) config('reels.signed_ttl');
         $sign = fn (string $variant) => URL::temporarySignedRoute(
             'reels.media.signed',
-            now()->addSeconds($ttl),
+            \App\Services\ReelService::stableExpiry(),
             ['id' => (int) $r->id, 'variant' => $variant, 'u' => (int) $r->user_id] + \App\Services\Tenancy\TenantContext::signedParams(),
             absolute: false
         );
@@ -591,7 +591,7 @@ class ReelsApiController extends Controller
         $ttl = (int) config('reels.signed_ttl');
         $url = URL::temporarySignedRoute(
             'reels.media.signed',
-            now()->addSeconds($ttl),
+            \App\Services\ReelService::stableExpiry(),
             ['id' => (int) $id, 'variant' => $variant, 'u' => $uid] + \App\Services\Tenancy\TenantContext::signedParams(),
             absolute: false
         );
@@ -639,7 +639,8 @@ class ReelsApiController extends Controller
             'X-Content-Type-Options'       => 'nosniff',
             'Content-Security-Policy'      => "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'",
             'Cross-Origin-Resource-Policy' => 'cross-origin',
-            'Cache-Control'                => 'private, max-age=300',
+            // the signed url is stable for a whole window (ReelService::stableExpiry), so the browser may keep the file and not download it again
+            'Cache-Control'                => 'private, max-age=3600',
         ]);
     }
 
