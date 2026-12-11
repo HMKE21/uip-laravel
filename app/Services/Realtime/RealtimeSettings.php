@@ -37,6 +37,13 @@ final class RealtimeSettings
         'threshold.client_fail_rate_pct'          => 'int:1:100',
         'threshold.streak_fresh_seconds'          => 'int:10:3600',
 
+        // بند 11 — حماية الـ publish (FanOutBroadcaster / PublishBreaker): تتعدّل من اللوحة، والـ ENV (config/realtime.php) هو الافتراضي.
+        'publish.retries'        => 'int:0:3',
+        'publish.retry_delay_ms' => 'int:0:1000',
+        'breaker.enabled'           => 'enum:on|off',
+        'breaker.failure_threshold' => 'int:1:100',
+        'breaker.cooldown_seconds'  => 'int:1:600',
+
         'pusher.app_id'  => 'str:50',
         'pusher.key'     => 'str:100',
         'pusher.secret'  => 'secret',
@@ -114,6 +121,17 @@ final class RealtimeSettings
     public static function threshold(string $name): int
     {
         return (int) self::get('threshold.' . $name, (string) config('realtime.thresholds.' . $name, 0));
+    }
+
+    /**
+     * قيمة رقمية (إعداد DB فوق الـ default). لو القيمة المخزّنة مش رقم صحيح بنرجع للـ default.
+     * بتتنادى مع كل broadcast (retries / breaker) فمفيش أي استعلام زيادة: all() محفوظة في ذاكرة الـ process.
+     */
+    public static function int(string $key, int $default): int
+    {
+        $v = self::get($key);
+
+        return $v !== null && ctype_digit($v) ? (int) $v : $default;
     }
 
     /**
@@ -229,6 +247,7 @@ final class RealtimeSettings
         foreach (self::SCHEMA as $key => $type) {
             [$group, $name] = array_pad(explode('.', $key, 2), 2, null);
             $fallback = match (true) {
+                $key === 'breaker.enabled' => config('realtime.breaker.enabled', true) ? 'on' : 'off', // bool في الـ config، on|off في اللوحة
                 $group === 'threshold' => config('realtime.thresholds.' . $name),
                 $group === 'pusher'    => in_array($name, ['app_id', 'key', 'secret'], true)
                     ? (self::$basePusher[$name] ?? null)

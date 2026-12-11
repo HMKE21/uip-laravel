@@ -118,8 +118,10 @@ class FanOutBroadcaster extends Broadcaster
             $chunks = $plan['chunks'];
         }
 
-        $attempts = 1 + (($allowRetry && $gate === PublishBreaker::GO) ? (int) config('realtime.publish.retries', 1) : 0);
-        $delayMs = (int) config('realtime.publish.retry_delay_ms', 150);
+        // الـ retries وفاصلها من اللوحة (RealtimeSettings، بند 10) والـ ENV هو الافتراضي.
+        $retries = RealtimeSettings::int('publish.retries', (int) config('realtime.publish.retries', 1));
+        $attempts = 1 + (($allowRetry && $gate === PublishBreaker::GO) ? max(0, min(3, $retries)) : 0);
+        $delayMs = max(0, min(1000, RealtimeSettings::int('publish.retry_delay_ms', (int) config('realtime.publish.retry_delay_ms', 150))));
 
         $failed = null;
         $clientError = false;

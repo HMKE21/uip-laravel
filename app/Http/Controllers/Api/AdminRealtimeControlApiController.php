@@ -11,6 +11,7 @@ use App\Services\Realtime\FailoverEngine;
 use App\Services\Realtime\FailoverStore;
 use App\Services\Realtime\HealthMonitor;
 use App\Services\Realtime\HealthProbe;
+use App\Services\Realtime\PublishBreaker;
 use App\Services\Realtime\RealtimeManager;
 use App\Services\Realtime\RealtimeSettings;
 use App\Services\Tenancy\TenantContext;
@@ -25,7 +26,7 @@ use InvalidArgumentException;
  *   GET    overview            الوضع + المزوّد النشط + حالة كل مزوّد (latency/اتصالات/نسبة فشل) + القرار التجريبي
  *   GET    settings            الإعدادات الفعلية ومصدر كل قيمة (db|env|none). الـ secret بيرجع حالة بس، مش قيمة.
  *   PUT    settings            {values:{key:value|null}} — null = ارجع للـ ENV. secret فاضي = سيبه زي ما هو.
- *   POST   test                {provider} فحص اتصال حقيقي بالمزوّد (بيتسجّل في HealthStore زي أي probe)
+ *   POST   test                {provider} فحص اتصال حقيقي بالمزوّد (بيتسجّل في HealthStore زي أي probe). لو نجح بيقفل دايرة الـ breaker بتاعته (بند 11).
  *   POST   failover            {provider} "Failover الآن": تبديل يدوي ثابت لحد failback
  *   POST   failback            بيشيل الـ force ويرجّع الـ primary
  *   POST   evaluate            تقييم فوري لمحرك القرار (زي ما الـ scheduler بيعمل كل دقيقة)
@@ -80,6 +81,7 @@ class AdminRealtimeControlApiController extends Controller
         $preview = FailoverEngine::preview($now);
         [$health, $thresholds] = FailoverEngine::inputs($now);
         $activeNow = RealtimeManager::activeProviders();
+        $circuits = $this->circuits();
 
         $providers = [];
         foreach (RealtimeManager::PROVIDERS as $name) {
@@ -115,6 +117,7 @@ class AdminRealtimeControlApiController extends Controller
                     'enough_evidence'  => (bool) ($m['clients']['enough_evidence'] ?? false),
                 ],
                 'healthy_since'         => $h['healthy_since'] ?? null,
+                'circuit'               => $circuits[$name] ?? null,
                 // نص الخطأ بيتنضّف (HealthStore::sanitize) قبل التخزين: من غير مفاتيح ولا tokens.
                 'last_error'            => $probe['last_error'] ?? ($publish['last_error'] ?? null),
             ];
@@ -133,6 +136,7 @@ class AdminRealtimeControlApiController extends Controller
             'last_reason' => $state['last_reason'],
             'evaluated_at' => $state['evaluated_at'] ?: null,
             'receiving' => $activeNow,
+            'breaker_enabled' => (bool) PublishBreaker::config()['enabled'],
             'busy'      => (bool) ($preview['busy'] ?? false), // في اجتماع شغّال: الـ failback والتبديل بسبب البطء متأجّلين
             'providers' => $providers,
             'decision'  => $decision === null ? null : [
@@ -143,6 +147,20 @@ class AdminRealtimeControlApiController extends Controller
             'thresholds' => $thresholds,
             'now'       => $now,
         ];
+    }
+
+    /**
+     * حالة دايرة الـ publish لكل مزوّد (بند 11) — أرقام وحالات بس. لو التخزين تعطّل اللوحة تكمّل من غيرها.
+     *
+     * @return array<string,array{state:string,failures:int,opens:int,opened_at:int,next_probe_at:?int}>
+     */
+    private function circuits(): array
+    {
+        try {
+            return PublishBreaker::snapshot();
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 
     private function userName($id): ?string
@@ -260,13 +278,28 @@ class AdminRealtimeControlApiController extends Controller
             return $this->apiError('Provider keys are incomplete.', ['code' => 'not_configured'], 422);
         }
 
-        $this->log($request, 'test', $provider, null, ['ok' => (bool) $result['ok'], 'latency_ms' => $result['latency_ms'] ?? null]);
+        // اتصال سليم = المزوّد رجع: نقفل الدايرة فوراً بدل ما نستنى التبريد (بيفتح تاني لو رجع يفشل).
+        $circuitReset = false;
+        if ($result['ok']) {
+            $before = $this->circuits()[$provider]['state'] ?? PublishBreaker::CLOSED;
+            if ($before === PublishBreaker::OPEN) {
+                PublishBreaker::reset($provider);
+                $circuitReset = true;
+            }
+        }
+
+        $this->log($request, 'test', $provider, null, [
+            'ok'            => (bool) $result['ok'],
+            'latency_ms'    => $result['latency_ms'] ?? null,
+            'circuit_reset' => $circuitReset,
+        ]);
 
         return $this->apiSuccess([
             'provider'   => $provider,
             'ok'         => (bool) $result['ok'],
             'latency_ms' => $result['latency_ms'] ?? null,
             'error'      => $result['error'] ?? null,
+            'circuit_reset' => $circuitReset,
             'meta'       => [
                 'channels'    => $result['meta']['channels'] ?? null,
                 'connections' => $result['meta']['connections'] ?? null,

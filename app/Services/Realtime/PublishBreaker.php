@@ -98,13 +98,30 @@ final class PublishBreaker
     // التخزين
     // ------------------------------------------------------------------
 
-    /** @return array{enabled:bool,failure_threshold:int,cooldown_seconds:int,probe_timeout_seconds:int} */
+    /**
+     * الإعدادات الفعلية: قيمة اللوحة (RealtimeSettings، بند 10) فوق الـ default من config/realtime.php.
+     * لو قراءة الإعدادات فشلت لأي سبب بنكمّل بالـ config (الحماية ما تتعطلش بسبب الإعدادات).
+     *
+     * @return array{enabled:bool,failure_threshold:int,cooldown_seconds:int,probe_timeout_seconds:int}
+     */
     public static function config(): array
     {
+        $enabled = (bool) config('realtime.breaker.enabled', true);
+        $threshold = (int) config('realtime.breaker.failure_threshold', 5);
+        $cooldown = (int) config('realtime.breaker.cooldown_seconds', 15);
+
+        try {
+            $enabled = RealtimeSettings::get('breaker.enabled', $enabled ? 'on' : 'off') !== 'off';
+            $threshold = RealtimeSettings::int('breaker.failure_threshold', $threshold);
+            $cooldown = RealtimeSettings::int('breaker.cooldown_seconds', $cooldown);
+        } catch (\Throwable $e) {
+            // config فقط
+        }
+
         return [
-            'enabled'               => (bool) config('realtime.breaker.enabled', true),
-            'failure_threshold'     => max(1, (int) config('realtime.breaker.failure_threshold', 5)),
-            'cooldown_seconds'      => max(1, (int) config('realtime.breaker.cooldown_seconds', 15)),
+            'enabled'               => $enabled,
+            'failure_threshold'     => max(1, $threshold),
+            'cooldown_seconds'      => max(1, $cooldown),
             'probe_timeout_seconds' => max(1, (int) config('realtime.breaker.probe_timeout_seconds', 10)),
         ];
     }
