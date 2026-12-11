@@ -67,4 +67,35 @@ return [
         ],
         'probe_channel' => 'realtime-health',
     ],
+
+    // بند 11 — حماية الـ publish (App\Services\Realtime\FanOutBroadcaster / PublishBreaker / PusherLimits).
+    'publish' => [
+        // إعادة المحاولة لأخطاء الشبكة/السيرفر المؤقتة (مش لرفض الرسالة نفسها). بتتطبّق بس لما المزوّد هو الوحيد
+        // في الإرسال — في وضع both المزوّد التاني بيغطّي، فمفيش داعي نأخر الريكويست.
+        'retries'        => max(0, min(3, (int) env('REALTIME_PUBLISH_RETRIES', 1))),
+        'retry_delay_ms' => max(0, min(1000, (int) env('REALTIME_PUBLISH_RETRY_DELAY_MS', 150))),
+    ],
+
+    // Circuit breaker لكل مزوّد: بعد failure_threshold فشل نهائي متتالي الإرسال لنفس المزوّد بيفشل فوراً لمدة
+    // cooldown_seconds (من غير انتظار المهلة)، وبعدها محاولة اختبار واحدة. لازم cooldown_seconds يفضل أقل بكتير من
+    // threshold.streak_fresh_seconds عشان محاولات الاختبار تحافظ على سلسلة الفشل "طازة" لمحرك الـ failover.
+    'breaker' => [
+        'enabled'               => filter_var(env('REALTIME_BREAKER_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'failure_threshold'     => (int) env('REALTIME_BREAKER_FAILURE_THRESHOLD', 5),
+        'cooldown_seconds'      => (int) env('REALTIME_BREAKER_COOLDOWN_SECONDS', 15),
+        'probe_timeout_seconds' => (int) env('REALTIME_BREAKER_PROBE_TIMEOUT_SECONDS', 10),
+        // file store مشترك بين الـ requests (مش Cache العادي لأنه معزول لكل tenant).
+        'store_driver'          => env('REALTIME_BREAKER_STORE_DRIVER', 'file'),
+        'store_path'            => env('REALTIME_BREAKER_STORE_PATH'),
+    ],
+
+    // حدود Pusher Channels (PusherLimits). غيّرها لو خطتك مختلفة.
+    'limits' => [
+        'pusher' => [
+            'max_channel_name' => (int) env('PUSHER_MAX_CHANNEL_NAME', 164),
+            'max_event_name'   => (int) env('PUSHER_MAX_EVENT_NAME', 200),
+            'max_data_bytes'   => (int) env('PUSHER_MAX_DATA_BYTES', 10240),
+            'max_channels'     => (int) env('PUSHER_MAX_CHANNELS_PER_TRIGGER', 100),
+        ],
+    ],
 ];

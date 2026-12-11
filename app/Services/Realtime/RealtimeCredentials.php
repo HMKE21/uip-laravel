@@ -48,6 +48,9 @@ final class RealtimeCredentials
         $encoded = null;
 
         if ($channelData !== null) {
+            if ($provider === RealtimeManager::PUSHER) {
+                $channelData = PusherLimits::fitPresenceData($channelData); // بند 11: حد 1KB لبيانات الـ presence على Pusher
+            }
             $encoded = json_encode($channelData, JSON_UNESCAPED_SLASHES);
             $toSign .= ':' . $encoded;
         }
