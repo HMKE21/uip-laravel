@@ -215,6 +215,98 @@ class SupervisorAssignmentRepository
         return false;
     }
 
+    public function find($id): ?SupervisorAssignment
+    {
+        return SupervisorAssignment::find($id);
+    }
+
+    /** بيحدّث صلاحيات إسناد واحد. $permissions = null يرجّعه يورّث صلاحيات المشرف العامة. */
+    public function updatePermissions($id, $supervisorId, ?array $permissions): bool
+    {
+        $row = SupervisorAssignment::find($id);
+        if (!$row || (int) $row->supervisor_id !== (int) $supervisorId) {
+            return false;
+        }
+        $row->permissions = $permissions === null ? null : implode(',', $permissions);
+        return (bool) $row->save();
+    }
+
+    /** CSV -> array (قيمة فاضية "" = إسناد من غير أي صلاحية، مختلف عن NULL = وراثة). */
+    private function parseCsv(?string $csv): array
+    {
+        return $csv === null || $csv === ''
+            ? []
+            : array_values(array_filter(array_map('trim', explode(',', $csv))));
+    }
+
+    /** صلاحيات الإسناد الفعلية: الخاصة بيه لو متحددة، وإلا صلاحيات المشرف العامة. */
+    private function effectiveForAssignment(SupervisorAssignment $a, array $globalPermissions): array
+    {
+        return $a->permissions === null ? $globalPermissions : $this->parseCsv($a->permissions);
+    }
+
+    /**
+     * الصلاحيات الفعلية للمشرف على مشروع بعينه = اتحاد صلاحيات كل إسناد بيغطي المشروع ده.
+     * مفيش إسناد بيغطيه = [] (برا النطاق = مفيش أي صلاحية).
+     * @param string[] $globalPermissions supervisors.permissions بعد parse
+     * @return string[]
+     */
+    public function permissionsForProject($supervisorId, $universityId, array $globalPermissions, int $projectId): array
+    {
+        $granted = [];
+        foreach ($this->forSupervisor($supervisorId) as $a) {
+            if ($a->scope_type === 'project') {
+                $covers = (int) $a->project_id === $projectId;
+            } else {
+                [$where, $bindings] = $this->scopeWhereClause([$a]);
+                if ($where === '') {
+                    continue;
+                }
+                $covers = DB::selectOne(
+                    "SELECT 1 AS ok FROM projects p
+                     WHERE p.id = ? AND p.university_id = ?
+                       AND p.owner_id IN (SELECT s.user_id FROM students s WHERE s.university_id = ? AND ({$where}))
+                     LIMIT 1",
+                    array_merge([$projectId, $universityId, $universityId], $bindings)
+                ) !== null;
+            }
+            if ($covers) {
+                $granted = array_merge($granted, $this->effectiveForAssignment($a, $globalPermissions));
+            }
+        }
+        return array_values(array_unique($granted));
+    }
+
+    /**
+     * نفس الفكرة للطالب: اتحاد صلاحيات كل إسناد بيغطي الطالب (نطاق نصي، أو مشروع بتاعه).
+     * @return string[]
+     */
+    public function permissionsForStudent($supervisorId, $universityId, array $globalPermissions, int $studentUserId): array
+    {
+        $granted = [];
+        foreach ($this->forSupervisor($supervisorId) as $a) {
+            if ($a->scope_type === 'project') {
+                $covers = DB::selectOne(
+                    'SELECT 1 AS ok FROM projects p WHERE p.id = ? AND p.owner_id = ? AND p.university_id = ? LIMIT 1',
+                    [(int) $a->project_id, $studentUserId, $universityId]
+                ) !== null;
+            } else {
+                [$where, $bindings] = $this->scopeWhereClause([$a]);
+                if ($where === '') {
+                    continue;
+                }
+                $covers = DB::selectOne(
+                    "SELECT 1 AS ok FROM students s WHERE s.user_id = ? AND s.university_id = ? AND ({$where}) LIMIT 1",
+                    array_merge([$studentUserId, $universityId], $bindings)
+                ) !== null;
+            }
+            if ($covers) {
+                $granted = array_merge($granted, $this->effectiveForAssignment($a, $globalPermissions));
+            }
+        }
+        return array_values(array_unique($granted));
+    }
+
     /**
      * @param SupervisorAssignment[] $scopes
      * @return array{0:string,1:array}

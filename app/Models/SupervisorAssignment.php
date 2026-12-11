@@ -20,5 +20,7 @@ class SupervisorAssignment extends Model
 
     protected $fillable = [
         'supervisor_id', 'university_id', 'scope_type', 'scope_value', 'project_id',
+        // CSV صلاحيات خاصة بالإسناد ده (NULL = بيورّث صلاحيات المشرف العامة).
+        'permissions',
     ];
 }

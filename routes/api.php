@@ -2913,6 +2913,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/', [SupervisorsApiController::class, 'store']);
 
         Route::get('/me', [SupervisorsApiController::class, 'me']);
+        // كتالوج الصلاحيات (الجامعة + المشرف) — لازم قبل /{id} (وهو أصلاً رقمي بس).
+        Route::get('/permissions', [SupervisorsApiController::class, 'permissionCatalog']);
 
         Route::get('/{id}', [SupervisorsApiController::class, 'show'])->where('id', '[0-9]+');
         Route::patch('/{id}', [SupervisorsApiController::class, 'update'])->where('id', '[0-9]+');
@@ -2924,6 +2926,9 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/{id}/assignments', [SupervisorsApiController::class, 'assignments'])->where('id', '[0-9]+');
         Route::post('/{id}/assignments', [SupervisorsApiController::class, 'assign'])->where('id', '[0-9]+');
+        // صلاحيات إسناد واحد (permissions: [..] خاصة بالإسناد | [] من غير صلاحيات | null وراثة من المشرف).
+        Route::patch('/{id}/assignments/{assignmentId}', [SupervisorsApiController::class, 'updateAssignmentPermissions'])
+            ->where(['id' => '[0-9]+', 'assignmentId' => '[0-9]+']);
         Route::delete('/{id}/assignments/{assignmentId}', [SupervisorsApiController::class, 'unassign'])
             ->where(['id' => '[0-9]+', 'assignmentId' => '[0-9]+']);
     });

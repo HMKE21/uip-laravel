@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Repositories\SupervisorAssignmentRepository;
 use App\Repositories\SupervisorRepository;
 use App\Services\ProjectGradingService;
+use App\Services\SupervisorAccessService;
 use Illuminate\Http\Request;
 
 /**
@@ -17,7 +18,7 @@ use Illuminate\Http\Request;
  * الكنترولر عمدًا فضّل يتقسم لكنترولر منفصل عشان ProjectGradingService
  * منطق مختلف تمامًا عن ProjectApprovalService):
  *   - role='supervisor' مطلوب.
- *   - صلاحية 'manage_projects' + SupervisorAssignmentRepository::
+ *   - صلاحية 'grade_projects' (على المشروع نفسه، بحسب الإسناد اللي بيغطيه — الدفعة 1) + SupervisorAssignmentRepository::
  *     projectInScope() قبل أي حفظ (نفس بوابة decide() بالظبط) — قراءة
  *     forProject() نفسها متاحة لأي مشرف نشط في النطاق حتى من غير
  *     الصلاحية دي، القرار (زر الحفظ) بيتحكم فيه الفرونت زي ما can_manage
@@ -29,7 +30,8 @@ class SupervisorProjectGradeApiController extends Controller
     public function __construct(
         private SupervisorRepository $supervisors,
         private SupervisorAssignmentRepository $assignments,
-        private ProjectGradingService $grading
+        private ProjectGradingService $grading,
+        private SupervisorAccessService $access
     ) {
     }
 
@@ -50,7 +52,7 @@ class SupervisorProjectGradeApiController extends Controller
             'members'    => $this->grading->memberGrades((int) $project->id),
             'member_candidates' => $this->grading->memberCandidates(\App\Models\Project::find((int) $project->id)),
             'revisions'  => $this->grading->revisions((int) $project->id),
-            'can_manage' => in_array('manage_projects', $this->supervisors->permissionsForUser($this->userId($request)), true),
+            'can_manage' => $this->access->canOnProject($this->userId($request), 'grade_projects', (int) $project->id),
         ], 'Project grade retrieved successfully.');
     }
 
@@ -62,9 +64,8 @@ class SupervisorProjectGradeApiController extends Controller
             return $err;
         }
 
-        $permissions = $this->supervisors->permissionsForUser($this->userId($request));
-        if (!in_array('manage_projects', $permissions, true)) {
-            return $this->apiError('You do not have permission to grade projects.', null, 403);
+        if (!$this->access->canOnProject($this->userId($request), 'grade_projects', (int) $project->id)) {
+            return $this->apiError('You do not have permission to grade this project.', null, 403);
         }
 
         $criteria = $request->input('criteria', []);
@@ -102,8 +103,8 @@ class SupervisorProjectGradeApiController extends Controller
         if ($err) {
             return $err;
         }
-        if (!in_array('manage_projects', $this->supervisors->permissionsForUser($this->userId($request)), true)) {
-            return $this->apiError('You do not have permission to grade projects.', null, 403);
+        if (!$this->access->canOnProject($this->userId($request), 'grade_projects', (int) $project->id)) {
+            return $this->apiError('You do not have permission to grade this project.', null, 403);
         }
         $result = $this->grading->reopen((int) $project->id, $this->userId($request), 'supervisor', (string) $request->input('reason', ''));
         if (!$result['success']) {

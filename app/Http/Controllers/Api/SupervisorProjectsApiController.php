@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Repositories\SupervisorAssignmentRepository;
 use App\Repositories\SupervisorRepository;
 use App\Services\ProjectApprovalService;
+use App\Services\SupervisorAccessService;
 use Illuminate\Http\Request;
 
 /**
@@ -39,7 +40,8 @@ class SupervisorProjectsApiController extends Controller
     public function __construct(
         private SupervisorRepository $supervisors,
         private SupervisorAssignmentRepository $assignments,
-        private ProjectApprovalService $approvals
+        private ProjectApprovalService $approvals,
+        private SupervisorAccessService $access
     ) {
     }
 
@@ -112,11 +114,15 @@ class SupervisorProjectsApiController extends Controller
         foreach ($rows as $r) {
             $r->awaiting = $flows[(int) $r->id]['awaiting'] ?? null;
             $r->stages = $flows[(int) $r->id]['stages'] ?? [];
+            // الصلاحيات الفعلية على المشروع ده (بحسب الإسناد اللي بيغطيه) — الفرونت يعرض/يخفي الأزرار منها.
+            $r->my_permissions = $this->access->forProject($userId, (int) $r->id);
+            $r->can_decide = in_array('manage_projects', $r->my_permissions, true);
         }
 
         return $this->apiSuccess($rows, 'Supervisor project queue retrieved successfully.', 200, [
             'status'         => $status ?? 'all',
-            'can_manage'     => in_array('manage_projects', $this->supervisors->permissionsForUser($userId), true),
+            'can_manage'     => in_array('manage_projects', $this->supervisors->permissionsForUser($userId), true)
+                                || (bool) array_filter($rows, fn ($r) => !empty($r->can_decide)),
             'has_scope'      => $supervisor ? !empty($this->assignments->forSupervisor($supervisor->id)) : false,
             'total'          => $total,
             'page'           => $page,
@@ -153,14 +159,19 @@ class SupervisorProjectsApiController extends Controller
 
         $userId = (int) $request->attributes->get('uip_user_id');
         $supervisor = $this->supervisors->findActiveByUserId($userId);
-        $permissions = $this->supervisors->permissionsForUser($userId);
 
-        if (!$supervisor || !in_array('manage_projects', $permissions, true)) {
+        if (!$supervisor) {
             return $this->apiError('You do not have permission to review projects.', null, 403);
         }
 
-        if (!$this->assignments->projectInScope($supervisor->id, $supervisor->university_id, $this->resolveProjectId($supervisor, $uuid))) {
+        // النطاق الأول (برا النطاق = 404 من غير ما نكشف إن المشروع موجود)، وبعدين الصلاحية على المشروع نفسه.
+        $projectId = $this->resolveProjectId($supervisor, $uuid);
+        if (!$this->assignments->projectInScope($supervisor->id, $supervisor->university_id, $projectId)) {
             return $this->apiError($errorMessage, null, 404);
+        }
+
+        if (!$this->access->canOnProject($userId, 'manage_projects', $projectId)) {
+            return $this->apiError('You do not have permission to review this project.', null, 403);
         }
 
         $comments = $request->input('comments');

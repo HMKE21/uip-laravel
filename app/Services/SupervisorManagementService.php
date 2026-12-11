@@ -31,12 +31,22 @@ use App\Repositories\UserRepository;
  */
 class SupervisorManagementService
 {
-    /** كتالوج الصلاحيات — مخزّنة CSV على supervisors.permissions. اتفحص عبر SupervisorRepository::permissionsForUser(). */
+    /**
+     * كتالوج الصلاحيات — مخزّنة CSV على supervisors.permissions (عامة) وعلى
+     * supervisor_assignments.permissions (اختيارية، لإسناد بعينه). الفحص الفعلي عبر
+     * SupervisorAccessService على المشروع/الطالب نفسه، مش على المشرف كله.
+     * الترتيب هنا هو ترتيب العرض في شاشة "إدارة الصلاحيات" عند الجامعة.
+     */
     public const PERMISSIONS = [
-        'view_students'   => ['en' => 'View Assigned Students', 'ar' => 'عرض الطلاب المُسندين'],
-        'manage_projects' => ['en' => 'Review & Approve Projects', 'ar' => 'مراجعة واعتماد المشاريع'],
-        'manage_messages' => ['en' => 'Messages', 'ar' => 'الرسائل'],
-        'view_reports'    => ['en' => 'Reports', 'ar' => 'التقارير'],
+        'view_students'        => ['en' => 'View Assigned Students', 'ar' => 'عرض الطلاب المُسندين'],
+        'view_student_details' => ['en' => 'View Student Details (projects, grades, activity)', 'ar' => 'عرض تفاصيل الطالب (مشاريعه ودرجاته ونشاطه)'],
+        'manage_projects'      => ['en' => 'Review & Approve Projects', 'ar' => 'مراجعة واعتماد المشاريع'],
+        'grade_projects'       => ['en' => 'Grade Projects', 'ar' => 'تقييم المشاريع'],
+        'view_project_files'    => ['en' => 'View Project Files & Code', 'ar' => 'عرض ملفات المشروع والكود'],
+        'comment_projects'     => ['en' => 'Comment on Projects', 'ar' => 'التعليق على المشاريع'],
+        'manage_messages'      => ['en' => 'Messages', 'ar' => 'الرسائل'],
+        'view_reports'         => ['en' => 'Reports', 'ar' => 'التقارير'],
+        'export_data'          => ['en' => 'Export Data', 'ar' => 'تصدير البيانات'],
     ];
 
     /** أنواع النطاقات اللي الجامعة تقدر تمنحها. */
@@ -287,7 +297,11 @@ class SupervisorManagementService
      * students.faculty_id/department_id/group_id الحقيقية مش نص.
      * @return array{success:bool, message:string}
      */
-    public function assignScope($supervisorId, $universityId, $actingUserId, string $scopeType, $scopeValue, ?int $projectId, string $locale = 'ar'): array
+    /**
+     * @param string[]|null $permissions صلاحيات خاصة بالإسناد ده. null = يورّث صلاحيات المشرف العامة،
+     *                                    مصفوفة (حتى فاضية) = الإسناد ده بالصلاحيات دي بس.
+     */
+    public function assignScope($supervisorId, $universityId, $actingUserId, string $scopeType, $scopeValue, ?int $projectId, string $locale = 'ar', ?array $permissions = null): array
     {
         $supervisor = $this->supervisors->findOwned($supervisorId, $universityId);
         if (!$supervisor) {
@@ -354,13 +368,53 @@ class SupervisorManagementService
             'scope_type'    => $scopeType,
             'scope_value'   => $scopeValue,
             'project_id'    => $projectId,
+            'permissions'   => $permissions === null ? null : implode(',', $this->cleanPermissions($permissions)),
         ]);
 
         $this->auditLog->record($actingUserId, 'university.supervisor_assign', 'Supervisor', $supervisorId, null, [
             'scope_type' => $scopeType, 'scope_value' => $scopeValue, 'project_id' => $projectId,
+            'permissions' => $permissions === null ? 'inherit' : $this->cleanPermissions($permissions),
         ]);
 
         return ['success' => true, 'message' => $locale === 'ar' ? 'تم إسناد النطاق للمشرف.' : 'Scope assigned to the supervisor.'];
+    }
+
+    /** @return string[] الصلاحيات المعروفة في الكتالوج بس، من غير تكرار. */
+    private function cleanPermissions(array $permissions): array
+    {
+        return array_values(array_unique(array_intersect(
+            array_map('strval', $permissions),
+            array_keys(self::PERMISSIONS)
+        )));
+    }
+
+    /**
+     * تعديل صلاحيات إسناد واحد. $permissions = null يرجّعه يورّث صلاحيات المشرف العامة.
+     * الإسناد لازم يكون تبع مشرف من جامعة الكولر.
+     */
+    public function updateAssignmentPermissions($assignmentId, $supervisorId, $universityId, $actingUserId, ?array $permissions): bool
+    {
+        $supervisor = $this->supervisors->findOwned($supervisorId, $universityId);
+        if (!$supervisor) {
+            return false;
+        }
+
+        $assignment = $this->assignments->find($assignmentId);
+        if (!$assignment || (int) $assignment->supervisor_id !== (int) $supervisor->id) {
+            return false;
+        }
+
+        $before = $assignment->permissions;
+        $clean = $permissions === null ? null : $this->cleanPermissions($permissions);
+        $ok = $this->assignments->updatePermissions($assignmentId, $supervisor->id, $clean);
+
+        if ($ok) {
+            $this->auditLog->record($actingUserId, 'university.supervisor_assignment_permissions', 'Supervisor', $supervisor->id,
+                ['assignment_id' => $assignmentId, 'permissions' => $before],
+                ['assignment_id' => $assignmentId, 'permissions' => $clean === null ? null : implode(',', $clean)]
+            );
+        }
+        return $ok;
     }
 
     public function unassignScope($assignmentId, $supervisorId, $universityId, $actingUserId): bool

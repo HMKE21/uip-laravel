@@ -73,7 +73,7 @@ class SupervisorsApiController extends Controller
             $row = $s->toArray();
             $row['effective_invitation_status'] = SupervisorManagementService::effectiveInvitationStatus($row);
             $row['permissions_list'] = $row['permissions'] !== '' && $row['permissions'] !== null ? explode(',', $row['permissions']) : [];
-            $row['assignments'] = $this->assignments->forSupervisorWithLabels($s->id);
+            $row['assignments'] = $this->decorateAssignments($this->assignments->forSupervisorWithLabels($s->id));
             return $row;
         }, $res['rows']);
 
@@ -96,7 +96,7 @@ class SupervisorsApiController extends Controller
         $row = $supervisor->toArray();
         $row['effective_invitation_status'] = SupervisorManagementService::effectiveInvitationStatus($row);
         $row['permissions_list'] = $row['permissions'] !== '' && $row['permissions'] !== null ? explode(',', $row['permissions']) : [];
-        $row['assignments'] = $this->assignments->forSupervisorWithLabels($supervisor->id);
+        $row['assignments'] = $this->decorateAssignments($this->assignments->forSupervisorWithLabels($supervisor->id));
 
         return $this->apiSuccess($row, 'Supervisor retrieved successfully.');
     }
@@ -265,7 +265,7 @@ class SupervisorsApiController extends Controller
             return $this->apiError('Supervisor not found.', null, 404);
         }
 
-        return $this->apiSuccess($this->assignments->forSupervisorWithLabels($supervisor->id), 'Assignments retrieved successfully.');
+        return $this->apiSuccess($this->decorateAssignments($this->assignments->forSupervisorWithLabels($supervisor->id)), 'Assignments retrieved successfully.');
     }
 
     /**
@@ -294,12 +294,72 @@ class SupervisorsApiController extends Controller
             $userId,
             $scopeType,
             $scopeValue,
-            $projectId
+            $projectId,
+            permissions: $request->has('permissions') && $request->input('permissions') !== null
+                ? (array) $request->input('permissions')
+                : null
         );
 
         return $result['success']
             ? $this->apiSuccess(null, $result['message'], 201)
             : $this->apiError($result['message'], null, 422);
+    }
+
+    /**
+     * GET /api/v1/supervisors/permissions — كتالوج الصلاحيات المتاحة (للعرض في شاشة الجامعة).
+     * الجامعة والمشرف نفسه يقدروا يقروه.
+     */
+    public function permissionCatalog(Request $request)
+    {
+        $role = $request->attributes->get('uip_role');
+        if (!in_array($role, ['university', 'supervisor'], true)) {
+            return $this->apiError('Only university or supervisor accounts can view supervisor permissions.', null, 403);
+        }
+
+        $items = [];
+        foreach (SupervisorManagementService::PERMISSIONS as $key => $labels) {
+            $items[] = ['key' => $key, 'en' => $labels['en'], 'ar' => $labels['ar']];
+        }
+        return $this->apiSuccess($items, 'Permission catalog retrieved successfully.');
+    }
+
+    /**
+     * PATCH /api/v1/supervisors/{id}/assignments/{assignmentId} — صلاحيات إسناد واحد.
+     * body: { permissions: ["manage_projects","grade_projects"] }  → الإسناد ده بالصلاحيات دي بس
+     *       { permissions: [] }                                    → الإسناد ده بدون أي صلاحية
+     *       { permissions: null } أو من غير المفتاح                → يرجع يورّث صلاحيات المشرف العامة
+     * Role جامعة بس.
+     */
+    public function updateAssignmentPermissions(Request $request, $id, $assignmentId)
+    {
+        if ($request->attributes->get('uip_role') !== 'university') {
+            return $this->apiError('Only university accounts can change the permissions of a supervisor scope.', null, 403);
+        }
+
+        $raw = $request->input('permissions');
+        if ($raw !== null && !is_array($raw)) {
+            return $this->apiError('Validation failed.', ['permissions' => 'Must be a list or null.'], 422);
+        }
+
+        $userId = (int) $request->attributes->get('uip_user_id');
+        $university = $this->universities->getOrCreate($userId);
+        $ok = $this->management->updateAssignmentPermissions($assignmentId, $id, $university->id, $userId, $raw);
+
+        return $ok
+            ? $this->apiSuccess(null, 'Scope permissions updated successfully.')
+            : $this->apiError('Assignment not found.', null, 404);
+    }
+
+    /** يضيف permissions_list/inherits_permissions لكل صف إسناد (NULL = وراثة، "" = من غير صلاحيات). */
+    private function decorateAssignments(array $rows): array
+    {
+        return array_map(function ($r) {
+            $r = (array) $r;
+            $own = $r['permissions'] ?? null;
+            $r['inherits_permissions'] = $own === null;
+            $r['permissions_list'] = $own === null || $own === '' ? [] : explode(',', $own);
+            return $r;
+        }, $rows);
     }
 
     /** DELETE /api/v1/supervisors/{id}/assignments/{assignmentId} — سحب نطاق واحد. Role جامعة بس. */
@@ -334,7 +394,7 @@ class SupervisorsApiController extends Controller
 
         $row = $supervisor->toArray();
         $row['permissions_list'] = $row['permissions'] !== '' && $row['permissions'] !== null ? explode(',', $row['permissions']) : [];
-        $row['assignments'] = $this->assignments->forSupervisorWithLabels($supervisor->id);
+        $row['assignments'] = $this->decorateAssignments($this->assignments->forSupervisorWithLabels($supervisor->id));
 
         return $this->apiSuccess($row, 'Supervisor profile retrieved successfully.');
     }
