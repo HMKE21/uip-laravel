@@ -86,7 +86,13 @@ class ProjectRepository
             ->orderByDesc('created_at')
             ->limit($limit)
             ->get()
-            ->map(fn (Project $p) => $p->toCardArray())
+            ->map(function (Project $p) {
+                $card = $p->toCardArray();
+                // live_demo_url/repo_url مش أعمدة حقيقية — بنملاهم من demo_url/repository_url.
+                $card['live_demo_url'] = $card['live_demo_url'] ?: ($p->demo_url ?: null);
+                $card['repo_url']      = $card['repo_url'] ?: ($p->repository_url ?: null);
+                return $card;
+            })
             ->all();
     }
 

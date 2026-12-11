@@ -166,10 +166,51 @@ class UniversityRepository
                     ->whereColumn('p.university_id', 'uni.id')
                     ->where('p.status', 'published');
             }, 'published_projects_count')
+            ->selectSub(function ($q) {
+                // الكليات الظاهرة للعامة بس (نفس شرط publicFaculties()).
+                $q->selectRaw('COUNT(*)')->from('faculties as f')
+                    ->whereColumn('f.university_id', 'uni.id')
+                    ->where('f.status', 'active')
+                    ->where('f.is_public', 1);
+            }, 'faculties_count')
+            ->selectSub(function ($q) {
+                // مشاريع منشورة ليها لينك تجربة شغّال (لينك من نوع live_demo).
+                $q->selectRaw('COUNT(*)')->from('projects as p')
+                    ->whereColumn('p.university_id', 'uni.id')
+                    ->where('p.status', 'published')
+                    ->whereExists(function ($e) {
+                        $e->selectRaw('1')->from('project_links as pl')
+                            ->whereColumn('pl.project_id', 'p.id')
+                            ->where('pl.type', 'live_demo');
+                    });
+            }, 'live_demos_count')
             ->where('uni.id', $id)
             ->first();
 
         return $row ? (array) $row : null;
+    }
+
+    /**
+     * كليات الجامعة اللي تظهر في الصفحة العامة /u/{uuid} — النشطة والعامة بس،
+     * وبحقول العرض بس (من غير إيميل/تليفون/مستخدم الكلية).
+     * @return array<int,array<string,mixed>>
+     */
+    public function publicFaculties($universityId): array
+    {
+        return DB::table('faculties as f')
+            ->where('f.university_id', $universityId)
+            ->where('f.status', 'active')
+            ->where('f.is_public', 1)
+            ->orderBy('f.name_en')
+            ->get(['f.id', 'f.name_ar', 'f.name_en', 'f.slug', 'f.logo_path'])
+            ->map(fn ($r) => [
+                'id'       => (int) $r->id,
+                'name_ar'  => $r->name_ar,
+                'name_en'  => $r->name_en,
+                'slug'     => $r->slug,
+                'logo_url' => University::publicFileUrl($r->logo_path),
+            ])
+            ->all();
     }
 
     /**
