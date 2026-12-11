@@ -297,6 +297,37 @@ class MeetingsSignalingApiController extends Controller
      * MeetingSignalingService::iceServers()) ميتوزّعش على حد مش داخل
      * الاجتماع فعلًا.
      */
+    /**
+     * خطة Pusher الاحتياطي — بند 8: مزوّد الـ realtime الرسمي للغرفة دي + epoch.
+     * كل المشاركين (حتى الضيوف) بيسألوا هنا بدل المزوّد العام، فالغرفة كلها بتتحوّل مع بعض (MeetingRealtimeRoom).
+     * الرد فيه القيم العامة بس (key/host/port/scheme/cluster) — مفيش secret ولا app id.
+     */
+    public function realtime(Request $request, string $uuid)
+    {
+        $meeting = $this->findMeeting($uuid);
+        if (!$meeting) {
+            return $this->apiError('Meeting not found.', null, 404);
+        }
+
+        $actor = $this->resolveActorOr403($request, $meeting);
+        if ($actor instanceof \Illuminate\Http\JsonResponse) {
+            return $actor;
+        }
+
+        $room = \App\Services\Realtime\MeetingRealtimeRoom::resolve($meeting->uuid);
+        $entry = $room['provider'] !== null ? \App\Services\Realtime\RealtimeCredentials::publicConfig($room['provider']) : null;
+        if ($entry === null) {
+            return $this->apiError('No realtime provider is available.', ['code' => 'no_provider'], 503);
+        }
+        $entry['role'] = 'room';
+
+        return $this->apiSuccess([
+            'provider' => $entry,
+            'epoch'    => $room['epoch'],
+            'reason'   => $room['reason'],
+        ])->header('Cache-Control', 'no-store');
+    }
+
     public function iceServers(Request $request, string $uuid)
     {
         $meeting = $this->findMeeting($uuid);

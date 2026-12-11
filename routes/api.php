@@ -897,6 +897,8 @@ Route::prefix('v1')->group(function () {
         Route::post('release-session', [MeetingsSignalingApiController::class, 'releaseSession']);
 
         // Round 4 (WebRTC Core، بند 4/6/34).
+        // خطة Pusher الاحتياطي (بند 8): مزوّد الـ realtime الرسمي للغرفة + epoch (MeetingRealtimeRoom).
+        Route::get('realtime', [MeetingsSignalingApiController::class, 'realtime']);
         Route::get('ice-servers', [MeetingsSignalingApiController::class, 'iceServers']);
         Route::post('connection-quality', [MeetingsSignalingApiController::class, 'connectionQuality']);
         Route::post('failure', [MeetingsSignalingApiController::class, 'reportFailure']);
