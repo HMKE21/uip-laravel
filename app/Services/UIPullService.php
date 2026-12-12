@@ -51,6 +51,7 @@ class UIPullService
         }
         $chk = UIPullUrl::check($rawUrl);
         if (!$chk['ok']) {
+            \App\Support\UIPullSafety::onRefused($chk['code'], $rawUrl); // محتوى إباحي: تسجيل المحاولة في Content Safety
             throw new UIPullException(UIPullUrl::message($chk['code']), $chk['code'], 422);
         }
         $url  = $chk['url'];
@@ -136,6 +137,9 @@ class UIPullService
 
             // وقت التحليل في اللوج: لو بقى بطيء نعرف هل المشكلة في yt-dlp نفسه ولا في الشبكة / الـ proxy.
             Log::info('uipull analyze', ['host' => $host, 'ms' => (int) round((microtime(true) - $t0) * 1000)]);
+
+            // منع المحتوى الإباحي: العنوان / القناة / أسماء الملفات (قبل الكاش، فالنتيجة المحجوبة مبتتخزّنش).
+            \App\Support\UIPullSafety::assertResult($result);
 
             Cache::put($key, $result, now()->addMinutes(30));
 
@@ -426,6 +430,8 @@ class UIPullService
         if (!empty($info['is_live']) || ($info['live_status'] ?? '') === 'is_live') {
             throw new UIPullException('لا يمكن تحميل البث المباشر.', 'live', 422);
         }
+        // منع المحتوى الإباحي: age_limit >= 18 + عنوان / قناة / وصف / وسوم / تصنيفات + الرابط النهائي بعد أي redirect.
+        \App\Support\UIPullSafety::assertInfo($info);
 
         $maxMin   = (int) config('uipull.max_minutes', 180);
         $duration = isset($info['duration']) ? (int) round((float) $info['duration']) : null;
@@ -900,6 +906,13 @@ class UIPullService
             if (count($entries) >= $max) {
                 break;
             }
+        }
+        // منع المحتوى الإباحي: بنشيل العناصر المحجوبة (عنوانها أو رابطها) ونكمّل الباقي؛ لو كلها محجوبة نرفض القايمة.
+        $before = count($entries);
+        [$entries, $removed] = \App\Support\UIPullSafety::filterEntries($entries);
+        if ($entries === [] && $before > 0) {
+            \App\Support\UIPullSafety::flag(null, 'uipull_playlist', 'all ' . $before . ' entries blocked | ' . $host);
+            throw new UIPullException(\App\Support\UIPullSafety::message(), \App\Support\UIPullSafety::CODE, 422);
         }
         if ($entries === []) {
             throw new UIPullException('هذه القائمة فارغة أو لا يمكن عرض فيديوهاتها.', 'unsupported', 422);

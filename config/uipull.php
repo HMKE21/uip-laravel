@@ -63,6 +63,10 @@ return [
         static fn ($h) => strtolower(trim($h)),
         explode(',', (string) env('UIPULL_BLOCKED_HOSTS', ''))
     ))),
+    // منع المحتوى الإباحي (راجع App\Support\UIPullSafety): مفيش مفتاح إيقاف للمنع نفسه.
+    // true (الافتراضي) = أي فيديو/صورة بتتحمّل لازم تتفحص بالمحتوى (CONTENT_SAFETY_OPENAI_KEY أو SIGHTENGINE_*)؛ لو الفاحص مش شغّال الملف بيترفض.
+    // false = لو الفاحص مش متاح الملف يعدّي (بتفضل فلاتر الرابط والعنوان والبيانات شغّالة).
+    'adult_require_scanner' => filter_var(env('UIPULL_ADULT_REQUIRE_SCANNER', true), FILTER_VALIDATE_BOOL),
     'folder'           => trim((string) env('UIPULL_FOLDER', 'UIPE Pull')) ?: 'UIPE Pull',
     'keep_jobs_days'   => max(1, (int) env('UIPULL_KEEP_JOBS_DAYS', 30)),
     'scrape_preview_ua' => filter_var(env('UIPULL_SCRAPE_PREVIEW_UA', true), FILTER_VALIDATE_BOOL),

@@ -196,7 +196,7 @@ class UIPullDownloader
                 throw new UIPullException('حجم الملف أكبر من الحد المسموح (' . (int) ceil($max / 1048576) . ' ميجا). اختار جودة أقل.', 'too_large', 422);
             }
             if (stripos($err . $outTail, 'does not pass filter') !== false) {
-                throw new UIPullException('الفيديو أطول من الحد المسموح (' . (int) config('uipull.max_minutes', 180) . ' دقيقة) أو هو بث مباشر.', 'too_long', 422);
+                throw new UIPullException('هذا الفيديو غير مسموح بتحميله: أطول من الحد المسموح (' . (int) config('uipull.max_minutes', 180) . ' دقيقة)، أو بث مباشر، أو محتوى للبالغين.', 'too_long', 422);
             }
             $ex = $this->svc->mapError($err . $outTail);
             if (in_array($ex->errorCode(), ['login_required', 'age_restricted'], true)) {
@@ -225,7 +225,8 @@ class UIPullDownloader
 
         if (in_array($job->kind, ['video', 'audio'], true)) {
             // التحميل الجماعي بيبدأ من غير تحليل، فحد المدة والبث المباشر بيتفحصوا هنا (duration مجهولة = تعدّي).
-            array_push($args, '--match-filter', '!is_live & duration<=?' . (max(1, (int) config('uipull.max_minutes', 180)) * 60));
+            // + age_limit<=?17: أي فيديو الموقع نفسه مصنّفه للكبار (18+) بيتخطّاه yt-dlp (مجهول التصنيف = تعدّي، وبيتفحص بعد التحميل بالفاحص).
+            array_push($args, '--match-filter', '!is_live & age_limit<=?17 & duration<=?' . (max(1, (int) config('uipull.max_minutes', 180)) * 60));
         }
 
         if ($job->kind === 'video') {

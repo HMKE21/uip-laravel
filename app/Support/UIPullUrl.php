@@ -64,6 +64,10 @@ final class UIPullUrl
                 return self::no('blocked_host');
             }
         }
+        // محتوى إباحي: الدومين (قوايم Lexicon Hub) + كلمات الدومين والمسار والـ query — قبل ما نعمل DNS أو نفتح الرابط أصلًا.
+        if (UIPullSafety::urlHit($url) !== null) {
+            return self::no(UIPullSafety::CODE);
+        }
         $ips = SafeUrl::resolve($host);
         if ($ips === []) {
             return self::no('dns');
@@ -88,6 +92,7 @@ final class UIPullUrl
             'invalid_host' => 'عنوان الموقع في الرابط غير صالح.',
             'private_host' => 'هذا الرابط يخص شبكة داخلية ولا يُسمح بتحميله.',
             'blocked_host' => 'يُمنع تحميل المحتوى من هذا الموقع على المنصة.',
+            'adult_content' => UIPullSafety::message(),
             'dns'          => 'تعذّر الوصول إلى هذا الموقع. تحقّق من الرابط.',
             default        => 'الرابط غير صالح. تحقّق منه وحاول مرة أخرى.',
         };

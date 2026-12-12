@@ -8,6 +8,7 @@ use App\Support\DriveArchive;
 use App\Support\DriveException;
 use App\Support\Realtime;
 use App\Support\UIPullException;
+use App\Support\UIPullSafety;
 use App\Support\UIPullUrl;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -177,7 +178,13 @@ class UIPullJobService
             $raw = trim((string) ($it['url'] ?? ''));
             $chk = UIPullUrl::check($raw);
             if (!$chk['ok']) {
+                UIPullSafety::onRefused($chk['code'], $raw, $uid); // محتوى إباحي: تسجيل المحاولة باسم المستخدم
                 $failed[] = ['url' => mb_substr($raw, 0, 200), 'reason' => UIPullUrl::message($chk['code'])];
+                continue;
+            }
+            if (UIPullSafety::textHit((string) ($it['title'] ?? '')) !== null) { // عنوان العنصر نفسه (قايمة تشغيل / روابط ملصوقة)
+                UIPullSafety::flag($uid, 'uipull_title', 'batch item title | ' . (string) $chk['host']);
+                $failed[] = ['url' => mb_substr($raw, 0, 200), 'reason' => UIPullSafety::message()];
                 continue;
             }
             if (isset($seen[$chk['url']])) {
@@ -543,6 +550,10 @@ class UIPullJobService
         };
 
         try {
+            // منع المحتوى الإباحي (1/2): الرابط والعنوان قبل ما نبدأ تحميل (طلبات التحميل الجماعي مبتتحلّلش قبل كده).
+            UIPullSafety::assertUrl((string) $job->url, $uid);
+            UIPullSafety::assertText((string) $job->title, $uid);
+
             $res = $this->downloader->download($job, $dir, $progress);
 
             // اتلغى والتحميل بيخلص؟ نرمي الملف.
@@ -551,6 +562,11 @@ class UIPullJobService
             }
             UIPullJob::whereKey($job->id)->where('status', 'running')->update(['progress' => 95]);
             $this->push($job, ['status' => 'running', 'progress' => 95]);
+
+            // منع المحتوى الإباحي (2/2): الملف نفسه قبل ما يتحفظ في "جهازي" — اسم الملف + فحص الصورة / إطارات الفيديو بالفاحص.
+            // لو اتحجب: الملف بيتمسح مع مجلد التحميل المؤقت (finally) ومبيتحفظش أبدًا، والمخالفة بتتسجّل وبتروح الحجر للمراجعة.
+            UIPullSafety::assertText(pathinfo(basename((string) $res['path']), PATHINFO_FILENAME), $uid, 'uipull_filename');
+            UIPullSafety::assertFile($uid, (string) $res['path'], $this->fileName($job, (string) $res['ext']));
 
             $node = $this->saveToDrive($job, $res);
 
