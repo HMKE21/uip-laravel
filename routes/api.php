@@ -354,6 +354,9 @@ Route::prefix('v1')->group(function () {
     // بند 5: تقرير المتصفح عن صحة اتصاله بالمزوّد (صوت واحد لكل مستخدم في الدقيقة — راجع RealtimeHealthReportController).
     Route::post('realtime/health-report', [\App\Http\Controllers\Api\RealtimeHealthReportController::class, 'store'])->middleware(['uip.auth', 'throttle:30,1']);
 
+    // بث فيديو / صوت "جهازي" برابط موقّع (من غير توكن: <video> مبيبعتش هيدر) — الحماية بالتوقيع والانتهاء. بيدعم Range.
+    Route::get('drive/stream/{id}', [DriveApiController::class, 'streamSigned'])->where('id', '[0-9]+')->middleware('throttle:1200,1');
+
     Route::prefix('drive')->middleware(['uip.auth', 'uip.realtime:drive'])->group(function () {
         Route::get('/', [DriveApiController::class, 'index']);
         Route::get('/tree', [DriveApiController::class, 'tree']);
@@ -412,6 +415,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/nodes/{id}/replace/init', [DriveApiController::class, 'replaceInit'])->middleware('throttle:120,1');
         Route::post('/nodes/{id}/replace/complete', [DriveApiController::class, 'replaceComplete'])->middleware('throttle:120,1');
         Route::get('/nodes/{id}/download-url', [DriveApiController::class, 'downloadUrl'])->middleware('throttle:240,1');
+        Route::get('/nodes/{id}/stream-url', [DriveApiController::class, 'streamUrl'])->where('id', '[0-9]+')->middleware('throttle:240,1');
         Route::patch('/nodes/{id}', [DriveApiController::class, 'rename']);
         Route::get('/nodes/{id}/archive', [DriveApiController::class, 'archive'])->middleware('throttle:20,1');
         Route::post('/nodes/{id}/unzip', [DriveApiController::class, 'unzip'])->middleware('throttle:20,1');

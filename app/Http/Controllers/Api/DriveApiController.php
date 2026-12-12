@@ -238,6 +238,77 @@ class DriveApiController extends Controller
         } catch (DriveException $e) {
             return $this->apiError($e->getMessage(), null, $e->getCode() >= 400 ? $e->getCode() : 404);
         }
+        return $this->serveFile($request, $node, $stream);
+    }
+
+    // -- بث الفيديو / الصوت برابط موقّع (من غير هيدر Authorization: عنصر <video> مبيبعتوش) -----------------------
+
+    private function streamSig(int $uid, string $role, int $id, int $exp, string $etag): string
+    {
+        return hash_hmac('sha256', 'drive-stream|' . $uid . '|' . $role . '|' . $id . '|' . $exp . '|' . $etag, (string) config('app.key'));
+    }
+
+    private function nodeEtag($node): string
+    {
+        return '"' . substr(sha1($node->id . '|' . ($node->sha1 ?: '') . '|' . (int) $node->size_bytes . '|' . (string) $node->updated_at), 0, 32) . '"';
+    }
+
+    /** GET /drive/nodes/{id}/stream-url — رابط بث قصير العمر (بيدعم Range) + etag النسخة، لتشغيل الفيديو فورًا من غير تحميله كله. */
+    public function streamUrl(Request $request, $id)
+    {
+        if ($d = $this->deny($request)) {
+            return $d;
+        }
+        $uid = (int) $request->attributes->get('uip_user_id');
+        $role = (string) $request->attributes->get('uip_role');
+        try {
+            [$node, $stream] = $this->drive->openStream($uid, (int) $id);
+        } catch (DriveException $e) {
+            return $this->apiError($e->getMessage(), null, $e->getCode() >= 400 ? $e->getCode() : 404);
+        }
+        if (is_resource($stream)) {
+            fclose($stream);
+        }
+        $ttl = 6 * 3600;
+        $exp = time() + $ttl;
+        $etag = $this->nodeEtag($node);
+        $sig = $this->streamSig($uid, $role, (int) $node->id, $exp, $etag);
+        $url = rtrim($request->getSchemeAndHttpHost(), '/') . '/api/v1/drive/stream/' . (int) $node->id
+            . '?' . http_build_query(['u' => $uid, 'r' => $role, 'exp' => $exp, 'sig' => $sig]);
+
+        return $this->apiSuccess(['url' => $url, 'etag' => $etag, 'size_bytes' => (int) $node->size_bytes, 'expires_in' => $ttl], 'OK');
+    }
+
+    /** GET /drive/stream/{id}?u&r&exp&sig — عام (بدون توكن)، الحماية بالتوقيع HMAC + الانتهاء + ربطه بنسخة الملف. */
+    public function streamSigned(Request $request, $id)
+    {
+        $uid = (int) $request->query('u');
+        $role = (string) $request->query('r');
+        $exp = (int) $request->query('exp');
+        $sig = (string) $request->query('sig');
+        if ($uid <= 0 || $exp < time() || $sig === '') {
+            return $this->apiError('Link expired.', ['code' => 'drive_stream_expired'], 403);
+        }
+        if ($d = DriveAdminSettings::denial($uid, $role, false)) {
+            return $this->apiError($d[0], ['code' => $d[2]], $d[1]);
+        }
+        try {
+            [$node, $stream] = $this->drive->openStream($uid, (int) $id);
+        } catch (DriveException $e) {
+            return $this->apiError($e->getMessage(), null, $e->getCode() >= 400 ? $e->getCode() : 404);
+        }
+        if (!hash_equals($this->streamSig($uid, $role, (int) $node->id, $exp, $this->nodeEtag($node)), $sig)) {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+            return $this->apiError('Invalid link.', ['code' => 'drive_stream_invalid'], 403);
+        }
+        return $this->serveFile($request, $node, $stream, true);
+    }
+
+    /** يرد بالملف (كامل أو Range) — مشترك بين content (بتوكن) و streamSigned (برابط موقّع). */
+    private function serveFile(Request $request, $node, $stream, bool $signed = false)
+    {
         // Re-validation instead of "no-store": the browser keeps its own copy and asks "still this version?" — a 304 costs no data.
         // The bytes only ever change through replace()/writeContent(), which update sha1 / size / updated_at.
         $etag = '"' . substr(sha1($node->id . '|' . ($node->sha1 ?: '') . '|' . (int) $node->size_bytes . '|' . (string) $node->updated_at), 0, 32) . '"';
@@ -285,7 +356,7 @@ class DriveApiController extends Controller
             // ملف طالب = محتوى غير موثوق: مفيش sniffing ولا تنفيذ سكربتات لو اتفتح مباشرة في تبويب.
             'X-Content-Type-Options'  => 'nosniff',
             'Content-Security-Policy' => "sandbox; default-src 'none'; img-src data:; media-src 'self'; style-src 'unsafe-inline'",
-            'Cache-Control'           => 'private, no-cache',
+            'Cache-Control'           => $signed ? 'private, max-age=3600' : 'private, no-cache',
             'ETag'                    => $etag,
         ];
         if ($status === 206) {
