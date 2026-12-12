@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Repositories\SupervisorRepository;
+use App\Services\SupervisionCapacityService;
 use App\Services\SupervisorDashboardService;
 use Illuminate\Http\Request;
 
@@ -21,7 +22,8 @@ class SupervisorDashboardApiController extends Controller
 {
     public function __construct(
         private SupervisorRepository $supervisors,
-        private SupervisorDashboardService $dashboard
+        private SupervisorDashboardService $dashboard,
+        private SupervisionCapacityService $capacity
     ) {
     }
 
@@ -50,9 +52,14 @@ class SupervisorDashboardApiController extends Controller
                 'upcoming'         => [],
                 'recent_activity'  => [],
                 'charts'           => null,
+                'capacity'         => null,
             ], 'Supervisor dashboard retrieved successfully.');
         }
 
-        return $this->apiSuccess($this->dashboard->build($supervisor, $userId), 'Supervisor dashboard retrieved successfully.');
+        // الدفعة 6: حدّ المشاريع وأرقامي (الأساسي/المشارك) جنب باقي الدوشبورد.
+        $data = $this->dashboard->build($supervisor, $userId);
+        $data['capacity'] = $this->capacity->summary($supervisor);
+
+        return $this->apiSuccess($data, 'Supervisor dashboard retrieved successfully.');
     }
 }

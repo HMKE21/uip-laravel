@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Concerns\Paginates;
 use App\Repositories\SupervisorAssignmentRepository;
 use App\Repositories\SupervisorRepository;
 use App\Repositories\UniversityRepository;
+use App\Services\SupervisionCapacityService;
 use App\Services\SupervisorManagementService;
 use Illuminate\Http\Request;
 
@@ -47,7 +48,8 @@ class SupervisorsApiController extends Controller
         private SupervisorRepository $supervisors,
         private SupervisorAssignmentRepository $assignments,
         private UniversityRepository $universities,
-        private SupervisorManagementService $management
+        private SupervisorManagementService $management,
+        private SupervisionCapacityService $capacity
     ) {
     }
 
@@ -74,6 +76,7 @@ class SupervisorsApiController extends Controller
             $row['effective_invitation_status'] = SupervisorManagementService::effectiveInvitationStatus($row);
             $row['permissions_list'] = $row['permissions'] !== '' && $row['permissions'] !== null ? explode(',', $row['permissions']) : [];
             $row['assignments'] = $this->decorateAssignments($this->assignments->forSupervisorWithLabels($s->id));
+            $row['capacity'] = $this->capacity->summary($s);
             return $row;
         }, $res['rows']);
 
@@ -97,6 +100,7 @@ class SupervisorsApiController extends Controller
         $row['effective_invitation_status'] = SupervisorManagementService::effectiveInvitationStatus($row);
         $row['permissions_list'] = $row['permissions'] !== '' && $row['permissions'] !== null ? explode(',', $row['permissions']) : [];
         $row['assignments'] = $this->decorateAssignments($this->assignments->forSupervisorWithLabels($supervisor->id));
+        $row['capacity'] = $this->capacity->summary($supervisor);
 
         return $this->apiSuccess($row, 'Supervisor retrieved successfully.');
     }
@@ -297,7 +301,8 @@ class SupervisorsApiController extends Controller
             $projectId,
             permissions: $request->has('permissions') && $request->input('permissions') !== null
                 ? (array) $request->input('permissions')
-                : null
+                : null,
+            force: $request->boolean('force')
         );
 
         return $result['success']
@@ -395,6 +400,7 @@ class SupervisorsApiController extends Controller
         $row = $supervisor->toArray();
         $row['permissions_list'] = $row['permissions'] !== '' && $row['permissions'] !== null ? explode(',', $row['permissions']) : [];
         $row['assignments'] = $this->decorateAssignments($this->assignments->forSupervisorWithLabels($supervisor->id));
+        $row['capacity'] = $this->capacity->summary($supervisor);
 
         return $this->apiSuccess($row, 'Supervisor profile retrieved successfully.');
     }

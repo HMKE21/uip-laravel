@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\SupervisorAssignment;
+use App\Services\SupervisionTeamService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -117,9 +118,13 @@ class SupervisorAssignmentRepository
      * (faculty/department/academic_year)، UNION أي مشروع مُعيّن بالـ id
      * صراحة.
      */
-    public function scopedProjects($supervisorId, $universityId, ?string $status = null): array
+    public function scopedProjects($supervisorId, $universityId, ?string $status = null, bool $primaryOnly = false): array
     {
         $scopes = $this->forSupervisor($supervisorId);
+        // الدفعة 6: $primaryOnly بيستبعد إسنادات المشرف المشارك (role='co') — بيستخدمها حساب الحد الأقصى للمشاريع.
+        if ($primaryOnly) {
+            $scopes = array_values(array_filter($scopes, fn ($s) => ($s->role ?? 'primary') !== 'co'));
+        }
         if (empty($scopes)) {
             return [];
         }
@@ -321,6 +326,11 @@ class SupervisorAssignmentRepository
     /** صلاحيات الإسناد الفعلية: الخاصة بيه لو متحددة، وإلا صلاحيات المشرف العامة. */
     private function effectiveForAssignment(SupervisorAssignment $a, array $globalPermissions): array
     {
+        // الدفعة 6: المشرف المشارك (role='co') عمره ما بيورّث صلاحيات المشرف العامة، ومبياخدش manage_supervision حتى لو اتخزّنت بالغلط.
+        if (($a->role ?? 'primary') === 'co') {
+            return array_values(array_diff($this->parseCsv($a->permissions), SupervisionTeamService::CO_FORBIDDEN_PERMISSIONS));
+        }
+
         return $a->permissions === null ? $globalPermissions : $this->parseCsv($a->permissions);
     }
 

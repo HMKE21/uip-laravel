@@ -28,7 +28,8 @@ class SupervisorProjectDetailService
         private ProjectLinkRepository $links,
         private ProjectDiscussionRepository $discussion,
         private ProjectSupervisorCommentRepository $comments,
-        private ProjectApprovalService $approvals
+        private ProjectApprovalService $approvals,
+        private SupervisionTeamService $supervisionTeam
     ) {
     }
 
@@ -37,7 +38,7 @@ class SupervisorProjectDetailService
      * @param string[] $permissions الصلاحيات الفعلية للمشرف على المشروع ده
      * @return array<string,mixed>
      */
-    public function build(Project $project, object $scopedRow, array $permissions): array
+    public function build(Project $project, object $scopedRow, array $permissions, ?int $supervisorId = null): array
     {
         $canFiles = in_array('view_project_files', $permissions, true);
         $projectId = (int) $project->id;
@@ -57,13 +58,43 @@ class SupervisorProjectDetailService
             'readiness'      => $this->readiness($projectId),
             'code_review'    => $this->codeReview($projectId),
             'open_comments'  => $this->comments->openCount($projectId, true),
+            'supervision'    => $this->supervision($project, $permissions, $supervisorId),
             'permissions'    => array_values($permissions),
             'can'            => [
                 'manage'  => in_array('manage_projects', $permissions, true),
                 'grade'   => in_array('grade_projects', $permissions, true),
                 'files'   => $canFiles,
                 'comment' => in_array('comment_projects', $permissions, true),
+                'manage_supervision' => in_array('manage_supervision', $permissions, true),
             ],
+        ];
+    }
+
+    /**
+     * ملخص فريق الإشراف (الدفعة 6): مين الأساسي ومين المشاركين، ودوري أنا. التفاصيل الكاملة في
+     * GET supervisor/projects/{id}/supervision.
+     *
+     * @param string[] $permissions
+     * @return array<string,mixed>
+     */
+    private function supervision(Project $project, array $permissions, ?int $supervisorId): array
+    {
+        $team = $this->supervisionTeam->team($project);
+        $me = $supervisorId !== null ? SupervisionTeamService::memberOf($team['members'], $supervisorId) : null;
+
+        return [
+            'members' => array_map(fn (array $m) => [
+                'supervisor_id' => $m['supervisor_id'],
+                'name'          => $m['name'],
+                'title'         => $m['title'],
+                'role'          => $m['role'],
+                'is_me'         => $supervisorId !== null && (int) $m['supervisor_id'] === $supervisorId,
+            ], $team['members']),
+            'primary_count' => $team['primary_count'],
+            'co_count'      => $team['co_count'],
+            'max_co'        => $team['max_co'],
+            'my_role'       => $me['role'] ?? null,
+            'can_manage'    => in_array('manage_supervision', $permissions, true),
         ];
     }
 

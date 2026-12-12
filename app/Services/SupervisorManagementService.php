@@ -11,6 +11,7 @@ use App\Repositories\SupervisorAssignmentRepository;
 use App\Repositories\SupervisorRepository;
 use App\Repositories\UniversityRepository;
 use App\Repositories\UserRepository;
+use Illuminate\Support\Facades\DB;
 
 /**
  * منقولة من app/Services/SupervisorManagementService.php القديمة — بند 9
@@ -46,6 +47,7 @@ class SupervisorManagementService
         'comment_projects'     => ['en' => 'Comment on Projects', 'ar' => 'التعليق على المشاريع'],
         'manage_milestones'    => ['en' => 'Manage Project Milestones', 'ar' => 'إدارة مراحل المشروع ومواعيدها'],
         'manage_meetings'      => ['en' => 'Manage Supervision Meetings', 'ar' => 'إدارة اجتماعات الإشراف'],
+        'manage_supervision'   => ['en' => 'Manage Supervision (co-supervisors & transfers)', 'ar' => 'إدارة الإشراف (مشرفون مشاركون ونقل)'],
         'manage_messages'      => ['en' => 'Messages', 'ar' => 'الرسائل'],
         'view_reports'         => ['en' => 'Reports', 'ar' => 'التقارير'],
         'export_data'          => ['en' => 'Export Data', 'ar' => 'تصدير البيانات'],
@@ -65,7 +67,8 @@ class SupervisorManagementService
         private StudentGroupRepository $groups,
         private UserRepository $users,
         private MailService $mail,
-        private AuditLogService $auditLog
+        private AuditLogService $auditLog,
+        private SupervisionCapacityService $capacity
     ) {
     }
 
@@ -278,6 +281,12 @@ class SupervisorManagementService
             }
         }
 
+        // الدفعة 6: أي طلب نقل معلّق يخص المشرف ده بيتلغي (من أو إلى).
+        DB::table('supervisor_transfers')
+            ->where('status', 'requested')
+            ->where(fn ($q) => $q->where('from_supervisor_id', $supervisor->id)->orWhere('to_supervisor_id', $supervisor->id))
+            ->update(['status' => 'cancelled', 'decision_note' => 'supervisor_removed', 'decided_at' => now()]);
+
         $this->assignments->deleteAllForSupervisor($supervisor->id);
         $deleted = (bool) $supervisor->delete();
         if ($deleted) {
@@ -303,7 +312,7 @@ class SupervisorManagementService
      * @param string[]|null $permissions صلاحيات خاصة بالإسناد ده. null = يورّث صلاحيات المشرف العامة،
      *                                    مصفوفة (حتى فاضية) = الإسناد ده بالصلاحيات دي بس.
      */
-    public function assignScope($supervisorId, $universityId, $actingUserId, string $scopeType, $scopeValue, ?int $projectId, string $locale = 'ar', ?array $permissions = null): array
+    public function assignScope($supervisorId, $universityId, $actingUserId, string $scopeType, $scopeValue, ?int $projectId, string $locale = 'ar', ?array $permissions = null, bool $force = false): array
     {
         $supervisor = $this->supervisors->findOwned($supervisorId, $universityId);
         if (!$supervisor) {
@@ -322,6 +331,23 @@ class SupervisorManagementService
                 return ['success' => false, 'message' => $locale === 'ar' ? 'المشروع غير موجود في جامعتك.' : 'Project not found in your university.'];
             }
             $scopeValue = null;
+
+            // الدفعة 6: المشرف ده مشارك على المشروع بالفعل؟ ميتحولش لأساسي بإسناد جديد مكرر — الجامعة تشيله الأول أو تنقل الإشراف.
+            $existingRow = DB::table('supervisor_assignments')
+                ->where('supervisor_id', $supervisor->id)->where('scope_type', 'project')->where('project_id', $projectId)->first();
+            if ($existingRow && ($existingRow->role ?? 'primary') === 'co') {
+                return ['success' => false, 'message' => $locale === 'ar'
+                    ? 'هذا المشرف مشارك بالفعل في هذا المشروع — أزل إسناده كمشارك أولًا ثم أسنده كأساسي.'
+                    : 'This supervisor is already a co-supervisor on this project — remove that assignment first, then assign them as primary.'];
+            }
+
+            // الدفعة 6: الحد الأقصى لمشاريع المشرف (الجامعة تقدر تتخطاه بـ force).
+            if (!$force) {
+                $check = $this->capacity->check($supervisor, [(int) $projectId]);
+                if (!$check['ok']) {
+                    return ['success' => false, 'code' => 'capacity_exceeded', 'message' => SupervisionCapacityService::limitMessage($check, (string) $supervisor->full_name, $locale)];
+                }
+            }
         } elseif ($scopeType === 'academic_year') {
             $scopeValue = trim((string) $scopeValue);
             if ($scopeValue === '') {
@@ -371,6 +397,8 @@ class SupervisorManagementService
             'scope_value'   => $scopeValue,
             'project_id'    => $projectId,
             'permissions'   => $permissions === null ? null : implode(',', $this->cleanPermissions($permissions)),
+            'role'          => 'primary',
+            'added_by'      => $actingUserId,
         ]);
 
         $this->auditLog->record($actingUserId, 'university.supervisor_assign', 'Supervisor', $supervisorId, null, [
@@ -379,6 +407,32 @@ class SupervisorManagementService
         ]);
 
         return ['success' => true, 'message' => $locale === 'ar' ? 'تم إسناد النطاق للمشرف.' : 'Scope assigned to the supervisor.'];
+    }
+
+    /**
+     * الحد الأقصى للمشاريع الشغالة (كأساسي) — الدفعة 6. $max = null يشيل الحد.
+     *
+     * @return array{success:bool, message:string, data?:array}
+     */
+    public function setMaxProjects($supervisorId, $universityId, $actingUserId, ?int $max, string $locale = 'ar'): array
+    {
+        $supervisor = $this->supervisors->findOwned($supervisorId, $universityId);
+        if (!$supervisor) {
+            return ['success' => false, 'message' => $locale === 'ar' ? 'المشرف غير موجود.' : 'Supervisor not found.'];
+        }
+        if ($max !== null && ($max < 0 || $max > 500)) {
+            return ['success' => false, 'message' => $locale === 'ar' ? 'الحد الأقصى يجب أن يكون بين 0 و500.' : 'The limit must be between 0 and 500.'];
+        }
+
+        $before = $supervisor->max_projects;
+        $supervisor->fill(['max_projects' => $max]);
+        $supervisor->save();
+
+        $this->auditLog->record($actingUserId, 'university.supervisor_max_projects', 'Supervisor', $supervisor->id,
+            ['max_projects' => $before], ['max_projects' => $max]);
+
+        return ['success' => true, 'message' => $locale === 'ar' ? 'تم تحديث الحد الأقصى للمشاريع.' : 'Project limit updated.',
+            'data' => $this->capacity->summary($supervisor->refresh())];
     }
 
     /** @return string[] الصلاحيات المعروفة في الكتالوج بس، من غير تكرار. */

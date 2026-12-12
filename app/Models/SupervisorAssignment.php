@@ -22,5 +22,7 @@ class SupervisorAssignment extends Model
         'supervisor_id', 'university_id', 'scope_type', 'scope_value', 'project_id',
         // CSV صلاحيات خاصة بالإسناد ده (NULL = بيورّث صلاحيات المشرف العامة).
         'permissions',
+        // الدفعة 6: 'primary' (الافتراضي) | 'co' (مشرف مشارك — إسناد مشروع بصلاحيات محددة)، ومين أضافه وملاحظة.
+        'role', 'added_by', 'note',
     ];
 }

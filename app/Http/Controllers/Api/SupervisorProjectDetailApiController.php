@@ -33,7 +33,7 @@ class SupervisorProjectDetailApiController extends Controller
 
     public function show(Request $request, string $id)
     {
-        [$err, , $row, $project] = $this->requireScopedProject($request, $id);
+        [$err, $supervisor, $row, $project] = $this->requireScopedProject($request, $id);
         if ($err) {
             return $err;
         }
@@ -41,7 +41,7 @@ class SupervisorProjectDetailApiController extends Controller
         $permissions = $this->access->forProject($this->supervisorUserId($request), (int) $project->id);
 
         return $this->apiSuccess(
-            $this->detail->build($project, $row, $permissions),
+            $this->detail->build($project, $row, $permissions, (int) $supervisor->id),
             'Project details retrieved successfully.'
         );
     }

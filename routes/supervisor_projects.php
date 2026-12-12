@@ -57,3 +57,6 @@ Route::prefix('v1/projects')->middleware(['uip.auth'])->group(function () {
 
 // الدفعة 4 — مراحل المشروع + اجتماعات الإشراف.
 require __DIR__ . '/supervisor_milestones_meetings.php';
+
+// الدفعة 6 — مشرف مشارك + نقل الطلاب والمشاريع + الحد الأقصى للمشاريع.
+require __DIR__ . '/supervisor_supervision.php';

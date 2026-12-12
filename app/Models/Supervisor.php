@@ -17,7 +17,7 @@ class Supervisor extends Model
 
     protected $fillable = [
         'university_id', 'user_id', 'full_name', 'name_ar', 'name_en', 'email', 'department', 'title',
-        'permissions', 'invitation_status', 'status',
+        'permissions', 'max_projects', 'invitation_status', 'status',
         'invited_at', 'accepted_at', 'expires_at', 'activated_at',
     ];
 

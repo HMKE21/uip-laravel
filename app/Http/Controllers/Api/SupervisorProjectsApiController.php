@@ -111,12 +111,20 @@ class SupervisorProjectsApiController extends Controller
 
         // المرحلة اللي كل مشروع في الصفحة بينتظرها: قرار المشرف-بنطاق (مرحلة الجامعة) بيتفتح بس لما يجي دورها.
         $flows = $this->approvals->flowSummaries(array_map(fn ($r) => (array) $r, $rows));
+        // الدفعة 6: دوري على كل مشروع — أساسي (إسناد مباشر أو نطاق) ولا مشارك (co).
+        $primaryIds = [];
+        if ($supervisor) {
+            foreach ($this->assignments->scopedProjects($supervisor->id, $supervisor->university_id, null, true) as $pr) {
+                $primaryIds[(int) $pr->id] = true;
+            }
+        }
         foreach ($rows as $r) {
             $r->awaiting = $flows[(int) $r->id]['awaiting'] ?? null;
             $r->stages = $flows[(int) $r->id]['stages'] ?? [];
             // الصلاحيات الفعلية على المشروع ده (بحسب الإسناد اللي بيغطيه) — الفرونت يعرض/يخفي الأزرار منها.
             $r->my_permissions = $this->access->forProject($userId, (int) $r->id);
             $r->can_decide = in_array('manage_projects', $r->my_permissions, true);
+            $r->my_role = isset($primaryIds[(int) $r->id]) ? 'primary' : 'co';
         }
 
         return $this->apiSuccess($rows, 'Supervisor project queue retrieved successfully.', 200, [
