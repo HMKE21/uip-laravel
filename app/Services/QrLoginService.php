@@ -105,6 +105,16 @@ class QrLoginService
         ];
     }
 
+    /** اسم الجهاز المربوط: نص عادي بس (من غير HTML ولا رموز تحكم)، لحد 40 حرف. null = مفيش اسم. */
+    public static function cleanDeviceName(?string $name): ?string
+    {
+        $n = trim((string) $name);
+        $n = preg_replace('/[\p{C}<>]+/u', '', $n) ?? '';
+        $n = trim(preg_replace('/\s+/u', ' ', $n) ?? '');
+        $n = mb_substr($n, 0, 40);
+        return $n !== '' ? $n : null;
+    }
+
     /** IP مخفي جزئيًا للعرض (آخر جزء بس يتشاف). */
     public static function maskIp(string $ip): string
     {
@@ -191,13 +201,13 @@ class QrLoginService
      * الجهاز الأساسي: مسح الـ QR. بيربط الطلب بالحساب لكن لسه مفيش كود.
      * @return array{ok:bool, code?:string, requester?:array, expires_in?:int}
      */
-    public function scan(int $userId, string $role, string $payload): array
+    public function scan(int $userId, string $role, string $payload, ?string $scannerIp = null): array
     {
         $p = self::parsePayload($payload);
         if (!$p) {
             return ['ok' => false, 'code' => 'invalid'];
         }
-        return $this->locked($p['id'], function () use ($p, $userId, $role) {
+        return $this->locked($p['id'], function () use ($p, $userId, $role, $scannerIp) {
             $s = $this->load($p['id']);
             if (!$s || $this->hardExpired($s)) {
                 return ['ok' => false, 'code' => 'expired'];
@@ -219,6 +229,7 @@ class QrLoginService
             $s['user_id'] = $userId;
             $s['role'] = $role;
             $s['scanned_at'] = time();
+            $s['scanner'] = $this->scannerInfo($scannerIp);
             $this->save($p['id'], $s);
 
             return ['ok' => true, 'requester' => $this->publicRequester($s), 'expires_in' => $this->secondsLeft($s)];
@@ -230,10 +241,34 @@ class QrLoginService
         return max(0, self::HARD_TTL - (time() - (int) $s['created_at']));
     }
 
+    /** @return array{ip:?string,country:?string} مكان الجهاز الأساسي وقت المسح (للمقارنة بس، مبيتعرضش). */
+    private function scannerInfo(?string $ip): array
+    {
+        $country = null;
+        if ($ip) {
+            try {
+                $g = app(GeoIpService::class)->resolve($ip);
+                $country = ($g['status'] ?? '') === 'ok' ? ($g['code'] ?? null) : null;
+            } catch (\Throwable) {
+            }
+        }
+        return ['ip' => $ip, 'country' => $country];
+    }
+
+    /** مؤشرات خطر بسيطة بتتعرض على الجهاز الأساسي قبل الموافقة. */
+    private function risk(array $s): array
+    {
+        $r = $s['requester'];
+        $sc = $s['scanner'] ?? ['ip' => null, 'country' => null];
+        $sameNetwork = !empty($sc['ip']) && $sc['ip'] === ($r['ip'] ?? null);
+        $mismatch = !empty($sc['country']) && !empty($r['country']) && strcasecmp((string) $sc['country'], (string) $r['country']) !== 0;
+        return ['same_network' => $sameNetwork, 'country_mismatch' => $mismatch];
+    }
+
     private function publicRequester(array $s): array
     {
         $r = $s['requester'];
-        return [
+        return $this->risk($s) + [
             'device'     => $r['device'],
             'browser'    => $r['browser'],
             'os'         => $r['os'],
@@ -248,12 +283,12 @@ class QrLoginService
      * الجهاز الأساسي: موافقة صريحة => بنولّد الـ OTP ونرجّعه للجهاز الأساسي بس.
      * @return array{ok:bool, code?:string, otp?:string, expires_in?:int}
      */
-    public function approve(int $userId, string $id): array
+    public function approve(int $userId, string $id, ?string $deviceName = null): array
     {
         if (!self::validId($id)) {
             return ['ok' => false, 'code' => 'invalid'];
         }
-        return $this->locked($id, function () use ($userId, $id) {
+        return $this->locked($id, function () use ($userId, $id, $deviceName) {
             $s = $this->load($id);
             if (!$s || $this->hardExpired($s)) {
                 return ['ok' => false, 'code' => 'expired'];
@@ -273,9 +308,10 @@ class QrLoginService
             $s['otp_sig'] = $this->sig('otp:' . $id, $otp);
             $s['otp_until'] = time() + self::OTP_TTL;
             $s['approved_at'] = time();
+            $s['device_name'] = self::cleanDeviceName($deviceName);
             $this->save($id, $s);
 
-            return ['ok' => true, 'otp' => $otp, 'expires_in' => self::OTP_TTL];
+            return ['ok' => true, 'otp' => $otp, 'expires_in' => self::OTP_TTL, 'requester' => $s['requester'], 'device_name' => $s['device_name']];
         });
     }
 
@@ -290,9 +326,10 @@ class QrLoginService
             if (!$s || (int) $s['user_id'] !== $userId || in_array($s['status'], [self::S_CONSUMED], true)) {
                 return ['ok' => false, 'code' => 'invalid'];
             }
+            $wasApproved = $s['status'] === self::S_APPROVED;
             $s['status'] = self::S_DENIED;
             $this->save($id, $s);
-            return ['ok' => true];
+            return ['ok' => true, 'was_approved' => $wasApproved, 'requester' => $s['requester']];
         });
     }
 
@@ -373,7 +410,7 @@ class QrLoginService
                 if ($s['attempts'] >= self::MAX_ATTEMPTS) {
                     $s['status'] = self::S_BURNED;
                     $this->save($id, $s);
-                    return ['ok' => false, 'code' => 'burned', 'user_id' => (int) $s['user_id']];
+                    return ['ok' => false, 'code' => 'burned', 'user_id' => (int) $s['user_id'], 'requester' => $s['requester']];
                 }
                 $this->save($id, $s);
                 return ['ok' => false, 'code' => 'wrong', 'attempts_left' => self::MAX_ATTEMPTS - $s['attempts']];
@@ -382,7 +419,14 @@ class QrLoginService
             $s['otp_sig'] = null;
             $this->save($id, $s);
 
-            return ['ok' => true, 'user_id' => (int) $s['user_id'], 'role' => (string) $s['role']];
+            return [
+                'ok'          => true,
+                'user_id'     => (int) $s['user_id'],
+                'role'        => (string) $s['role'],
+                'device_name' => $s['device_name'] ?? null,
+                'requester'   => $s['requester'],
+                'risk'        => $this->risk($s),
+            ];
         });
     }
 

@@ -85,6 +85,15 @@ class UserSessionService
         } catch (\Throwable) {
             // مش مهم: الدخول لازم يكمّل
         }
+        // دخول بـ QR: الاسم اللي اختاره صاحب الحساب للجهاز على الجهاز الأساسي بيغلب أي اسم قديم.
+        try {
+            $qrName = $request?->attributes->get('uip_qr_device_name');
+            if (is_string($qrName) && $qrName !== '' && $this->hasDetailColumns()) {
+                $row['device_name'] = mb_substr($qrName, 0, 60);
+            }
+        } catch (\Throwable) {
+            // مش مهم: الدخول لازم يكمّل
+        }
         // "جهاز جديد" = بصمة المتصفح دي عمرها ما ظهرت على الحساب قبل كده (لازم يكون فيه سجل سابق، عشان أول دخول مايتحسبش).
         $newDevice = false;
         try {

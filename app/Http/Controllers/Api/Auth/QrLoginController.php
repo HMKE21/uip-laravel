@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AccountLockoutService;
 use App\Services\Identity\LoginHistoryService;
+use App\Services\QrLoginAlertService;
 use App\Services\QrLoginService;
 use App\Services\RoleService;
 use App\Support\SecurityLog;
@@ -35,7 +36,8 @@ class QrLoginController extends Controller
         private LoginController $login,
         private RoleService $roles,
         private AccountLockoutService $lockout,
-        private LoginHistoryService $history
+        private LoginHistoryService $history,
+        private QrLoginAlertService $alerts
     ) {
     }
 
@@ -100,6 +102,9 @@ class QrLoginController extends Controller
             $code = $r['code'];
             if ($code === 'burned') {
                 SecurityLog::write('QR login burned - too many wrong codes', ['user_id' => $r['user_id'] ?? null, 'ip' => $request->ip()]);
+                if (!empty($r['user_id'])) {
+                    $this->alerts->burned((int) $r['user_id'], $r['requester'] ?? []);
+                }
                 $this->history->record($request, $r['user_id'] ?? null, false, 'qr', 'qr_burned');
                 return $this->fail($request, 'burned', 429);
             }
@@ -140,8 +145,17 @@ class QrLoginController extends Controller
         }
 
         SecurityLog::write('QR login approved and code verified', ['user_id' => $user->id, 'ip' => $request->ip()]);
+        // الاسم اللي صاحب الحساب سمّى بيه الجهاز (من الجهاز الأساسي): UserSessionService::start بيقراه من هنا ويحطه على الجلسة.
+        if (!empty($r['device_name'])) {
+            $request->attributes->set('uip_qr_device_name', $r['device_name']);
+        }
         // الجهاز الأساسي المسجّل دخول + موافقة صريحة + OTP = عاملين، فمنطلبش 2FA تاني (زي الـ passkey).
-        return $this->login->finishLogin($request, $user, $role, $locale, true);
+        $response = $this->login->finishLogin($request, $user, $role, $locale, true);
+        // إشعار الأمان بس لو الدخول فعلًا اتم (توكنز اتصدرت) — مش لو اتمنع بسبب حد الأجهزة أو غيره.
+        if ($response->getStatusCode() === 200 && !empty(($response->getData(true)['data'] ?? [])['access_token'])) {
+            $this->alerts->signedIn((int) $user->id, $r['requester'] ?? [], $r['device_name'] ?? null, $r['risk'] ?? []);
+        }
+        return $response;
     }
 
     // ───────────── الجهاز الأساسي (uip.auth) ─────────────
@@ -153,7 +167,7 @@ class QrLoginController extends Controller
         if ($this->staff($role)) {
             return $this->fail($request, 'staff', 403);
         }
-        $r = $this->qr->scan($uid, $role, (string) $request->input('payload'));
+        $r = $this->qr->scan($uid, $role, (string) $request->input('payload'), (string) $request->ip());
         if (!$r['ok']) {
             SecurityLog::write('QR scan rejected', ['user_id' => $uid, 'reason' => $r['code'], 'ip' => $request->ip()]);
             return $this->fail($request, $r['code']);
@@ -165,13 +179,13 @@ class QrLoginController extends Controller
     public function approve(Request $request)
     {
         $uid = (int) $request->attributes->get('uip_user_id');
-        $r = $this->qr->approve($uid, (string) $request->input('qr_id'));
+        $r = $this->qr->approve($uid, (string) $request->input('qr_id'), is_string($request->input('device_name')) ? $request->input('device_name') : null);
         if (!$r['ok']) {
             return $this->fail($request, $r['code']);
         }
         SecurityLog::write('QR login approved on primary device', ['user_id' => $uid, 'ip' => $request->ip()]);
-        unset($r['ok']);
-        return $this->apiSuccess($r);
+        $this->alerts->approved($uid, $r['requester'] ?? [], $r['device_name'] ?? null);
+        return $this->apiSuccess(['otp' => $r['otp'], 'expires_in' => $r['expires_in'], 'device_name' => $r['device_name']]);
     }
 
     public function deny(Request $request)
@@ -182,6 +196,9 @@ class QrLoginController extends Controller
             return $this->fail($request, $r['code']);
         }
         SecurityLog::write('QR login declined on primary device', ['user_id' => $uid, 'ip' => $request->ip()]);
+        if (!empty($r['was_approved'])) {
+            $this->alerts->declined($uid, $r['requester'] ?? []); // الكود كان طلع وبعدين اتسحبت الموافقة
+        }
         return $this->apiSuccess(null);
     }
 }
