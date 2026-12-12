@@ -14,13 +14,13 @@ use Illuminate\Support\Facades\Log;
  */
 class LoginHistoryService
 {
-    public const METHODS = ['password', 'google', 'microsoft', 'keycloak', 'github', '2fa', 'passkey', 'magic_link', 'oidc'];
+    public const METHODS = ['password', 'google', 'microsoft', 'keycloak', 'github', '2fa', 'passkey', 'magic_link', 'oidc', 'qr'];
 
     /** الطريقة من مسار الريكوست (جوجل/مايكروسوفت/... بيعدّوا على نفس finishLogin). */
     public static function methodFromRequest(Request $r): string
     {
         $p = $r->path();
-        foreach (['google', 'microsoft', 'keycloak', 'github', 'passkey'] as $m) {
+        foreach (['google', 'microsoft', 'keycloak', 'github', 'passkey', 'qr'] as $m) {
             if (str_contains($p, "auth/{$m}")) {
                 return $m;
             }

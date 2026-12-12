@@ -249,6 +249,16 @@ Route::prefix('v1')->group(function () {
         Route::get('/github/config', [\App\Http\Controllers\Api\Auth\GithubAuthController::class, 'config']);
         Route::post('/github/start', [\App\Http\Controllers\Api\Auth\GithubAuthController::class, 'start'])->middleware('throttle:20,1');
         Route::post('/github/claim', [\App\Http\Controllers\Api\Auth\GithubAuthController::class, 'claim'])->middleware('throttle:90,1');
+        // الدخول بـ QR من جهاز مسجّل دخول (زي واتساب ويب) + OTP يظهر على الجهاز الأساسي بعد موافقة صريحة. شوف QrLoginService.
+        Route::post('/qr/start', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'start'])->middleware('throttle:12,1');
+        Route::post('/qr/status', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'status'])->middleware('throttle:90,1');
+        Route::post('/qr/verify', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'verify'])->middleware('throttle:10,1');
+        Route::post('/qr/cancel', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'cancel'])->middleware('throttle:30,1');
+        Route::middleware('uip.auth')->group(function () {
+            Route::post('/qr/scan', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'scan'])->middleware('throttle:20,1');
+            Route::post('/qr/approve', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'approve'])->middleware('throttle:20,1');
+            Route::post('/qr/deny', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'deny'])->middleware('throttle:20,1');
+        });
         Route::post('/refresh-token', [RefreshTokenController::class, 'submit'])->middleware('throttle:60,1');
         Route::post('/logout', [LogoutController::class, 'handle']);
         Route::post('/forgot-password', [ForgotPasswordController::class, 'submit'])->middleware('throttle:10,1');
