@@ -37,6 +37,7 @@ use Illuminate\Support\Facades\RateLimiter;
  *    والموافقة (approve) / الرفض (deny) من الجهاز الأساسي نفسها.
  *
  *  إعدادات (uip.auth): GET/POST /auth/qr/settings -> { enabled, close_linked, platform_enabled, close_linked_forced, ... }
+ *  الجهاز اللي دخل بالـ QR مينفعش يربط أجهزة تانية (offer/scan/approve بترفض بـ linked_device).
  *  الضوابط: إعداد المستخدم + سياسة الأدمن (QrLoginSettingsService)، حد طلبات لكل مستخدم (offer/scan/approve)،
  *  و2FA لو الأدمن فعّل qr_require_2fa أو الدور ملزم بـ 2FA بسياسة الأمان (مبيتخطّاش).
  *
@@ -72,6 +73,7 @@ class QrLoginController extends Controller
             'burned'       => $ar ? 'محاولات خاطئة كثيرة. تم إلغاء الطلب، اطلب رمز QR جديد.' : 'Too many wrong attempts. The request was cancelled; request a new QR code.',
             'not_approved' => $ar ? 'لم تتم الموافقة على الطلب بعد.' : 'The request has not been approved yet.',
             'country'      => $ar ? 'المنصة لا تسمح بربط جهاز في دولة مختلفة عن دولتك.' : 'The platform does not allow linking a device in a different country than yours.',
+            'linked_device' => $ar ? 'ده جهاز مربوط بالـ QR، ومينفعش يربط أجهزة تانية. استخدم الجهاز الأساسي.' : 'This device was signed in with a QR code, so it cannot link other devices. Use your main device.',
             'staff'        => $ar ? 'هذا النوع من الحسابات لا يدخل بالـ QR.' : 'This account type cannot sign in with a QR code.',
             'qr_disabled_platform' => $ar ? 'الدخول بالـ QR متوقف حاليًا من إدارة المنصة.' : 'QR sign-in is currently turned off by the platform administrators.',
             'qr_disabled_user'     => $ar ? 'الدخول بالـ QR متوقف لهذا الحساب. فعّله من الإعدادات ▸ الأمان والأجهزة.' : 'QR sign-in is turned off for this account. Turn it on in Settings > Security & devices.',
@@ -91,6 +93,17 @@ class QrLoginController extends Controller
         SecurityLog::write('QR request refused - QR sign-in disabled', ['user_id' => $uid, 'by' => $why, 'ip' => $request->ip()]);
 
         return $this->fail($request, 'qr_disabled_' . $why, 403);
+    }
+
+    /** الجهاز المربوط بـ QR مينفعش يربط أجهزة تانية (offer / scan / approve): مفيش سلسلة أجهزة. */
+    private function linkedDeviceBlock(Request $request, int $uid)
+    {
+        if (!app(\App\Services\UserSessionService::class)->isQrLinked((int) $request->attributes->get('uip_session_id'))) {
+            return null;
+        }
+        SecurityLog::write('QR request refused - device itself was linked by QR', ['user_id' => $uid, 'ip' => $request->ip()]);
+
+        return $this->fail($request, 'linked_device', 403);
     }
 
     /** حد طلبات لكل مستخدم في الدقيقة (offer / scan / approve / claim) — فوق حد الـ IP في الـ routes، عشان حد مايغرقش جهازك بطلبات. */
@@ -339,6 +352,9 @@ class QrLoginController extends Controller
         if ($off = $this->disabled($request, $uid)) {
             return $off;
         }
+        if ($chain = $this->linkedDeviceBlock($request, $uid)) {
+            return $chain;
+        }
         if ($limited = $this->rateLimited($request, $uid)) {
             return $limited;
         }
@@ -366,6 +382,9 @@ class QrLoginController extends Controller
         }
         if ($off = $this->disabled($request, $uid)) {
             return $off;
+        }
+        if ($chain = $this->linkedDeviceBlock($request, $uid)) {
+            return $chain;
         }
         if ($limited = $this->rateLimited($request, $uid)) {
             return $limited;
@@ -395,6 +414,9 @@ class QrLoginController extends Controller
         $uid = (int) $request->attributes->get('uip_user_id');
         if ($off = $this->disabled($request, $uid)) {
             return $off;
+        }
+        if ($chain = $this->linkedDeviceBlock($request, $uid)) {
+            return $chain;
         }
         if ($limited = $this->rateLimited($request, $uid)) {
             return $limited;
@@ -432,7 +454,9 @@ class QrLoginController extends Controller
     /** GET /auth/qr/settings */
     public function settings(Request $request)
     {
-        return $this->apiSuccess($this->settings->forUser((int) $request->attributes->get('uip_user_id')));
+        return $this->apiSuccess($this->settings->forUser((int) $request->attributes->get('uip_user_id')) + [
+            'linked_device' => app(\App\Services\UserSessionService::class)->isQrLinked((int) $request->attributes->get('uip_session_id')),
+        ]);
     }
 
     /** POST /auth/qr/settings { enabled?, close_linked? } — اللي مش مبعوت مبيتغيّرش. */

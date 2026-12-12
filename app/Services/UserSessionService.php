@@ -471,6 +471,19 @@ class UserSessionService
         return $cols;
     }
 
+    /** الجلسة دي اتفتحت بالدخول بـ QR؟ (جهاز مربوط مينفعش يربط أجهزة تانية). لو مش قادرين نعرف: false (الدخول العادي مبيتأثرش). */
+    public function isQrLinked(?int $sessionId): bool
+    {
+        if (!$sessionId || !$this->hasLoginMethodColumn()) {
+            return false;
+        }
+        try {
+            return DB::table('user_sessions')->where('id', $sessionId)->value('login_method') === 'qr';
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     /** الجلسة دي لجهاز مربوط بـ QR وعدّت أقصى عمر لها؟ (0 = مفيش حد إضافي). */
     public function linkedExpired(?object $row): bool
     {
