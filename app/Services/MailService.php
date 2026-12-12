@@ -35,6 +35,18 @@ use Throwable;
  */
 class MailService
 {
+    /** إيميلات الدخول/التحقق/استرجاع الحساب: بتفضل تتبعت وقت "إيقاف الإيميلات" إلا لو الأدمن أوقفها هي كمان (emails_paused_auth). */
+    private const AUTH_CONTEXTS = [
+        'sendAccountRecoveryOtp', 'sendSessionTakeoverOtp', 'sendEmailVerificationOtp', 'sendPasswordResetOtp',
+        'sendDesktopLockOtp', 'sendEmailChangeConfirmation', 'sendEmailVerification', 'sendPasswordReset',
+    ];
+
+    /** تنبيهات/تقارير: وقت الإيقاف بتتجاهل بهدوء وترجع true (الخدمات اللي بتناديها مبتتوقفش). */
+    private const SILENT_CONTEXTS = [
+        'sendFeeEmail', 'sendNotificationEmail', 'sendNotificationDigest', 'sendScheduledReport', 'sendSecurityEscalation',
+        'sendDataExportReady', 'sendDataExportBundleReady', 'sendAccountLockedNotice', 'sendQrSignInAlert', 'sendMeetingInvite',
+    ];
+
     /** آخر خطأ إرسال (بيظهر للأدمن في "Send Test Email"). */
     private ?string $lastError = null;
 
@@ -64,6 +76,18 @@ class MailService
 
         // نسخة في وارد UIPE Mail جوه المنصة (لو صاحب العنوان عنده حساب) — الـ SMTP لوحده بيوصّل برا بس. شوف MailSystemInbox.
         \App\Services\Mail\MailSystemInbox::deposit($toEmail, $subject, $heading, $lines, $button, $fileLinks, $attachments, $locale, $variant, $meta);
+
+        // زرار الأدمن (Platform Policy → "Pause all e-mails"): المنصة متبعتش أي إيميل. نسخة وارد المنصة فوق فضلت.
+        if (\App\Support\PlatformPolicy::flag('emails_paused')
+            && (!in_array($logContext, self::AUTH_CONTEXTS, true) || \App\Support\PlatformPolicy::flag('emails_paused_auth'))) {
+            Log::info("{$logContext}: email NOT sent — all e-mails are paused by the admin", ['email' => $toEmail]);
+            if (in_array($logContext, self::SILENT_CONTEXTS, true)) {
+                return true;
+            }
+            $this->lastError = 'E-mails are paused by the platform admin (Admin > Platform Policy).';
+
+            return false;
+        }
 
         try {
             app(MailConfigService::class)->apply();

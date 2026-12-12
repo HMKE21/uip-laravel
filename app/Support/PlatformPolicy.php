@@ -55,6 +55,8 @@ final class PlatformPolicy
         'qr_login_enabled'       => true,  // OFF = nobody can sign in with a QR code (the QR section disappears from Settings → Security, the endpoints refuse)
         'qr_require_2fa'         => false, // ON = a QR sign-in still asks for the account's 2FA code (a role forced to use 2FA by Security → Policies is ALWAYS asked, whatever this says)
         'qr_close_linked_on_logout' => false, // ON = devices linked by QR are signed out when the device that approved them signs out (for everyone; each person can also turn it on for their own account)
+        'emails_paused'          => false, // ON = the platform sends NO e-mail notifications/alerts/reports/invites (sign-in & verification codes still go out unless emails_paused_auth is on too). In-app notifications are unaffected
+        'emails_paused_auth'     => false, // ON (needs emails_paused) = ALSO stop sign-in / verification / password-reset codes and links (people can't register, verify or recover accounts by e-mail while this is on)
         'require_university_link' => true, // ON = a student account with no university can't use the platform (meetings, messaging, projects, My PC…) until a university/faculty approves it or the admin/university/faculty grants it access
     ];
 
