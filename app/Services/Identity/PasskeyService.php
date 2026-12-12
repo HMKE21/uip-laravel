@@ -47,10 +47,34 @@ class PasskeyService
         return null;
     }
 
+    /** origin الصفحة اللي بتعمل الطلب (الفرونت): من هيدر Origin، وإلا من Referer. بحروف صغيرة ومن غير "/" في الآخر. */
+    private function requestOrigin(): ?string
+    {
+        $req = request();
+        $o = rtrim(trim((string) $req->headers->get('Origin', '')), '/');
+        if ($o === '' || $o === 'null') {
+            $p = parse_url((string) $req->headers->get('Referer', ''));
+            $o = !empty($p['scheme']) && !empty($p['host']) ? $p['scheme'] . '://' . $p['host'] . (isset($p['port']) ? ':' . $p['port'] : '') : '';
+        }
+        return $o !== '' ? strtolower($o) : null;
+    }
+
+    /**
+     * الـ RP ID لازم يساوي دومين الصفحة اللي المتصفح فاتحها (أو يكون لاحقة منه)، وإلا المتصفح بيرفض ("The relying party ID is not a registrable domain suffix...").
+     * فلو الطلب جاي من origin موجود في PASSKEY_ORIGINS ومش متوافق مع PASSKEY_RP_ID، بنستخدم دومين الـ origin نفسه — يعني أكتر من دومين
+     * (vercel + دومين مخصص) يشتغلوا من غير ما حد يعدّل .env لكل واحد. origin مش في القايمة مبيتقبلش أبدًا (التحقق من الـ origin بيتم تاني وقت التسجيل/الدخول).
+     */
     public function rpId(): string
     {
         if (($t = $this->tenantRpId()) !== null) {
             return $t;
+        }
+        $id = strtolower(trim((string) config('identity.passkeys.rp_id', '')));
+        $o = $this->requestOrigin();
+        $host = $o ? strtolower((string) parse_url($o, PHP_URL_HOST)) : '';
+        if ($host !== '' && in_array($o, array_map('strtolower', $this->origins()), true)
+            && ($id === '' || !($host === $id || str_ends_with($host, '.' . $id)))) {
+            return $host;
         }
         $id = trim((string) config('identity.passkeys.rp_id', ''));
         if ($id !== '') {
