@@ -34,12 +34,18 @@ class IdentityApiController extends Controller
 
     public function revokeOthers(Request $r)
     {
+        if (app(\App\Services\UserSessionService::class)->isQrLinkedStrict((int) $r->attributes->get('uip_session_id'))) {
+            return \App\Http\Middleware\UipPrimaryDeviceMiddleware::refuse($r);
+        }
         $res = $this->revoker->revokeOthers($this->uid($r), (int) $r->attributes->get('uip_session_id') ?: null, 'revoked_others', $this->uid($r));
         return $this->apiSuccess($res, 'Signed out of your other devices.');
     }
 
     public function revokeAll(Request $r)
     {
+        if (app(\App\Services\UserSessionService::class)->isQrLinkedStrict((int) $r->attributes->get('uip_session_id'))) {
+            return \App\Http\Middleware\UipPrimaryDeviceMiddleware::refuse($r);
+        }
         $res = $this->revoker->revokeAll($this->uid($r), 'revoked_all', $this->uid($r));
         return $this->apiSuccess($res, 'Signed out of all devices.');
     }

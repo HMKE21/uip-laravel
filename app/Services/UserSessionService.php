@@ -35,12 +35,14 @@ class UserSessionService
         $ip = $request?->ip();
         $ua = (string) ($request?->userAgent() ?? '');
         $location = $this->locationLabel($ip);
+        // دخول بـ QR: الجهاز الجديد مربوط (ثانوي) ومينفعش يطرد الأجهزة العادية/الأساسية عشان ياخد مكانها.
+        $isQr = $request?->attributes->get('uip_login_method') === 'qr';
 
         // Concurrent session limit (Security > Policies > Sessions): لو مفعّل
         // بنفضّي مكان بإلغاء أقدم الجلسات قبل فتح الجديدة. أي فشل هنا ميمنعش
         // الـ login.
         try {
-            app(SessionPolicyService::class)->enforceConcurrentLimit($userId);
+            app(SessionPolicyService::class)->enforceConcurrentLimit($userId, $isQr);
         } catch (\Throwable $e) {
             Log::warning('Concurrent session limit check failed: ' . $e->getMessage());
         }
@@ -48,7 +50,7 @@ class UserSessionService
         // حد الأجهزة (Admin > Platform Policy > Devices per account): نفس المتصفح بيستبدل جلسته القديمة،
         // ولو وصلنا للحد أقدم جهاز بيتسجّل منه خروج عشان الجديد ياخد مكانه. أي فشل هنا ميمنعش الـ login.
         try {
-            $this->enforceDeviceLimit($userId, $role);
+            $this->enforceDeviceLimit($userId, $role, $isQr);
         } catch (\Throwable $e) {
             Log::warning('Device limit enforcement failed: ' . $e->getMessage());
         }
@@ -244,14 +246,19 @@ class UserSessionService
      *  2) لو الحد (حسب دور الحساب) > 0 والأجهزة التانية وصلت له، أقدم الأجهزة نشاطًا بتتسجّل خروج
      *     عشان يفضل مكان للجهاز الجديد. الحد 0 = مفيش حد.
      *
+     *  3) $onlyLinked (الجلسة الجديدة بـ QR): بنشيل أجهزة الـ QR القديمة بس، ومبنمسش أي جهاز عادي/أساسي أبدًا.
+     *
      * @return int عدد الجلسات اللي اتقفلت
      */
-    public function enforceDeviceLimit(int $userId, ?string $role = null): int
+    public function enforceDeviceLimit(int $userId, ?string $role = null, bool $onlyLinked = false): int
     {
         $ended = 0;
         $mine = $this->currentDeviceHash();
         $others = [];
         foreach ($this->activeDevices($userId) as $d) {
+            if ($onlyLinked && !$this->allQrSessions($d['session_ids'])) {
+                continue; // جهاز عادي/أساسي: محمي من الطرد بدخول QR (مش بيتحسب من اللي يتشال)
+            }
             if ($mine !== null && $d['device_hash'] === $mine) {
                 foreach ($d['session_ids'] as $sid) {
                     $ended += $this->end($sid, 'same_device_relogin') ? 1 : 0;
@@ -385,6 +392,19 @@ class UserSessionService
             ->first() ?: null;
     }
 
+    /** الجلسة صاحبة التوكن ده سواء حالي أو قديم (اتبدّل) — من غير مهلة. بتتستخدم في كشف إعادة استخدام التوكن. */
+    public function findByAnyHash(string $hash): ?object
+    {
+        $q = DB::table('user_sessions')->where(function ($w) use ($hash) {
+            $w->where('session_token', $hash);
+            if ($this->hasPrevTokenColumn()) {
+                $w->orWhere('prev_token_hash', $hash);
+            }
+        });
+
+        return $q->orderByDesc('id')->first() ?: null;
+    }
+
     private function hasPrevTokenColumn(): bool
     {
         static $has = null;
@@ -482,6 +502,63 @@ class UserSessionService
         } catch (\Throwable) {
             return false;
         }
+    }
+
+    /**
+     * زي isQrLinked بس fail-closed: لو القراءة فشلت (والعمود موجود) بنعتبر الجلسة مربوطة وبنرفض.
+     * بيتستخدم في بوابة الأفعال الحساسة (UipPrimaryDeviceMiddleware) عشان خطأ مؤقت ميفتحش الثغرة.
+     */
+    public function isQrLinkedStrict(?int $sessionId): bool
+    {
+        if (!$sessionId || !$this->hasLoginMethodColumn()) {
+            return false;
+        }
+        try {
+            return DB::table('user_sessions')->where('id', $sessionId)->value('login_method') === 'qr';
+        } catch (\Throwable $e) {
+            Log::warning('Linked-device check failed (refusing): ' . $e->getMessage());
+            return true;
+        }
+    }
+
+    /** كل الجلسات دي اتفتحت بـ QR؟ (جلسة واحدة عادية = الجهاز عادي/أساسي). من غير عمود login_method: false. */
+    private function allQrSessions(array $ids): bool
+    {
+        if (!$ids || !$this->hasLoginMethodColumn()) {
+            return false;
+        }
+        try {
+            return !DB::table('user_sessions')->whereIn('id', $ids)
+                ->where(function ($q) {
+                    $q->whereNull('login_method')->orWhere('login_method', '!=', 'qr');
+                })->exists();
+        } catch (\Throwable) {
+            return false; // مش قادرين نتأكد: نحميه (مش هيتشال)
+        }
+    }
+
+    /**
+     * فيه مكان لجهاز QR جديد من غير ما نطرد أي جهاز عادي/أساسي؟ (الربط بيترفض بدل ما يطرد الأساسي.)
+     * بيعدّ أجهزة QR القديمة على إنها قابلة للاستبدال (الأقدم بيتشال).
+     */
+    public function qrSlotAvailable(int $userId, ?string $role = null): bool
+    {
+        $limit = $this->effectiveDeviceLimit($userId, $role);
+        if ($limit < 1) {
+            return true;
+        }
+        $mine = $this->currentDeviceHash();
+        $protected = 0;
+        foreach ($this->activeDevices($userId) as $d) {
+            if ($mine !== null && $d['device_hash'] === $mine) {
+                continue; // نفس المتصفح بيتستبدل
+            }
+            if (!$this->allQrSessions($d['session_ids'])) {
+                $protected++;
+            }
+        }
+
+        return $protected < $limit;
     }
 
     /** الجلسة دي لجهاز مربوط بـ QR وعدّت أقصى عمر لها؟ (0 = مفيش حد إضافي). */

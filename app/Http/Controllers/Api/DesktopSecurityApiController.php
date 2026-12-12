@@ -45,6 +45,32 @@ class DesktopSecurityApiController extends Controller
         return (int) $r->attributes->get('uip_session_id');
     }
 
+    /** الجلسة الحالية جهاز مربوط بـ QR؟ (fail-closed). الجهاز المربوط بيخرّج نفسه بس. */
+    private function linked(Request $r): bool
+    {
+        return $this->sessions->isQrLinkedStrict($this->sid($r));
+    }
+
+    /**
+     * أي جلسات الجهاز $id يقدر الطلب ده يتحكم فيها: الجهاز العادي/الأساسي = كل جلسات الجهاز المطلوب؛
+     * الجهاز المربوط بـ QR = جلسته هو بس (مش أي جلسة على نفس المتصفح) ولو الجهاز المطلوب مش بتاعه = ممنوع (null).
+     *
+     * @return int[]|null null = ممنوع
+     */
+    private function controllableIds(Request $request, int $uid, int $id): ?array
+    {
+        $ids = $this->deviceSessionIds($uid, $id);
+        if (!$this->linked($request)) {
+            return $ids;
+        }
+        $cur = $this->sid($request);
+        if (!$ids || $cur <= 0 || !in_array($cur, $ids, true)) {
+            return null;
+        }
+
+        return [$cur];
+    }
+
     private function ar(Request $r): bool
     {
         return $r->header('X-Locale', 'ar') !== 'en';
@@ -220,6 +246,7 @@ class DesktopSecurityApiController extends Controller
             'devices'    => $this->devices($uid, $sid),
             'history'    => $this->history($uid),
             'currentSid' => $sid ?: null,
+            'linkedDevice' => $this->linked($r), // الجهاز ده دخل بـ QR: يخرّج نفسه بس (الواجهة بتخفي أزرار التحكم في الباقي)
         ];
     }
 
@@ -282,7 +309,10 @@ class DesktopSecurityApiController extends Controller
         }
         $request->validate(['name' => 'nullable|string|max:60']);
         $uid = $this->uid($request);
-        $ids = $this->deviceSessionIds($uid, $id);
+        $ids = $this->controllableIds($request, $uid, $id);
+        if ($ids === null) {
+            return \App\Http\Middleware\UipPrimaryDeviceMiddleware::refuse($request);
+        }
         if (!$ids) {
             return $this->apiError($this->ar($request) ? 'الجهاز غير موجود أو سجّل خروجه بالفعل.' : 'Device not found or already signed out.', null, 404);
         }
@@ -295,6 +325,9 @@ class DesktopSecurityApiController extends Controller
 
     public function update(Request $request): JsonResponse
     {
+        if ($this->linked($request)) {
+            return \App\Http\Middleware\UipPrimaryDeviceMiddleware::refuse($request);
+        }
         $uid = $this->uid($request);
         $request->validate([
             'maxDevices'        => 'sometimes|integer|min:0|max:' . DesktopSecurityService::MAX_DEVICES_CHOICE,
@@ -375,7 +408,10 @@ class DesktopSecurityApiController extends Controller
     public function logoutDevice(Request $request, int $id): JsonResponse
     {
         $uid = $this->uid($request);
-        $ids = $this->deviceSessionIds($uid, $id);
+        $ids = $this->controllableIds($request, $uid, $id);
+        if ($ids === null) {
+            return \App\Http\Middleware\UipPrimaryDeviceMiddleware::refuse($request);
+        }
         if (!$ids) {
             return $this->apiError($this->ar($request) ? 'الجهاز غير موجود أو سجّل خروجه بالفعل.' : 'Device not found or already signed out.', null, 404);
         }
@@ -390,6 +426,9 @@ class DesktopSecurityApiController extends Controller
     /** POST security/devices/logout-qr — خروج من كل الأجهزة اللي اتربطت بـ QR (الجهاز اللي إنت عليه دلوقتي مبيتقفلش). */
     public function logoutQr(Request $request): JsonResponse
     {
+        if ($this->linked($request)) {
+            return \App\Http\Middleware\UipPrimaryDeviceMiddleware::refuse($request);
+        }
         $uid = $this->uid($request);
         $cur = $this->sid($request);
         $ids = [];
@@ -413,6 +452,9 @@ class DesktopSecurityApiController extends Controller
 
     public function logoutOthers(Request $request): JsonResponse
     {
+        if ($this->linked($request)) {
+            return \App\Http\Middleware\UipPrimaryDeviceMiddleware::refuse($request);
+        }
         $uid = $this->uid($request);
         $cur = $this->sid($request);
         $ids = $this->activeRows($uid)->pluck('id')->map(fn ($v) => (int) $v)->all();
@@ -434,7 +476,10 @@ class DesktopSecurityApiController extends Controller
             return $this->apiError($this->ar($request) ? 'تحتاج هذه الميزة إلى تحديث قاعدة البيانات.' : 'This needs a database update.', null, 503);
         }
         $uid = $this->uid($request);
-        $ids = $this->deviceSessionIds($uid, $id);
+        $ids = $this->controllableIds($request, $uid, $id);
+        if ($ids === null) {
+            return \App\Http\Middleware\UipPrimaryDeviceMiddleware::refuse($request);
+        }
         if (!$ids) {
             return $this->apiError($this->ar($request) ? 'الجهاز غير موجود أو سجّل خروجه بالفعل.' : 'Device not found or already signed out.', null, 404);
         }
@@ -447,6 +492,9 @@ class DesktopSecurityApiController extends Controller
     {
         if (!$this->hasLockCol()) {
             return $this->apiError($this->ar($request) ? 'تحتاج هذه الميزة إلى تحديث قاعدة البيانات.' : 'This needs a database update.', null, 503);
+        }
+        if ($this->linked($request)) {
+            return \App\Http\Middleware\UipPrimaryDeviceMiddleware::refuse($request);
         }
         $uid = $this->uid($request);
         $cur = $this->sid($request);

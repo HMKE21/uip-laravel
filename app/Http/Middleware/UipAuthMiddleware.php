@@ -104,6 +104,16 @@ class UipAuthMiddleware
             }
             $sessions->touch($sid);
             $request->attributes->set('uip_session_id', $sid);
+
+            // جهاز مربوط بـ QR (ثانوي): ممنوع من الأفعال الحساسة (كلمة السر/2FA/الإيميل/الأجهزة…) — فحص مركزي على كل الأدوار.
+            if (\App\Http\Middleware\UipPrimaryDeviceMiddleware::deniesLinked($request) && $sessions->isQrLinkedStrict($sid)) {
+                \App\Support\SecurityLog::write('Privileged action refused - device was linked by QR', [
+                    'user_id' => (int) ($claims['sub'] ?? 0), 'sid' => $sid,
+                    'route' => $request->method() . ' ' . $request->path(), 'ip' => $request->ip(),
+                ]);
+
+                return \App\Http\Middleware\UipPrimaryDeviceMiddleware::refuse($request);
+            }
         }
 
         // حساب اتحذف/اتوقف/اتحظر (مثلاً الجامعة اتحذفت وطلابها اتوقفوا) => الـ token

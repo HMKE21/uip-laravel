@@ -73,6 +73,8 @@ class QrLoginController extends Controller
             'burned'       => $ar ? 'محاولات خاطئة كثيرة. تم إلغاء الطلب، اطلب رمز QR جديد.' : 'Too many wrong attempts. The request was cancelled; request a new QR code.',
             'not_approved' => $ar ? 'لم تتم الموافقة على الطلب بعد.' : 'The request has not been approved yet.',
             'country'      => $ar ? 'المنصة لا تسمح بربط جهاز في دولة مختلفة عن دولتك.' : 'The platform does not allow linking a device in a different country than yours.',
+            'primary_gone' => $ar ? 'الجهاز الأساسي سجّل خروجه قبل إتمام الربط. ابدأ من جديد من جهاز مسجّل دخوله.' : 'Your main device signed out before linking finished. Start again from a signed-in device.',
+            'device_limit_reached' => $ar ? 'وصلت للحد الأقصى للأجهزة. سجّل خروج جهاز من جهازك الأساسي أولًا (الربط بالـ QR مبيطردش أجهزتك).' : 'You reached the device limit. Sign a device out from your main device first (QR linking never signs your devices out).',
             'linked_device' => $ar ? 'ده جهاز مربوط بالـ QR، ومينفعش يربط أجهزة تانية. استخدم الجهاز الأساسي.' : 'This device was signed in with a QR code, so it cannot link other devices. Use your main device.',
             'staff'        => $ar ? 'هذا النوع من الحسابات لا يدخل بالـ QR.' : 'This account type cannot sign in with a QR code.',
             'qr_disabled_platform' => $ar ? 'الدخول بالـ QR متوقف حاليًا من إدارة المنصة.' : 'QR sign-in is currently turned off by the platform administrators.',
@@ -268,6 +270,24 @@ class QrLoginController extends Controller
         if (in_array($user->status, ['suspended', 'banned'], true)) {
             $this->history->record($request, (int) $user->id, false, 'qr', 'suspended');
             return $this->apiError('This account has been ' . $user->status . '. Contact support.', null, 422);
+        }
+
+        // الجهاز الأساسي لازم يكون لسه مسجّل دخول وبتاع نفس الحساب لحظة إتمام الربط (مش اتقفل في الدقايق دي).
+        $primarySid = (int) ($r['primary_sid'] ?? 0);
+        $svc = app(\App\Services\UserSessionService::class);
+        if ($primarySid > 0) {
+            $own = \Illuminate\Support\Facades\DB::table('user_sessions')->where('id', $primarySid)->where('user_id', $user->id)->exists();
+            if (!$own || !$svc->isActive($primarySid)) {
+                SecurityLog::write('QR link refused - primary session is gone', ['user_id' => $user->id, 'ip' => $request->ip()]);
+
+                return $this->fail($request, 'primary_gone', 409);
+            }
+        }
+        // الربط بالـ QR مبيطردش أي جهاز عادي/أساسي: لو الحد ممتلي بأجهزة عادية بيترفض بدل ما يطرد حد.
+        if (!$svc->qrSlotAvailable((int) $user->id, $role)) {
+            SecurityLog::write('QR link refused - device limit reached', ['user_id' => $user->id, 'ip' => $request->ip()]);
+
+            return $this->fail($request, 'device_limit_reached', 409);
         }
 
         SecurityLog::write('QR login approved and code verified', ['user_id' => $user->id, 'ip' => $request->ip()]);

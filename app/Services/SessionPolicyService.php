@@ -103,9 +103,10 @@ class SessionPolicyService
 
     /**
      * يلغي أقدم الجلسات النشطة للمستخدم بحيث يفضل مكان لجلسة جديدة.
-     * بيتنادى قبل إدخال الجلسة الجديدة. @return int عدد الجلسات اللي اتلغت
+     * بيتنادى قبل إدخال الجلسة الجديدة. $onlyLinked (الجلسة الجديدة بـ QR): بتشيل جلسات الـ QR القديمة بس،
+     * ومبتمسش أي جلسة عادية/أساسية. @return int عدد الجلسات اللي اتلغت
      */
-    public function enforceConcurrentLimit(int $userId): int
+    public function enforceConcurrentLimit(int $userId, bool $onlyLinked = false): int
     {
         $policy = $this->getPolicy();
         $limit = (int) $policy['concurrent_limit'];
@@ -121,10 +122,16 @@ class SessionPolicyService
             })
             ->orderBy('last_activity_at')
             ->orderBy('id')
-            ->pluck('id')
+            ->get()
             ->all();
+        $protected = 0;
+        if ($onlyLinked) {
+            $protected = count(array_filter($active, fn ($r) => ($r->login_method ?? null) !== 'qr'));
+            $active = array_filter($active, fn ($r) => ($r->login_method ?? null) === 'qr');
+        }
+        $active = array_map(fn ($r) => (int) $r->id, array_values($active));
 
-        $excess = count($active) - ($limit - 1); // نسيب مكان للجلسة الجديدة
+        $excess = count($active) + $protected - ($limit - 1); // نسيب مكان للجلسة الجديدة
         if ($excess <= 0) {
             return 0;
         }

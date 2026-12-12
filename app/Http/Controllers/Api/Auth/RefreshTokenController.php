@@ -81,6 +81,20 @@ class RefreshTokenController extends Controller
             if ($endedSession && !$endedSession->is_active) {
                 return AuthCookies::clear($this->apiError('This session was ended. Please log in again.', null, 401), $request);
             }
+            // توكن مسروق/معاد استخدامه بتاع جهاز مربوط بـ QR: نقفل جلسة الجهاز ده بس — جهاز ثانوي مينفعش
+            // (حتى بالغلط أو بمحاولة هجوم) يطرد الجهاز الأساسي وباقي أجهزة صاحب الحساب.
+            $staleSession = $stale ? $this->sessions->findByAnyHash($hash) : null;
+            if ($stale && $staleSession && ($staleSession->login_method ?? null) === 'qr') {
+                if ($staleSession->is_active) {
+                    $this->sessions->end((int) $staleSession->id, 'token_reuse');
+                }
+                RefreshToken::where('user_id', $stale->user_id)->where('token_hash', $staleSession->session_token)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+                SecurityLog::write('Refresh token reuse on a QR-linked device — only that device was signed out', [
+                    'user_id' => $stale->user_id, 'sid' => (int) $staleSession->id, 'ip' => $request->ip(),
+                ]);
+
+                return AuthCookies::clear($this->apiError('This session was ended. Please log in again.', null, 401), $request);
+            }
             if ($stale) {
                 RefreshToken::where('user_id', $stale->user_id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
                 $this->sessions->endAllForUser((int) $stale->user_id, 'token_reuse');

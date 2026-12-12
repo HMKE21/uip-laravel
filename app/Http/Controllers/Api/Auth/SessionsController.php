@@ -48,6 +48,12 @@ class SessionsController extends Controller
     {
         $userId = (int) $request->attributes->get('uip_user_id');
 
+        // جهاز دخل بـ QR: يخرّج نفسه بس، مش أي جلسة تانية (حتى لو على نفس الحساب).
+        $cur = (int) $request->attributes->get('uip_session_id');
+        if ($id !== $cur && app(\App\Services\UserSessionService::class)->isQrLinkedStrict($cur)) {
+            return \App\Http\Middleware\UipPrimaryDeviceMiddleware::refuse($request);
+        }
+
         $owned = DB::table('user_sessions')->where('id', $id)->where('user_id', $userId)->where('is_active', 1)->exists();
         if (!$owned) {
             return $this->apiError('Session not found.', null, 404);
