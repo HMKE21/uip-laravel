@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Realtime\RealtimeCredentials;
 use App\Services\Realtime\RealtimeManager;
 use App\Services\Tenancy\TenantContext;
+use App\Support\PlatformPolicy;
 use Illuminate\Http\Request;
 
 /**
@@ -31,7 +32,13 @@ class RealtimeConfigController extends Controller
 {
     public function show(Request $request)
     {
-        if ($request->attributes->get('uip_user_id') === null) {
+        // أمان (طبقة 2): لو التشفير شغّال على المنصة، الـ key والـ host ما بيتسلّموش إلا لكلاينت عمل handshake
+        // (الرد بيتشفّر AES-GCM في UipResponseEncryptionMiddleware). curl/سكربت/أداة سحب بتاخد رد فاضي.
+        // لو الأدمن قفل التشفير (Platform Policy) بنرجع للسلوك العادي: مستخدم مسجّل فقط.
+        $mustBeEncrypted = PlatformPolicy::encryptionOn();
+        $encrypted = (bool) $request->attributes->get('uip_enc_active', false);
+
+        if ($request->attributes->get('uip_user_id') === null || ($mustBeEncrypted && !$encrypted)) {
             return response()->json([
                 'enabled'        => false,
                 'providers'      => [],

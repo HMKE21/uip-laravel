@@ -97,6 +97,8 @@ class UipResponseEncryptionMiddleware
         }
 
         $key  = $keys['resp'] ?? null;
+        // للـ controllers اللي مينفعش تسلّم بيانات حساسة إلا جوه الـ envelope (مثلًا realtime/config): الرد هيتشفّر فعلًا.
+        $request->attributes->set('uip_enc_active', $key !== null);
         $enforce = PlatformPolicy::responseEncEnforced();
         $isRead  = in_array($request->method(), ['GET', 'HEAD'], true);
 
