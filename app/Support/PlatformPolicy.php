@@ -52,6 +52,9 @@ final class PlatformPolicy
         'calls_video_enabled'    => false, // video calls (default follows CALLS_VIDEO_ENABLED)
         'drive_direct'           => true,  // browser uploads/downloads straight to the S3 / R2 bucket (signed links)
         'qr_block_foreign_country' => false, // ON = a QR sign-in is refused when the new device is in a different country than the device that scans it (OFF = only a warning + a security alert)
+        'qr_login_enabled'       => true,  // OFF = nobody can sign in with a QR code (the QR section disappears from Settings → Security, the endpoints refuse)
+        'qr_require_2fa'         => false, // ON = a QR sign-in still asks for the account's 2FA code (a role forced to use 2FA by Security → Policies is ALWAYS asked, whatever this says)
+        'qr_close_linked_on_logout' => false, // ON = devices linked by QR are signed out when the device that approved them signs out (for everyone; each person can also turn it on for their own account)
         'require_university_link' => true, // ON = a student account with no university can't use the platform (meetings, messaging, projects, My PC…) until a university/faculty approves it or the admin/university/faculty grants it access
     ];
 
@@ -92,6 +95,9 @@ final class PlatformPolicy
         'drive_direct_ttl_min' => ['type' => 'int',    'min' => 1,  'max' => 1440],                   // DRIVE_DIRECT_TTL_MIN
         'sandbox_url'          => ['type' => 'string', 'min' => 0,  'max' => 300],                    // SANDBOX_URL
         'sandbox_jwt_secret'   => ['type' => 'string', 'min' => 0,  'max' => 300, 'secret' => true],  // SANDBOX_JWT_SECRET
+        // الدخول بـ QR: عمر أقصر لجلسات الأجهزة المربوطة (0 = زي الجلسة العادية)، وحد طلبات لكل مستخدم (offer / scan / approve) في الدقيقة.
+        'qr_session_max_hours'    => ['type' => 'int', 'min' => 0, 'max' => 720],  // 0 = no extra limit
+        'qr_user_rate_per_minute' => ['type' => 'int', 'min' => 1, 'max' => 60],
         // حماية رموز OTP (OtpGuard): غلطات متراكمة => حظر، وحد إرسال في النافذة.
         'otp_max_wrong'           => ['type' => 'int', 'min' => 1, 'max' => 20],   // OTP_MAX_WRONG
         'otp_block_minutes'       => ['type' => 'int', 'min' => 1, 'max' => 1440], // OTP_BLOCK_MINUTES
@@ -300,6 +306,8 @@ final class PlatformPolicy
             'drive_direct_ttl_min' => max(1, (int) self::envConfig('drive.direct_ttl_min', 15)),
             'sandbox_url'          => (string) self::envConfig('services.sandbox.url', ''),
             'sandbox_jwt_secret'   => (string) self::envConfig('services.sandbox.secret', ''),
+            'qr_session_max_hours'    => 0,
+            'qr_user_rate_per_minute' => 10,
             'otp_max_wrong'           => max(1, (int) config('security.otp.max_wrong', 5)),
             'otp_block_minutes'       => max(1, (int) config('security.otp.block_minutes', 10)),
             'otp_max_sends'           => max(1, (int) config('security.otp.max_sends', 5)),

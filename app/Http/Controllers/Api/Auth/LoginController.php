@@ -400,8 +400,14 @@ class LoginController extends Controller
             );
 
             if (!$trustedHit) {
+                $claims = ['typ' => '2fa_challenge', 'sub' => $user->id, 'role' => $role];
+                // دخول بـ QR اتطلب له 2FA (سياسة المنصة / qr_require_2fa): التعليم بيتشال في الـ challenge ويتكمّل بعد الكود
+                // (TwoFactorChallengeController) — من غيره الجلسة كانت هتتفتح من غير login_method ولا ربط بالجهاز الأساسي.
+                if ($request->attributes->get('uip_login_method') === 'qr' && is_array($ctx = $request->attributes->get('uip_qr_ctx'))) {
+                    $claims['qr'] = $ctx;
+                }
                 $challengeToken = UipJwtService::encode(
-                    ['typ' => '2fa_challenge', 'sub' => $user->id, 'role' => $role],
+                    $claims,
                     300 // 5 دقايق — مدة كافية تدخل التطبيق وتكتب الكود
                 );
 

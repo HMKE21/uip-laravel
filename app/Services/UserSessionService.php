@@ -102,6 +102,15 @@ class UserSessionService
         } catch (\Throwable) {
             // مش مهم: الدخول لازم يكمّل
         }
+        // الجهاز الأساسي اللي وافق على الربط (من QrLoginController::verify): بيتسجّل عشان "اقفل الأجهزة المربوطة لما الأساسي يخرج".
+        try {
+            $primary = (int) ($request?->attributes->get('uip_qr_primary_session') ?? 0);
+            if ($primary > 0 && $this->hasLinkedFromColumn()) {
+                $row['linked_from_session_id'] = $primary;
+            }
+        } catch (\Throwable) {
+            // مش مهم: الدخول لازم يكمّل
+        }
         // "جهاز جديد" = بصمة المتصفح دي عمرها ما ظهرت على الحساب قبل كده (لازم يكون فيه سجل سابق، عشان أول دخول مايتحسبش).
         $newDevice = false;
         try {
@@ -425,11 +434,11 @@ class UserSessionService
         $cacheKey = 'sess:row:' . $sessionId;
         try {
             $arr = Cache::remember($cacheKey, self::ACTIVE_CACHE_SECONDS, function () use ($sessionId) {
-                $r = DB::table('user_sessions')->where('id', $sessionId)->first(['user_id', 'is_active', 'expires_at', 'last_activity_at']);
+                $r = DB::table('user_sessions')->where('id', $sessionId)->first($this->activeColumns());
                 return $r ? (array) $r : false;
             });
         } catch (\Throwable $e) {
-            $r = DB::table('user_sessions')->where('id', $sessionId)->first(['user_id', 'is_active', 'expires_at', 'last_activity_at']);
+            $r = DB::table('user_sessions')->where('id', $sessionId)->first($this->activeColumns());
             $arr = $r ? (array) $r : false;
         }
         if (!$arr) {
@@ -444,7 +453,67 @@ class UserSessionService
             $this->end($sessionId, 'idle_timeout');
             return false;
         }
+        // جهاز مربوط بـ QR عدّى العمر الأقصى اللي حدده الأدمن (Platform Policy → QR sign-in).
+        if ($this->linkedExpired($row)) {
+            $this->end($sessionId, 'qr_session_expired');
+            return false;
+        }
         return true;
+    }
+
+    /** @return string[] */
+    private function activeColumns(): array
+    {
+        $cols = ['user_id', 'is_active', 'expires_at', 'last_activity_at', 'created_at'];
+        if ($this->hasLoginMethodColumn()) {
+            $cols[] = 'login_method';
+        }
+        return $cols;
+    }
+
+    /** الجلسة دي لجهاز مربوط بـ QR وعدّت أقصى عمر لها؟ (0 = مفيش حد إضافي). */
+    public function linkedExpired(?object $row): bool
+    {
+        if (!$row || ($row->login_method ?? null) !== 'qr' || empty($row->created_at)) {
+            return false;
+        }
+        $max = app(QrLoginSettingsService::class)->linkedSessionMaxSeconds();
+        if ($max <= 0) {
+            return false;
+        }
+        $created = strtotime((string) $row->created_at);
+        return $created !== false && (time() - $created) > $max;
+    }
+
+    /** الـ migration بتاعة linked_from_session_id ممكن تتأخر عن الكود. */
+    public function hasLinkedFromColumn(): bool
+    {
+        static $has = null;
+        if ($has === null) {
+            try {
+                $has = Schema::hasColumn('user_sessions', 'linked_from_session_id');
+            } catch (\Throwable) {
+                $has = false;
+            }
+        }
+
+        return $has;
+    }
+
+    /** الأساسي خرج: لو الخيار مفعّل (للحساب أو بإجبار الأدمن) نقفل الأجهزة اللي هو وافق على ربطها (وأي أجهزة ربطتها هي). */
+    private function closeLinkedOf(int $sessionId, int $userId): void
+    {
+        try {
+            if (!$this->hasLinkedFromColumn() || !app(QrLoginSettingsService::class)->closeLinkedFor($userId)) {
+                return;
+            }
+            $ids = DB::table('user_sessions')->where('linked_from_session_id', $sessionId)->where('is_active', 1)->pluck('id')->all();
+            foreach ($ids as $id) {
+                $this->end((int) $id, 'primary_signed_out');
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Closing QR-linked devices failed: ' . $e->getMessage());
+        }
     }
 
     /** يحدّث آخر نشاط بحد أقصى مرة كل دقيقة لكل جلسة. */
@@ -471,6 +540,10 @@ class UserSessionService
         ]);
         RefreshToken::where('token_hash', $row->session_token)->whereNull('revoked_at')->update(['revoked_at' => now()]);
         Cache::forget('sess:row:' . $sessionId);
+        // استبدال الجلسة على نفس الجهاز (دخول تاني) مش خروج: الأجهزة المربوطة تفضل.
+        if (!in_array($reason, ['same_device_relogin', 'released_at_login'], true)) {
+            $this->closeLinkedOf($sessionId, (int) $row->user_id);
+        }
         return true;
     }
 

@@ -164,8 +164,20 @@ class QrLoginService
     /**
      * الاتجاه العكسي — الجهاز المسجّل دخول: بيعرض QR. @return array{qr_id:string,payload:string,expires_in:int}
      */
-    public function offer(int $userId, string $role, ?string $ownerIp = null): array
+    public function offer(int $userId, string $role, ?string $ownerIp = null, ?int $primarySid = null): array
     {
+        // QR واحد حي لكل حساب: الجديد بيلغي اللي قبله (لو لسه محدش مسحه) — عشان محدش يكدّس QRs مفتوحة على حسابك.
+        $prev = Cache::get('qrl:offer:' . $userId);
+        if (is_string($prev) && self::validId($prev)) {
+            $this->locked($prev, function () use ($prev, $userId) {
+                $p = $this->load($prev);
+                if ($p && (int) $p['user_id'] === $userId && $p['status'] === self::S_OFFERED) {
+                    $p['status'] = self::S_DENIED;
+                    $this->save($prev, $p);
+                }
+                return null;
+            });
+        }
         $id = bin2hex(random_bytes(16));
         $scanToken = bin2hex(random_bytes(24));
 
@@ -176,6 +188,7 @@ class QrLoginService
             'ua_hash'     => '',
             'requester'   => null,
             'scanner'     => $this->scannerInfo($ownerIp), // دولة الجهاز الأساسي للمقارنة مع الجهاز الجديد
+            'primary_sid' => $primarySid ?: null,           // جلسة الجهاز الأساسي (لخيار "اقفل الأجهزة المربوطة لما الأساسي يخرج")
             'created_at'  => time(),
             'user_id'     => $userId,
             'role'        => $role,
@@ -184,6 +197,7 @@ class QrLoginService
             'otp_enc'     => null,
             'otp_until'   => null,
         ], self::HARD_TTL);
+        Cache::put('qrl:offer:' . $userId, $id, self::HARD_TTL);
 
         return [
             'qr_id'      => $id,
@@ -314,13 +328,13 @@ class QrLoginService
      * الجهاز الأساسي: مسح الـ QR. بيربط الطلب بالحساب لكن لسه مفيش كود.
      * @return array{ok:bool, code?:string, requester?:array, expires_in?:int}
      */
-    public function scan(int $userId, string $role, string $payload, ?string $scannerIp = null): array
+    public function scan(int $userId, string $role, string $payload, ?string $scannerIp = null, ?int $primarySid = null): array
     {
         $p = self::parsePayload($payload);
         if (!$p) {
             return ['ok' => false, 'code' => 'invalid'];
         }
-        return $this->locked($p['id'], function () use ($p, $userId, $role, $scannerIp) {
+        return $this->locked($p['id'], function () use ($p, $userId, $role, $scannerIp, $primarySid) {
             $s = $this->load($p['id']);
             if (!$s || $this->hardExpired($s)) {
                 return ['ok' => false, 'code' => 'expired'];
@@ -344,6 +358,7 @@ class QrLoginService
             $s['role'] = $role;
             $s['scanned_at'] = time();
             $s['scanner'] = $this->scannerInfo($scannerIp);
+            $s['primary_sid'] = $primarySid ?: null;
             $this->save($p['id'], $s);
 
             return ['ok' => true, 'requester' => $this->publicRequester($s), 'expires_in' => $this->secondsLeft($s)];
@@ -564,6 +579,7 @@ class QrLoginService
                 'device_name' => $s['device_name'] ?? null,
                 'requester'   => $s['requester'],
                 'risk'        => $this->risk($s),
+                'primary_sid' => (int) ($s['primary_sid'] ?? 0),
             ];
         });
     }

@@ -262,6 +262,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/qr/scan', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'scan'])->middleware('throttle:20,1');
             Route::post('/qr/approve', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'approve'])->middleware('throttle:20,1');
             Route::post('/qr/deny', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'deny'])->middleware('throttle:20,1');
+            Route::get('/qr/settings', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'settings'])->middleware('throttle:60,1');
+            Route::post('/qr/settings', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'saveSettings'])->middleware('throttle:30,1');
         });
         Route::post('/refresh-token', [RefreshTokenController::class, 'submit'])->middleware('throttle:60,1');
         Route::post('/logout', [LogoutController::class, 'handle']);

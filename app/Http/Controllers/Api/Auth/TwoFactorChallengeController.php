@@ -105,7 +105,33 @@ class TwoFactorChallengeController extends Controller
             'last_login_ip' => $request->ip(),
         ]);
 
+        // الـ challenge طالع من دخول بـ QR: نعلّم الجلسة الجديدة (login_method=qr + الجهاز الأساسي + اسم الجهاز) زي الدخول من غير 2FA.
+        $qr = is_array($claims['qr'] ?? null) ? $claims['qr'] : null;
+        if ($qr) {
+            $request->attributes->set('uip_login_method', 'qr');
+            if (!empty($qr['dn']) && is_string($qr['dn'])) {
+                $request->attributes->set('uip_qr_device_name', $qr['dn']);
+            }
+            if ((int) ($qr['ps'] ?? 0) > 0) {
+                $request->attributes->set('uip_qr_primary_session', (int) $qr['ps']);
+            }
+        }
+
         $tokens = UipJwtService::issueTokenPair($user->id, $role);
+
+        if ($qr) {
+            try {
+                app(\App\Services\QrLoginAlertService::class)->signedIn(
+                    (int) $user->id,
+                    (array) ($qr['rq'] ?? []),
+                    is_string($qr['dn'] ?? null) ? $qr['dn'] : null,
+                    (array) ($qr['rk'] ?? []),
+                    $locale
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('QR sign-in alert failed (2FA path): ' . $e->getMessage());
+            }
+        }
 
         SecurityLog::write('Successful login (2FA)', ['user_id' => $user->id, 'ip' => $request->ip()]);
         app(\App\Services\Identity\LoginHistoryService::class)->record($request, (int) $user->id, true, '2fa', null, $user->email);

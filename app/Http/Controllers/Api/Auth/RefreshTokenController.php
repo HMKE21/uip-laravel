@@ -116,6 +116,14 @@ class RefreshTokenController extends Controller
             return AuthCookies::clear($this->apiError('Your session expired due to inactivity. Please log in again.', null, 401), $request);
         }
 
+        // جهاز مربوط بـ QR عدّى أقصى عمر حدده الأدمن: الـ refresh token لوحده ميكفيش.
+        if ($session && $this->sessions->linkedExpired($session)) {
+            $this->sessions->end((int) $session->id, 'qr_session_expired');
+            $row->revoked_at = now();
+            $row->save();
+            return AuthCookies::clear($this->apiError('This linked device session ended. Sign in again.', null, 401), $request);
+        }
+
         $role = $this->roles->effectiveRoleFor((int) $row->user_id, $session ? (int) $session->id : null);
 
         // وضع الصيانة — غير الأدمن مفيش تجديد توكن (الجلسات اتقفلت أصلًا لحظة التفعيل، ده حزام أمان للجلسات الجديدة/المتأخرة).
