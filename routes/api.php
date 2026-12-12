@@ -1569,6 +1569,18 @@ Route::prefix('v1')->group(function () {
     // Developer-tools lock: the owner's unlock shortcut, served only to signed-in accounts on the allow-list (config/devlock.php:
     // DEVTOOLS_ROLES / DEVTOOLS_USER_IDS / DEVTOOLS_EMAILS). Not admin-only any more: the controller decides, everybody else gets "off".
     Route::get('admin/dev-lock', [\App\Http\Controllers\Api\AdminDevLockApiController::class, 'show'])->middleware(['uip.auth', 'throttle:30,1']);
+    Route::post('admin/dev-lock/event', [\App\Http\Controllers\Api\AdminDevLockApiController::class, 'event'])->middleware(['uip.auth', 'throttle:30,1']);
+
+    // Admin → Developer tools lock: who may use F12 / Ctrl+U / …, which shortcut, and for how long (DevLockPolicy; tables from 2029_07_10_000000_create_devlock_tables).
+    Route::prefix('admin/devlock')->middleware(['uip.auth', 'uip.admin'])->group(function () {
+        $c = \App\Http\Controllers\Api\AdminDevLockControlApiController::class;
+        Route::get('/', [$c, 'index']);
+        Route::put('settings', [$c, 'updateSettings'])->middleware('throttle:admin-control-write');
+        Route::post('grants', [$c, 'addGrant'])->middleware('throttle:admin-control-write');
+        Route::delete('grants/{id}', [$c, 'revokeGrant'])->whereNumber('id')->middleware('throttle:admin-control-write');
+        Route::get('events', [$c, 'events']);
+        Route::get('users', [$c, 'users']);
+    });
 
     Route::prefix('admin/audit-logs')->middleware(['uip.auth', 'uip.admin'])->group(function () {
         Route::get('/', [AdminAuditLogsApiController::class, 'index']);
