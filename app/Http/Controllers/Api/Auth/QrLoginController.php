@@ -9,6 +9,8 @@ use App\Services\Identity\LoginHistoryService;
 use App\Services\QrLoginAlertService;
 use App\Services\QrLoginService;
 use App\Services\RoleService;
+use App\Support\OtpGuard;
+use App\Support\PlatformPolicy;
 use App\Support\SecurityLog;
 use Illuminate\Http\Request;
 
@@ -22,7 +24,7 @@ use Illuminate\Http\Request;
  *    POST /auth/qr/cancel  { qr_id, secret }
  *  جهاز أساسي (uip.auth):
  *    POST /auth/qr/scan    { payload }        -> بيانات الجهاز الطالب (لسه مفيش كود)
- *    POST /auth/qr/approve { qr_id }          -> { otp, expires_in }  (بعد الموافقة الصريحة بس)
+ *    POST /auth/qr/approve { qr_id, password } -> { otp, expires_in }  (بعد الموافقة الصريحة + باسورد الحساب؛ حساب من غير باسورد (Google) الجلسة نفسها كفاية)
  *    POST /auth/qr/deny    { qr_id }
  *
  * حسابات الستاف (admin / security...) مبتدخلش بـ QR، وفي المنصات المعزولة (tenant) الدخول بيعدّي على نفس سياسات finishLogin.
@@ -55,6 +57,7 @@ class QrLoginController extends Controller
             'denied'       => $ar ? 'تم رفض طلب الدخول من الجهاز الأساسي.' : 'The sign-in request was declined on your other device.',
             'burned'       => $ar ? 'محاولات خاطئة كثيرة. تم إلغاء الطلب، اطلب رمز QR جديد.' : 'Too many wrong attempts. The request was cancelled; request a new QR code.',
             'not_approved' => $ar ? 'لم تتم الموافقة على الطلب بعد.' : 'The request has not been approved yet.',
+            'country'      => $ar ? 'المنصة لا تسمح بربط جهاز في دولة مختلفة عن دولتك.' : 'The platform does not allow linking a device in a different country than yours.',
             'staff'        => $ar ? 'هذا النوع من الحسابات لا يدخل بالـ QR.' : 'This account type cannot sign in with a QR code.',
             'busy'         => $ar ? 'الخدمة مشغولة، حاول مرة أخرى.' : 'Busy, please try again.',
             default        => $ar ? 'طلب غير صالح.' : 'Invalid request.',
@@ -65,6 +68,40 @@ class QrLoginController extends Controller
     private function staff(string $role): bool
     {
         return !\App\Services\Tenancy\TenantContext::active() && in_array($role, self::STAFF_ROLES, true);
+    }
+
+    /**
+     * إعادة تحقق قبل الموافقة: جهاز أساسي مفتوح ومتساب مينفعش يربط جهاز غريب بضغطة واحدة.
+     * الغلط بيتعدّ (OtpGuard) وبعد الحد بيتحظر مؤقتًا؛ ومبيحرقش طلب الـ QR نفسه.
+     * حساب من غير باسورد (دخول Google...) الجلسة نفسها كفاية — نفس قاعدة قفل سطح المكتب (DesktopSettingsApiController::accountOk).
+     */
+    private function confirmPassword(Request $request, int $uid)
+    {
+        $user = User::find($uid);
+        if (!$user || empty($user->password_hash)) {
+            return null;
+        }
+        $ar = $this->ar($request);
+        $scope = 'qr_approve:' . $uid;
+        $secs = OtpGuard::blockedSeconds($scope);
+        if ($secs > 0) {
+            return $this->apiError(OtpGuard::message($ar, $secs), ['code' => 'blocked', 'retry_after' => $secs], 429);
+        }
+        $given = $request->input('password');
+        if (!is_string($given) || $given === '') {
+            return $this->apiError($ar ? 'اكتب كلمة سر حسابك لتأكيد الموافقة.' : 'Enter your account password to confirm.', ['code' => 'password_required'], 422);
+        }
+        if (!password_verify($given, (string) $user->password_hash)) {
+            SecurityLog::write('QR approve refused - wrong password', ['user_id' => $uid, 'ip' => $request->ip()]);
+            $secs = OtpGuard::recordFailure($scope);
+            if ($secs > 0) {
+                return $this->apiError(OtpGuard::message($ar, $secs), ['code' => 'blocked', 'retry_after' => $secs], 429);
+            }
+            return $this->apiError($ar ? 'كلمة السر غير صحيحة.' : 'Wrong password.', ['code' => 'wrong_password'], 422);
+        }
+        OtpGuard::recordSuccess($scope);
+
+        return null;
     }
 
     // ───────────── الجهاز الجديد ─────────────
@@ -174,6 +211,17 @@ class QrLoginController extends Controller
             SecurityLog::write('QR scan rejected', ['user_id' => $uid, 'reason' => $r['code'], 'ip' => $request->ip()]);
             return $this->fail($request, $r['code']);
         }
+        // سياسة المنصة: دولة الجهاز الجديد غير دولة الجهاز اللي مسح => الطلب بيتحرق قبل ما يوصل لموافقة / كود.
+        // (لو أي من الدولتين مش معروفة مفيش "اختلاف" فمبيتمنعش.)
+        if (!empty($r['requester']['country_mismatch']) && PlatformPolicy::flag('qr_block_foreign_country')) {
+            $parsed = QrLoginService::parsePayload((string) $request->input('payload'));
+            if ($parsed) {
+                $this->qr->deny($uid, $parsed['id']);
+            }
+            SecurityLog::write('QR scan blocked - different country', ['user_id' => $uid, 'ip' => $request->ip()]);
+            $this->alerts->blockedForeign($uid, $r['requester']);
+            return $this->fail($request, 'country', 403);
+        }
         unset($r['ok']);
         return $this->apiSuccess($r);
     }
@@ -181,12 +229,17 @@ class QrLoginController extends Controller
     public function approve(Request $request)
     {
         $uid = (int) $request->attributes->get('uip_user_id');
+        if ($blocked = $this->confirmPassword($request, $uid)) {
+            return $blocked;
+        }
         $r = $this->qr->approve($uid, (string) $request->input('qr_id'), is_string($request->input('device_name')) ? $request->input('device_name') : null);
         if (!$r['ok']) {
             return $this->fail($request, $r['code']);
         }
         SecurityLog::write('QR login approved on primary device', ['user_id' => $uid, 'ip' => $request->ip()]);
-        $this->alerts->approved($uid, $r['requester'] ?? [], $r['device_name'] ?? null);
+        if (empty($r['resent'])) {
+            $this->alerts->approved($uid, $r['requester'] ?? [], $r['device_name'] ?? null); // مرة واحدة بس، مش مع كل إعادة عرض للكود
+        }
         return $this->apiSuccess(['otp' => $r['otp'], 'expires_in' => $r['expires_in'], 'device_name' => $r['device_name']]);
     }
 

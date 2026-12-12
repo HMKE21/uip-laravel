@@ -137,6 +137,31 @@ class QrLoginAlertService
         });
     }
 
+    /** السياسة منعت الطلب (دولتين مختلفتين) قبل ما الكود يطلع. */
+    public function blockedForeign(int $userId, array $requester): void
+    {
+        $this->safe(function () use ($userId, $requester) {
+            $this->alerts->raise(
+                'qr_login_blocked_country',
+                'medium',
+                'QR sign-in blocked: the new device is in a different country than the approving device',
+                $this->what($requester, null),
+                $requester['ip'] ?? null,
+                $userId,
+                ['country' => $requester['country'] ?? null],
+                60
+            );
+            $this->notifications->notify(
+                $userId,
+                'security_qr_blocked',
+                'A QR sign-in from another country was blocked / تم منع دخول بـ QR من دولة مختلفة',
+                $this->what($requester, null) . '. The platform does not allow linking a device in a different country. If it was you, use your password to sign in instead. / المنصة لا تسمح بربط جهاز في دولة مختلفة. لو كان أنت، سجّل الدخول بكلمة السر.',
+                null,
+                'high'
+            );
+        });
+    }
+
     public function declined(int $userId, array $requester): void
     {
         $this->safe(function () use ($userId, $requester) {

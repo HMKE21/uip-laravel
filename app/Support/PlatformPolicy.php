@@ -51,6 +51,7 @@ final class PlatformPolicy
         'calls_enabled'          => true,  // voice / video calls in chats
         'calls_video_enabled'    => false, // video calls (default follows CALLS_VIDEO_ENABLED)
         'drive_direct'           => true,  // browser uploads/downloads straight to the S3 / R2 bucket (signed links)
+        'qr_block_foreign_country' => false, // ON = a QR sign-in is refused when the new device is in a different country than the device that scans it (OFF = only a warning + a security alert)
         'require_university_link' => true, // ON = a student account with no university can't use the platform (meetings, messaging, projects, My PC…) until a university/faculty approves it or the admin/university/faculty grants it access
     ];
 

@@ -144,6 +144,7 @@ class QrLoginService
             'role'        => null,
             'attempts'    => 0,
             'otp_sig'     => null,
+            'otp_enc'     => null,
             'otp_until'   => null,
         ], self::HARD_TTL);
 
@@ -215,8 +216,9 @@ class QrLoginService
             if (!hash_equals($s['scan_sig'], $this->sig('scan', $p['scan_token']))) {
                 return ['ok' => false, 'code' => 'invalid'];
             }
-            if ($s['status'] === self::S_SCANNED && (int) $s['user_id'] === $userId) {
-                // نفس الحساب مسح تاني (إعادة فتح شاشة التأكيد): مسموح بدون تغيير.
+            if (in_array($s['status'], [self::S_SCANNED, self::S_APPROVED], true) && (int) $s['user_id'] === $userId) {
+                // نفس الحساب مسح تاني (إعادة فتح شاشة التأكيد، أو الرد على الموافقة ضاع): مسموح بدون تغيير.
+                // لو كان وافق قبل كده، approve() بيرجّع نفس الكود (لسه صالح) بدل ما الطلب يفضل عالق.
                 return ['ok' => true, 'requester' => $this->publicRequester($s), 'expires_in' => $this->secondsLeft($s)];
             }
             if ($s['status'] !== self::S_PENDING) {
@@ -297,8 +299,20 @@ class QrLoginService
                 return ['ok' => false, 'code' => 'invalid']; // مش صاحب المسح
             }
             if ($s['status'] === self::S_APPROVED) {
-                // نفس الكود ميتغيّرش لو الجهاز الأساسي أعاد الطلب (مفيش تخزين صريح له) — لازم نعرض اللي اتولّد.
-                return ['ok' => false, 'code' => 'already_approved'];
+                // الجهاز الأساسي وافق بس الرد ضاع (نت قطع / refresh): نرجّع نفس الكود طول ما هو صالح (نسخة مشفّرة بمفتاح التطبيق في الكاش،
+                // ومتتسلّمش غير لنفس الحساب اللي مسح + بعد باسورد الحساب). الإشعار الأمني مبيتكررش.
+                $left = (int) ($s['otp_until'] ?? 0) - time();
+                $plain = null;
+                try {
+                    $plain = !empty($s['otp_enc']) ? \Illuminate\Support\Facades\Crypt::decryptString((string) $s['otp_enc']) : null;
+                } catch (\Throwable) {
+                    $plain = null;
+                }
+                if ($left <= 0 || !$plain || !hash_equals((string) $s['otp_sig'], $this->sig('otp:' . $id, $plain))) {
+                    return ['ok' => false, 'code' => 'expired'];
+                }
+
+                return ['ok' => true, 'otp' => $plain, 'expires_in' => $left, 'requester' => $s['requester'], 'device_name' => $s['device_name'] ?? null, 'resent' => true];
             }
             if ($s['status'] !== self::S_SCANNED) {
                 return ['ok' => false, 'code' => 'used'];
@@ -306,6 +320,7 @@ class QrLoginService
             $otp = str_pad((string) random_int(0, 10 ** self::OTP_LENGTH - 1), self::OTP_LENGTH, '0', STR_PAD_LEFT);
             $s['status'] = self::S_APPROVED;
             $s['otp_sig'] = $this->sig('otp:' . $id, $otp);
+            $s['otp_enc'] = \Illuminate\Support\Facades\Crypt::encryptString($otp); // عشان نقدر نعرضه تاني لو الرد ضاع (يتمسح بعد الاستخدام / الحرق)
             $s['otp_until'] = time() + self::OTP_TTL;
             $s['approved_at'] = time();
             $s['device_name'] = self::cleanDeviceName($deviceName);
@@ -328,6 +343,8 @@ class QrLoginService
             }
             $wasApproved = $s['status'] === self::S_APPROVED;
             $s['status'] = self::S_DENIED;
+            $s['otp_enc'] = null;
+            $s['otp_sig'] = null;
             $this->save($id, $s);
             return ['ok' => true, 'was_approved' => $wasApproved, 'requester' => $s['requester']];
         });
@@ -409,6 +426,7 @@ class QrLoginService
                 $s['attempts'] = (int) $s['attempts'] + 1;
                 if ($s['attempts'] >= self::MAX_ATTEMPTS) {
                     $s['status'] = self::S_BURNED;
+                    $s['otp_enc'] = null;
                     $this->save($id, $s);
                     return ['ok' => false, 'code' => 'burned', 'user_id' => (int) $s['user_id'], 'requester' => $s['requester']];
                 }
@@ -417,6 +435,7 @@ class QrLoginService
             }
             $s['status'] = self::S_CONSUMED;
             $s['otp_sig'] = null;
+            $s['otp_enc'] = null;
             $this->save($id, $s);
 
             return [
