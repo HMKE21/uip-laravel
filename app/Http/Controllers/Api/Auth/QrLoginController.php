@@ -223,7 +223,12 @@ class QrLoginController extends Controller
             $this->alerts->blockedForeign($uid, $r['requester']);
             return $this->fail($request, 'country', 403);
         }
-        $st = $this->qr->status($request, $r['qr_id'], $r['poll_secret']);
+        $st = [];
+        try {
+            $st = $this->qr->status($request, $r['qr_id'], $r['poll_secret']); // بس عشان اسم الحساب المخفي للعرض؛ فشله مينفعش يوقّف الـ claim
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('QR claim account hint failed: ' . $e->getMessage());
+        }
 
         return $this->apiSuccess([
             'qr_id'       => $r['qr_id'],

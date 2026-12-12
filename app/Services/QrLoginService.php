@@ -500,9 +500,16 @@ class QrLoginService
     /** اسم مختصر للحساب اللي مسح — الجهاز الجديد يتأكد إنه حسابه (بدون إيميل كامل). */
     private function accountHint(int $userId): array
     {
-        $u = \Illuminate\Support\Facades\DB::table('users')->where('id', $userId)->first(['name', 'email']);
-        $name = trim((string) ($u->name ?? ''));
-        $email = (string) ($u->email ?? '');
+        // جدول users عموده full_name (مفيش عمود name): الاستعلام بـ name كان بيرمي SQL error ويطلّع 500 للجهاز الجديد بعد المسح.
+        $name = '';
+        $email = '';
+        try {
+            $u = \Illuminate\Support\Facades\DB::table('users')->where('id', $userId)->first(['full_name', 'email']);
+            $name = trim((string) ($u->full_name ?? ''));
+            $email = (string) ($u->email ?? '');
+        } catch (\Throwable) {
+            // الاسم للعرض بس: غيابه مينفعش يوقّف الدخول
+        }
         $maskedEmail = '';
         if (str_contains($email, '@')) {
             [$local, $domain] = explode('@', $email, 2);
