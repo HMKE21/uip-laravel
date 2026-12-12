@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Schema;
  *  POST security/devices/{id}/lock    قفل شاشة جهاز تاني عن بُعد (بيتلقط في أول pulse)
  *  POST security/devices/logout-others  خروج من كل الأجهزة التانية
  *  POST security/devices/lock-others    قفل كل الأجهزة التانية
+ *  POST security/devices/logout-qr      خروج من كل الأجهزة المربوطة بـ QR (ما عدا الجهاز الحالي) — القايمة نفسها: devices[].via_qr
  *  POST security/device-info          معلومات الجهاز الحالي من المتصفح (موديل/نظام/متصفح) + تفاصيل الموقع (مدينة، ISP)
  *  PUT  security/devices/{id}/name    اسم يسمّيه صاحب الحساب للجهاز (فاضي = يرجع للاسم التلقائي)
  *  GET  security/pulse                نبضة الجهاز (كل ~20 ث): أمر قفل عن بُعد + الإعدادات الحالية
@@ -148,7 +149,11 @@ class DesktopSecurityApiController extends Controller
                     'last_activity_at' => $r->last_activity_at,
                     'signed_in_at'     => $r->created_at,
                     'sessions'         => 0,
+                    'via_qr'           => false, // أي جلسة على الجهاز اتفتحت بالدخول بـ QR
                 ];
+            }
+            if (($r->login_method ?? null) === 'qr') {
+                $out[$key]['via_qr'] = true;
             }
             $out[$key]['sessions']++;
             if ($currentSid > 0 && (int) $r->id === $currentSid) {
@@ -380,6 +385,30 @@ class DesktopSecurityApiController extends Controller
         }
 
         return $this->apiSuccess(['ended' => count($ids), 'self' => $self], 'Device signed out.');
+    }
+
+    /** POST security/devices/logout-qr — خروج من كل الأجهزة اللي اتربطت بـ QR (الجهاز اللي إنت عليه دلوقتي مبيتقفلش). */
+    public function logoutQr(Request $request): JsonResponse
+    {
+        $uid = $this->uid($request);
+        $cur = $this->sid($request);
+        $ids = [];
+        if ($this->sessions->hasLoginMethodColumn()) {
+            $qrRows = $this->activeRows($uid)->filter(fn ($r) => ($r->login_method ?? null) === 'qr');
+            foreach ($qrRows as $r) {
+                $ids = array_merge($ids, $this->deviceSessionIds($uid, (int) $r->id));
+            }
+        }
+        $ids = array_values(array_unique($ids));
+        if ($cur > 0) {
+            $mine = $this->deviceSessionIds($uid, $cur) ?: [$cur];
+            $ids = array_values(array_diff($ids, $mine));
+        }
+        foreach ($ids as $sid) {
+            $this->sessions->end($sid, 'revoked_by_user', $uid);
+        }
+
+        return $this->apiSuccess(['ended' => count($ids)], 'QR-linked devices signed out.');
     }
 
     public function logoutOthers(Request $request): JsonResponse

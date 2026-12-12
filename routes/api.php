@@ -2735,6 +2735,7 @@ Route::prefix('v1')->group(function () {
             Route::put('/', [\App\Http\Controllers\Api\DesktopSecurityApiController::class, 'update'])->middleware('throttle:30,1');
             Route::get('/pulse', [\App\Http\Controllers\Api\DesktopSecurityApiController::class, 'pulse'])->middleware('throttle:90,1');
             Route::post('/devices/logout-others', [\App\Http\Controllers\Api\DesktopSecurityApiController::class, 'logoutOthers'])->middleware('throttle:20,1');
+            Route::post('/devices/logout-qr', [\App\Http\Controllers\Api\DesktopSecurityApiController::class, 'logoutQr'])->middleware('throttle:20,1');
             Route::post('/devices/lock-others', [\App\Http\Controllers\Api\DesktopSecurityApiController::class, 'lockOthers'])->middleware('throttle:20,1');
             Route::post('/devices/{id}/logout', [\App\Http\Controllers\Api\DesktopSecurityApiController::class, 'logoutDevice'])->where('id', '[0-9]+')->middleware('throttle:30,1');
             Route::post('/devices/{id}/lock', [\App\Http\Controllers\Api\DesktopSecurityApiController::class, 'lockDevice'])->where('id', '[0-9]+')->middleware('throttle:30,1');

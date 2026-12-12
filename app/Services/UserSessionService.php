@@ -94,6 +94,14 @@ class UserSessionService
         } catch (\Throwable) {
             // مش مهم: الدخول لازم يكمّل
         }
+        // الجلسة دي اتفتحت بالدخول بـ QR؟ (بيتعلّم من QrLoginController::verify) — بيظهر في "الأجهزة المربوطة بـ QR".
+        try {
+            if ($request?->attributes->get('uip_login_method') === 'qr' && $this->hasLoginMethodColumn()) {
+                $row['login_method'] = 'qr';
+            }
+        } catch (\Throwable) {
+            // مش مهم: الدخول لازم يكمّل
+        }
         // "جهاز جديد" = بصمة المتصفح دي عمرها ما ظهرت على الحساب قبل كده (لازم يكون فيه سجل سابق، عشان أول دخول مايتحسبش).
         $newDevice = false;
         try {
@@ -522,6 +530,21 @@ class UserSessionService
     }
 
     /** أعمدة تفاصيل الجهاز (migration 2028_04_01) ممكن تتأخر عن الكود. */
+    /** الـ migration بتاعة login_method ممكن تتأخر عن الكود: من غيرها الـ login لازم يفضل شغال. */
+    public function hasLoginMethodColumn(): bool
+    {
+        static $has = null;
+        if ($has === null) {
+            try {
+                $has = Schema::hasColumn('user_sessions', 'login_method');
+            } catch (\Throwable) {
+                $has = false;
+            }
+        }
+
+        return $has;
+    }
+
     public function hasDetailColumns(): bool
     {
         static $has = null;

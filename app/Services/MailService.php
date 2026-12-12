@@ -609,6 +609,45 @@ class MailService
         );
     }
 
+    /**
+     * إيميل أمان: جهاز جديد دخل حسابك بالـ QR (بعد موافقة صريحة من جهاز تاني + كود). بيتبعت دايمًا — مش بيتعلّق بإعداد "تنبيه جهاز جديد".
+     * $device = اسم الجهاز/المتصفح/النظام، $place = المدينة/الدولة (اختياري)، $ip = IP مخفي جزئيًا (اختياري)، $when = وقت الدخول بصيغة نصية.
+     */
+    public function sendQrSignInAlert(string $toEmail, string $fullName, string $device, ?string $place, ?string $ip, string $when, string $locale = 'ar'): bool
+    {
+        $ar = $locale === 'ar';
+        $meta = [['label' => $ar ? 'الجهاز' : 'Device', 'value' => $device !== '' ? $device : ($ar ? 'غير معروف' : 'Unknown')]];
+        if ($place) {
+            $meta[] = ['label' => $ar ? 'المكان التقريبي' : 'Approximate place', 'value' => $place];
+        }
+        if ($ip) {
+            $meta[] = ['label' => 'IP', 'value' => $ip];
+        }
+        $meta[] = ['label' => $ar ? 'الوقت' : 'Time', 'value' => $when];
+
+        return $this->deliver(
+            $toEmail,
+            $ar ? 'دخول جهاز جديد إلى حسابك بالـ QR' : 'A new device signed in to your account with a QR code',
+            $ar ? "أهلاً {$fullName}" : "Hi {$fullName}",
+            [
+                $ar
+                    ? 'تم تسجيل دخول جهاز جديد إلى حسابك باستخدام رمز QR بعد موافقتك من جهاز آخر.'
+                    : 'A new device just signed in to your account using a QR code, after approval from another of your devices.',
+                $ar
+                    ? 'إذا كنت أنت، فلا يلزمك أي إجراء.'
+                    : 'If this was you, no action is needed.',
+                $ar
+                    ? 'إذا لم تكن أنت، فافتح الإعدادات > الأمان والأجهزة > "الأجهزة المربوطة بـ QR" وسجّل خروج الجهاز فورًا، ثم غيّر كلمة السر.'
+                    : "If this wasn't you, open Settings > Security & devices > \"Devices linked with QR\", sign that device out right away, then change your password.",
+            ],
+            ['label' => $ar ? 'فتح حسابي' : 'Open my account', 'url' => $this->loginUrl()],
+            $locale,
+            $meta,
+            'sendQrSignInAlert',
+            'security'
+        );
+    }
+
     /** رمز OTP لتأكيد الإيميل بعد التسجيل — الحساب مبيشتغلش قبل إدخاله. */
     public function sendEmailVerificationOtp(string $toEmail, string $fullName, string $otp, int $minutes, string $locale = 'ar'): bool
     {

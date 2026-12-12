@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Log;
  *
  *  - approved()  : الجهاز الأساسي وافق وطلع كود → إشعار على الحساب كله (الجرس + أي جهاز تاني مفتوح)، عشان لو
  *                  الجلسة دي اتسرقت صاحب الحساب الحقيقي يشوف ويقفلها فورًا.
- *  - signedIn()  : جهاز جديد دخل فعلًا بالـ QR → إشعار عالي الأهمية بتفاصيل الجهاز (دايمًا، مش مرتبط بإعداد "تنبيه جهاز جديد").
+ *  - signedIn()  : جهاز جديد دخل فعلًا بالـ QR → إشعار عالي الأهمية بتفاصيل الجهاز + إيميل أمان لصاحب الحساب (دايمًا، مش مرتبط بإعداد "تنبيه جهاز جديد").
  *  - burned()    : 3 أكواد غلط بعد موافقة → تنبيه أمني (security_alerts) + إشعار.
  *  - declined()  : الموافقة اتسحبت (رفض بعد ما الكود طلع).
  * النصوص "English / العربي" زي باقي إشعارات الأمان في المنصة.
@@ -59,9 +59,9 @@ class QrLoginAlertService
         });
     }
 
-    public function signedIn(int $userId, array $requester, ?string $deviceName, array $risk = []): void
+    public function signedIn(int $userId, array $requester, ?string $deviceName, array $risk = [], string $locale = 'ar'): void
     {
-        $this->safe(function () use ($userId, $requester, $deviceName, $risk) {
+        $this->safe(function () use ($userId, $requester, $deviceName, $risk, $locale) {
             $this->notifications->notify(
                 $userId,
                 'security_qr_signin',
@@ -70,6 +70,7 @@ class QrLoginAlertService
                 null,
                 'high'
             );
+            $this->email($userId, $requester, $deviceName, $locale);
             if (!empty($risk['country_mismatch'])) {
                 $this->alerts->raise(
                     'qr_login_country_mismatch',
@@ -81,6 +82,33 @@ class QrLoginAlertService
                     ['country' => $requester['country'] ?? null],
                     60
                 );
+            }
+        });
+    }
+
+    /** إيميل الأمان لصاحب الحساب (فشله مبيأثرش على الدخول ولا على باقي الإشعارات). */
+    private function email(int $userId, array $requester, ?string $deviceName, string $locale): void
+    {
+        $this->safe(function () use ($userId, $requester, $deviceName, $locale) {
+            $user = \App\Models\User::find($userId);
+            $to = trim((string) ($user->email ?? ''));
+            if ($to === '') {
+                return;
+            }
+            $browser = trim(($requester['browser'] ?? '') . (isset($requester['os']) ? ' / ' . $requester['os'] : ''), ' /');
+            $device = implode(' — ', array_filter([$deviceName, $browser]));
+            $mail = app(MailService::class);
+            $ok = $mail->sendQrSignInAlert(
+                $to,
+                (string) ($user->full_name ?? ''),
+                $device,
+                $requester['location'] ?? null,
+                isset($requester['ip']) ? QrLoginService::maskIp((string) $requester['ip']) : null,
+                now()->format('Y-m-d H:i T'),
+                $locale === 'en' ? 'en' : 'ar'
+            );
+            if (!$ok) {
+                Log::warning('QR sign-in email not sent', ['user_id' => $userId, 'error' => $mail->getLastError()]);
             }
         });
     }

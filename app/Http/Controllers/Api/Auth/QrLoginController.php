@@ -149,11 +149,13 @@ class QrLoginController extends Controller
         if (!empty($r['device_name'])) {
             $request->attributes->set('uip_qr_device_name', $r['device_name']);
         }
+        // الجلسة اللي هتتفتح دلوقتي بتتعلّم بـ login_method=qr (UserSessionService::start) عشان تظهر في "الأجهزة المربوطة بـ QR".
+        $request->attributes->set('uip_login_method', 'qr');
         // الجهاز الأساسي المسجّل دخول + موافقة صريحة + OTP = عاملين، فمنطلبش 2FA تاني (زي الـ passkey).
         $response = $this->login->finishLogin($request, $user, $role, $locale, true);
         // إشعار الأمان بس لو الدخول فعلًا اتم (توكنز اتصدرت) — مش لو اتمنع بسبب حد الأجهزة أو غيره.
         if ($response->getStatusCode() === 200 && !empty(($response->getData(true)['data'] ?? [])['access_token'])) {
-            $this->alerts->signedIn((int) $user->id, $r['requester'] ?? [], $r['device_name'] ?? null, $r['risk'] ?? []);
+            $this->alerts->signedIn((int) $user->id, $r['requester'] ?? [], $r['device_name'] ?? null, $r['risk'] ?? [], $locale);
         }
         return $response;
     }
