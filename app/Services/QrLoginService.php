@@ -21,6 +21,10 @@ use Illuminate\Support\Facades\Cache;
  *  - بيتربط بالـ User-Agent بتاع الجهاز الطالب: الـ verify من متصفح تاني بيترفض.
  *  - كل حالة بتتغيّر تحت قفل (Cache::lock) عشان مفيش سباق (استخدام مرتين / موافقة + رفض).
  *
+ * الاتجاه العكسي (offer / claim): الجهاز المسجّل دخول هو اللي بيعرض الـ QR (من الإعدادات)، والجهاز الجديد بيفتح الكاميرا ويمسحه.
+ * بعد ما الجديد يعمل claim بيبقى الطلب 'scanned' بالظبط زي الاتجاه الأصلي (نفس الموافقة بالباسورد + الـ OTP + نفس verify)،
+ * والفرق الوحيد إن الـ qr_id/الـ scan_token اتعملوا من الجهاز الأساسي، و poll_secret بيتولّد وقت الـ claim ومبيوصلش غير للجهاز الجديد.
+ *
  * الحالة كلها في الـ cache بـ TTL قصير (مفيش جداول ولا migration): QR منتهي = اختفى.
  */
 class QrLoginService
@@ -32,6 +36,7 @@ class QrLoginService
     public const OTP_LENGTH = 6;
     public const MAX_ATTEMPTS = 3;
 
+    public const S_OFFERED = 'offered';      // الجهاز الأساسي عرض QR ولسه محدش مسحه
     public const S_PENDING = 'pending';
     public const S_SCANNED = 'scanned';
     public const S_APPROVED = 'approved';
@@ -154,6 +159,113 @@ class QrLoginService
             'poll_secret' => $pollSecret,
             'expires_in'  => self::QR_TTL,
         ];
+    }
+
+    /**
+     * الاتجاه العكسي — الجهاز المسجّل دخول: بيعرض QR. @return array{qr_id:string,payload:string,expires_in:int}
+     */
+    public function offer(int $userId, string $role, ?string $ownerIp = null): array
+    {
+        $id = bin2hex(random_bytes(16));
+        $scanToken = bin2hex(random_bytes(24));
+
+        Cache::put($this->key($id), [
+            'status'      => self::S_OFFERED,
+            'scan_sig'    => $this->sig('scan', $scanToken),
+            'secret_sig'  => '', // بيتحدد وقت الـ claim (سترينج فاضي عشان hash_equals ميرميش TypeError)
+            'ua_hash'     => '',
+            'requester'   => null,
+            'scanner'     => $this->scannerInfo($ownerIp), // دولة الجهاز الأساسي للمقارنة مع الجهاز الجديد
+            'created_at'  => time(),
+            'user_id'     => $userId,
+            'role'        => $role,
+            'attempts'    => 0,
+            'otp_sig'     => null,
+            'otp_enc'     => null,
+            'otp_until'   => null,
+        ], self::HARD_TTL);
+
+        return [
+            'qr_id'      => $id,
+            'payload'    => self::PREFIX . '.' . $id . '.' . $scanToken,
+            'expires_in' => self::QR_TTL,
+        ];
+    }
+
+    /**
+     * الاتجاه العكسي — الجهاز الجديد: مسح QR معروض على جهاز أساسي. أول واحد يمسح بيكسب الطلب (والباقي 'used').
+     * بيولّد poll_secret ويربط الطلب بالـ User-Agent بتاع الجهاز الجديد، وبعدها الطلب 'scanned' زي الاتجاه الأصلي.
+     * @return array{ok:bool, code?:string, qr_id?:string, poll_secret?:string, user_id?:int, requester?:array, expires_in?:int}
+     */
+    public function claim(Request $request, string $payload): array
+    {
+        $p = self::parsePayload($payload);
+        if (!$p) {
+            return ['ok' => false, 'code' => 'invalid'];
+        }
+        return $this->locked($p['id'], function () use ($request, $p) {
+            $s = $this->load($p['id']);
+            if (!$s || $this->hardExpired($s)) {
+                return ['ok' => false, 'code' => 'expired'];
+            }
+            if (!hash_equals((string) $s['scan_sig'], $this->sig('scan', $p['scan_token']))) {
+                return ['ok' => false, 'code' => 'invalid'];
+            }
+            if ($s['status'] !== self::S_OFFERED) {
+                return ['ok' => false, 'code' => 'used'];
+            }
+            if ($this->qrExpired($s)) {
+                return ['ok' => false, 'code' => 'expired'];
+            }
+            $pollSecret = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+            $s['status'] = self::S_SCANNED;
+            $s['secret_sig'] = $this->sig('poll', $pollSecret);
+            $s['ua_hash'] = $this->uaHash($request);
+            $s['requester'] = $this->describe($request);
+            $s['scanned_at'] = time();
+            $s['created_at'] = time(); // مهلة الموافقة + كتابة الكود بتبدأ من وقت المسح (مش من وقت عرض الـ QR)
+            $this->save($p['id'], $s);
+
+            return [
+                'ok'          => true,
+                'qr_id'       => $p['id'],
+                'poll_secret' => $pollSecret,
+                'user_id'     => (int) $s['user_id'],
+                'requester'   => $this->publicRequester($s),
+                'expires_in'  => $this->secondsLeft($s),
+            ];
+        });
+    }
+
+    /**
+     * الاتجاه العكسي — الجهاز الأساسي: polling على الـ QR اللي عارضه (لازم يكون صاحبه).
+     * لما الجهاز الجديد يمسح بترجع بيانات الطالب (متصفح / نظام / مكان / IP مخفي) عشان صاحب الحساب يوافق أو يرفض.
+     * @return array{ok:bool, code?:string, status?:string, requester?:array, expires_in?:int}
+     */
+    public function offerStatus(int $userId, string $id): array
+    {
+        if (!self::validId($id)) {
+            return ['ok' => false, 'code' => 'invalid'];
+        }
+        $s = $this->load($id);
+        if (!$s || $this->hardExpired($s)) {
+            return ['ok' => true, 'status' => 'expired'];
+        }
+        if ((int) $s['user_id'] !== $userId) {
+            return ['ok' => false, 'code' => 'invalid'];
+        }
+        $st = $s['status'];
+        if ($st === self::S_OFFERED && $this->qrExpired($s)) {
+            return ['ok' => true, 'status' => 'expired'];
+        }
+        if ($st === self::S_APPROVED && time() > (int) $s['otp_until']) {
+            return ['ok' => true, 'status' => 'expired'];
+        }
+        $out = ['ok' => true, 'status' => $st, 'expires_in' => $this->secondsLeft($s)];
+        if (in_array($st, [self::S_SCANNED, self::S_APPROVED], true) && is_array($s['requester'] ?? null)) {
+            $out['requester'] = $this->publicRequester($s);
+        }
+        return $out;
     }
 
     /** شغل تحت قفل على الطلب. */

@@ -27,6 +27,13 @@ use Illuminate\Http\Request;
  *    POST /auth/qr/approve { qr_id, password } -> { otp, expires_in }  (بعد الموافقة الصريحة + باسورد الحساب؛ حساب من غير باسورد (Google) الجلسة نفسها كفاية)
  *    POST /auth/qr/deny    { qr_id }
  *
+ *
+ *  الاتجاه العكسي (الجهاز المسجّل دخول بيعرض QR، والجديد بيفتح الكاميرا ويمسحه):
+ *    POST /auth/qr/offer        (uip.auth)           -> { qr_id, payload, expires_in }
+ *    POST /auth/qr/offer-status { qr_id } (uip.auth) -> { status: offered|scanned|approved|..., requester? }
+ *    POST /auth/qr/claim        { payload } (جهاز جديد) -> { qr_id, poll_secret, account, expires_in }  وبعدها status/verify زي الاتجاه الأصلي
+ *    والموافقة (approve) / الرفض (deny) من الجهاز الأساسي نفسها.
+ *
  * حسابات الستاف (admin / security...) مبتدخلش بـ QR، وفي المنصات المعزولة (tenant) الدخول بيعدّي على نفس سياسات finishLogin.
  */
 class QrLoginController extends Controller
@@ -197,7 +204,60 @@ class QrLoginController extends Controller
         return $response;
     }
 
+    /** الاتجاه العكسي — الجهاز الجديد مسح QR معروض على جهاز أساسي. */
+    public function claim(Request $request)
+    {
+        if (\App\Services\Tenancy\TenantSecurity::ipBlocked($request->ip(), null, true)) {
+            return $this->fail($request, 'invalid', 403);
+        }
+        $r = $this->qr->claim($request, (string) $request->input('payload'));
+        if (!$r['ok']) {
+            SecurityLog::write('QR claim rejected', ['reason' => $r['code'], 'ip' => $request->ip()]);
+            return $this->fail($request, $r['code']);
+        }
+        $uid = (int) $r['user_id'];
+        // نفس سياسة الدولة بتاعة الاتجاه الأصلي: الطلب بيتحرق قبل ما يوصل لموافقة / كود.
+        if (!empty($r['requester']['country_mismatch']) && PlatformPolicy::flag('qr_block_foreign_country')) {
+            $this->qr->deny($uid, $r['qr_id']);
+            SecurityLog::write('QR claim blocked - different country', ['user_id' => $uid, 'ip' => $request->ip()]);
+            $this->alerts->blockedForeign($uid, $r['requester']);
+            return $this->fail($request, 'country', 403);
+        }
+        $st = $this->qr->status($request, $r['qr_id'], $r['poll_secret']);
+
+        return $this->apiSuccess([
+            'qr_id'       => $r['qr_id'],
+            'poll_secret' => $r['poll_secret'],
+            'status'      => 'scanned',
+            'account'     => $st['account'] ?? null,
+            'expires_in'  => $r['expires_in'],
+        ]);
+    }
+
     // ───────────── الجهاز الأساسي (uip.auth) ─────────────
+
+    /** الاتجاه العكسي — الجهاز الأساسي بيعرض QR. */
+    public function offer(Request $request)
+    {
+        $uid = (int) $request->attributes->get('uip_user_id');
+        $role = (string) $request->attributes->get('uip_role');
+        if ($this->staff($role)) {
+            return $this->fail($request, 'staff', 403);
+        }
+        SecurityLog::write('QR offered on primary device', ['user_id' => $uid, 'ip' => $request->ip()]);
+        return $this->apiSuccess($this->qr->offer($uid, $role, (string) $request->ip()));
+    }
+
+    public function offerStatus(Request $request)
+    {
+        $uid = (int) $request->attributes->get('uip_user_id');
+        $r = $this->qr->offerStatus($uid, (string) $request->input('qr_id'));
+        if (!$r['ok']) {
+            return $this->fail($request, $r['code']);
+        }
+        unset($r['ok']);
+        return $this->apiSuccess($r);
+    }
 
     public function scan(Request $request)
     {

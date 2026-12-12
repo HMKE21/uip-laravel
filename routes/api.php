@@ -254,7 +254,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/qr/status', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'status'])->middleware('throttle:90,1');
         Route::post('/qr/verify', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'verify'])->middleware('throttle:10,1');
         Route::post('/qr/cancel', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'cancel'])->middleware('throttle:30,1');
+        // الاتجاه العكسي: الجهاز الجديد بيفتح الكاميرا ويمسح QR معروض على الجهاز الأساسي (claim)، والأساسي بيعرضه (offer) ويتابعه (offer-status).
+        Route::post('/qr/claim', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'claim'])->middleware('throttle:20,1');
         Route::middleware('uip.auth')->group(function () {
+            Route::post('/qr/offer', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'offer'])->middleware('throttle:12,1');
+            Route::post('/qr/offer-status', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'offerStatus'])->middleware('throttle:90,1');
             Route::post('/qr/scan', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'scan'])->middleware('throttle:20,1');
             Route::post('/qr/approve', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'approve'])->middleware('throttle:20,1');
             Route::post('/qr/deny', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'deny'])->middleware('throttle:20,1');
