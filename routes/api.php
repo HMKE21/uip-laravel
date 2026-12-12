@@ -3612,3 +3612,6 @@ require __DIR__ . '/supervisor_projects.php';
 
 // المشرف — تفاصيل الطالب + الملاحظات الخاصة (الدفعة 3)
 require __DIR__ . '/supervisor_students.php';
+
+// المشرف — التقارير والتصدير (الدفعة 5)
+require __DIR__ . '/supervisor_reports.php';

@@ -3,41 +3,37 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Repositories\SupervisorAssignmentRepository;
 use App\Repositories\SupervisorRepository;
+use App\Services\SupervisorDashboardService;
 use Illuminate\Http\Request;
 
 /**
- * جديدة (مش منقولة حرفيًا) — بورت JSON لـ
- * Supervisor\SupervisorDashboardController::index() القديمة (كانت web
- * view بس، مفيهاش REST API قديمة — زي SupervisorProjectsApiController
- * بالظبط في بند 11 مرحلة 2). SupervisorDashboard.jsx كان مبني بالفعل
- * وبينادي GET /api/v1/supervisor/dashboard من الأساس (شوف الـ docblock
- * جوه الملف) لكن الروت ده معمول مسجّل خالص — نفس فجوة "بورتال مبني
- * والراوت ناقص" بتاعة.
+ * دوشبورد المشرف — GET /api/v1/supervisor/dashboard.
  *
- * نفس منطق DashboardsApiController::supervisorOverview() بالظبط (نفس
- * SupervisorRepository::findActiveByUserId()/SupervisorAssignmentRepository
- * scope queries) — الفرق شكلي بس في شكل الـ response عشان يطابق العقد
- * اللي الفرونت مبني عليه فعلًا: students_count/projects_count/
- * pending_count بدل مصفوفات كاملة (الفرونت هنا بيعرض عدّادات بس مش
- * جداول)، وpermissions_list بدل permissions.
+ * الدفعة 5: اتحوّلت من 3 عدّادات لدوشبورد حقيقية (kpis + طابور مستعجل + مشاريع معرّضة للخطر + خط زمني قادم
+ * + آخر نشاط + رسوم بيانية) — التجميع كله في SupervisorDashboardService.
+ * المفاتيح القديمة (supervisor/students_count/projects_count/pending_count/scopes/permissions_list)
+ * لسه موجودة زي ما هي عشان الفرونت الحالي ميتكسرش.
  *
- * RBAC: uip.auth بتغطي الروت؛ النطاق كله بيتحل من uip_user_id — عمرها
- * ما تاخد id من العميل.
+ * RBAC: uip.auth بتغطي الروت + role=supervisor من التوكن؛ النطاق كله بيتحل من uip_user_id (عمره ما بيجي من العميل).
  */
 class SupervisorDashboardApiController extends Controller
 {
     public function __construct(
         private SupervisorRepository $supervisors,
-        private SupervisorAssignmentRepository $assignments
+        private SupervisorDashboardService $dashboard
     ) {
     }
 
     /** GET /api/v1/supervisor/dashboard */
     public function index(Request $request)
     {
-        $supervisor = $this->supervisors->findActiveByUserId((int) $request->attributes->get('uip_user_id'));
+        if ($request->attributes->get('uip_role') !== 'supervisor') {
+            return $this->apiError('Only supervisor accounts can access this page.', null, 403);
+        }
+
+        $userId = (int) $request->attributes->get('uip_user_id');
+        $supervisor = $this->supervisors->findActiveByUserId($userId);
 
         if (!$supervisor) {
             return $this->apiSuccess([
@@ -47,21 +43,16 @@ class SupervisorDashboardApiController extends Controller
                 'pending_count'    => 0,
                 'scopes'           => [],
                 'permissions_list' => [],
+                'can'              => ['reports' => false, 'export' => false],
+                'kpis'             => null,
+                'urgent'           => [],
+                'at_risk'          => [],
+                'upcoming'         => [],
+                'recent_activity'  => [],
+                'charts'           => null,
             ], 'Supervisor dashboard retrieved successfully.');
         }
 
-        $projects = $this->assignments->scopedProjects($supervisor->id, $supervisor->university_id);
-        $pending = array_filter($projects, fn ($p) => (is_array($p) ? ($p['status'] ?? null) : ($p->status ?? null)) === 'submitted');
-
-        return $this->apiSuccess([
-            'supervisor'       => $supervisor->toArray(),
-            'students_count'   => count($this->assignments->scopedStudents($supervisor->id, $supervisor->university_id)),
-            'projects_count'   => count($projects),
-            'pending_count'    => count($pending),
-            'scopes'           => $this->assignments->forSupervisorWithLabels($supervisor->id),
-            'permissions_list' => $supervisor->permissions !== '' && $supervisor->permissions !== null
-                ? explode(',', $supervisor->permissions)
-                : [],
-        ], 'Supervisor dashboard retrieved successfully.');
+        return $this->apiSuccess($this->dashboard->build($supervisor, $userId), 'Supervisor dashboard retrieved successfully.');
     }
 }

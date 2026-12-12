@@ -215,6 +215,85 @@ class SupervisorAssignmentRepository
         return false;
     }
 
+    /**
+     * ids المشاريع اللي المشرف عنده عليها صلاحية معيّنة فعلًا (الدفعة 5 — الدوشبورد والتقارير).
+     * بنمشي على كل إسناد: لو صلاحياته الفعلية (الخاصة بيه أو الوراثة من العامة) فيها الصلاحية دي،
+     * بنضيف المشاريع اللي بيغطيها. إسناد من غير الصلاحية دي مبيدخلش، فالمشرف مبيشوفش داتا
+     * حساسة من نطاق مفيهوش صلاحيتها حتى لو عنده صلاحيتها في نطاق تاني.
+     * @param string[] $globalPermissions
+     * @return int[]
+     */
+    public function projectIdsWithPermission($supervisorId, $universityId, array $globalPermissions, string $permission): array
+    {
+        $ids = [];
+        foreach ($this->forSupervisor($supervisorId) as $a) {
+            if (!in_array($permission, $this->effectiveForAssignment($a, $globalPermissions), true)) {
+                continue;
+            }
+            if ($a->scope_type === 'project') {
+                $row = DB::selectOne(
+                    'SELECT p.id FROM projects p WHERE p.id = ? AND p.university_id = ? LIMIT 1',
+                    [(int) $a->project_id, $universityId]
+                );
+                if ($row) {
+                    $ids[(int) $row->id] = true;
+                }
+                continue;
+            }
+            [$where, $bindings] = $this->scopeWhereClause([$a]);
+            if ($where === '') {
+                continue;
+            }
+            $rows = DB::select(
+                "SELECT p.id FROM projects p
+                 WHERE p.university_id = ?
+                   AND p.owner_id IN (SELECT s.user_id FROM students s WHERE s.university_id = ? AND ({$where}))",
+                array_merge([$universityId, $universityId], $bindings)
+            );
+            foreach ($rows as $r) {
+                $ids[(int) $r->id] = true;
+            }
+        }
+        return array_keys($ids);
+    }
+
+    /**
+     * ids (users.id) الطلاب اللي المشرف عنده عليهم صلاحية معيّنة — نفس فكرة projectIdsWithPermission.
+     * @param string[] $globalPermissions
+     * @return int[]
+     */
+    public function studentUserIdsWithPermission($supervisorId, $universityId, array $globalPermissions, string $permission): array
+    {
+        $ids = [];
+        foreach ($this->forSupervisor($supervisorId) as $a) {
+            if (!in_array($permission, $this->effectiveForAssignment($a, $globalPermissions), true)) {
+                continue;
+            }
+            if ($a->scope_type === 'project') {
+                $row = DB::selectOne(
+                    'SELECT p.owner_id FROM projects p WHERE p.id = ? AND p.university_id = ? LIMIT 1',
+                    [(int) $a->project_id, $universityId]
+                );
+                if ($row && $row->owner_id) {
+                    $ids[(int) $row->owner_id] = true;
+                }
+                continue;
+            }
+            [$where, $bindings] = $this->scopeWhereClause([$a]);
+            if ($where === '') {
+                continue;
+            }
+            $rows = DB::select(
+                "SELECT s.user_id FROM students s WHERE s.university_id = ? AND ({$where})",
+                array_merge([$universityId], $bindings)
+            );
+            foreach ($rows as $r) {
+                $ids[(int) $r->user_id] = true;
+            }
+        }
+        return array_keys($ids);
+    }
+
     public function find($id): ?SupervisorAssignment
     {
         return SupervisorAssignment::find($id);
