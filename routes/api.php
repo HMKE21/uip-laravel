@@ -195,7 +195,7 @@ Route::prefix('v1')->group(function () {
 
     // عام ومستثنى من UipAnonymizerBlockMiddleware — الفرونت (AnonymizerGate) بيسأل بيه لو الاتصال VPN/Proxy/Tor
     // عشان يعرض صفحة الحظر بدل ما يفتح المنصة.
-    Route::get('/network-status', [\App\Http\Controllers\Api\NetworkStatusController::class, 'show'])->middleware('throttle:120,1');
+    Route::get('/network-status', [\App\Http\Controllers\Api\NetworkStatusController::class, 'show'])->middleware(['uip.auth.optional', 'throttle:120,1']);
 
     // Negotiates the per-client response-encryption key (UipResponseEncryptionMiddleware).
     Route::post('/secure/handshake', [\App\Http\Controllers\Api\SecureHandshakeController::class, 'submit'])->middleware('throttle:60,1');
@@ -349,7 +349,7 @@ Route::prefix('v1')->group(function () {
     // الروتس الثابتة (tree/search/trash/...) قبل nodes/{id} عشان Laravel ميطابقهاش كـ {id}.
     // Realtime (Reverb): handshake for the person's own private channel — the browser keeps ONE socket open for everything.
     // Public: where the browser should open its WebSocket (key/host/port/scheme only, never the secret).
-    Route::get('realtime/config', [\App\Http\Controllers\Api\RealtimeConfigController::class, 'show'])->middleware('throttle:120,1');
+    Route::get('realtime/config', [\App\Http\Controllers\Api\RealtimeConfigController::class, 'show'])->middleware(['uip.auth.optional', 'throttle:120,1']);
     Route::post('realtime/auth', [\App\Http\Controllers\Api\RealtimeAuthController::class, 'auth'])->middleware(['uip.auth', 'throttle:240,1']);
     // بند 5: تقرير المتصفح عن صحة اتصاله بالمزوّد (صوت واحد لكل مستخدم في الدقيقة — راجع RealtimeHealthReportController).
     Route::post('realtime/health-report', [\App\Http\Controllers\Api\RealtimeHealthReportController::class, 'store'])->middleware(['uip.auth', 'throttle:30,1']);
