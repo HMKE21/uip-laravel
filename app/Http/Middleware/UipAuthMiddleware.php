@@ -79,6 +79,20 @@ class UipAuthMiddleware
             ], 403);
         }
 
+        // قاعدة الـ IP الخاصة بالحساب (وضع "كل الدخول"): جلسة شغّالة من IP برّه القايمة بتتقفل فورًا. تسجيل الخروج متاح عشان الخروج يشتغل.
+        if (!$request->is('api/v1/auth/logout')
+            && app(\App\Services\AccountAccessPolicyService::class)->ipDenial((int) $claims['sub'], $request->ip(), 'session')) {
+            return response()->json([
+                'success' => false,
+                'message' => $request->header('X-Locale', 'en') === 'ar'
+                    ? 'صاحب الحساب حدّد عناوين IP معيّنة للوصول، وعنوانك الحالي غير مسموح.'
+                    : 'The account owner restricted access to specific IP addresses, and yours is not allowed.',
+                'data'    => null,
+                'errors'  => ['code' => 'account_ip_not_allowed'],
+                'meta'    => (object) [],
+            ], 403);
+        }
+
         // جلسة اتلغت من بورتال الأمان (أو خلصت) => الـ access token بيبطل فورًا.
         $sid = isset($claims['sid']) ? (int) $claims['sid'] : null;
         // توكن من غير sid مينفعش يتلغى بالـ logout — نرفضه لو AUTH_REQUIRE_SID=true.

@@ -538,6 +538,43 @@ class UserSessionService
     }
 
     /**
+     * "جهاز أساسي واحد" (AccountAccessPolicyService): الجهاز الأساسي = جهاز مسجّل دخول عادي (مش مربوط بـ QR) وجلسته لسه شغّالة فعلًا
+     * (isActive بيراعي الخمول/الانتهاء). primaryDeviceOther بيستثني متصفح الطلب الحالي (نفس الجهاز بيرجع يدخل عادي)،
+     * و primaryDeviceAny بيرجّعه حتى لو هو الجهاز الحالي (للعرض في الإعدادات).
+     *
+     * @return array<string,mixed>|null عنصر من activeDevices أو null
+     */
+    public function primaryDeviceOther(int $userId): ?array
+    {
+        return $this->findPrimaryDevice($userId, true);
+    }
+
+    public function primaryDeviceAny(int $userId): ?array
+    {
+        return $this->findPrimaryDevice($userId, false);
+    }
+
+    private function findPrimaryDevice(int $userId, bool $excludeCurrent): ?array
+    {
+        $mine = $excludeCurrent ? $this->currentDeviceHash() : null;
+        foreach ($this->activeDevices($userId) as $d) {
+            if ($mine !== null && $d['device_hash'] === $mine) {
+                continue;
+            }
+            if ($this->allQrSessions($d['session_ids'])) {
+                continue; // جهاز مربوط بـ QR: مش أساسي
+            }
+            foreach ($d['session_ids'] as $sid) {
+                if ($this->isActive($sid)) {
+                    return $d;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * فيه مكان لجهاز QR جديد من غير ما نطرد أي جهاز عادي/أساسي؟ (الربط بيترفض بدل ما يطرد الأساسي.)
      * بيعدّ أجهزة QR القديمة على إنها قابلة للاستبدال (الأقدم بيتشال).
      */

@@ -264,6 +264,9 @@ Route::prefix('v1')->group(function () {
             Route::post('/qr/deny', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'deny'])->middleware('throttle:20,1');
             Route::get('/qr/settings', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'settings'])->middleware('throttle:60,1');
             Route::post('/qr/settings', [\App\Http\Controllers\Api\Auth\QrLoginController::class, 'saveSettings'])->middleware('throttle:30,1');
+            // قواعد الوصول للحساب: جهاز أساسي واحد (الباقي بـ QR) + IPs مسموحة. شوف AccountAccessPolicyService.
+            Route::get('/access-rules', [\App\Http\Controllers\Api\Auth\AccountAccessController::class, 'show'])->middleware('throttle:60,1');
+            Route::post('/access-rules', [\App\Http\Controllers\Api\Auth\AccountAccessController::class, 'save'])->middleware('throttle:30,1');
         });
         Route::post('/refresh-token', [RefreshTokenController::class, 'submit'])->middleware('throttle:60,1');
         Route::post('/logout', [LogoutController::class, 'handle']);

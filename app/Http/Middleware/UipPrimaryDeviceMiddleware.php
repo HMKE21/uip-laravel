@@ -38,6 +38,7 @@ class UipPrimaryDeviceMiddleware
         '#(^|/)security/devices/(logout-others|logout-qr|lock-others)$#' => ['POST'],
         '#(^|/)security$#'                                   => ['PUT', 'PATCH', 'POST'],
         '#(^|/)qr/settings$#'                                => ['POST', 'PUT', 'PATCH'],
+        '#(^|/)access-rules$#'                               => ['POST', 'PUT', 'PATCH'],
         '#(^|/)account-recovery/merge/(send|confirm)$#'      => ['POST'],
     ];
 

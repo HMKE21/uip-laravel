@@ -370,6 +370,35 @@ class LoginController extends Controller
             ], 403);
         }
 
+        // قواعد الوصول الخاصة بالحساب (الإعدادات ▸ الأمان ▸ قواعد الوصول): IP مسموح + جهاز أساسي واحد (الباقي بـ QR).
+        // قبل registerSuccessfulLogin عشان الرفض مايصفّرش عدّاد المحاولات. دخول QR بيعدّي على الـ IP بس (مش على قاعدة الجهاز الواحد).
+        $isQrSignIn = $request->attributes->get('uip_login_method') === 'qr';
+        $access = app(\App\Services\AccountAccessPolicyService::class);
+        if ($access->ipDenial((int) $user->id, $request->ip(), $isQrSignIn ? 'qr' : 'password')) {
+            SecurityLog::write('Login blocked - IP not allowed for this account', ['user_id' => $user->id, 'ip' => $request->ip()]);
+            $this->logLogin($request, $user, false, 'account_ip_not_allowed');
+            return response()->json([
+                'success' => false,
+                'message' => $locale === 'ar'
+                    ? 'صاحب الحساب حدّد عناوين IP معيّنة للدخول، وعنوانك الحالي غير مسموح.'
+                    : 'The account owner restricted sign-in to specific IP addresses, and yours is not allowed.',
+                'data'    => ['code' => 'account_ip_not_allowed'],
+                'errors'  => ['code' => 'account_ip_not_allowed'],
+                'meta'    => (object) [],
+            ], 403);
+        }
+        if (!$isQrSignIn && ($primaryBlock = $access->primaryBlock((int) $user->id, $role, $locale))) {
+            SecurityLog::write('Login blocked - account allows a single main device (others sign in by QR)', ['user_id' => $user->id, 'ip' => $request->ip()]);
+            $this->logLogin($request, $user, false, 'primary_device_active');
+            return response()->json([
+                'success' => false,
+                'message' => $primaryBlock[0],
+                'data'    => $primaryBlock[1],
+                'errors'  => null,
+                'meta'    => (object) [],
+            ], 409);
+        }
+
         $this->lockout->registerSuccessfulLogin($user);
 
         if (app(\App\Services\MaintenanceModeService::class)->blocksRole($role)) {
