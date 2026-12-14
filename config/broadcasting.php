@@ -45,8 +45,13 @@ return [
                 'port'   => env('REVERB_PORT', 443),
                 'scheme' => env('REVERB_SCHEME', 'https'),
                 'useTLS' => env('REVERB_SCHEME', 'https') === 'https',
+                'timeout' => (int) env('REVERB_TIMEOUT', 5),
             ],
-            'client_options' => [],
+            // مهلة قصيرة: من غيرها لو Reverb بطيء أو واقع كان كل ريكويست (مشاركة الشاشة، التحكم، الانضمام) بيستنى 30 ثانية+ قبل ما يكمل.
+            'client_options' => [
+                'connect_timeout' => (int) env('REVERB_CONNECT_TIMEOUT', 3),
+                'timeout' => (int) env('REVERB_TIMEOUT', 5),
+            ],
         ],
 
         // ───────────────────────────────────────────────────────────
