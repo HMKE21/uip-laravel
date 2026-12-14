@@ -57,7 +57,7 @@ return [
     // مدة صلاحية الـ credential المؤقت (بالثواني) قبل ما الفرونت يحتاج
     // يطلب iceServers() تاني. قصيرة نسبيًا (10 دقايق افتراضيًا) — نفس
     // فلسفة access token العادي، مش guest_session_ttl_minutes الطويلة.
-    'turn_credential_ttl_seconds' => (int) env('TURN_CREDENTIAL_TTL_SECONDS', 600),
+    'turn_credential_ttl_seconds' => (int) env('TURN_CREDENTIAL_TTL_SECONDS', 7200),
 
     /*
     |--------------------------------------------------------------------------
@@ -78,7 +78,7 @@ return [
         'timeout'    => (int) env('CF_SFU_TIMEOUT', 15),
 
         // أقل عدد حاضرين (شاملك) يخلّي الغرفة تتحول SFU. فوق maxMeshParticipants بتتحول غصب حتى لو الرقم ده أكبر.
-        'min_participants' => (int) env('MEETINGS_SFU_MIN_PARTICIPANTS', 5),
+        'min_participants' => (int) env('MEETINGS_SFU_MIN_PARTICIPANTS', 4),
         // 'auto' = القرار تلقائي | 'sfu' = دايمًا SFU (لو متاح) | 'mesh' = دايمًا mesh (SFU مقفول)
         'force'            => strtolower((string) env('MEETINGS_SFU_FORCE', 'auto')),
         // أقصى عدد فيديوهات بيسحبها المتصفح الواحد (الصوت دايمًا للكل). بيحمي جهاز المشاهد في الاجتماعات الكبيرة.
