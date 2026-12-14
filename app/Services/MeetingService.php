@@ -445,6 +445,9 @@ class MeetingService
     private static function cleanSettings(array $settings): array
     {
         $settings['chat_history'] = ($settings['chat_history'] ?? 'keep') === 'hide' ? 'hide' : 'keep';
+        if (array_key_exists('capture_alerts', $settings)) {
+            $settings['capture_alerts'] = (bool) $settings['capture_alerts'];
+        }
         if (isset($settings['guest_fields'])) {
             $clean = [];
             foreach (['phone', 'email', 'national_id'] as $f) {

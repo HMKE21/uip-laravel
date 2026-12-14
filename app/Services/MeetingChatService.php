@@ -59,6 +59,8 @@ class MeetingChatService
             'chat_enabled' => $this->isChatEnabled($meeting),
             'chat_history' => $this->chatHistoryMode($meeting),
             'muted_keys'   => $this->mutedKeys($meeting),
+            // تنبيهات لقطة الشاشة / تسجيل الشاشة (الميزة شغّالة افتراضيًا، والمضيف يقدر يطفّيها)
+            'capture_alerts' => (bool) (($meeting->settings ?? [])['capture_alerts'] ?? true),
         ];
     }
 

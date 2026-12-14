@@ -92,7 +92,7 @@ class MeetingsHostControlApiController extends Controller
         });
     }
 
-    /** Live chat policy: { chat_enabled?: bool, chat_history?: 'keep'|'hide' }. */
+    /** Live chat policy: { chat_enabled?: bool, chat_history?: 'keep'|'hide', capture_alerts?: bool }. */
     public function chatSettings(Request $request, string $uuid)
     {
         $meeting = $this->findMeeting($uuid);
@@ -103,13 +103,14 @@ class MeetingsHostControlApiController extends Controller
         $validator = Validator::make($request->all(), [
             'chat_enabled' => 'sometimes|boolean',
             'chat_history' => 'sometimes|in:keep,hide',
+            'capture_alerts' => 'sometimes|boolean',
         ]);
         if ($validator->fails()) {
             return $this->apiError($validator->errors()->first(), $validator->errors()->toArray(), 422);
         }
 
         return $this->handle(function () use ($request, $meeting) {
-            $state = $this->hostControl->setChatSettings($meeting, $this->userId($request), $request->only(['chat_enabled', 'chat_history']));
+            $state = $this->hostControl->setChatSettings($meeting, $this->userId($request), $request->only(['chat_enabled', 'chat_history', 'capture_alerts']));
             $this->auditLog->record($this->userId($request), 'meetings.chat_settings_changed', 'Meeting', $meeting->id);
 
             return $this->apiSuccess($state, 'Chat settings updated successfully.');

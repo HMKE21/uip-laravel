@@ -299,9 +299,10 @@ class MeetingHostControlService
     // -----------------------------------------------------------------
 
     /**
-     * Live chat policy. Any of: chat_enabled (bool), chat_history ('keep'|'hide' — what people who join LATER can read).
+     * Live chat policy. Any of: chat_enabled (bool), chat_history ('keep'|'hide' — what people who join LATER can read),
+     * capture_alerts (bool — screenshot / screen-recording warnings for everyone in the room).
      *
-     * @param array{chat_enabled?:bool, chat_history?:string} $changes
+     * @param array{chat_enabled?:bool, chat_history?:string, capture_alerts?:bool} $changes
      * @return array{chat_enabled:bool, chat_history:string, muted_keys:array<int,string>}
      */
     public function setChatSettings(Meeting $meeting, int $actorUserId, array $changes): array
@@ -331,6 +332,14 @@ class MeetingHostControlService
             $settings['chat_history'] = $changes['chat_history'];
         }
 
+        if (array_key_exists('capture_alerts', $changes) && $changes['capture_alerts'] !== null) {
+            $on = filter_var($changes['capture_alerts'], FILTER_VALIDATE_BOOLEAN);
+            if ($on !== (bool) ($settings['capture_alerts'] ?? true)) {
+                $notes[] = $on ? 'turned screenshot alerts on' : 'turned screenshot alerts off';
+            }
+            $settings['capture_alerts'] = $on;
+        }
+
         $meeting->settings = $settings;
         $meeting->save();
 
@@ -338,6 +347,7 @@ class MeetingHostControlService
             'chat_enabled' => (bool) ($settings['allow_chat'] ?? true),
             'chat_history' => $settings['chat_history'] ?? 'keep',
             'muted_keys'   => (array) ($settings['chat_muted_keys'] ?? []),
+            'capture_alerts' => (bool) ($settings['capture_alerts'] ?? true),
         ];
         event(new ChatSettingsChanged($meeting->uuid, $state));
 
