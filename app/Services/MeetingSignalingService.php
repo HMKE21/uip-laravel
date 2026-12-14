@@ -187,14 +187,28 @@ class MeetingSignalingService
         // فوق) هي المستخدمة للحضور تحديدًا.
         $this->attendance?->recordJoin($meeting, $actor, $sessionId);
 
+        // صورة المشارك (لو مسجّل ومخلّي صورته ظاهرة) عشان الـ tile يعرضها بدل الحرف الأول لما الكاميرا تكون مقفولة. الضيف مالوش صورة.
+        $avatarUrl = null;
+        if ($actor['type'] === 'participant') {
+            try {
+                $avatarUrl = app(\App\Services\AvatarPrivacyService::class)->apply(
+                    $actor['model']->user->avatar_path ?? null,
+                    (int) $actor['model']->user_id
+                );
+            } catch (\Throwable $e) {
+                $avatarUrl = null;
+            }
+        }
+
         $channelData = [
             'user_id'   => $actor['key'],
             'user_info' => [
                 // laravel-echo's here()/joining()/leaving() hand the frontend `user_info` ONLY (not user_id), so the actor key must ride inside it.
-                'id'       => $actor['key'],
-                'name'     => $actor['display_name'],
-                'role'     => $actor['role'],
-                'is_guest' => $actor['type'] === 'guest',
+                'id'         => $actor['key'],
+                'name'       => $actor['display_name'],
+                'role'       => $actor['role'],
+                'is_guest'   => $actor['type'] === 'guest',
+                'avatar_url' => $avatarUrl,
             ],
         ];
 
