@@ -8,10 +8,13 @@ class MemberAccess
     public static function blocks(Request $request, string $role): bool
     {
         if ($role !== 'member') return false;
-        // الخدمة الوحيدة اللي لسه بالطلب: الاجتماعات. المنشورات والشات والمكالمات بقت أساسية ومفتوحة لكل عضو (مفتوحة في config/member.php).
+        // الخدمات اللي بالطلب والدفع: الاجتماعات وأدوات المطوّر والمساعد الذكي. المنشورات والشات والمكالمات بقت أساسية ومفتوحة لكل عضو (مفتوحة في config/member.php).
         $uid = (int) $request->attributes->get('uip_user_id');
         $path = (string) preg_replace('#^api/(v1/)?#', '', $request->path());
+        // المساعد الذكي: مدفوع. /status مفتوح عشان الودجت يعرف يعرض نفسه، وباقي مسارات المساعد (ومساعد الكود في جهازي) بالاشتراك بس.
+        if (preg_match('#^ai-assistant/status/?$#', $path)) return false;
         $service = match (true) {
+            (bool) preg_match('#^(ai-assistant|ai-code)(/|$)#', $path) => 'ai',
             (bool) preg_match('#^drive/(terminal-token|nodes/[0-9]+/sandbox-token)(/|$)#', $path) => 'devtools',
             (bool) preg_match('#^meetings(/|$)#', $path) => 'meetings',
             default => null,

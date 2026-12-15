@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Log;
  */
 class MemberBillingService
 {
-    public const SERVICES = ['posts' => 'المنشورات', 'chat' => 'الشات', 'calls' => 'المكالمات', 'meetings' => 'الاجتماعات', 'devtools' => 'أدوات المطوّر'];
+    public const SERVICES = ['posts' => 'المنشورات', 'chat' => 'الشات', 'calls' => 'المكالمات', 'meetings' => 'الاجتماعات', 'devtools' => 'أدوات المطوّر', 'ai' => 'المساعد الذكي'];
     private const RENEW_WINDOW_DAYS = 7;
 
     public function __construct(private NotificationService $notifier, private FileUploadService $uploader) {}
