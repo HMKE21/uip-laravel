@@ -69,6 +69,9 @@ class UIPullDownloader
         }
         $max = $this->maxBytes((int) $job->user_id);
 
+        if ($job->kind === 'video' && \App\Support\UIPullOwnReel::reelId((string) $job->url, false) !== null) {
+            return $this->copyOwnReel($job, $dir, $max, $progress);
+        }
         if ($job->kind === 'file') {
             return $this->downloadFile($job, $dir, $max, $progress);
         }
@@ -77,6 +80,26 @@ class UIPullDownloader
         }
 
         return $this->downloadWithYtDlp($job, $dir, $max, $progress);
+    }
+
+    /**
+     * ريل من المنصة نفسها: بننسخ ملف الـ mp4 من التخزين الداخلي (مفيش HTTP ولا yt-dlp).
+     *
+     * @return array{path:string,ext:string,mime:string,size:int}
+     */
+    private function copyOwnReel(UIPullJob $job, string $dir, int $max, callable $progress): array
+    {
+        $src = \App\Support\UIPullOwnReel::locate((int) $job->user_id, (string) $job->url);
+        $final = $dir . '/out.' . $src['ext'];
+        $progress(10);
+        if (!@copy($src['path'], $final)) {
+            @unlink($final);
+            throw new UIPullException('معرفتش أنسخ ملف الريل.', 'download_failed', 500);
+        }
+        $progress(90);
+        $this->assertContent($final, 'video');
+
+        return $this->finish($final, $max);
     }
 
     // ───────────────────────── yt-dlp ─────────────────────────

@@ -97,7 +97,7 @@ class UIPullApiController extends Controller
 
         UIPullLogins::as($uid); // حساب المنصة الشخصي بتاع المستخدم (لو رابطه) بيتجرّب الأول في التحليل
         try {
-            $result = $this->svc->analyze((string) $data['url']);
+            $result = $this->svc->analyze((string) $data['url'], $uid);
         } catch (UIPullException $e) {
             return $this->apiError($e->getMessage(), ['code' => $e->errorCode()], $e->httpStatus());
         } finally {

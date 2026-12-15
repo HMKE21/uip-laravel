@@ -41,7 +41,7 @@ class UIPullService
      *
      * @throws UIPullException
      */
-    public function analyze(string $rawUrl): array
+    public function analyze(string $rawUrl, ?int $uid = null): array
     {
         if (!config('uipull.enabled')) {
             throw new UIPullException('UIPE Pull متوقف حاليًا من الإدارة.', 'disabled', 503);
@@ -56,6 +56,11 @@ class UIPullService
         }
         $url  = $chk['url'];
         $host = $chk['host'];
+
+        // لينك ريل على المنصة نفسها: بنقراه من الداتابيز بصلاحيات المستخدم (من غير كاش، لأن النتيجة مرتبطة بيه).
+        if ($uid !== null && $uid > 0 && \App\Support\UIPullOwnReel::reelId($url) !== null) {
+            return \App\Support\UIPullOwnReel::analyze($uid, $url);
+        }
 
         // v2: نتايج التحليل القديمة (قبل دعم الملفات وروابط المشاركة) كانت بتتخزّن 30 دقيقة، فرفع نسخة المفتاح بيتجاهلها فورًا.
         // مفتاح الكاش بيشيل باراميترات التتبع (si / utm_* / fbclid ...) عشان نفس الفيديو من لينكين مختلفين يتحلل مرة واحدة.

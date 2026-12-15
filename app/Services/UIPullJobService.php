@@ -60,7 +60,7 @@ class UIPullJobService
         } else {
             UIPullLogins::as($uid); // حساب المنصة الشخصي بتاع المستخدم (لو رابطه) بيتجرّب الأول في التحليل
             try {
-                $info = $this->svc->analyze((string) ($in['url'] ?? ''));
+                $info = $this->svc->analyze((string) ($in['url'] ?? ''), $uid);
             } finally {
                 UIPullLogins::as(null);
             }
