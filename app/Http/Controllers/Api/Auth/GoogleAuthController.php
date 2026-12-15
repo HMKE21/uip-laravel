@@ -202,6 +202,10 @@ class GoogleAuthController extends Controller
             return $blocked;
         }
 
+        if (($only = \App\Support\SingleUniversity::id())) {
+            $request->merge(['university_id' => $only]); // single-university mode
+        }
+
         $v = Validator::make($request->all(), [
             'phone'              => 'nullable|string|max:30',
             'preferred_language' => 'nullable|in:ar,en',

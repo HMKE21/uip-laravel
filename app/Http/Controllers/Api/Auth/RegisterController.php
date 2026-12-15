@@ -121,6 +121,10 @@ class RegisterController extends Controller
             // A member never belongs to a university, whatever the request says.
             $request->merge(['university_id' => null, 'faculty_id' => null, 'department_id' => null]);
         }
+        // Single-university mode: a student always belongs to THE university, whatever the request says.
+        if ($data['role'] === 'student' && ($only = \App\Support\SingleUniversity::id())) {
+            $request->merge(['university_id' => $only]);
+        }
         if (!in_array($data['role'], self::SELF_REGISTER_ROLES, true)) {
             return response()->json([
                 'success' => false,

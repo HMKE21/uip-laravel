@@ -21,8 +21,11 @@ class UniversitiesController extends Controller
         // الجامعة المحذوفة (صفها أو حساب مالكها) مينفعش تظهر في التسجيل.
         $data = \App\Models\University::applyListable(DB::table('universities'))
             ->select('id', "{$nameCol} as name")
-            ->orderBy($nameCol)
-            ->get();
+            ->orderBy($nameCol);
+        if ($only = \App\Support\SingleUniversity::id()) {
+            $data->where('universities.id', $only); // single-university mode: the list has one entry
+        }
+        $data = $data->get();
 
         return $this->apiSuccess($data, 'Universities retrieved successfully.');
     }
@@ -32,6 +35,9 @@ class UniversitiesController extends Controller
     {
         $locale = $request->query('locale', 'ar');
         $nameCol = $locale === 'ar' ? 'name_ar' : 'name_en';
+        if ($only = \App\Support\SingleUniversity::id()) {
+            $id = $only; // single-university mode: whatever id is asked, answer for THE university
+        }
 
         $faculties = DB::table('faculties')
             ->where('university_id', $id)
