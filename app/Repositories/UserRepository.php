@@ -517,7 +517,7 @@ class UserRepository
         $rowsQuery = $this->rolesWithAffiliationQuery()
             ->select(
                 'u.id', 'u.uuid', 'u.full_name', 'u.name_ar', 'u.name_en', 'u.email', 'u.phone', 'u.avatar_path', 'u.status', 'u.created_at',
-                'u.last_login_at', 'u.email_verified_at', 'u.two_factor_enabled', 'u.lock_permanent', 'u.locked_until',
+                'u.last_login_at', 'u.email_verified_at', 'u.two_factor_enabled', 'u.lock_permanent', 'u.locked_until', 'u.is_joker',
                 'r.slug as role',
                 'au.id as university_id', 'au.official_name_en as university_en', 'au.official_name_ar as university_ar',
                 DB::raw('(au.deleted_at IS NOT NULL) as university_deleted'),
