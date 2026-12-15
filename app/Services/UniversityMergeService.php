@@ -204,14 +204,22 @@ class UniversityMergeService
             }
         }
 
+        // -- 2b. one mail tenant per university (mail_tenants.university_id is UNIQUE): fold the duplicate's tenant into the kept one ----
+        $this->mergeMailTenants($keepId, $dupId, $moved);
+
         // -- 3. everything that points at the university (students first in the report) ----
+        // Rows that would break a UNIQUE key (e.g. the same IP rule / suppressed address in both universities) are not forced:
+        // they stay on the duplicate (which is only soft-deleted, so nothing is lost) and are listed in the report.
         foreach ($tables as $table) {
             if ($table === 'universities' || !Schema::hasColumn($table, 'university_id')) {
                 continue;
             }
-            $n = DB::table($table)->where('university_id', $dupId)->update(['university_id' => $keepId]);
+            [$n, $left] = $this->moveColumn($table, 'university_id', $dupId, $keepId);
             if ($n) {
                 $moved[$table] = $n;
+            }
+            if ($left) {
+                $moved["$table (kept on duplicate: same unique key)"] = $left;
             }
         }
 
@@ -221,5 +229,77 @@ class UniversityMergeService
         }
 
         return $moved;
+    }
+    /** Tables whose `tenant_id` points at mail_tenants.id. */
+    private const MAIL_TENANT_CHILDREN = [
+        'mail_domains', 'mail_accounts', 'scim_tokens', 'scim_identities', 'provisioning_runs', 'mail_audit_logs', 'mail_security_events',
+    ];
+
+    /**
+     * Both universities own a mail tenant: move everything of the duplicate's tenant (domains, mailboxes, SCIM, audit...)
+     * under the kept university's tenant. The emptied duplicate tenant row stays on the (soft-deleted) duplicate university.
+     */
+    private function mergeMailTenants(int $keepId, int $dupId, array &$moved): void
+    {
+        if (!Schema::hasTable('mail_tenants')) {
+            return;
+        }
+        $keepT = DB::table('mail_tenants')->where('university_id', $keepId)->value('id');
+        $dupT = DB::table('mail_tenants')->where('university_id', $dupId)->value('id');
+        if (!$dupT) {
+            return;
+        }
+        if (!$keepT) {
+            return; // only the duplicate has a tenant: the generic step re-points it to the kept university
+        }
+
+        // The kept tenant already has its primary domain: the duplicate's domains become secondary (still valid addresses).
+        if (Schema::hasTable('mail_domains') && Schema::hasColumn('mail_domains', 'is_primary')
+            && DB::table('mail_domains')->where('tenant_id', $keepT)->where('is_primary', 1)->exists()) {
+            DB::table('mail_domains')->where('tenant_id', $dupT)->update(['is_primary' => 0]);
+        }
+
+        foreach (self::MAIL_TENANT_CHILDREN as $table) {
+            if (!Schema::hasTable($table) || !Schema::hasColumn($table, 'tenant_id')) {
+                continue;
+            }
+            [$n, $left] = $this->moveColumn($table, 'tenant_id', (int) $dupT, (int) $keepT);
+            if ($n) {
+                $moved["$table.tenant_id"] = $n;
+            }
+            if ($left) {
+                $moved["$table.tenant_id (kept on duplicate: same unique key)"] = $left;
+            }
+        }
+    }
+
+    /**
+     * UPDATE $table SET $col = $to WHERE $col = $from, tolerating UNIQUE-key collisions.
+     * Fast path: one statement. If it hits a duplicate key, fall back to row by row (needs an `id` column) and leave
+     * the colliding rows where they are.
+     *
+     * @return array{0:int,1:int} [rows moved, rows left in place]
+     */
+    private function moveColumn(string $table, string $col, int $from, int $to): array
+    {
+        try {
+            return [DB::transaction(fn () => DB::table($table)->where($col, $from)->update([$col => $to])), 0];
+        } catch (\Throwable $e) {
+            if (!Schema::hasColumn($table, 'id')) {
+                return [0, (int) DB::table($table)->where($col, $from)->count()];
+            }
+        }
+
+        $ok = $left = 0;
+        foreach (DB::table($table)->where($col, $from)->pluck('id') as $id) {
+            try {
+                DB::transaction(fn () => DB::table($table)->where('id', $id)->update([$col => $to]));
+                $ok++;
+            } catch (\Throwable $e) {
+                $left++;
+            }
+        }
+
+        return [$ok, $left];
     }
 }
