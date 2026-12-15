@@ -46,13 +46,13 @@ class CourseMaterialService
         $any = self::anyFileExtensions();
         $video = \App\Services\MediaProbeService::VIDEO_EXTENSIONS;
         return match ($kind) {
-            'lecture' => array_values(array_unique(array_merge(self::GROUPS['document'], self::GROUPS['presentation'], self::GROUPS['archive'], self::GROUPS['code'], self::GROUPS['spreadsheet'], self::GROUPS['design']))),
+            'lecture' => ['*'],
             'video'   => $video,
             'image'   => self::GROUPS['image'],
-            'file'    => $any,
-            'result'  => array_values(array_unique(array_merge(self::GROUPS['document'], self::GROUPS['spreadsheet'], self::GROUPS['image'], self::GROUPS['archive']))),
-            'post'    => array_values(array_unique(array_merge($any, $video))),
-            'exam'    => array_values(array_unique(array_merge(self::GROUPS['document'], self::GROUPS['image'], self::GROUPS['spreadsheet']))),
+            'file'    => ['*'],
+            'result'  => ['*'],
+            'post'    => ['*'],
+            'exam'    => ['*'],
             default   => [],
         };
     }

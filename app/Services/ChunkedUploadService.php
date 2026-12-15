@@ -70,8 +70,11 @@ class ChunkedUploadService
 
         $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         $allowed = $this->policy->effectiveAllowed((array) config($video ? 'upload.allowed.course_videos' : 'upload.allowed.messages', []));
-        if ($ext === '' || !in_array($ext, $allowed, true)) {
+        if (!in_array('*', $allowed, true) && ($ext === '' || !in_array($ext, $allowed, true))) {
             throw new \RuntimeException('File type not allowed.');
+        }
+        if (in_array('*', $allowed, true)) {
+            $ext = preg_replace('/[^a-z0-9]/', '', $ext) ?: 'bin';
         }
 
         // الملفات الكبيرة (> 25MB) للوسائط والأرشيف والمستندات الثنائية بس — svg/json/كود بيتقرأوا كاملين في الذاكرة عند الفحص.

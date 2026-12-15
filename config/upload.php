@@ -37,7 +37,11 @@ return [
 
     // التكليفات: ملف المدرّس وملف تسليم الطالب (بالـ KB).
     'course_assignments_max_kb'     => (int) env('UPLOAD_COURSE_ASSIGNMENTS_MAX_KB', 20480),
-    'pdf_active_content' => env('UPLOAD_PDF_ACTIVE_CONTENT', 'reject'),
+    'pdf_active_content' => env('UPLOAD_PDF_ACTIVE_CONTENT', 'allow'),
+    // المنصة بتقبل أي ملف (حتى لو فيه فيروس): allow = الملف بيتخزّن ويتسجّل في Security Logs ويتسلّم كتنزيل بس (octet-stream + nosniff، مفيش تنفيذ ولا عرض). reject = الرفض القديم.
+    'on_malware_detected' => env('UPLOAD_ON_MALWARE', 'allow'),
+    // لو true: قيد الامتدادات في Security Policies بيطبّق على الفئات المفتوحة ('*') كمان. الافتراضي false = أي نوع ملف.
+    'enforce_admin_extension_policy' => (bool) env('UPLOAD_ENFORCE_ADMIN_EXT_POLICY', false),
     'antivirus' => [
         'enabled'  => (bool) env('UPLOAD_AV_ENABLED', true),
         'binary'   => env('UPLOAD_AV_BINARY', 'clamscan'),
@@ -45,12 +49,12 @@ return [
         'timeout'  => (int) env('UPLOAD_AV_TIMEOUT', 30),
     ],
     'allowed' => [
-        'documents' => ['pdf', 'doc', 'docx'],
+        'documents' => ['*'],
         'avatars'   => ['jpg', 'jpeg', 'png', 'webp'],
         'avatar_originals' => ['jpg', 'jpeg', 'png', 'webp'],
         // خلفيات الشات الشخصية (صور المستخدم نفسه) — صور بس، والفحص بالمحتوى (getimagesize) بيتم في FileUploadService.
         'chat_wallpapers' => ['jpg', 'jpeg', 'png', 'webp'],
-        'projects'  => ['pdf', 'doc', 'docx', 'zip', 'ppt', 'pptx'],
+        'projects'  => ['*'],
         'logos'     => ['jpg', 'jpeg', 'png', 'webp', 'svg'],
         // University signature / stamp / dean signature printed on certificates.
         // PNG only (transparency), no svg on purpose (XSS from the same origin).
@@ -63,36 +67,24 @@ return [
         // meant ResearchProjectService::addFile()/replaceFile() resolved an
         // empty allow-list from config() and rejected every upload
         // regardless of file type ("File type not allowed. Accepted: ").
-        'research-projects' => [
-            'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'zip', 'rar',
-            'png', 'jpg', 'jpeg', 'gif', 'webp',
-            ...$videoExt,
-        ],
+        'research-projects' => ['*'],
         // نفس قايمة research-projects بالظبط، بس بتتخزن خارج public/ — لملفات المشروع المقيّدة (فريق/هيئة تدريس/باسورد).
-        'research-projects-private' => [
-            'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'zip', 'rar',
-            'png', 'jpg', 'jpeg', 'gif', 'webp',
-            ...$videoExt,
-        ],
+        'research-projects-private' => ['*'],
         // Cybersecurity Portal (Phase 28) — Incident Management "Upload
         // Evidence / Attach Files" (spec section 5). Investigation evidence
         // is a mix of screenshots, packet captures exported as text/CSV,
         // log bundles, and written reports — not a design-asset format
         // list, so this gets its own category rather than reusing 'documents'.
-        'incident_evidence' => [
-            'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'tiff',
-            'pdf', 'doc', 'docx', 'xlsx', 'csv', 'txt', 'log', 'json', 'xml',
-            'zip', 'eml', 'msg',
-        ],
+        'incident_evidence' => ['*'],
         // Cybersecurity Portal (Phase 28) — Security Report Management
         // (spec section 1). The exact 7 formats the spec asks for support
         // both uploading AND exporting: PDF, Excel, CSV, JSON, XML, DOCX, PPTX.
-        'security_reports' => ['pdf', 'xlsx', 'csv', 'json', 'xml', 'docx', 'pptx'],
+        'security_reports' => ['*'],
         // Data Analysis Portal (Phase 29) — Report Management (spec section
         // 1). Same 7-format list as security_reports above, kept as its own
         // key so the two portals' upload policies can diverge independently
         // later (e.g. via /admin/settings "Upload Policy" per-portal limits).
-        'data_analysis_reports' => ['pdf', 'xlsx', 'csv', 'json', 'xml', 'docx', 'pptx'],
+        'data_analysis_reports' => ['*'],
         // Enterprise Messaging System (Global Upgrade) — File Sharing spec
         // section: images, video, audio, office docs, and common archive/
         // source-code formats attachable inside any conversation. Content-
@@ -101,16 +93,7 @@ return [
         // fonts) — the rest (mp4/mp3/csv/source files/...) rely on the
         // extension whitelist + malware scan hook same as every other
         // category with formats outside that signature list.
-        'messages' => [
-            'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tiff', 'svg',
-            ...$videoExt,
-            'mp3', 'wav', 'ogg', 'm4a',
-            'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'csv',
-            'json', 'xml', 'zip', 'rar', '7z',
-            'txt', 'md', 'log',
-            'php', 'js', 'ts', 'py', 'java', 'c', 'cpp', 'cs', 'go', 'rb',
-            'html', 'css', 'sql', 'sh', 'yml', 'yaml',
-        ],
+        'messages' => ['*'],
         // AI Assistant (Phase 33) — spec section 2's exact message-attachment
         // format list (voice messages land as 'audio' formats, video/audio
         // players and image/PDF preview all reuse the same extensions the
@@ -118,27 +101,13 @@ return [
         // this at runtime via Admin AI Controls -> Allowed File Types
         // (settings key 'ai_assistant_allowed_extensions', see
         // AiAssistantSettingsController) — this list is only the ceiling.
-        'ai_assistant' => [
-            'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tiff', 'svg',
-            ...$videoExt,
-            'mp3', 'wav', 'ogg', 'm4a',
-            'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
-            'csv', 'json', 'sql', 'zip', 'rar', '7z',
-            'txt', 'md', 'log',
-            'php', 'js', 'ts', 'py', 'java', 'c', 'cpp', 'cs', 'go', 'rb',
-            'html', 'css', 'sh', 'yml', 'yaml',
-            'xml', 'tsv', 'jsx', 'tsx', 'vue', 'kt', 'swift', 'rs', 'toml', 'ini', 'rtf', 'odt', 'ods', 'odp',
-        ],
+        'ai_assistant' => ['*'],
         // Student Portal spec section 2 "University Feed" — post attachments:
         // Images/Videos/PDFs/Attachments. Kept separate from 'messages' so an
         // admin can tune feed limits independently later.
-        'feed' => [
-            'jpg', 'jpeg', 'png', 'gif', 'webp',
-            ...$videoExt,
-            'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip',
-        ],
+        'feed' => ['*'],
         // Course enrol / drop requests: the student's supporting document (medical note, form, screenshot...).
-        'course_requests' => ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'webp', 'zip'],
+        'course_requests' => ['*'],
         // إيصال دفع المصاريف (صورة التحويل / إيصال الخزينة) — صور و PDF بس.
         'fee_proofs' => ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
         // Course materials: التضييق per-kind بيحصل في CourseMaterialService::allowedFor().
@@ -149,19 +118,11 @@ return [
             'jpg', 'jpeg', 'png', 'gif', 'webp',
             ...$videoExt,
         ],
-        'group_files' => [
-            'jpg', 'jpeg', 'png', 'gif', 'webp',
-            ...$videoExt,
-            'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip',
-        ],
+        'group_files' => ['*'],
         // Student Portal spec section 2 "University Announcements" — same
         // attachment shape as the Feed's, kept as its own key for the same
         // independent-tuning reason 'feed' already is.
-        'announcements' => [
-            'jpg', 'jpeg', 'png', 'gif', 'webp',
-            ...$videoExt,
-            'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip',
-        ],
+        'announcements' => ['*'],
         // Meetings & Collaboration Platform — Round 7 (بند 19 "File
         // Sharing"): "PDF/DOC/DOCX/PPT/PPTX/XLS/XLSX/Images/ZIP/Other
         // allowed formats" حرفيًا زي ما المواصفة بتنص، بالإضافة لـ 'rar'
@@ -177,14 +138,7 @@ return [
         // Social Posts (/api/v1/posts/media) — منشورات بمرفقات متنوعة: صور/فيديو/صوت/PDF/عروض/مستندات/كود/أرشيف.
         // الكود (php/html ...) بيتخزّن بسوفكس .txt (FileUploadService::storedExtension) فمفيش حاجة بتتنفّذ من السيرفر.
         // الأدمن يضيّق القايمة وقت التشغيل من FileUploadPolicyService (مش بيوسّعها).
-        'posts' => [
-            'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg',
-            ...$videoExt,
-            'mp3', 'wav', 'ogg', 'm4a', 'aac', 'opus', 'weba',
-            'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odp', 'odt', 'rtf', 'csv', 'json', 'xml', 'txt', 'md', 'log',
-            'zip', 'rar', '7z',
-            'php', 'js', 'ts', 'py', 'java', 'c', 'cpp', 'cs', 'go', 'rb', 'html', 'css', 'sql', 'sh', 'yml', 'yaml',
-        ],
+        'posts' => ['*'],
         // Generic REST API Files/Uploads module (spec section 9 "File
         // Upload APIs") — the standalone /api/v1/files surface used when an
         // upload isn't tied to one of the domain-specific categories above.
@@ -192,17 +146,7 @@ return [
         // plus a few extra vector/design formats for completeness.
         // Smart Forms: any file type (zip etc.) - protection comes from scanning + private storage.
         'forms' => ['*'],
-        'general' => [
-            'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tiff', 'svg',
-            ...$videoExt,
-            'mp3', 'wav', 'ogg', 'm4a',
-            'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
-            'csv', 'json', 'xml', 'sql', 'zip', 'rar', '7z',
-            'txt', 'md', 'log',
-            'php', 'js', 'ts', 'py', 'java', 'c', 'cpp', 'cs', 'go', 'rb',
-            'html', 'css', 'sh', 'yml', 'yaml',
-            'fig', 'xd', 'sketch', 'ai', 'eps',
-        ],
+        'general' => ['*'],
     ],
     'paths' => [
         'avatars'   => 'uploads/avatars',

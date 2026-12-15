@@ -106,6 +106,10 @@ class FileUploadPolicyService
         if (empty($p['restrict_extensions']) || $p['allowed_extensions'] === '') {
             return $categoryAllowed;
         }
+        // الفئة المفتوحة ('*') = أي نوع ملف: قيد الأدمن ميطبّقش عليها إلا لو UPLOAD_ENFORCE_ADMIN_EXT_POLICY=true.
+        if ($anyType && !config('upload.enforce_admin_extension_policy', false)) {
+            return $categoryAllowed;
+        }
 
         $globalAllowed = array_filter(array_map('trim', explode(',', $p['allowed_extensions'])));
         if ($anyType) {

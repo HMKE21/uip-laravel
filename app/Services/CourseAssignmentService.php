@@ -35,7 +35,7 @@ use Illuminate\Support\Facades\Log;
 class CourseAssignmentService
 {
     /** امتدادات ملف أستاذ المادة. */
-    public const ATTACH_ALLOWED = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'csv', 'txt', 'zip', 'jpg', 'jpeg', 'png'];
+    public const ATTACH_ALLOWED = ['*'];
     /** امتدادات تسليم الطالب (تشمل ملفات الشيفرة البرمجية). */
     public const SUBMIT_ALLOWED = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'csv', 'txt', 'md', 'zip', 'jpg', 'jpeg', 'png', 'py', 'java', 'c', 'cpp', 'js', 'ipynb', 'sql'];
     public const SUBMISSION_TYPES = ['text', 'file', 'both'];
@@ -439,8 +439,8 @@ class CourseAssignmentService
     private function allowedExts(object $a): array
     {
         $list = array_values(array_filter(array_map('trim', explode(',', strtolower((string) ($a->allowed_extensions ?? ''))))));
-        $list = array_values(array_intersect($list, self::SUBMIT_ALLOWED));
-        return $list ?: self::SUBMIT_ALLOWED;
+        $list = array_values(array_filter(array_map(fn ($x) => preg_replace('/[^a-z0-9]/', '', ltrim($x, '.')), $list)));
+        return $list ?: ['*']; // أي نوع ملف لو المدرّس ماحددش قايمة
     }
 
     private function presentAssignment(object $a, bool $canManage, ?object $sub, ?object $ext = null, array $extra = [], array $groups = []): array
@@ -827,8 +827,8 @@ class CourseAssignmentService
 
         if ($has('allowed_extensions')) {
             $raw = is_array($d['allowed_extensions']) ? $d['allowed_extensions'] : explode(',', (string) $d['allowed_extensions']);
-            $list = array_values(array_unique(array_intersect(array_map(fn ($x) => strtolower(trim(ltrim((string) $x, '.'))), $raw), self::SUBMIT_ALLOWED)));
-            $set['allowed_extensions'] = ($list && count($list) < count(self::SUBMIT_ALLOWED)) ? implode(',', $list) : null;
+            $list = array_values(array_filter(array_map(fn ($x) => preg_replace('/[^a-z0-9]/', '', strtolower(trim(ltrim((string) $x, '.')))), $raw))));
+            $set['allowed_extensions'] = $list ? implode(',', $list) : null;
         } elseif (!$cur) {
             $set['allowed_extensions'] = null;
         }
@@ -1165,7 +1165,7 @@ class CourseAssignmentService
         if ($file) {
             $allowed = $this->allowedExts($a);
             $extension = self::ext($file->getClientOriginalName());
-            if (!in_array($extension, $allowed, true)) {
+            if (!in_array('*', $allowed, true) && !in_array($extension, $allowed, true)) {
                 return $this->fail($l, 'نوع الملف غير مسموح. المسموح: ' . implode(', ', $allowed), 'File type not allowed. Allowed: ' . implode(', ', $allowed));
             }
             $mb = $a->max_file_mb ? (int) $a->max_file_mb : (int) config('assignments.max_file_mb', 20);

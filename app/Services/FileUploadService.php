@@ -84,7 +84,18 @@ class FileUploadService
             throw new \RuntimeException('File type not allowed. Accepted: ' . implode(', ', $allowed));
         }
 
-        $this->assertContentMatchesExtension($file->getRealPath(), $extension);
+        try {
+            $this->assertContentMatchesExtension($file->getRealPath(), $extension);
+        } catch (\RuntimeException $e) {
+            if (!$anyType) {
+                throw $e;
+            }
+            // فئة مفتوحة: الملف المش مطابق لامتداده (أو SVG فيه محتوى نشط) مبيترفضش — بيتخزّن بامتداد bin كتنزيل بس.
+            SecurityLog::write("Upload content/extension mismatch stored as .bin: {$file->getClientOriginalName()}", [
+                'file' => $file->getClientOriginalName(), 'category' => $category, 'claimed_extension' => $extension, 'reason' => $e->getMessage(),
+            ]);
+            $extension = 'bin';
+        }
         $this->assertPdfHasNoActiveContent($file->getRealPath(), $extension, $file->getClientOriginalName());
         $this->scanForMalware($file->getRealPath(), $file->getClientOriginalName(), $category);
         // فحص المحتوى (غير لائق): اسم الملف + الصورة/الفيديو/GIF نفسه. كاميرا مراقبة الامتحان مستثناة (خصوصية).
@@ -138,6 +149,7 @@ class FileUploadService
     private const NEUTRALIZED_EXTENSIONS = [
         'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'pht', 'phps', 'phar', 'pgif',
         'html', 'htm', 'xhtml', 'shtml', 'cgi', 'pl',
+        'asp', 'aspx', 'jsp', 'jspx', 'cfm', 'mht', 'mhtml', 'xht', 'svgz', 'swf',
         'xml', // application/xml بيتعرض في المتصفح وممكن يشغّل xhtml/xslt من نفس الأوريجن
     ];
 
@@ -370,6 +382,13 @@ class FileUploadService
         $output = $scan['lines'];
         $exitCode = $scan['code'];
 
+        if ($exitCode === 1 && config('upload.on_malware_detected', 'allow') !== 'reject') {
+            SecurityLog::write("Malware detected in uploaded file: {$originalName} — stored as download-only", [
+                'file' => $originalName, 'category' => $category, 'scanner_output' => implode(' | ', $output),
+            ]);
+            return;
+        }
+
         if ($exitCode === 1) {
             SecurityLog::write("Malware detected in uploaded file: {$originalName} — upload rejected", [
                 'file' => $originalName, 'category' => $category, 'scanner_output' => implode(' | ', $output),
@@ -399,6 +418,12 @@ class FileUploadService
     {
         $head = @file_get_contents($tmpPath, false, null, 0, 2048);
         if ($head !== false && str_contains($head, 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*')) {
+            if (config('upload.on_malware_detected', 'allow') !== 'reject') {
+                SecurityLog::write("Malware signature (EICAR) in uploaded file: {$originalName} — stored as download-only", [
+                    'file' => $originalName, 'category' => $category,
+                ]);
+                return;
+            }
             SecurityLog::write("Malware detected in uploaded file: {$originalName} (EICAR signature) — upload rejected", [
                 'file' => $originalName, 'category' => $category,
             ]);
@@ -435,12 +460,18 @@ class FileUploadService
     {
         $mtime = @filemtime($path) ?: 0;
         $size = @filesize($path) ?: 0;
-        $cacheKey = 'file_inspect:v2:' . md5($path . '|' . $mtime . '|' . $size);
+        $cacheKey = 'file_inspect:v3:' . md5($path . '|' . $mtime . '|' . $size);
 
         return \Illuminate\Support\Facades\Cache::remember($cacheKey, now()->addHours(12), function () use ($path, $displayName) {
             $findings = [];
 
-            if (strtolower(pathinfo($displayName, PATHINFO_EXTENSION)) === 'pdf') {
+            // توقيع EICAR بيتكشف حتى من غير ClamAV (نفس فحص الرفع).
+            $head = @file_get_contents($path, false, null, 0, 2048);
+            if ($head !== false && str_contains($head, 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*')) {
+                return ['status' => 'infected', 'findings' => ['EICAR-Test-File']];
+            }
+
+            if (config('upload.pdf_active_content', 'allow') !== 'allow' && strtolower(pathinfo($displayName, PATHINFO_EXTENSION)) === 'pdf') {
                 $findings = \App\Support\PdfActiveContentScanner::findings($path);
             }
 

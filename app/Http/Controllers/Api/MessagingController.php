@@ -871,7 +871,14 @@ class MessagingController extends Controller
     {
         $inspection = app(\App\Services\FileUploadService::class)->inspectStoredFile($path, $displayName);
         if ($inspection['status'] === 'infected') {
-            return $this->apiError('This file was flagged as infected and is blocked.', ['blocked' => ['malware']], 423);
+            if (config('upload.on_malware_detected', 'allow') === 'reject') {
+                return $this->apiError('This file was flagged as infected and is blocked.', ['blocked' => ['malware']], 423);
+            }
+            // مسموح لكن بتحذير: المستلم لازم يأكّد صراحةً (force=1) قبل التنزيل. بيتسلّم تنزيل بس (octet-stream + nosniff).
+            if (!$request->boolean('force')) {
+                return $this->apiError('This file was flagged as infected. Download only if you trust the sender.', ['blocked' => ['malware_warning'], 'findings' => $inspection['findings']], 423);
+            }
+            \App\Support\SecurityLog::write("Infected file downloaded after warning confirmation: {$displayName}", ['file' => $displayName, 'user_id' => $this->uid($request)]);
         }
         if ($inspection['status'] === 'active_content' && !$request->boolean('force')) {
             return $this->apiError('This file contains scripts or active content and was not opened.', ['blocked' => ['active_content'], 'findings' => $inspection['findings']], 423);
