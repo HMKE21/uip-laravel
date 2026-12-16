@@ -827,7 +827,7 @@ class CourseAssignmentService
 
         if ($has('allowed_extensions')) {
             $raw = is_array($d['allowed_extensions']) ? $d['allowed_extensions'] : explode(',', (string) $d['allowed_extensions']);
-            $list = array_values(array_filter(array_map(fn ($x) => preg_replace('/[^a-z0-9]/', '', strtolower(trim(ltrim((string) $x, '.')))), $raw))));
+            $list = array_values(array_filter(array_map(fn ($x) => preg_replace('/[^a-z0-9]/', '', strtolower(trim(ltrim((string) $x, '.')))), $raw)));
             $set['allowed_extensions'] = $list ? implode(',', $list) : null;
         } elseif (!$cur) {
             $set['allowed_extensions'] = null;
