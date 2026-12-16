@@ -203,7 +203,7 @@ class PostMediaApiController extends Controller
         $head = $b64(json_encode(['alg' => 'HS256', 'typ' => 'JWT']));
         $body = $b64(json_encode([
             'iss' => 'uip-api', 'aud' => 'uip-sandbox', 'sub' => (string) $uid, 'pid' => 'post-' . (int) $m->id,
-            'iat' => $now, 'exp' => $now + $ttl, 'jti' => bin2hex(random_bytes(8)),
+            'knd' => 'project', 'iat' => $now, 'exp' => $now + $ttl, 'jti' => bin2hex(random_bytes(8)),
         ]));
         $sig = $b64(hash_hmac('sha256', "{$head}.{$body}", $secret, true));
         return $this->apiSuccess(['url' => $url, 'token' => "{$head}.{$body}.{$sig}", 'expires_in' => $ttl], 'Sandbox token issued.');
