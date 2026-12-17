@@ -443,6 +443,8 @@ class MeetingsSignalingApiController extends Controller
         return $this->apiSuccess([
             'roster'        => $this->signaling->roster($meeting),
             'mesh_capacity' => $this->signaling->meshCapacity($meeting),
+            'your_role'     => $actor['role'],
+            'whiteboard'    => $this->signaling->whiteboardPolicy($meeting),
         ], 'Roster retrieved successfully.');
     }
 
@@ -507,6 +509,44 @@ class MeetingsSignalingApiController extends Controller
         }
 
         return $this->apiSuccess(null, 'Reaction sent.');
+    }
+
+    /** السبورة المشتركة: مين يرسم + الخلفية + الثيم. host/co-host بس. */
+    public function whiteboardPolicy(Request $request, string $uuid)
+    {
+        $meeting = $this->findMeeting($uuid);
+        if (!$meeting) {
+            return $this->apiError('Meeting not found.', null, 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'mode'                => 'sometimes|in:managers,everyone',
+            'bg'                  => 'sometimes|in:grid,dots,plain',
+            'theme'               => 'sometimes|in:light,dark',
+            'participant_key'     => ['sometimes', 'string', 'max:40', 'regex:/^(user|guest):\d+$/'],
+            'participant_allowed' => 'required_with:participant_key|boolean',
+            'guest_token'         => 'nullable|string',
+        ]);
+        if ($validator->fails()) {
+            return $this->apiError($validator->errors()->first(), $validator->errors()->toArray(), 422);
+        }
+
+        $actor = $this->resolveActorOr403($request, $meeting);
+        if ($actor instanceof \Illuminate\Http\JsonResponse) {
+            return $actor;
+        }
+
+        try {
+            $policy = $this->signaling->setWhiteboardPolicy(
+                $meeting,
+                $actor,
+                $request->only(['mode', 'bg', 'theme', 'participant_key', 'participant_allowed'])
+            );
+        } catch (\RuntimeException $e) {
+            return $this->apiError($e->getMessage(), null, 403);
+        }
+
+        return $this->apiSuccess(['policy' => $policy], 'Whiteboard settings updated successfully.');
     }
 
     /** Round 5 (بند 9 — "Allow screen sharing" / "Disable screen sharing"، قفل عام). host/co-host بس. */

@@ -13,6 +13,7 @@ use App\Events\Meetings\ParticipantReactionSent;
 use App\Events\Meetings\ParticipantScreenShareForceStopped;
 use App\Events\Meetings\ScreenShareParticipantPolicyChanged;
 use App\Events\Meetings\ScreenSharePolicyChanged;
+use App\Events\Meetings\WhiteboardPolicyChanged;
 use App\Exceptions\MeetingSessionConflictException;
 use App\Models\Meeting;
 use App\Models\MeetingJoinRequest;
@@ -685,6 +686,72 @@ class MeetingSignalingService
         }
 
         return !$meeting->screen_sharing_locked;
+    }
+
+    /**
+     * سياسة السبورة المشتركة. الافتراضي: المضيف والمشرفين بس اللي يرسموا.
+     *
+     * @return array{mode:string, allowed:array<int,string>, bg:string, theme:string, rev:int}
+     */
+    public function whiteboardPolicy(Meeting $meeting): array
+    {
+        $saved = (array) (($meeting->settings ?? [])['whiteboard'] ?? []);
+
+        return [
+            'mode'    => ($saved['mode'] ?? null) === 'everyone' ? 'everyone' : 'managers',
+            'allowed' => array_values(array_filter((array) ($saved['allowed'] ?? []), 'is_string')),
+            'bg'      => in_array($saved['bg'] ?? null, ['grid', 'dots', 'plain'], true) ? $saved['bg'] : 'grid',
+            'theme'   => ($saved['theme'] ?? null) === 'dark' ? 'dark' : 'light',
+            'rev'     => (int) ($saved['rev'] ?? 0),
+        ];
+    }
+
+    /**
+     * تغيير سياسة السبورة: host/co-host بس.
+     * $changes: mode?, bg?, theme?, participant_key? مع participant_allowed (منح/سحب الرسم لشخص).
+     *
+     * @throws \RuntimeException actor مش host/co-host، أو الشخص مش موجود في الاجتماع.
+     */
+    public function setWhiteboardPolicy(Meeting $meeting, array $actor, array $changes): array
+    {
+        if (!in_array($actor['role'], ['host', 'co_host'], true)) {
+            throw new \RuntimeException('Only the host or co-host can change the whiteboard settings.');
+        }
+
+        $policy = $this->whiteboardPolicy($meeting);
+
+        foreach (['mode', 'bg', 'theme'] as $field) {
+            if (isset($changes[$field])) {
+                $policy[$field] = $changes[$field];
+            }
+        }
+        // "المضيف فقط" بتسحب كمان أي إذن فردي، عشان الزرار يعمل اللي مكتوب عليه بالظبط.
+        if (($changes['mode'] ?? null) === 'managers') {
+            $policy['allowed'] = [];
+        }
+
+        $key = $changes['participant_key'] ?? null;
+        if ($key !== null) {
+            if (!$this->findActorModelByKey($meeting, $key)) {
+                throw new \RuntimeException('This participant could not be found in this meeting.');
+            }
+            $allowed = array_values(array_diff($policy['allowed'], [$key]));
+            if (!empty($changes['participant_allowed'])) {
+                $allowed[] = $key;
+            }
+            $policy['allowed'] = array_slice($allowed, -200);
+        }
+
+        $policy['rev']++;
+
+        $settings = $meeting->settings ?? [];
+        $settings['whiteboard'] = $policy;
+        $meeting->settings = $settings;
+        $meeting->save();
+
+        event(new WhiteboardPolicyChanged($meeting->uuid, $policy));
+
+        return $policy;
     }
 
     /** بند 9 — "Allow screen sharing" / "Disable screen sharing" (القفل العام بتاع الاجتماع كله). @throws \RuntimeException actor مش host/co-host. */

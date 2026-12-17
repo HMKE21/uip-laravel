@@ -936,6 +936,9 @@ Route::prefix('v1')->group(function () {
         Route::post('screen-share-policy', [MeetingsSignalingApiController::class, 'screenSharePolicy']);
         Route::post('screen-share-policy/participant', [MeetingsSignalingApiController::class, 'screenShareParticipantPolicy']);
         Route::post('screen-share/stop', [MeetingsSignalingApiController::class, 'screenShareStop']);
+
+        // السبورة المشتركة: صلاحيات الرسم + الخلفية + الثيم (host/co-host).
+        Route::post('whiteboard', [MeetingsSignalingApiController::class, 'whiteboardPolicy']);
     });
 
     // Cloudflare Realtime SFU: بروكسي آمن + قرار mesh/SFU للغرفة (MeetingsSfuApiController). نفس uip.auth.optional بتاع signaling (الضيف بـ guest_token).
