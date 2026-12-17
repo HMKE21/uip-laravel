@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Cache;
  *   1) SFU مقفول/مش متاح/متحظور (فشل عند ناس كتير)  → mesh
  *   2) force=sfu|mesh من الإعدادات                    → زي ما هو
  *   3) العدد ≥ min_participants أو > maxMeshParticipants → sfu
- *   4) العدد ≥ 3 وجودة الـ mesh ضعيفة عند ≥40% من المشاركين وSFU سليم → sfu (الأحسن جودة)
+ *   4) العدد ≥ 4 وجودة الـ mesh ضعيفة عند ≥40% من المشاركين وSFU سليم → sfu (الأحسن جودة)
  *   5) غير كده → mesh (أرخص وأقل تأخير في الغرف الصغيرة)
  * Hysteresis: بعد ما نتحول SFU منرجعش mesh إلا لما العدد ينزل لـ 2 أو أقل، وبعد min_dwell_seconds على الأقل.
  * decide() دالة نقية (من غير cache/DB) عشان تتختبر لوحدها.
@@ -65,7 +65,8 @@ class MeetingTransportService
 
         if ($count >= $threshold || $count > $in['max_mesh']) {
             $wantSfu = true; $reason = 'size';
-        } elseif ($count >= 3 && $in['mesh_poor_ratio'] >= 0.4 && $in['sfu_sample_ok']) {
+        } elseif ($count >= 4 && $in['mesh_poor_ratio'] >= 0.4 && $in['sfu_sample_ok']) {
+            // 3 أشخاص = 2 اتصال بس لكل واحد: الـ mesh كفاية والتحويل لـ SFU في نص الاجتماع هو اللي كان بيبوّظه. التحويل بالجودة من 4 فأكتر.
             $wantSfu = true; $reason = 'quality';
         } else {
             $wantSfu = false; $reason = 'small_room';
