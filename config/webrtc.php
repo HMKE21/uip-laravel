@@ -78,7 +78,7 @@ return [
         'timeout'    => (int) env('CF_SFU_TIMEOUT', 15),
 
         // أقل عدد حاضرين (شاملك) يخلّي الغرفة تتحول SFU. فوق maxMeshParticipants بتتحول غصب حتى لو الرقم ده أكبر.
-        'min_participants' => (int) env('MEETINGS_SFU_MIN_PARTICIPANTS', 3),
+        'min_participants' => (int) env('MEETINGS_SFU_MIN_PARTICIPANTS', 5),
         // 'auto' = القرار تلقائي | 'sfu' = دايمًا SFU (لو متاح) | 'mesh' = دايمًا mesh (SFU مقفول)
         'force'            => strtolower((string) env('MEETINGS_SFU_FORCE', 'auto')),
         // أقصى عدد فيديوهات بيسحبها المتصفح الواحد (الصوت دايمًا للكل). بيحمي جهاز المشاهد في الاجتماعات الكبيرة.

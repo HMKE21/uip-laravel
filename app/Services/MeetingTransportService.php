@@ -59,7 +59,8 @@ class MeetingTransportService
         }
 
         $count = $in['count'];
-        $threshold = max(3, min($in['min_participants'], $in['max_mesh'] + 1));
+        // الحد الأدنى 5: التحويل من mesh لـ SFU عند 3 هو اللي كان بيبوّظ الاجتماع (كل الاتصالات بتتقفل وبتتفتح من الأول). 4 ناس mesh بجودة مخفّضة شغّالين كويس.
+        $threshold = max(5, min($in['min_participants'], $in['max_mesh'] + 1));
         $wantSfu = null;
         $reason = '';
 

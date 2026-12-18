@@ -193,6 +193,10 @@ class MeetingsSfuApiController extends Controller
             'tracks.*.mid'            => 'nullable|string|max:16',
             'tracks.*.sessionId'      => ['nullable', 'string', 'regex:' . self::SESSION_RE],
             'tracks.*.kind'           => 'nullable|in:audio,video',
+            'tracks.*.simulcast'                  => 'nullable|array',
+            'tracks.*.simulcast.preferredRid'     => 'nullable|string|in:f,h,q',
+            'tracks.*.simulcast.priorityOrdering' => 'nullable|in:none,asciibetical',
+            'tracks.*.simulcast.ridNotAvailable'  => 'nullable|in:none,asciibetical',
         ]);
         if ($v->fails()) {
             return $this->apiError($v->errors()->first(), $v->errors()->toArray(), 422);
@@ -217,6 +221,14 @@ class MeetingsSfuApiController extends Controller
                     return $this->apiError('Remote session does not belong to this meeting.', null, 403);
                 }
                 $item = ['location' => 'remote', 'trackName' => $t['trackName'], 'sessionId' => $remote];
+                if (!empty($t['simulcast']['preferredRid'])) {
+                    // اختيار طبقة simulcast (f كاملة / h نصف / q ربع) — بيقلّل استهلاك النت عند المشاهد
+                    $item['simulcast'] = [
+                        'preferredRid'     => $t['simulcast']['preferredRid'],
+                        'priorityOrdering' => $t['simulcast']['priorityOrdering'] ?? 'asciibetical',
+                        'ridNotAvailable'  => $t['simulcast']['ridNotAvailable'] ?? 'asciibetical',
+                    ];
+                }
             }
             $body['tracks'][] = $item;
         }
