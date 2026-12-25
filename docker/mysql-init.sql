@@ -1,0 +1,2 @@
+GRANT ALL PRIVILEGES ON `uipt\_%`.* TO 'uip_app'@'%';
+FLUSH PRIVILEGES;

@@ -1,0 +1,99 @@
+x-app: &app
+  image: uipe-app
+  restart: unless-stopped
+  volumes:
+    - .:/var/www/html
+  environment:
+    COMPOSER_HOME: /tmp/composer
+    PHP_UPLOAD_MAX_FILE_SIZE: 256M
+    PHP_POST_MAX_SIZE: 260M
+    PHP_MEMORY_LIMIT: 512M
+    PHP_MAX_EXECUTION_TIME: "300"
+    NGINX_CLIENT_MAX_BODY_SIZE: 260M
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_started
+
+x-worker: &worker
+  <<: *app
+  networks: [internal]
+  stop_signal: SIGTERM
+  healthcheck:
+    disable: true
+
+services:
+  app:
+    <<: *app
+    build: ./docker
+    networks: [internal, coolify]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=coolify
+      - traefik.http.middlewares.uipe-https.redirectscheme.scheme=https
+      - traefik.http.routers.uipe-web.rule=Host(`${APP_DOMAIN}`)
+      - traefik.http.routers.uipe-web.entrypoints=http
+      - traefik.http.routers.uipe-web.middlewares=uipe-https
+      - traefik.http.routers.uipe-web.service=uipe-app
+      - traefik.http.routers.uipe.rule=Host(`${APP_DOMAIN}`)
+      - traefik.http.routers.uipe.entrypoints=https
+      - traefik.http.routers.uipe.tls.certresolver=letsencrypt
+      - traefik.http.routers.uipe.service=uipe-app
+      - traefik.http.services.uipe-app.loadbalancer.server.port=8080
+
+  reverb:
+    <<: *worker
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8081"]
+    networks: [internal, coolify]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=coolify
+      - traefik.http.routers.uipe-ws.rule=Host(`${APP_DOMAIN}`) && (PathPrefix(`/app/`) || PathPrefix(`/apps/`))
+      - traefik.http.routers.uipe-ws.entrypoints=https
+      - traefik.http.routers.uipe-ws.tls.certresolver=letsencrypt
+      - traefik.http.routers.uipe-ws.priority=1000
+      - traefik.http.services.uipe-ws.loadbalancer.server.port=8081
+
+  queue:
+    <<: *worker
+    command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=750", "--max-time=3600"]
+
+  scheduler:
+    <<: *worker
+    command: ["php", "artisan", "schedule:work"]
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      retries: 30
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    networks: [internal]
+
+volumes:
+  mysql-data:
+  redis-data:
+
+networks:
+  internal:
+  coolify:
+    external: true
