@@ -254,7 +254,7 @@ class DemoCoreSeeder extends Seeder
                             'academic_rank_id' => $ranks[$rankEn], 'staff_number' => $staffNo,
                             'bio' => 'عضو هيئة تدريس بـ' . $d['ar'] . ' — ' . $f['interests'] . '.',
                             'status' => 'active', 'invitation_status' => 'accepted', 'invited_at' => $hire->format('Y-m-d H:i:s'),
-                            'accepted_at' => $hire->format('Y-m-d H:i:s'), 'specialization' => explode('،', $f['interests'])[mt_rand(0, 3)],
+                            'accepted_at' => $hire->format('Y-m-d H:i:s'), 'specialization' => trim(DemoKit::pick(explode('،', $f['interests']))),
                             'office_location' => 'مبنى ' . $f['short_ar'] . ' - الدور ' . mt_rand(1, 5) . ' - مكتب ' . mt_rand(101, 540),
                             'office_hours' => DemoKit::pick(['الأحد والثلاثاء 10:00 - 12:00', 'الاثنين والأربعاء 11:00 - 13:00', 'الخميس 09:00 - 12:00', 'السبت والاثنين 12:00 - 14:00']),
                             'employment_type' => DemoKit::weighted(['full_time' => 85, 'part_time' => 10, 'visiting' => 5]),

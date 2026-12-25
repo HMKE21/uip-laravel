@@ -229,7 +229,7 @@ final class DemoKit
     /** كلمة سر واحدة لكل الحسابات الوهمية: Passw0rd@2026 (بتتطبع في الـ console). */
     public static function password(): string
     {
-        return self::PASSWORD;
+        return trim((string) env('DEMO_ACCOUNTS_PASSWORD', '')) ?: self::PASSWORD;
     }
 
     public static function passwordHash(): string
