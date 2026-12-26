@@ -241,7 +241,7 @@ class DemoChatSeeder extends Seeder
                 }
             } elseif (!$group && $i > 1 && $r <= 80 && DemoKit::has('calls')) {
                 $type = 'call';
-                [$body, $meta] = $this->call($cid, $id, $sender, $other, $at);
+                [$body, $meta] = $this->makeCall($cid, $id, $sender, $other, $at);
             }
 
             $parent = $prev && DemoKit::chance(8) ? DemoKit::pick(array_slice($prev, -6))[0] : null;
@@ -340,7 +340,7 @@ class DemoChatSeeder extends Seeder
     }
 
     /** صف في calls + نص/metadata رسالة السجل. @return array{0:string,1:array} */
-    private function call(int $cid, int $mid, int $caller, int $callee, Carbon $at): array
+    private function makeCall(int $cid, int $mid, int $caller, int $callee, Carbon $at): array
     {
         $id = $this->call++;
         $type = DemoKit::chance(70) ? 'audio' : 'video';
